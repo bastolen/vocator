@@ -1,0 +1,2 @@
+# Formats and lints the files in the commit, see lint-staged.config.mjs.
+pnpm exec lint-staged

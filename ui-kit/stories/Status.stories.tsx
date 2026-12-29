@@ -1,5 +1,6 @@
-import { Row, Stack, Status } from '@vocator/ui-kit'
-import preview from '../.storybook/preview.tsx'
+import { Row, Stack, Status } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * Says how something is doing, always with an icon and a word.
@@ -13,11 +14,11 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Labels/Status',
   component: Status,
-})
+});
 
 export const Playground = meta.story({
   args: { tone: 'good', children: 'Delivered' },
-})
+});
 
 export const Examples = meta.story(function Example() {
   return (
@@ -51,5 +52,5 @@ export const Examples = meta.story(function Example() {
         </Status>
       </Row>
     </Stack>
-  )
-})
+  );
+});

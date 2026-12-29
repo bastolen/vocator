@@ -1,5 +1,8 @@
-import { TrashIcon, DotsThreeIcon } from '@phosphor-icons/react'
-import { api, useApi, useUser } from '@vocator/plugin-kit/screen'
+import { TrashIcon, DotsThreeIcon } from '@phosphor-icons/react';
+import { useState } from 'react';
+import { useNavigate, useParams } from 'react-router';
+
+import { api, useApi, useUser } from '@vocator/plugin-kit/screen';
 import {
   Button,
   Code as CodeBlock,
@@ -14,21 +17,21 @@ import {
   toast,
   useLanguage,
   useWords,
-} from '@vocator/ui-kit'
-import { useState } from 'react'
-import { useNavigate, useParams } from 'react-router'
-import { useTask } from '../use-task.ts'
-import { words } from '../words.ts'
-import { nameOf, type MailData, type Server, type Service, type Titles } from './mail-data.ts'
-import { Mailbox } from './mail-mailbox.tsx'
-import { Code } from './mail-parts.tsx'
-import { securityNames, ServiceForm } from './mail-service-form.tsx'
-import { mailWords } from './mail-words.ts'
+} from '@vocator/ui-kit';
+
+import { sure } from '../sure.ts';
+import { useTask } from '../use-task.ts';
+import { words } from '../words.ts';
+import { nameOf, type MailData, type Server, type Service, type Titles } from './mail-data.ts';
+import { Mailbox } from './mail-mailbox.tsx';
+import { Code } from './mail-parts.tsx';
+import { securityNames, ServiceForm } from './mail-service-form.tsx';
+import { mailWords } from './mail-words.ts';
 
 export function NewServicePage({ reloadSession }: { reloadSession: () => void }) {
-  const text = useWords(mailWords)
-  const navigate = useNavigate()
-  const mail = useApi<MailData>('/mail')
+  const text = useWords(mailWords);
+  const navigate = useNavigate();
+  const mail = useApi<MailData>('/mail');
   return (
     <Page title={text.newService} back="/settings/email">
       <Content {...mail}>
@@ -37,29 +40,31 @@ export function NewServicePage({ reloadSession }: { reloadSession: () => void })
             <ServiceForm
               data={data}
               onSaved={(id) => {
-                if (!id) return
-                reloadSession()
-                void navigate(`/settings/email/services/${id}`, { replace: true })
+                if (!id) {
+                  return;
+                }
+                reloadSession();
+                void navigate(`/settings/email/services/${id}`, { replace: true });
               }}
             />
           </div>
         )}
       </Content>
     </Page>
-  )
+  );
 }
 
 /** One mail service: its settings, and how it tells what happened to emails. */
 export function ServicePage({ reloadSession }: { reloadSession: () => void }) {
-  const text = useWords(mailWords)
-  const general = useWords(words)
-  const { language, locale } = useLanguage()
-  const { may } = useUser()
-  const { id } = useParams()
-  const [deletes, setDeletes] = useState(false)
-  const mail = useApi<MailData>('/mail')
-  const service = mail.data?.services.find((service) => service.id === id)
-  const name = service && nameOf(service, mail.data!.kinds, language)
+  const text = useWords(mailWords);
+  const general = useWords(words);
+  const { language, locale } = useLanguage();
+  const { may } = useUser();
+  const { id } = useParams();
+  const [deletes, setDeletes] = useState(false);
+  const mail = useApi<MailData>('/mail');
+  const service = mail.data?.services.find((service) => service.id === id);
+  const name = service && nameOf(service, sure(mail.data).kinds, language);
 
   return (
     <Page
@@ -72,7 +77,7 @@ export function ServicePage({ reloadSession }: { reloadSession: () => void }) {
           <Menu
             align="end"
             trigger={(open) => (
-              <IconButton {...open} icon={DotsThreeIcon} label={text.more(name!)} />
+              <IconButton {...open} icon={DotsThreeIcon} label={text.more(sure(name))} />
             )}
             items={[
               {
@@ -89,9 +94,7 @@ export function ServicePage({ reloadSession }: { reloadSession: () => void }) {
           service ? (
             <div className="flex max-w-[560px] flex-col gap-8">
               {service.inEnv && (
-                <Notice>
-                  {general.fromEnv(new Intl.ListFormat(locale).format(service.env))}
-                </Notice>
+                <Notice>{general.fromEnv(new Intl.ListFormat(locale).format(service.env))}</Notice>
               )}
               {service.gone && (
                 <Notice tone="bad" title={text.serviceGone}>
@@ -112,8 +115,8 @@ export function ServicePage({ reloadSession }: { reloadSession: () => void }) {
                   data={data}
                   service={service}
                   onSaved={() => {
-                    mail.reload()
-                    reloadSession()
+                    mail.reload();
+                    reloadSession();
                   }}
                 />
               )}
@@ -125,7 +128,7 @@ export function ServicePage({ reloadSession }: { reloadSession: () => void }) {
               {deletes && (
                 <DeleteService
                   service={service}
-                  name={name!}
+                  name={sure(name)}
                   isUsed={data.senders.some((sender) => sender.service === service.id)}
                   onClose={() => setDeletes(false)}
                 />
@@ -137,7 +140,7 @@ export function ServicePage({ reloadSession }: { reloadSession: () => void }) {
         }
       </Content>
     </Page>
-  )
+  );
 }
 
 function DeleteService({
@@ -146,24 +149,24 @@ function DeleteService({
   isUsed,
   onClose,
 }: {
-  service: Service
-  name: string
-  isUsed: boolean
-  onClose: () => void
+  service: Service;
+  name: string;
+  isUsed: boolean;
+  onClose: () => void;
 }) {
-  const text = useWords(mailWords)
-  const general = useWords(words)
-  const navigate = useNavigate()
-  const { busy, run, problem } = useTask()
+  const text = useWords(mailWords);
+  const general = useWords(words);
+  const navigate = useNavigate();
+  const { busy, run, problem } = useTask();
 
   async function remove() {
-    const reason = { text: general.reasonMail, action: text.delete }
-    const gone = await run(() =>
-      api(`/mail/services/${service.id}`, { method: 'DELETE', reason }),
-    )
-    if (!gone) return
-    toast({ title: text.serviceDeleted })
-    void navigate('/settings/email', { replace: true })
+    const reason = { text: general.reasonMail, action: text.delete };
+    const gone = await run(() => api(`/mail/services/${service.id}`, { method: 'DELETE', reason }));
+    if (!gone) {
+      return;
+    }
+    toast({ title: text.serviceDeleted });
+    void navigate('/settings/email', { replace: true });
   }
 
   return (
@@ -188,16 +191,18 @@ function DeleteService({
     >
       {problem && <Notice tone="bad" title={problem} />}
     </Dialog>
-  )
+  );
 }
 
 /** For who may only look, and for what is in .env. */
 function Overview({ service, data }: { service: Service; data: MailData }) {
-  const text = useWords(words)
-  const { language } = useLanguage()
-  const { saved } = service
-  const kind = data.kinds.find(({ id }) => id === service.kind)
-  if (!saved || !kind) return null
+  const text = useWords(words);
+  const { language } = useLanguage();
+  const { saved } = service;
+  const kind = data.kinds.find(({ id }) => id === service.kind);
+  if (!saved || !kind) {
+    return null;
+  }
   return (
     <Details
       items={[
@@ -205,16 +210,16 @@ function Overview({ service, data }: { service: Service; data: MailData }) {
         ...(kind.fields
           ? kind.fields.map(({ key, title, titles, secret }) => ({
               name: titles?.[language] ?? title,
-              value: secret ? text.passwordSet : <Code>{(saved as Titles)[key]!}</Code>,
+              value: secret ? text.passwordSet : <Code>{(saved as Titles)[key] ?? ''}</Code>,
             }))
           : serverItems(saved as Server, text)),
       ]}
     />
-  )
+  );
 }
 
 const serverItems = (server: Server, text: (typeof words)['en']) => {
-  const { host, port, security, user, hasPassword, local } = server
+  const { host, port, security, user, hasPassword, local } = server;
   return [
     { name: text.server, value: <Code>{host}</Code> },
     { name: text.port, value: <Code>{port}</Code> },
@@ -224,24 +229,30 @@ const serverItems = (server: Server, text: (typeof words)['en']) => {
     },
     { name: text.username, value: user ? <Code>{user}</Code> : text.none },
     { name: text.password, value: hasPassword ? text.passwordSet : text.none },
-  ]
-}
+  ];
+};
 
 /** How Vocator hears which emails came back. */
 function Reports({ service, reload }: { service: Service; reload: () => void }) {
-  const text = useWords(words)
-  const { date, language } = useLanguage()
-  const { busy, run, problem } = useTask()
-  if (!service.saved) return null
-  const { reports } = service
-  const moment = (at: string) => date(at, { dateStyle: 'long', timeStyle: 'short' })
-  const address = reports?.address
-  const steps = reports?.stepsIn?.[language] ?? reports?.steps
+  const text = useWords(words);
+  const { date, language } = useLanguage();
+  const { busy, run, problem } = useTask();
+  if (!service.saved) {
+    return null;
+  }
+  const { reports } = service;
+  const moment = (at: string) => date(at, { dateStyle: 'long', timeStyle: 'short' });
+  const address = reports?.address;
+  const steps = reports?.stepsIn?.[language] ?? reports?.steps;
 
   async function turnOn() {
-    if (!(await run(() => api(`/mail/services/${service.id}/reports`, { method: 'POST', json: {} })))) return
-    toast({ title: text.reportsDone })
-    reload()
+    if (
+      !(await run(() => api(`/mail/services/${service.id}/reports`, { method: 'POST', json: {} })))
+    ) {
+      return;
+    }
+    toast({ title: text.reportsDone });
+    reload();
   }
 
   return (
@@ -294,5 +305,5 @@ function Reports({ service, reload }: { service: Service; reload: () => void }) 
           ))}
       </Section>
     </div>
-  )
+  );
 }

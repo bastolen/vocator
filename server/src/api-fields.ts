@@ -1,6 +1,8 @@
-import type { ApiRequest } from '@vocator/plugin-kit/server'
-import { z } from 'zod'
-import { refuse } from './api-errors.ts'
+import { z } from 'zod';
+
+import type { ApiRequest } from '@vocator/plugin-kit/server';
+
+import { refuse } from './api-errors.ts';
 import {
   apiRequest,
   fieldFromApi,
@@ -9,8 +11,8 @@ import {
   pageOf,
   readCursor,
   type ApiTools,
-} from './api-request.ts'
-import { byApp } from './by.ts'
+} from './api-request.ts';
+import { byApp } from './by.ts';
 import {
   arrangeFields,
   deleteGroup,
@@ -18,7 +20,7 @@ import {
   makeGroup,
   readGroups,
   renameGroup,
-} from './contact-field-groups.ts'
+} from './contact-field-groups.ts';
 import {
   addField,
   changeField,
@@ -26,11 +28,12 @@ import {
   readFields,
   settings,
   type ContactField,
-} from './contact-fields.ts'
-import { FieldName, FieldType } from './field-types.ts'
+} from './contact-fields.ts';
+import { FieldName, FieldType } from './field-types.ts';
+import { sure } from './sure.ts';
 
-const Id = z.object({ id: z.uuid().describe('The ID of the contact field.') })
-const GroupId = z.object({ id: z.uuid().describe('The ID of the group.') })
+const Id = z.object({ id: z.uuid().describe('The ID of the contact field.') });
+const GroupId = z.object({ id: z.uuid().describe('The ID of the group.') });
 
 const Field = z.object({
   id: z.uuid(),
@@ -52,7 +55,7 @@ const Field = z.object({
   options: z
     .array(z.object({ label: z.string(), value: z.string() }))
     .describe('For `choice` and `choices`. People read the label, and contacts have the value.'),
-})
+});
 
 /** What someone can always change. The same rules as in the settings check each of them. */
 const Settings = z.strictObject({
@@ -69,7 +72,7 @@ const Settings = z.strictObject({
   options: settings.options.describe(
     'For `choice` and `choices`, all options in their order. What is not in the list goes away.',
   ),
-})
+});
 const NewField = Settings.partial().extend({
   title: Settings.shape.title,
   name: FieldName.describe(
@@ -81,7 +84,7 @@ const NewField = Settings.partial().extend({
     .max(200)
     .optional()
     .describe('The type of a plugin, such as `hello:stars`.'),
-})
+});
 const FieldChange = Settings.partial().extend({
   replace: z
     .record(z.string(), z.string().nullable())
@@ -89,7 +92,7 @@ const FieldChange = Settings.partial().extend({
     .describe(
       'For options that go away: the value that contacts get in its place, or `null` for none. For example `{ "old": "new" }`.',
     ),
-})
+});
 
 const Group = z.object({
   id: z.uuid(),
@@ -97,8 +100,8 @@ const Group = z.object({
   fields: z
     .array(z.string())
     .describe('The fields in their order, such as `firstName` and `fields.favorite_course`.'),
-})
-const Named = z.strictObject({ title: GroupTitle })
+});
+const Named = z.strictObject({ title: GroupTitle });
 
 const example = {
   field: {
@@ -122,7 +125,7 @@ const example = {
     title: 'Courses',
     fields: ['fields.favorite_course'],
   },
-}
+};
 
 /** What other systems can do with contact fields and their groups. */
 export const fieldRequests = (tools: ApiTools): Record<string, ApiRequest> => ({
@@ -135,11 +138,11 @@ export const fieldRequests = (tools: ApiTools): Record<string, ApiRequest> => ({
     answer: pageOf(Field),
     example: { answer: { data: [example.field], next: null } },
     async run({ db, query: { after } }) {
-      const [from] = readCursor(after, z.tuple([FieldName])) ?? []
+      const [from] = readCursor(after, z.tuple([FieldName])) ?? [];
       const rows = (await readFields(db))
         .filter(({ name }) => from === undefined || name > from)
-        .toSorted((one, other) => (one.name < other.name ? -1 : 1))
-      return tools.page(rows, '/contact-fields', {}, ({ name }) => [name], toField)
+        .toSorted((one, other) => (one.name < other.name ? -1 : 1));
+      return tools.page(rows, '/contact-fields', {}, ({ name }) => [name], toField);
     },
   }),
 
@@ -167,10 +170,10 @@ export const fieldRequests = (tools: ApiTools): Record<string, ApiRequest> => ({
       answer: example.field,
     },
     async run({ app, db, address, body: { name, type, pluginType, ...given }, afterwards }) {
-      const field = { name, type, pluginType, ...fromSettings(given), title: given.title }
-      const id = await addField(db, field, byApp(app, address), tools.fieldTypes)
-      afterwards(tools.checkFew)
-      return toField(await oneField(db, id))
+      const field = { name, type, pluginType, ...fromSettings(given), title: given.title };
+      const id = await addField(db, field, byApp(app, address), tools.fieldTypes);
+      afterwards(tools.checkFew);
+      return toField(await oneField(db, id));
     },
   }),
 
@@ -190,11 +193,11 @@ export const fieldRequests = (tools: ApiTools): Record<string, ApiRequest> => ({
       answer: { ...example.field, options: [{ label: 'Ceramics', value: 'ceramics' }] },
     },
     async run({ app, db, address, params, body: { replace, ...given }, afterwards }) {
-      await oneField(db, params.id)
-      const change = { ...fromSettings(given), replace }
-      await changeField(db, params.id, change, byApp(app, address))
-      afterwards(tools.checkFew)
-      return toField(await oneField(db, params.id))
+      await oneField(db, params.id);
+      const change = { ...fromSettings(given), replace };
+      await changeField(db, params.id, change, byApp(app, address));
+      afterwards(tools.checkFew);
+      return toField(await oneField(db, params.id));
     },
   }),
 
@@ -205,9 +208,9 @@ export const fieldRequests = (tools: ApiTools): Record<string, ApiRequest> => ({
       'Takes a field away from every contact. That does not work while an email, a pattern, a segment or a duplicate rule uses it. For 30 days, someone can restore it with its values in Vocator. Until then, another field cannot get its name.',
     params: Id,
     async run({ app, db, address, params, afterwards }) {
-      await oneField(db, params.id)
-      await deleteField(db, params.id, byApp(app, address))
-      afterwards(tools.checkFew)
+      await oneField(db, params.id);
+      await deleteField(db, params.id, byApp(app, address));
+      afterwards(tools.checkFew);
     },
   }),
 
@@ -220,17 +223,17 @@ export const fieldRequests = (tools: ApiTools): Record<string, ApiRequest> => ({
     answer: pageOf(Group),
     example: { answer: { data: [example.group], next: null } },
     async run({ db, query: { after } }) {
-      const [place, id] = readCursor(after, z.tuple([z.int(), z.uuid()])) ?? []
-      const places = await db.selectFrom('contactFieldGroups').select(['id', 'position']).execute()
-      const placeOf = (id: string) => places.find((group) => group.id === id)!.position
+      const [place, id] = readCursor(after, z.tuple([z.int(), z.uuid()])) ?? [];
+      const places = await db.selectFrom('contactFieldGroups').select(['id', 'position']).execute();
+      const placeOf = (id: string) => sure(places.find((group) => group.id === id)).position;
       const rows = (await readGroups(db))
         .map((group) => ({ ...group, place: placeOf(group.id) }))
         .filter((group) =>
           place === undefined
             ? true
-            : group.place > place || (group.place === place && group.id > id!),
-        )
-      return tools.page(rows, '/contact-field-groups', {}, ({ place, id }) => [place, id], toGroup)
+            : group.place > place || (group.place === place && group.id > sure(id)),
+        );
+      return tools.page(rows, '/contact-field-groups', {}, ({ place, id }) => [place, id], toGroup);
     },
   }),
 
@@ -242,8 +245,8 @@ export const fieldRequests = (tools: ApiTools): Record<string, ApiRequest> => ({
     answer: Group,
     example: { body: { title: 'Courses' }, answer: { ...example.group, fields: [] } },
     async run({ app, db, address, body: { title } }) {
-      const id = await makeGroup(db, title, byApp(app, address))
-      return { id, title, fields: [] }
+      const id = await makeGroup(db, title, byApp(app, address));
+      return { id, title, fields: [] };
     },
   }),
 
@@ -256,8 +259,8 @@ export const fieldRequests = (tools: ApiTools): Record<string, ApiRequest> => ({
     answer: Group,
     example: { body: { title: 'Courses' }, answer: example.group },
     async run({ app, db, address, params: { id }, body: { title } }) {
-      await renameGroup(db, id, title, byApp(app, address))
-      return toGroup((await readGroups(db)).find((group) => group.id === id)!)
+      await renameGroup(db, id, title, byApp(app, address));
+      return toGroup(sure((await readGroups(db)).find((group) => group.id === id)));
     },
   }),
 
@@ -287,36 +290,40 @@ export const fieldRequests = (tools: ApiTools): Record<string, ApiRequest> => ({
       answer: { groups: [example.group] },
     },
     async run({ app, db, address, body }) {
-      const known = (await readGroups(db)).flatMap(({ fields }) => fields)
+      const known = (await readGroups(db)).flatMap(({ fields }) => fields);
       const groups = body.groups.map(({ id, fields }, index) => ({
         id,
         fields: fields.map((path, place) => {
-          const name = fieldFromApi(path)
-          if (name !== undefined && known.includes(name)) return name
-          const field = `groups.${index}.fields.${place}`
-          throw refuse('no-field', { errors: [{ field, message: 'Unknown' }] })
+          const name = fieldFromApi(path);
+          if (name !== undefined && known.includes(name)) {
+            return name;
+          }
+          const field = `groups.${index}.fields.${place}`;
+          throw refuse('no-field', { errors: [{ field, message: 'Unknown' }] });
         }),
-      }))
-      await arrangeFields(db, groups, byApp(app, address))
-      return { groups: (await readGroups(db)).map(toGroup) }
+      }));
+      await arrangeFields(db, groups, byApp(app, address));
+      return { groups: (await readGroups(db)).map(toGroup) };
     },
   }),
-})
+});
 
 async function oneField(db: Parameters<typeof readFields>[0], id: string) {
-  const field = (await readFields(db)).find((field) => field.id === id)
-  if (!field) throw refuse('not-found', { detail: 'There is no contact field with this ID.' })
-  return field
+  const field = (await readFields(db)).find((field) => field.id === id);
+  if (!field) {
+    throw refuse('not-found', { detail: 'There is no contact field with this ID.' });
+  }
+  return field;
 }
 
 function toField(field: ContactField): z.infer<typeof Field> {
-  const { id, name, title, description, type, pluginType, groupId, options } = field
-  const { required, isUnique, searchable, sensitive, least, most, maxLength } = field
+  const { id, name, title, description, type, pluginType, groupId, options } = field;
+  const { required, isUnique, searchable, sensitive, least, most, maxLength } = field;
   return {
     ...{ id, name, title, description, type, pluginType, groupId, options },
     ...{ required, unique: isUnique, searchable, sensitive },
     ...{ minimum: least, maximum: most, maxLength },
-  }
+  };
 }
 
 /** The names that Vocator itself has for them. What was not sent is not in it. */
@@ -326,10 +333,10 @@ function fromSettings({ unique, minimum, maximum, ...rest }: Partial<z.infer<typ
     ...(unique !== undefined && { isUnique: unique }),
     ...(minimum !== undefined && { least: minimum }),
     ...(maximum !== undefined && { most: maximum }),
-  }
+  };
 }
 
 const toGroup = ({ id, title, fields }: z.infer<typeof Group>) => ({
   ...{ id, title },
   fields: fields.map(fieldToApi),
-})
+});

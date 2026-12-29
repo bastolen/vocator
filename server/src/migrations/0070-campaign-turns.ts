@@ -1,4 +1,4 @@
-import { sql, type Kysely } from 'kysely'
+import { sql, type Kysely } from 'kysely';
 
 export async function campaignTurns(db: Kysely<unknown>) {
   // A step that divides contacts over a few colleagues, each in turn.
@@ -10,5 +10,5 @@ export async function campaignTurns(db: Kysely<unknown>) {
       -- Who had the last turn. No reference, because the next one also has to be known without them.
       user_id uuid not null,
       primary key (campaign_id, step)
-    )`.execute(db)
+    )`.execute(db);
 }

@@ -32,11 +32,11 @@ curl https://vocator.example.com/api/v1/segments/0199f1d8-41c7-7b90-8f2e-6a5d4c3
 The `id` is in the answer when you [send contacts](contacts.md#send-contacts). It works right away, for 1 to 100 contacts at
 once.
 
-| Choice | What it does |
-| --- | --- |
-| `add` | The contact is in the segment, whatever the rules say |
-| `remove` | The contact is not in it, whatever the rules say |
-| `rules` | The rules decide again, from the next update on |
+| Choice   | What it does                                          |
+| -------- | ----------------------------------------------------- |
+| `add`    | The contact is in the segment, whatever the rules say |
+| `remove` | The contact is not in it, whatever the rules say      |
+| `rules`  | The rules decide again, from the next update on       |
 
 The answer has a `status` for each contact: `done`, or `refused` when the contact is not there. The page and the
 timeline of the contact say that your app did it.

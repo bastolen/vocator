@@ -168,7 +168,8 @@ const en = {
   whichCampaign: 'Campaign',
   chooseCampaign: 'Choose a campaign',
   campaignNeeded: 'Choose a campaign.',
-  byHandHint: 'Nothing comes with the start, so emails show their default text instead of an answer.',
+  byHandHint:
+    'Nothing comes with the start, so emails show their default text instead of an answer.',
   noneLive: 'No campaign is live now',
   noneLiveText: 'Put a campaign live first. Then you can add contacts to it.',
   toCampaigns: 'To campaigns',
@@ -308,7 +309,8 @@ const en = {
     'form-draft': (form: string) => `Publish the form ${form}.`,
     'no-segment': 'Choose a segment.',
     'segment-gone': 'The segment was deleted. Choose another one.',
-    'start-gone': (plugin: string) => `Install the plugin ${plugin} again. Nobody starts without it.`,
+    'start-gone': (plugin: string) =>
+      `Install the plugin ${plugin} again. Nobody starts without it.`,
     exits: 'Change the rules for who leaves early. Something in them is not there any more.',
     'no-steps': 'Add a step.',
     'after-leave': 'Nobody gets here, because everyone leaves the campaign before it.',
@@ -335,7 +337,8 @@ const en = {
   plan: 'Plan',
   isPlanned: (version: string) => `Version ${version} is planned`,
   livePaused: 'The campaign stays paused until you continue it.',
-  replacesPlan: (when: string) => `This takes the place of the version that is planned for ${when}.`,
+  replacesPlan: (when: string) =>
+    `This takes the place of the version that is planned for ${when}.`,
   planned: (version: string, when: string) => `Version ${version} goes live on ${when}.`,
   versionPlanned: 'Not live yet',
   plannedBy: (when: string, who: string) => `Planned for ${when} by ${who}`,
@@ -430,7 +433,9 @@ const en = {
   isStopped: 'The campaign is stopped',
   endRuns: 'End runs',
   endTitle: (count: number, shown: string) =>
-    count === 1 ? 'End the run that is in progress?' : `End the ${shown} runs that are in progress?`,
+    count === 1
+      ? 'End the run that is in progress?'
+      : `End the ${shown} runs that are in progress?`,
   runsEnded: 'Nobody is in this campaign any more',
   versions: 'Versions',
   versionsText: 'Whoever is in a campaign finishes the version that they started with.',
@@ -456,7 +461,8 @@ const en = {
 
   // Who can start, and what happens at the end
   startAgain: 'Contacts can start this campaign again',
-  startAgainHint: 'Without this, each contact goes through it once, also when you make a new version.',
+  startAgainHint:
+    'Without this, each contact goes through it once, also when you make a new version.',
   atOnce: 'Contacts can be in it several times at once',
   atOnceHint: 'Without this, a new start does nothing while someone is still in it.',
   leaveAtEnd: 'Leave at the end of a path',
@@ -504,8 +510,8 @@ const en = {
     count === 1 ? 'One campaign uses it.' : `${shown} campaigns use it.`,
   usedText:
     'Those steps are not finished any more after this. While such a campaign is live, you cannot delete it.',
-}
-export type CampaignWords = typeof en
+};
+export type CampaignWords = typeof en;
 
 const nl: CampaignWords = {
   intro: 'Stuur een contact de juiste e-mails na iets wat diegene doet.',
@@ -648,8 +654,7 @@ const nl: CampaignWords = {
   segmentJoined: 'In segment gekomen',
   chooseSegment: 'Kies een segment',
   segmentHint: 'Voor iedereen die in dit segment komt, begint de campagne.',
-  inSegment: (count, shown) =>
-    count === 1 ? 'nu 1 contact erin' : `nu ${shown} contacten erin`,
+  inSegment: (count, shown) => (count === 1 ? 'nu 1 contact erin' : `nu ${shown} contacten erin`),
   openSegment: 'Segment openen',
   segmentText: 'Dit blijft zoals het was toen deze persoon in het segment kwam.',
   segmentName: 'Naam van het segment',
@@ -809,7 +814,8 @@ const nl: CampaignWords = {
     'form-draft': (form) => `Publiceer het formulier ${form}.`,
     'no-segment': 'Kies een segment.',
     'segment-gone': 'Het segment is verwijderd. Kies een ander.',
-    'start-gone': (plugin) => `Installeer de plugin ${plugin} opnieuw. Zonder die plugin begint er niemand.`,
+    'start-gone': (plugin) =>
+      `Installeer de plugin ${plugin} opnieuw. Zonder die plugin begint er niemand.`,
     exits: 'Wijzig de regels voor wie eerder weggaat. Iets daarin is er niet meer.',
     'no-steps': 'Voeg een stap toe.',
     'after-leave': 'Niemand komt hier, omdat iedereen de campagne ervoor verlaat.',
@@ -1008,6 +1014,6 @@ const nl: CampaignWords = {
     count === 1 ? 'Eén campagne gebruikt dit.' : `${shown} campagnes gebruiken dit.`,
   usedText:
     'Die stappen zijn hierna niet meer af. Zolang zo’n campagne live is, kun je dit niet verwijderen.',
-}
+};
 
-export const campaignWords = { en, nl }
+export const campaignWords = { en, nl };

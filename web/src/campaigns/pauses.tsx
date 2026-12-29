@@ -1,5 +1,7 @@
-import { CalendarBlankIcon, PauseIcon } from '@phosphor-icons/react'
-import { api, useUser } from '@vocator/plugin-kit/screen'
+import { CalendarBlankIcon, PauseIcon } from '@phosphor-icons/react';
+import { useState, type ReactNode } from 'react';
+
+import { api, useUser } from '@vocator/plugin-kit/screen';
 import {
   Button,
   Dialog,
@@ -10,18 +12,19 @@ import {
   toast,
   useLanguage,
   useWords,
-} from '@vocator/ui-kit'
-import { useState, type ReactNode } from 'react'
-import { usePhone } from '../use-phone.ts'
-import { useTask } from '../use-task.ts'
-import { words } from '../words.ts'
-import { moment, usePlanMoment, type State } from './live.tsx'
-import { campaignWords } from './words.ts'
+} from '@vocator/ui-kit';
+
+import { sure } from '../sure.ts';
+import { usePhone } from '../use-phone.ts';
+import { useTask } from '../use-task.ts';
+import { words } from '../words.ts';
+import { moment, usePlanMoment, type State } from './live.tsx';
+import { campaignWords } from './words.ts';
 
 interface Props {
-  id: string
-  state: State
-  onDone: () => void
+  id: string;
+  state: State;
+  onDone: () => void;
 }
 
 /** Says since when a campaign is paused and why, and what goes live by itself. */
@@ -32,32 +35,36 @@ export function CampaignNotices({
   shown,
   onFailed,
 }: Props & {
-  /** The number of the version on the screen. */ shown?: number
-  onFailed: () => void
+  /** The number of the version on the screen. */ shown?: number;
+  onFailed: () => void;
 }) {
-  const text = useWords(campaignWords)
-  const { number, date } = useLanguage()
-  const mayRun = useUser().may('campaigns.run')
-  const { busy, run, problem } = useTask()
-  const phone = usePhone()
-  const planned = usePlanMoment()
-  if (!pause && !plan && !endsAt) return null
-  async function cancel() {
-    if (!(await run(() => api(`/campaigns/${id}/plan`, { method: 'DELETE' })))) return
-    toast({ title: text.planCanceled })
-    onDone()
+  const text = useWords(campaignWords);
+  const { number, date } = useLanguage();
+  const mayRun = useUser().may('campaigns.run');
+  const { busy, run, problem } = useTask();
+  const phone = usePhone();
+  const planned = usePlanMoment();
+  if (!pause && !plan && !endsAt) {
+    return null;
   }
-  const since = pause && date(pause.at, moment)
+  async function cancel() {
+    if (!(await run(() => api(`/campaigns/${id}/plan`, { method: 'DELETE' })))) {
+      return;
+    }
+    toast({ title: text.planCanceled });
+    onDone();
+  }
+  const since = pause && date(pause.at, moment);
   const failed = pause?.reason && (
     <Button size="small" kind="second" onClick={onFailed}>
       {text.seeFailed}
     </Button>
-  )
+  );
   const cancelPlan = plan && mayRun && (
     <Button size="small" kind="second" busy={busy} onClick={cancel}>
       {text.cancelPlan}
     </Button>
-  )
+  );
   /** A phone has no room for buttons next to the text. */
   const below = (buttons: ReactNode) =>
     phone &&
@@ -65,7 +72,7 @@ export function CampaignNotices({
       <span data-surface="white" className="mt-3 block bg-transparent">
         {buttons}
       </span>
-    )
+    );
   return (
     <div className="mb-4 flex flex-col gap-3">
       {pause && (
@@ -74,8 +81,8 @@ export function CampaignNotices({
           icon={pause.reason ? undefined : PauseIcon}
           title={
             pause.reason
-              ? text.pausedItself(since!)
-              : text.pausedBy(since!, `\u2068${pause.by ?? text.someone}\u2069`)
+              ? text.pausedItself(sure(since))
+              : text.pausedBy(sure(since), `\u2068${pause.by ?? text.someone}\u2069`)
           }
           action={!phone && failed}
         >
@@ -101,11 +108,11 @@ export function CampaignNotices({
       )}
       {endsAt && <p className="text-small">{text.endsOn(date(endsAt, planned))}</p>}
     </div>
-  )
+  );
 }
 
-type Waits = 'now' | 'longer'
-type Kept = 'start' | 'leave'
+type Waits = 'now' | 'longer';
+type Kept = 'start' | 'leave';
 
 /** Asks what happens with everything that waited for the end of the pause. */
 export function ContinueCampaign({
@@ -114,18 +121,20 @@ export function ContinueCampaign({
   onClose,
   onDone,
 }: Props & { onClose: () => void }) {
-  const text = useWords(campaignWords)
-  const own = useWords(words)
-  const { number } = useLanguage()
-  const { busy, run, problem } = useTask()
-  const [waits, setWaits] = useState<Waits>('now')
-  const [kept, setKept] = useState<Kept>('start')
-  const { waited, kept: entries } = pause ?? { waited: 0, kept: 0 }
+  const text = useWords(campaignWords);
+  const own = useWords(words);
+  const { number } = useLanguage();
+  const { busy, run, problem } = useTask();
+  const [waits, setWaits] = useState<Waits>('now');
+  const [kept, setKept] = useState<Kept>('start');
+  const { waited, kept: entries } = pause ?? { waited: 0, kept: 0 };
   async function save() {
-    const json = { waitLonger: waits === 'longer', startKept: kept === 'start' }
-    if (!(await run(() => api(`/campaigns/${id}/continue`, { json })))) return
-    toast({ title: text.isContinued })
-    onDone()
+    const json = { waitLonger: waits === 'longer', startKept: kept === 'start' };
+    if (!(await run(() => api(`/campaigns/${id}/continue`, { json })))) {
+      return;
+    }
+    toast({ title: text.isContinued });
+    onDone();
   }
   return (
     <Dialog
@@ -169,5 +178,5 @@ export function ContinueCampaign({
         )}
       </Stack>
     </Dialog>
-  )
+  );
 }

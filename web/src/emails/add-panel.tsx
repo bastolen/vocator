@@ -1,26 +1,22 @@
-import { useUser } from '@vocator/plugin-kit/screen'
-import {
-  Button,
-  cx,
-  SearchField,
-  SidePanel,
-  useLanguage,
-  useWords,
-} from '@vocator/ui-kit'
-import { useId, useMemo, useState, type PointerEvent } from 'react'
-import { isPageKind } from '../../../server/src/email-content.ts'
-import { findPatterns, PatternCards, PatternList } from '../patterns/choose-pattern.tsx'
-import type { Choice } from '../patterns/use-patterns.ts'
-import { patternWords } from '../patterns/words.ts'
-import { isMac } from '../device.ts'
-import { Tiles, type TileGroup } from '../editor/tiles.tsx'
-import { blockIcons } from './block.tsx'
-import type { Added, NewKind, PluginKind } from './blocks.ts'
-import { matches } from './find.ts'
-import type { Dragged } from './use-drag.ts'
-import { usePluginBlocks } from './plugin-blocks.tsx'
-import { useEditorWords, usePageBlocks } from './in-page.ts'
-import { emailWords } from './words.ts'
+import { useId, useMemo, useState, type PointerEvent } from 'react';
+
+import { useUser } from '@vocator/plugin-kit/screen';
+import { Button, cx, SearchField, SidePanel, useLanguage, useWords } from '@vocator/ui-kit';
+
+import { isPageKind } from '../../../server/src/email-content.ts';
+import { isMac } from '../device.ts';
+import { Tiles, type TileGroup } from '../editor/tiles.tsx';
+import { findPatterns, PatternCards, PatternList } from '../patterns/choose-pattern.tsx';
+import type { Choice } from '../patterns/use-patterns.ts';
+import { patternWords } from '../patterns/words.ts';
+import { sure } from '../sure.ts';
+import { blockIcons } from './block-parts.tsx';
+import type { Added, NewKind, PluginKind } from './blocks.ts';
+import { matches } from './find.ts';
+import { useEditorWords, usePageBlocks } from './in-page.ts';
+import { usePluginBlocks } from './plugin-blocks.tsx';
+import type { Dragged } from './use-drag.ts';
+import { emailWords } from './words.ts';
 
 /** The kinds of blocks that someone can add, with what belongs together in one group. */
 export const kindGroups = [
@@ -33,18 +29,18 @@ export const kindGroups = [
     group: 'design',
     kinds: ['button', 'columns', 'section', 'line', 'spacer', 'social', 'menu', 'form'],
   },
-] as const satisfies { group: string; kinds: NewKind[] }[]
+] as const satisfies { group: string; kinds: NewKind[] }[];
 
 /** The groups with only what fits here: an email cannot have a menu or a form. */
 export function useKinds() {
-  const isPage = usePageBlocks()
+  const isPage = usePageBlocks();
   return useMemo(() => {
     const groups = kindGroups.map(({ group, kinds }) => ({
       group,
       kinds: (kinds as readonly NewKind[]).filter((kind) => isPage || !isPageKind(kind)),
-    }))
-    return { groups, kinds: groups.flatMap(({ kinds }) => kinds) }
-  }, [isPage])
+    }));
+    return { groups, kinds: groups.flatMap(({ kinds }) => kinds) };
+  }, [isPage]);
 }
 
 /** Everything someone can add to an email, next to it. */
@@ -58,28 +54,28 @@ export function AddPanel({
   isLow,
   className,
 }: {
-  patterns: Choice[]
+  patterns: Choice[];
   /** The blocks that plugins add. */
-  pluginKinds: PluginKind[]
-  onAdd: (type: Added) => void
-  onPattern: (pattern: Choice) => void
-  onGrab: (event: PointerEvent, what: Dragged, label: string) => void
+  pluginKinds: PluginKind[];
+  onAdd: (type: Added) => void;
+  onPattern: (pattern: Choice) => void;
+  onGrab: (event: PointerEvent, what: Dragged, label: string) => void;
   /** Someone goes back to the email from the search. */
-  onLeave: () => void
+  onLeave: () => void;
   /** Then the search scrolls along, or there is hardly any room for the blocks. */
-  isLow?: boolean
-  className?: string
+  isLow?: boolean;
+  className?: string;
 }) {
-  const text = useEditorWords(emailWords)
-  const ofPattern = useWords(patternWords)
-  const { number } = useLanguage()
-  const mayView = useUser().may('patterns.view')
-  const [shown, setShown] = useState<'blocks' | 'patterns'>('blocks')
-  const [typed, setTyped] = useState('')
-  const wanted = typed.trim()
-  const { iconOf } = usePluginBlocks()
-  const { groups: kindGroupsHere } = useKinds()
-  const searchId = useId()
+  const text = useEditorWords(emailWords);
+  const ofPattern = useWords(patternWords);
+  const { number } = useLanguage();
+  const mayView = useUser().may('patterns.view');
+  const [shown, setShown] = useState<'blocks' | 'patterns'>('blocks');
+  const [typed, setTyped] = useState('');
+  const wanted = typed.trim();
+  const { iconOf } = usePluginBlocks();
+  const { groups: kindGroupsHere } = useKinds();
+  const searchId = useId();
 
   const groups: TileGroup<Added>[] = [
     ...kindGroupsHere.map(({ group, kinds }) => ({
@@ -88,7 +84,7 @@ export function AddPanel({
     })),
     // Those of each plugin together, after the ones of Vocator.
     ...[...Map.groupBy(pluginKinds, ({ plugin }) => plugin)].map(([id, kinds]) => ({
-      ...{ id: `plugin ${id}`, title: kinds[0]!.pluginName },
+      ...{ id: `plugin ${id}`, title: sure(kinds[0]).pluginName },
       kinds: kinds.map((type) => ({ type, name: type.name, icon: iconOf(type) })),
     })),
   ]
@@ -96,24 +92,24 @@ export function AddPanel({
       ...group,
       kinds: group.kinds.filter(({ name }) => matches(wanted, name, group.title)),
     }))
-    .filter(({ kinds }) => kinds.length)
-  const found = wanted ? findPatterns(patterns, wanted) : []
+    .filter(({ kinds }) => kinds.length);
+  const found = wanted ? findPatterns(patterns, wanted) : [];
   const counts = {
     blocks: groups.reduce((sum, { kinds }) => sum + kinds.length, 0),
     patterns: found.length,
-  }
-  const open = mayView ? shown : 'blocks'
-  const other = open === 'blocks' ? 'patterns' : 'blocks'
-  const count = counts[open]
-  const nothing = open === 'blocks' ? text.noBlockFound : ofPattern.notFound
+  };
+  const open = mayView ? shown : 'blocks';
+  const other = open === 'blocks' ? 'patterns' : 'blocks';
+  const count = counts[open];
+  const nothing = open === 'blocks' ? text.noBlockFound : ofPattern.notFound;
 
-  const tiles = <Tiles groups={groups} onAdd={onAdd} onGrab={onGrab} />
+  const tiles = <Tiles groups={groups} onAdd={onAdd} onGrab={onGrab} />;
   const ofPatterns = {
     onChoose: onPattern,
     onGrab: (event: PointerEvent, { id, name, synced, types }: Choice) =>
       event.pointerType === 'mouse' &&
       onGrab(event, { pattern: id, types: synced ? ['pattern'] : (types ?? []) }, name),
-  }
+  };
 
   return (
     <SidePanel
@@ -152,10 +148,14 @@ export function AddPanel({
         value={typed}
         onChange={({ target }) => setTyped(target.value)}
         onKeyDown={(event) => {
-          if (event.key !== 'Escape') return
-          event.preventDefault()
-          if (!typed) return onLeave()
-          setTyped('')
+          if (event.key !== 'Escape') {
+            return;
+          }
+          event.preventDefault();
+          if (!typed) {
+            return onLeave();
+          }
+          setTyped('');
         }}
       />
       <p role="status" className="sr-only">
@@ -179,9 +179,9 @@ export function AddPanel({
                 kind="second"
                 size="small"
                 onClick={() => {
-                  setShown(other)
+                  setShown(other);
                   // This button goes away, and the keyboard would start again at the top of the page.
-                  document.getElementById(searchId)?.focus()
+                  document.getElementById(searchId)?.focus();
                 }}
               >
                 {text.showFound(other, counts[other], number(counts[other]))}
@@ -210,5 +210,5 @@ export function AddPanel({
         )}
       </div>
     </SidePanel>
-  )
+  );
 }

@@ -1,5 +1,8 @@
-import { PlusIcon, SquaresFourIcon } from '@phosphor-icons/react'
-import { useApi, useUser } from '@vocator/plugin-kit/screen'
+import { PlusIcon, SquaresFourIcon } from '@phosphor-icons/react';
+import { useState } from 'react';
+import { useNavigate } from 'react-router';
+
+import { useApi, useUser } from '@vocator/plugin-kit/screen';
 import {
   Button,
   Content,
@@ -12,37 +15,36 @@ import {
   TextLink,
   useLanguage,
   useWords,
-} from '@vocator/ui-kit'
-import { useState } from 'react'
-import { useNavigate } from 'react-router'
-import { emailWords } from '../emails/words.ts'
-import { usePhone } from '../use-phone.ts'
-import { useWhen } from '../when.ts'
-import { words } from '../words.ts'
-import { CreatePattern } from './create-pattern.tsx'
-import { PatternMenu } from './pattern-menu.tsx'
-import type { PatternRow } from './use-patterns.ts'
-import { patternWords } from './words.ts'
+} from '@vocator/ui-kit';
+
+import { emailWords } from '../emails/words.ts';
+import { usePhone } from '../use-phone.ts';
+import { useWhen } from '../when.ts';
+import { words } from '../words.ts';
+import { CreatePattern } from './create-pattern.tsx';
+import { PatternMenu } from './pattern-menu.tsx';
+import type { PatternRow } from './use-patterns.ts';
+import { patternWords } from './words.ts';
 
 /** All patterns. A new one starts empty here, or with blocks that someone selects in an email. */
 export function PatternsPage() {
-  const text = useWords(patternWords)
-  const own = useWords(words)
-  const { by, someone } = useWords(emailWords)
-  const { number } = useLanguage()
-  const phone = usePhone()
-  const when = useWhen()
-  const navigate = useNavigate()
-  const mayEdit = useUser().may('patterns.edit')
-  const patterns = useApi<PatternRow[]>('/patterns')
-  const [making, setMaking] = useState(false)
+  const text = useWords(patternWords);
+  const own = useWords(words);
+  const { by, someone } = useWords(emailWords);
+  const { number } = useLanguage();
+  const phone = usePhone();
+  const when = useWhen();
+  const navigate = useNavigate();
+  const mayEdit = useUser().may('patterns.edit');
+  const patterns = useApi<PatternRow[]>('/patterns');
+  const [making, setMaking] = useState(false);
   const make = (
     <Button icon={PlusIcon} onClick={() => setMaking(true)}>
       {text.newPattern}
     </Button>
-  )
+  );
   const lastChange = ({ changedAt, changedBy }: PatternRow) =>
-    by(when.moment(changedAt, phone), `\u2068${changedBy ?? someone}\u2069`)
+    by(when.moment(changedAt, phone), `\u2068${changedBy ?? someone}\u2069`);
   const usedIn = ({ synced, emails, pages }: PatternRow) =>
     !synced
       ? text.copies
@@ -51,7 +53,7 @@ export function PatternsPage() {
           pages > 0 && text.pages(pages, number(pages)),
         ]
           .filter(Boolean)
-          .join(', ')
+          .join(', ');
   return (
     <Page
       title={own.patterns}
@@ -105,7 +107,7 @@ export function PatternsPage() {
                   title: text.category,
                   width: '16%',
                   cell: ({ category }) => (
-                    <bdi className="text-text-muted wrap-anywhere">{category}</bdi>
+                    <bdi className="wrap-anywhere text-text-muted">{category}</bdi>
                   ),
                 },
                 {
@@ -151,7 +153,7 @@ export function PatternsPage() {
         />
       )}
     </Page>
-  )
+  );
 }
 
 /** Normal or synced, and whether there is something to publish. */
@@ -160,7 +162,7 @@ export function Kind({
   published,
   changed,
 }: Pick<PatternRow, 'synced' | 'published' | 'changed'>) {
-  const text = useWords(patternWords)
+  const text = useWords(patternWords);
   return (
     <span className="inline-flex flex-wrap items-center gap-x-3">
       {synced ? text.synced : text.normal}
@@ -170,5 +172,5 @@ export function Kind({
         <Status tone="draft">{published ? text.newerDraft : text.draft}</Status>
       )}
     </span>
-  )
+  );
 }

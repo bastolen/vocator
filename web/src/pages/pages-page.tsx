@@ -1,5 +1,6 @@
-import { BrowserIcon, HouseIcon, PlusIcon } from '@phosphor-icons/react'
-import { useApi, useUser } from '@vocator/plugin-kit/screen'
+import { BrowserIcon, HouseIcon, PlusIcon } from '@phosphor-icons/react';
+
+import { useApi, useUser } from '@vocator/plugin-kit/screen';
 import {
   Button,
   Content,
@@ -14,36 +15,37 @@ import {
   TextLink,
   useLanguage,
   useWords,
-} from '@vocator/ui-kit'
-import { matches } from '../emails/find.ts'
-import { emailWords } from '../emails/words.ts'
-import { useListAddress } from '../list-address.ts'
-import { useOpenOver } from '../over.ts'
-import { usePhone } from '../use-phone.ts'
-import { useWhen } from '../when.ts'
-import { words } from '../words.ts'
-import { PageMenu } from './page-menu.tsx'
-import { PageLink } from './address.tsx'
-import { pageWords } from './words.ts'
+} from '@vocator/ui-kit';
+
+import { matches } from '../emails/find.ts';
+import { emailWords } from '../emails/words.ts';
+import { useListAddress } from '../list-address.ts';
+import { useOpenOver } from '../over.ts';
+import { usePhone } from '../use-phone.ts';
+import { useWhen } from '../when.ts';
+import { words } from '../words.ts';
+import { PageLink } from './address.tsx';
+import { PageMenu } from './page-menu.tsx';
+import { pageWords } from './words.ts';
 
 export interface PageRow {
-  id: string
-  name: string
-  address: string
-  isHome: boolean
-  published: boolean
+  id: string;
+  name: string;
+  address: string;
+  isHome: boolean;
+  published: boolean;
   /** Whether the draft is newer than what visitors get. */
-  changed: boolean
-  changedAt: string
-  changedBy: string | null
+  changed: boolean;
+  changedAt: string;
+  changedBy: string | null;
   /** In the last 30 days. */
-  views: number
+  views: number;
 }
 
-const statuses = ['draft', 'published', 'changed'] as const
-type StatusOf = (typeof statuses)[number]
+const statuses = ['draft', 'published', 'changed'] as const;
+type StatusOf = (typeof statuses)[number];
 const statusOf = ({ published, changed }: Pick<PageRow, 'published' | 'changed'>): StatusOf =>
-  !published ? 'draft' : changed ? 'changed' : 'published'
+  !published ? 'draft' : changed ? 'changed' : 'published';
 
 /** The order in the address. Without one, the names go from A to Z. */
 const orders = {
@@ -53,51 +55,50 @@ const orders = {
   'views-asc': { id: 'views', down: false },
   changed: { id: 'changed', down: true },
   'changed-asc': { id: 'changed', down: false },
-}
-type Order = keyof typeof orders
-const isOrder = (name: string): name is Order => Object.hasOwn(orders, name)
+};
+type Order = keyof typeof orders;
+const isOrder = (name: string): name is Order => Object.hasOwn(orders, name);
 
 /** All landing pages. There are never so many that the server has to search in them. */
 export function PagesPage() {
-  const text = useWords(pageWords)
-  const own = useWords(words)
-  const { by, someone } = useWords(emailWords)
-  const { number, locale } = useLanguage()
-  const phone = usePhone()
-  const when = useWhen()
-  const openOver = useOpenOver()
-  const mayEdit = useUser().may('pages.edit')
-  const pages = useApi<{ pages: PageRow[]; publicUrl: string }>('/pages')
-  const isEmpty = pages.data?.pages.length === 0
-  const { values, words: wanted, typed, type, change } = useListAddress()
-  const status = statuses.find((status) => status === values.get('status'))
-  const given = values.get('sort') ?? ''
-  const order = orders[isOrder(given) ? given : 'name']
+  const text = useWords(pageWords);
+  const own = useWords(words);
+  const { by, someone } = useWords(emailWords);
+  const { number, locale } = useLanguage();
+  const phone = usePhone();
+  const when = useWhen();
+  const openOver = useOpenOver();
+  const mayEdit = useUser().may('pages.edit');
+  const pages = useApi<{ pages: PageRow[]; publicUrl: string }>('/pages');
+  const isEmpty = pages.data?.pages.length === 0;
+  const { values, words: wanted, typed, type, change } = useListAddress();
+  const status = statuses.find((status) => status === values.get('status'));
+  const given = values.get('sort') ?? '';
+  const order = orders[isOrder(given) ? given : 'name'];
 
   const make = mayEdit && (
     <Button icon={PlusIcon} onClick={() => openOver('/pages/new')}>
       {text.newPage}
     </Button>
-  )
+  );
   const lastChange = ({ changedAt, changedBy }: PageRow) =>
-    by(when.moment(changedAt, phone), `\u2068${changedBy ?? someone}\u2069`)
+    by(when.moment(changedAt, phone), `\u2068${changedBy ?? someone}\u2069`);
   const compare = (one: PageRow, other: PageRow) =>
     order.id === 'name'
       ? one.name.localeCompare(other.name, locale, { numeric: true })
       : order.id === 'views'
         ? one.views - other.views
-        : one.changedAt.localeCompare(other.changedAt)
+        : one.changedAt.localeCompare(other.changedAt);
   const find = (rows: PageRow[]) =>
     rows
-      .filter((page) => (!status || statusOf(page) === status) && matches(wanted, page.name, page.address))
-      .toSorted((one, other) => (order.down ? -1 : 1) * compare(one, other))
+      .filter(
+        (page) =>
+          (!status || statusOf(page) === status) && matches(wanted, page.name, page.address),
+      )
+      .toSorted((one, other) => (order.down ? -1 : 1) * compare(one, other));
 
   return (
-    <Page
-      title={own.pages}
-      intro={phone ? undefined : text.intro}
-      actions={!isEmpty && make}
-    >
+    <Page title={own.pages} intro={phone ? undefined : text.intro} actions={!isEmpty && make}>
       <Content
         {...pages}
         {...(isEmpty && { state: 'empty' })}
@@ -108,7 +109,7 @@ export function PagesPage() {
         }
       >
         {({ pages: all, publicUrl }) => {
-          const rows = find(all)
+          const rows = find(all);
           return (
             <div className="flex flex-col gap-4">
               <div className="flex flex-wrap items-center gap-3">
@@ -128,9 +129,7 @@ export function PagesPage() {
                       label: text.statuses[value],
                     }))}
                     value={status ?? 'all'}
-                    onChange={(status) =>
-                      change({ status: status === 'all' ? undefined : status })
-                    }
+                    onChange={(status) => change({ status: status === 'all' ? undefined : status })}
                   />
                 </div>
                 <p role="status" className="text-small text-text-muted">
@@ -171,11 +170,11 @@ export function PagesPage() {
                   sort={order}
                   onSort={({ id, down }) => {
                     // The newest change and the most views come first, when someone starts to sort.
-                    const isDown = id === order.id ? down : id !== 'name'
+                    const isDown = id === order.id ? down : id !== 'name';
                     const next = (Object.keys(orders) as Order[]).find(
                       (name) => orders[name].id === id && orders[name].down === isDown,
-                    )
-                    change({ sort: next === 'name' ? undefined : next })
+                    );
+                    change({ sort: next === 'name' ? undefined : next });
                   }}
                   columns={[
                     {
@@ -202,42 +201,40 @@ export function PagesPage() {
                     },
                     {
                       ...{ id: 'changed', title: text.lastChanged, width: '16%', sortable: true },
-                      cell: (page) => (
-                        <span className="text-text-muted">{lastChange(page)}</span>
-                      ),
+                      cell: (page) => <span className="text-text-muted">{lastChange(page)}</span>,
                     },
                     {
                       ...{ id: 'more', title: own.actions, hideTitle: true, width: '6%' },
                       cell: (page) => (
-                        <PageMenu
-                          page={page}
-                          onChanged={pages.reload}
-                          onDeleted={pages.reload}
-                        />
+                        <PageMenu page={page} onChanged={pages.reload} onDeleted={pages.reload} />
                       ),
                     },
                   ]}
                 />
               )}
             </div>
-          )
+          );
         }}
       </Content>
     </Page>
-  )
+  );
 }
 
 /** Whether visitors can get it, and whether there is something to publish. */
 export function PageStatus(page: Pick<PageRow, 'published' | 'changed' | 'isHome'>) {
-  const text = useWords(pageWords)
-  const status = statusOf(page)
+  const text = useWords(pageWords);
+  const status = statusOf(page);
   return (
     <span className="inline-flex flex-wrap items-center gap-x-3">
-      {page.isHome && <Status tone="quiet" icon={HouseIcon}>{text.homePage}</Status>}
+      {page.isHome && (
+        <Status tone="quiet" icon={HouseIcon}>
+          {text.homePage}
+        </Status>
+      )}
       {status !== 'draft' && <Status tone="good">{text.live}</Status>}
       {status !== 'published' && (
         <Status tone="draft">{status === 'draft' ? text.draft : text.newerDraft}</Status>
       )}
     </span>
-  )
+  );
 }

@@ -61,7 +61,7 @@ const en = {
   delete: 'Delete',
   more: (name: string) => `More for ${name}`,
   notThere: 'This is not there any more.',
-}
+};
 
 const nl: typeof en = {
   senders: 'Afzenders',
@@ -130,6 +130,6 @@ const nl: typeof en = {
   delete: 'Verwijderen',
   more: (name) => `Meer voor ${name}`,
   notThere: 'Dit is er niet meer.',
-}
+};
 
-export const mailWords = { en, nl }
+export const mailWords = { en, nl };

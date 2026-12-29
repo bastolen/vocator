@@ -4,11 +4,13 @@ import {
   PathIcon,
   SunIcon,
   UsersIcon,
-} from '@phosphor-icons/react'
-import { Dialog, SideMenu, TabBar } from '@vocator/ui-kit'
-import { useState } from 'react'
-import { expect, fn } from 'storybook/test'
-import preview from '../.storybook/preview.tsx'
+} from '@phosphor-icons/react';
+import { useState } from 'react';
+import { expect, fn } from 'storybook/test';
+
+import { Dialog, SideMenu, TabBar } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * The menu at the bottom of a phone, instead of the `TopMenu`. It only shows on a small screen.
@@ -21,10 +23,10 @@ const meta = preview.meta({
   title: 'Navigation/TabBar',
   component: TabBar,
   globals: { viewport: { value: 'mobile1' } },
-})
+});
 
 export const Examples = meta.story(function Example() {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(false);
   return (
     <>
       <TabBar
@@ -43,22 +45,24 @@ export const Examples = meta.story(function Example() {
         />
       </Dialog>
     </>
-  )
-})
+  );
+});
 
-const opened = fn()
+const opened = fn();
 
 export const SaysWhetherItIsOpen = meta.story({
   tags: ['!autodocs'],
   render: () => <TabBar menu={{ open: false, onOpen: opened }} />,
   play: async ({ canvas, userEvent }) => {
-    opened.mockClear()
+    opened.mockClear();
     // Only visible on a phone, and the tests also run on a wide screen.
-    const button = canvas.getByRole('button', { name: 'Menu', hidden: true })
-    await expect(button).toHaveAttribute('aria-expanded', 'false')
-    await expect(button).toHaveAttribute('aria-haspopup', 'dialog')
-    if (!button.checkVisibility()) return
-    await userEvent.click(button)
-    await expect(opened).toHaveBeenCalledOnce()
+    const button = canvas.getByRole('button', { name: 'Menu', hidden: true });
+    await expect(button).toHaveAttribute('aria-expanded', 'false');
+    await expect(button).toHaveAttribute('aria-haspopup', 'dialog');
+    if (!button.checkVisibility()) {
+      return;
+    }
+    await userEvent.click(button);
+    await expect(opened).toHaveBeenCalledOnce();
   },
-})
+});

@@ -1,3 +1,6 @@
+import { useState } from 'react';
+import { expect, waitFor } from 'storybook/test';
+
 import {
   BorderField,
   CodeField,
@@ -12,11 +15,10 @@ import {
   type GroupOption,
   type Sides,
   type Size,
-} from '@vocator/ui-kit'
-import { useState } from 'react'
-import { expect, waitFor } from 'storybook/test'
-import preview from '../.storybook/preview.tsx'
-import { themeColors } from './theme-colors.ts'
+} from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
+import { themeColors } from './theme-colors.ts';
 
 /**
  * Options that belong together, such as Color, Typography, Spacing or Border.
@@ -35,29 +37,29 @@ import { themeColors } from './theme-colors.ts'
 const meta = preview.meta({
   title: 'Styling/OptionGroup',
   component: OptionGroup,
-})
+});
 
 interface Style {
-  color?: string
-  background?: string
-  fontSize?: Size
-  lineHeight?: number
-  letterSpacing?: number
-  padding?: Sides
-  border?: Border
-  css?: string
+  color?: string;
+  background?: string;
+  fontSize?: Size;
+  lineHeight?: number;
+  letterSpacing?: number;
+  padding?: Sides;
+  border?: Border;
+  css?: string;
 }
 
 export const Examples = meta.story(function Example() {
-  const [style, setStyle] = useState<Style>({ color: 'main', letterSpacing: 1 })
-  const set = (change: Style) => setStyle((before) => ({ ...before, ...change }))
+  const [style, setStyle] = useState<Style>({ color: 'main', letterSpacing: 1 });
+  const set = (change: Style) => setStyle((before) => ({ ...before, ...change }));
   const option = (key: keyof Style, label: string, first?: boolean) => ({
     key,
     label,
     first,
     used: style[key] !== undefined,
     onReset: () => set({ [key]: undefined }),
-  })
+  });
   const typography: GroupOption[] = [
     {
       ...option('fontSize', 'Font size', true),
@@ -100,7 +102,7 @@ export const Examples = meta.story(function Example() {
         />
       ),
     },
-  ]
+  ];
   return (
     <SidePanel title="Text" width={248}>
       <OptionGroup
@@ -173,40 +175,40 @@ export const Examples = meta.story(function Example() {
         />
       </More>
     </SidePanel>
-  )
-})
+  );
+});
 
 export const AddsAndResets = Examples.extend({
   tags: ['!autodocs'],
   play: async ({ canvas, userEvent }) => {
-    const menu = canvas.getByRole('button', { name: 'Options for Typography' })
-    menu.focus()
-    await userEvent.keyboard('{Enter}')
-    const height = canvas.getByRole('menuitemcheckbox', { name: 'Line height' })
-    await waitFor(() => expect(height).toHaveFocus())
-    await userEvent.keyboard('{Enter}')
-    await expect(canvas.getByRole('spinbutton', { name: 'Line height' })).toBeVisible()
-    await expect(height).toHaveAttribute('aria-checked', 'true')
+    const menu = canvas.getByRole('button', { name: 'Options for Typography' });
+    menu.focus();
+    await userEvent.keyboard('{Enter}');
+    const height = canvas.getByRole('menuitemcheckbox', { name: 'Line height' });
+    await waitFor(() => expect(height).toHaveFocus());
+    await userEvent.keyboard('{Enter}');
+    await expect(canvas.getByRole('spinbutton', { name: 'Line height' })).toBeVisible();
+    await expect(height).toHaveAttribute('aria-checked', 'true');
     // Only a real Escape closes it, so the test presses the button again.
-    await userEvent.click(menu)
+    await userEvent.click(menu);
     // Emptying a field is not the same as taking the option away.
-    const spacing = canvas.getByRole('spinbutton', { name: 'Letter spacing' })
-    await userEvent.clear(spacing)
-    await userEvent.type(spacing, '2')
-    await expect(spacing).toHaveValue(2)
-    await userEvent.click(menu)
-    await userEvent.click(canvas.getByRole('menuitem', { name: 'Reset Letter spacing' }))
-    await expect(canvas.queryByRole('spinbutton', { name: 'Letter spacing' })).toBeNull()
-    await expect(menu).toHaveFocus()
-    await expect(canvas.getByText('Letter spacing reset')).toHaveRole('status')
-    await userEvent.click(menu)
-    await userEvent.click(canvas.getByRole('menuitem', { name: 'Reset all' }))
-    await expect(canvas.queryByRole('spinbutton', { name: 'Line height' })).toBeNull()
+    const spacing = canvas.getByRole('spinbutton', { name: 'Letter spacing' });
+    await userEvent.clear(spacing);
+    await userEvent.type(spacing, '2');
+    await expect(spacing).toHaveValue(2);
+    await userEvent.click(menu);
+    await userEvent.click(canvas.getByRole('menuitem', { name: 'Reset Letter spacing' }));
+    await expect(canvas.queryByRole('spinbutton', { name: 'Letter spacing' })).toBeNull();
+    await expect(menu).toHaveFocus();
+    await expect(canvas.getByText('Letter spacing reset')).toHaveRole('status');
+    await userEvent.click(menu);
+    await userEvent.click(canvas.getByRole('menuitem', { name: 'Reset all' }));
+    await expect(canvas.queryByRole('spinbutton', { name: 'Line height' })).toBeNull();
     // The menu gets shorter by it, and the focus still goes back to the button.
-    const color = canvas.getByRole('button', { name: 'Options for Color' })
-    await userEvent.click(color)
-    await userEvent.click(canvas.getByRole('menuitem', { name: 'Reset all' }))
-    await expect(color).toHaveFocus()
-    await expect(canvas.getByRole('button', { name: 'Text color Text' })).toBeVisible()
+    const color = canvas.getByRole('button', { name: 'Options for Color' });
+    await userEvent.click(color);
+    await userEvent.click(canvas.getByRole('menuitem', { name: 'Reset all' }));
+    await expect(color).toHaveFocus();
+    await expect(canvas.getByRole('button', { name: 'Text color Text' })).toBeVisible();
   },
-})
+});

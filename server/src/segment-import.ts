@@ -1,10 +1,13 @@
-import type { Database, User } from '@vocator/plugin-kit/server'
-import { sql, type Kysely } from 'kysely'
-import { startJoined } from './campaign-segments.ts'
-import { notAllowed } from './permissions.ts'
-import { findClosed, noSegment, sensitiveSegments } from './rule-access.ts'
-import type { PluginRules } from './rule-query.ts'
-import { movedDetails } from './segment-uses.ts'
+import { sql, type Kysely } from 'kysely';
+
+import type { Database, User } from '@vocator/plugin-kit/server';
+
+import { startJoined } from './campaign-segments.ts';
+import { notAllowed } from './permissions.ts';
+import { findClosed, noSegment, sensitiveSegments } from './rule-access.ts';
+import type { PluginRules } from './rule-query.ts';
+import { movedDetails } from './segment-uses.ts';
+import { sure } from './sure.ts';
 
 /**
  * The segment that everyone in an import goes to, if this person may add people to it. With `lock`,
@@ -14,27 +17,35 @@ export async function segmentToFill(
   db: Kysely<Database>,
   user: User,
   plugins: PluginRules,
-  id: string,
+  id: string | undefined,
   lock = false,
 ) {
-  if (!user.may('segments.edit')) throw notAllowed()
-  const segment = await db
-    .selectFrom('segments')
-    .select(['id', 'name'])
-    .where('id', '=', id)
-    .$if(lock, (query) => query.forUpdate())
-    .executeTakeFirst()
-  if (!segment) throw noSegment()
-  if ((await findClosed(db, user, plugins)).has(id)) throw notAllowed()
-  return segment
+  if (!user.may('segments.edit')) {
+    throw notAllowed();
+  }
+  const segment =
+    id &&
+    (await db
+      .selectFrom('segments')
+      .select(['id', 'name'])
+      .where('id', '=', id)
+      .$if(lock, (query) => query.forUpdate())
+      .executeTakeFirst());
+  if (!segment) {
+    throw noSegment();
+  }
+  if ((await findClosed(db, user, plugins)).has(id)) {
+    throw notAllowed();
+  }
+  return segment;
 }
 
 interface From {
-  segment: { id: string; name: string }
-  plugins: PluginRules
-  userId: string
-  import: { id: string; name: string }
-  since: Date
+  segment: { id: string; name: string };
+  plugins: PluginRules;
+  userId: string;
+  import: { id: string; name: string };
+  since: Date;
 }
 
 /**
@@ -46,14 +57,16 @@ export async function addToSegment(
   contactIds: string[],
   { segment, plugins, userId, import: from, since }: From,
 ) {
-  if (!contactIds.length) return 0
-  const sensitive = await sensitiveSegments(db, plugins)
-  const details = JSON.stringify({ ...movedDetails(segment, sensitive, 'import'), import: from })
+  if (!contactIds.length) {
+    return 0;
+  }
+  const sensitive = await sensitiveSegments(db, plugins);
+  const details = JSON.stringify({ ...movedDetails(segment, sensitive, 'import'), import: from });
   const { rows } = await sql<{
-    joined: number
-    withEmail: number
-    withPhone: number
-    contactIds: string[] | null
+    joined: number;
+    withEmail: number;
+    withPhone: number;
+    contactIds: string[] | null;
   }>`
     with people as (
       select id, email, phone from contacts
@@ -78,9 +91,11 @@ export async function addToSegment(
     )
     select count(*)::int as joined, count(email)::int as with_email, count(phone)::int as with_phone,
       array_agg(contact_id) as contact_ids
-    from added join people on people.id = contact_id`.execute(db)
-  const { joined, withEmail, withPhone, contactIds: added } = rows[0]!
-  if (!added) return 0
+    from added join people on people.id = contact_id`.execute(db);
+  const { joined, withEmail, withPhone, contactIds: added } = sure(rows[0]);
+  if (!added) {
+    return 0;
+  }
   await sql`
     with changed as (
       update segments set people = people + ${joined}::int,
@@ -97,7 +112,7 @@ export async function addToSegment(
     )
     insert into segment_counts (segment_id, people, joined, "left")
     select ${segment.id}, people, ${joined}::int, 0 from changed
-    where not exists (select from same)`.execute(db)
-  await startJoined(db, segment.id, { contactIds: added })
-  return joined
+    where not exists (select from same)`.execute(db);
+  await startJoined(db, segment.id, { contactIds: added });
+  return joined;
 }

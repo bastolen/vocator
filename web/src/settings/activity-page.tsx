@@ -3,8 +3,11 @@ import {
   PuzzlePieceIcon,
   TerminalWindowIcon,
   WarningIcon,
-} from '@phosphor-icons/react'
-import { api, useApi } from '@vocator/plugin-kit/screen'
+} from '@phosphor-icons/react';
+import { useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+
+import { api, useApi } from '@vocator/plugin-kit/screen';
 import {
   Button,
   ChoiceField,
@@ -20,94 +23,106 @@ import {
   useLanguage,
   useWords,
   type TimelineEvent,
-} from '@vocator/ui-kit'
-import { useRef, useState } from 'react'
-import { flushSync } from 'react-dom'
-import { isolate, useSentence } from '../activity-sentence.ts'
-import { activityWords } from '../activity-words.ts'
-import { useRoleName } from '../use-role-name.ts'
-import { useTask } from '../use-task.ts'
-import { useWhen } from '../when.ts'
-import { words } from '../words.ts'
-import type { Group } from './roles-page.tsx'
+} from '@vocator/ui-kit';
+
+import { isolate, useSentence } from '../activity-sentence.ts';
+import { activityWords } from '../activity-words.ts';
+import { sure } from '../sure.ts';
+import { useRoleName } from '../use-role-name.ts';
+import { useTask } from '../use-task.ts';
+import { useWhen } from '../when.ts';
+import { words } from '../words.ts';
+import type { Group } from './roles-page.tsx';
 
 interface Entry {
-  id: string
-  at: string
-  kind: string
-  userId: string | null
+  id: string;
+  at: string;
+  kind: string;
+  userId: string | null;
   /** Empty for a command on the server, and for what happens without a person. */
-  userName: string | null
-  subjectName: string | null
-  details: Record<string, unknown>
-  address: string | null
+  userName: string | null;
+  subjectName: string | null;
+  details: Record<string, unknown>;
+  address: string | null;
 }
 
 interface Answer {
-  entries: Entry[]
+  entries: Entry[];
   /** Whether there are older ones. */
-  more: boolean
+  more: boolean;
 }
 
 /** What the page needs to know once. */
 interface About {
-  days: number
+  days: number;
   /** Someone without an address is deleted. */
-  people: { id: string; name: string; email?: string }[]
-  kinds: string[]
-  groups: Group[]
-  plugins: { title: string; titles: Record<string, string>; kinds: PluginKind[] }[]
+  people: { id: string; name: string; email?: string }[];
+  kinds: string[];
+  groups: Group[];
+  plugins: { title: string; titles: Record<string, string>; kinds: PluginKind[] }[];
 }
 
 interface PluginKind {
-  kind: string
-  label: string
-  labels: Record<string, string>
-  sentence: string
-  sentences: Record<string, string>
+  kind: string;
+  label: string;
+  labels: Record<string, string>;
+  sentence: string;
+  sentences: Record<string, string>;
 }
 
-type Period = 'all' | 'today' | 'week' | 'days'
+type Period = 'all' | 'today' | 'week' | 'days';
 
-const everything = { person: '', kind: '', period: 'all' as Period, from: '', until: '' }
-type Filter = typeof everything
+const everything = { person: '', kind: '', period: 'all' as Period, from: '', until: '' };
+type Filter = typeof everything;
 
 /** Midnight at the start of a day, here and not on the server. */
 function midnight(day: string | Date, more = 0) {
-  const date = typeof day === 'string' ? new Date(`${day}T12:00:00`) : new Date(day)
-  date.setDate(date.getDate() + more)
-  date.setHours(0, 0, 0, 0)
-  return date.toISOString()
+  const date = typeof day === 'string' ? new Date(`${day}T12:00:00`) : new Date(day);
+  date.setDate(date.getDate() + more);
+  date.setHours(0, 0, 0, 0);
+  return date.toISOString();
 }
 
 function pathOf({ person, kind, period, from, until }: Filter) {
-  const query = new URLSearchParams()
-  if (person) query.set('person', person)
-  if (kind) query.set('kind', kind)
-  if (period === 'today') query.set('from', midnight(new Date()))
-  if (period === 'week') query.set('from', midnight(new Date(), -6))
-  if (period === 'days' && from) query.set('from', midnight(from))
-  if (period === 'days' && until) query.set('until', midnight(until, 1))
-  return `/activity?${query}`
+  const query = new URLSearchParams();
+  if (person) {
+    query.set('person', person);
+  }
+  if (kind) {
+    query.set('kind', kind);
+  }
+  if (period === 'today') {
+    query.set('from', midnight(new Date()));
+  }
+  if (period === 'week') {
+    query.set('from', midnight(new Date(), -6));
+  }
+  if (period === 'days' && from) {
+    query.set('from', midnight(from));
+  }
+  if (period === 'days' && until) {
+    query.set('until', midnight(until, 1));
+  }
+  return `/activity?${query}`;
 }
 
 /** Who signed in and who changed what, for administrators. Nobody can change it here. */
 export function ActivityPage() {
-  const text = useWords(words)
-  const own = useWords(activityWords)
-  const [filter, setFilter] = useState(everything)
-  const path = pathOf(filter)
-  const about = useApi<About>('/activity/about')
-  const newest = useApi<Answer>(path)
-  const filtered = path !== pathOf(everything)
-  const { state, onRetry } = about.state === 'ready' ? newest : about
-  const list = useRef<HTMLDivElement>(null)
-  const isEmpty = state === 'ready' && newest.data?.entries.length === 0
+  const text = useWords(words);
+  const own = useWords(activityWords);
+  const [filter, setFilter] = useState(everything);
+  const path = pathOf(filter);
+  const about = useApi<About>('/activity/about');
+  const newest = useApi<Answer>(path);
+  const filtered = path !== pathOf(everything);
+  const { state, onRetry } = about.state === 'ready' ? newest : about;
+  const list = useRef<HTMLDivElement>(null);
+  const isEmpty = state === 'ready' && newest.data?.entries.length === 0;
 
   function clear() {
     // The button goes away, so the keyboard waits here for what comes.
-    list.current?.focus()
-    setFilter(everything)
+    list.current?.focus();
+    setFilter(everything);
   }
 
   return (
@@ -138,11 +153,11 @@ export function ActivityPage() {
             )
           }
         >
-          {(answer) => <Entries key={path} path={path} newest={answer} about={about.data!} />}
+          {(answer) => <Entries key={path} path={path} newest={answer} about={sure(about.data)} />}
         </Content>
       </div>
     </Page>
-  )
+  );
 }
 
 function Filters({
@@ -150,14 +165,14 @@ function Filters({
   filter,
   onChange,
 }: {
-  about: About
-  filter: Filter
-  onChange: (filter: Filter) => void
+  about: About;
+  filter: Filter;
+  onChange: (filter: Filter) => void;
 }) {
-  const own = useWords(activityWords)
-  const { language } = useLanguage()
-  const set = (change: Partial<Filter>) => onChange({ ...filter, ...change })
-  const periods: Period[] = ['all', 'today', 'week', 'days']
+  const own = useWords(activityWords);
+  const { language } = useLanguage();
+  const set = (change: Partial<Filter>) => onChange({ ...filter, ...change });
+  const periods: Period[] = ['all', 'today', 'week', 'days'];
   return (
     <Columns min={220} className="max-w-[860px] gap-4!">
       <ChoiceField
@@ -182,7 +197,7 @@ function Filters({
           ...about.kinds.map((kind) => ({
             value: kind,
             label: own.kinds[kind]?.label ?? kind,
-            group: own.groups[kind.split('.')[0]!],
+            group: own.groups[sure(kind.split('.')[0])],
           })),
           ...about.plugins.flatMap(({ title, titles, kinds }) =>
             kinds.map(({ kind, label, labels }) => ({
@@ -211,31 +226,33 @@ function Filters({
         </>
       )}
     </Columns>
-  )
+  );
 }
 
 function Entries({ path, newest, about }: { path: string; newest: Answer; about: About }) {
-  const own = useWords(activityWords)
-  const { number } = useLanguage()
-  const when = useWhen()
-  const toEvent = useEvent(about)
-  const [older, setOlder] = useState<Answer>()
-  const { busy, run, problem } = useTask()
-  const end = useRef<HTMLParagraphElement>(null)
-  const entries = [...newest.entries, ...(older?.entries ?? [])]
-  const { more } = older ?? newest
+  const own = useWords(activityWords);
+  const { number } = useLanguage();
+  const when = useWhen();
+  const toEvent = useEvent(about);
+  const [older, setOlder] = useState<Answer>();
+  const { busy, run, problem } = useTask();
+  const end = useRef<HTMLParagraphElement>(null);
+  const entries = [...newest.entries, ...(older?.entries ?? [])];
+  const { more } = older ?? newest;
 
   const showOlder = () =>
     run(async () => {
-      const next = await api<Answer>(`${path}&before=${entries.at(-1)!.id}`)
+      const next = await api<Answer>(`${path}&before=${sure(entries.at(-1)).id}`);
       flushSync(() =>
         setOlder({ entries: [...(older?.entries ?? []), ...next.entries], more: next.more }),
-      )
+      );
       // The button is gone then, so the keyboard goes to what is in its place.
-      if (!next.more) end.current?.focus()
-    })
+      if (!next.more) {
+        end.current?.focus();
+      }
+    });
 
-  const days = Map.groupBy(entries, ({ at }) => when.heading(new Date(at)))
+  const days = Map.groupBy(entries, ({ at }) => when.heading(new Date(at)));
   return (
     <Stack gap="large" className="max-w-[860px]">
       <p role="status" className="sr-only">
@@ -256,20 +273,27 @@ function Entries({ path, newest, about }: { path: string; newest: Answer; about:
         </p>
       )}
     </Stack>
-  )
+  );
 }
 
 /** Turns an entry into a sentence in the language of the reader. */
 function useEvent(about: About) {
-  const { date } = useLanguage()
-  const lines = useLines(about)
-  const sentenceOf = useSentence()
-  const plugins = about.plugins.flatMap(({ kinds }) => kinds)
+  const { date } = useLanguage();
+  const lines = useLines(about);
+  const sentenceOf = useSentence();
+  const plugins = about.plugins.flatMap(({ kinds }) => kinds);
 
   return (entry: Entry): TimelineEvent => ({
     id: entry.id,
     // In its own direction, because words that are not translated are English.
-    title: <bdi>{sentenceOf(entry, plugins.find(({ kind }) => kind === entry.kind))}</bdi>,
+    title: (
+      <bdi>
+        {sentenceOf(
+          entry,
+          plugins.find(({ kind }) => kind === entry.kind),
+        )}
+      </bdi>
+    ),
     detail: lines(entry).map((line) => (
       <span key={line} className="block">
         <bdi>{line}</bdi>
@@ -278,48 +302,68 @@ function useEvent(about: About) {
     time: date(entry.at, { timeStyle: 'short' }),
     person: entry.userName ?? undefined,
     icon: iconOf(entry.kind),
-  })
+  });
 }
 
 function iconOf(kind: string) {
-  if (kind === 'login.failed' || kind === 'password.asked') return WarningIcon
-  return kind.startsWith('plugin.') || kind.includes(':') ? PuzzlePieceIcon : TerminalWindowIcon
+  if (kind === 'login.failed' || kind === 'password.asked') {
+    return WarningIcon;
+  }
+  return kind.startsWith('plugin.') || kind.includes(':') ? PuzzlePieceIcon : TerminalWindowIcon;
 }
 
 /** The lines under a sentence: what changed, and where it came from. */
 function useLines(about: About) {
-  const text = useWords(words)
-  const own = useWords(activityWords)
-  const { language, number, date } = useLanguage()
-  const roleName = useRoleName()
+  const text = useWords(words);
+  const own = useWords(activityWords);
+  const { language, number, date } = useLanguage();
+  const roleName = useRoleName();
   const permissions = new Map(
     about.groups.flatMap(({ title, titles, permissions }) =>
       permissions.map((permission) => {
-        const { plugin } = permission
-        const own = permission.titles[language] ?? permission.title
-        const name = plugin ? text.fromPlugin(own, plugin.titles[language] ?? plugin.title) : own
-        return [permission.key, { ...permission, name: `${titles[language] ?? title}, ${name}` }]
+        const { plugin } = permission;
+        const own = permission.titles[language] ?? permission.title;
+        const name = plugin ? text.fromPlugin(own, plugin.titles[language] ?? plugin.title) : own;
+        return [permission.key, { ...permission, name: `${titles[language] ?? title}, ${name}` }];
       }),
     ),
-  )
+  );
 
+  /** A value from the activity log in words, such as a permission, a date or yes and no. */
   function say(key: string, value: unknown) {
     // Without a value, a role did not have this permission.
     if (key.includes('.')) {
-      if (!value) return text.reach.none
-      const owned = permissions.get(key)?.owned
-      return value === 'all' && !owned ? text.yes : (text.reach[value as 'all'] ?? String(value))
+      if (!value) {
+        return text.reach.none;
+      }
+      const owned = permissions.get(key)?.owned;
+      return value === 'all' && !owned ? text.yes : (text.reach[value as 'all'] ?? String(value));
     }
-    if (value === null || value === '') return own.nothing
-    if (key === 'source' && value === 'connection') return text.sources.connection
-    if (key === 'lastDay') return date(String(value), { dateStyle: 'long', timeZone: 'UTC' })
-    if (key === 'step') return own.steps[String(value)] ?? String(value)
-    if (typeof value === 'boolean') return value ? own.yes : own.no
-    if (typeof value === 'number') return number(value)
-    if (typeof value === 'string') return isolate(value)
-    if (typeof value === 'object' && 'name' in value && 'admin' in value)
-      return isolate(roleName(value as { name: string; admin: boolean }))
-    return isolate(JSON.stringify(value))
+    if (value === null || value === '') {
+      return own.nothing;
+    }
+    if (key === 'source' && value === 'connection') {
+      return text.sources.connection;
+    }
+    if (key === 'lastDay') {
+      return date(String(value), { dateStyle: 'long', timeZone: 'UTC' });
+    }
+    if (key === 'step') {
+      return own.steps[String(value)] ?? String(value);
+    }
+    if (typeof value === 'boolean') {
+      return value ? own.yes : own.no;
+    }
+    if (typeof value === 'number') {
+      return number(value);
+    }
+    if (typeof value === 'string') {
+      return isolate(value);
+    }
+    if (typeof value === 'object' && 'name' in value && 'admin' in value) {
+      return isolate(roleName(value as { name: string; admin: boolean }));
+    }
+    return isolate(JSON.stringify(value));
   }
 
   return ({ kind, details, address }: Entry) => {
@@ -331,13 +375,15 @@ function useLines(about: About) {
       )
       // The sentence starts with the app that did it.
       .filter(([key]) => key !== 'app')
-      .filter(() => !['field.moved', 'mail.dkim', 'mail.warning', 'mail.sender.default'].includes(kind))
+      .filter(
+        () => !['field.moved', 'mail.dkim', 'mail.warning', 'mail.sender.default'].includes(kind),
+      )
       .map(([key, value]) => {
-        const field = own.fields[key] ?? permissions.get(key)?.name ?? key
+        const field = own.fields[key] ?? permissions.get(key)?.name ?? key;
         return Array.isArray(value) && value.length === 2
           ? own.changed(field, say(key, value[0]), say(key, value[1]))
-          : own.fact(field, say(key, value))
-      })
-    return address ? [...facts, own.address(address)] : facts
-  }
+          : own.fact(field, say(key, value));
+      });
+    return address ? [...facts, own.address(address)] : facts;
+  };
 }

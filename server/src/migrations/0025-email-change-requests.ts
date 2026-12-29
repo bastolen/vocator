@@ -1,4 +1,4 @@
-import { sql, type Kysely } from 'kysely'
+import { sql, type Kysely } from 'kysely';
 
 export async function emailChangeRequests(db: Kysely<unknown>) {
   // Only open requests are in here. The activity log says what happened to the others.
@@ -10,7 +10,7 @@ export async function emailChangeRequests(db: Kysely<unknown>) {
       -- The address that they want.
       email text not null check (email = lower(email)),
       requested_at timestamptz not null default now()
-    )`.execute(db)
+    )`.execute(db);
 
   // A request is of no use any more once someone has another address or is switched off, whatever did
   // that. Approving one changes the address, so that ends here too.
@@ -19,9 +19,9 @@ export async function emailChangeRequests(db: Kysely<unknown>) {
     begin
       delete from email_change_requests where user_id = new.id;
       return null;
-    end $$`.execute(db)
+    end $$`.execute(db);
   await sql`
     create trigger users_end_email_change_request after update of email, active on users
       for each row when (old.email <> new.email or not new.active)
-      execute function end_email_change_request()`.execute(db)
+      execute function end_email_change_request()`.execute(db);
 }

@@ -1,40 +1,48 @@
-import { LockSimpleIcon } from '@phosphor-icons/react'
-import { api, setAskPassword, useUser, type Reason } from '@vocator/plugin-kit/screen'
-import { Button, Dialog, PasswordField, useWords } from '@vocator/ui-kit'
-import { useEffect, useRef, useState } from 'react'
-import { useTask, useWait } from './use-task.ts'
-import { words } from './words.ts'
+import { LockSimpleIcon } from '@phosphor-icons/react';
+import { useEffect, useRef, useState } from 'react';
+
+import { api, setAskPassword, useUser, type Reason } from '@vocator/plugin-kit/screen';
+import { Button, Dialog, PasswordField, useWords } from '@vocator/ui-kit';
+
+import { sure } from './sure.ts';
+import { useTask, useWait } from './use-task.ts';
+import { words } from './words.ts';
 
 /** Asks for the password before a change that matters, when the last time was a while ago. */
 export function ConfirmPassword() {
-  const text = useWords(words)
-  const user = useUser()
-  const [open, setOpen] = useState(false)
-  const [reason, setReason] = useState<Reason>()
-  const [password, setPassword] = useState('')
-  const answer = useRef<(given: boolean) => void>(undefined)
-  const { busy, run, error, problem, clear } = useTask()
-  const wait = useWait(error)
+  const text = useWords(words);
+  const user = useUser();
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState<Reason>();
+  const [password, setPassword] = useState('');
+  const answer = useRef<(given: boolean) => void>(undefined);
+  const { busy, run, error, problem, clear } = useTask();
+  const wait = useWait(error);
 
   useEffect(() => {
     setAskPassword((reason) => {
-      setReason(reason)
-      setPassword('')
-      setOpen(true)
-      return new Promise((resolve) => (answer.current = resolve))
-    })
-  }, [])
+      setReason(reason);
+      setPassword('');
+      setOpen(true);
+      return new Promise((resolve) => (answer.current = resolve));
+    });
+  }, []);
 
   function close(given: boolean) {
-    setOpen(false)
-    clear()
-    answer.current?.(given)
+    setOpen(false);
+    clear();
+    answer.current?.(given);
   }
 
   async function confirm() {
-    if (wait) return
-    if (await run(() => api('/session/confirm', { json: { password } }))) close(true)
-    else setPassword('')
+    if (wait) {
+      return;
+    }
+    if (await run(() => api('/session/confirm', { json: { password } }))) {
+      close(true);
+    } else {
+      setPassword('');
+    }
   }
 
   return (
@@ -46,7 +54,7 @@ export function ConfirmPassword() {
       onSubmit={confirm}
       icon={LockSimpleIcon}
       tone="wine"
-      title={text.stillYou(user.name.split(' ')[0]!)}
+      title={text.stillYou(sure(user.name.split(' ')[0]))}
       intro={text.stillYouText(reason?.text ?? text.goOnWithThis)}
       actions={
         <>
@@ -74,5 +82,5 @@ export function ConfirmPassword() {
         onChange={(event) => setPassword(event.target.value)}
       />
     </Dialog>
-  )
+  );
 }

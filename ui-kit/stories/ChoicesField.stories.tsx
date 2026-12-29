@@ -1,7 +1,9 @@
-import { ChoicesField } from '@vocator/ui-kit'
-import { useState } from 'react'
-import { expect, screen } from 'storybook/test'
-import preview from '../.storybook/preview.tsx'
+import { useState } from 'react';
+import { expect, screen } from 'storybook/test';
+
+import { ChoicesField } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * Picks several things from a list, such as the segments an email goes to.
@@ -18,11 +20,11 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Fields/ChoicesField',
   component: ChoicesField,
-})
+});
 
 export const Examples = meta.story({
   render: function Example() {
-    const [segments, setSegments] = useState(['1', '3'])
+    const [segments, setSegments] = useState(['1', '3']);
     return (
       <ChoicesField
         label="Send to"
@@ -34,10 +36,10 @@ export const Examples = meta.story({
           { value: '3', label: 'People near Utrecht', detail: '318 people' },
         ]}
       />
-    )
+    );
   },
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('button', { name: /Send to/ }))
-    await expect(await screen.findByText('318 people')).toBeVisible()
+    await userEvent.click(canvas.getByRole('button', { name: /Send to/ }));
+    await expect(await screen.findByText('318 people')).toBeVisible();
   },
-})
+});

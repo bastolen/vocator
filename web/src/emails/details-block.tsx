@@ -1,13 +1,16 @@
-import { CaretDownIcon } from '@phosphor-icons/react'
-import { Switch } from '@vocator/ui-kit'
-import { useRef } from 'react'
-import type { Details } from '../../../server/src/email-content.ts'
-import { finalOf, Frame, type Tools } from './block.tsx'
-import { boxCss, classesOf, textCss } from './look.ts'
-import { typeAtEnd } from './rich-text.tsx'
-import { TextPart, useTextButtons } from './text-part.tsx'
-import { useEditorWords } from './in-page.ts'
-import { emailWords } from './words.ts'
+import { CaretDownIcon } from '@phosphor-icons/react';
+import { useRef } from 'react';
+
+import { Switch } from '@vocator/ui-kit';
+
+import type { Details } from '../../../server/src/email-content.ts';
+import { useNewest } from '../use-newest.ts';
+import { finalOf, Frame, type Tools } from './block-parts.tsx';
+import { useEditorWords } from './in-page.ts';
+import { boxCss, classesOf, textCss } from './look.ts';
+import { typeAtEnd } from './rich-text.tsx';
+import { TextPart, useTextButtons } from './text-part.tsx';
+import { emailWords } from './words.ts';
 
 /** Always open here, so someone can write in it. */
 export function DetailsBlock({
@@ -15,19 +18,18 @@ export function DetailsBlock({
   label,
   tools,
 }: {
-  block: Details
-  label: string
-  tools: Tools
+  block: Details;
+  label: string;
+  tools: Tools;
 }) {
-  const text = useEditorWords(emailWords)
-  const inside = useRef<HTMLDivElement>(null)
-  const { onActive, buttons } = useTextButtons(block, tools)
+  const text = useEditorWords(emailWords);
+  const inside = useRef<HTMLDivElement>(null);
+  const { onActive, buttons } = useTextButtons(block, tools);
   // Tiptap can call this after a change from elsewhere, so it needs the newest block.
-  const now = useRef(block)
-  now.current = block
-  const final = finalOf(block, tools)
+  const now = useNewest(block);
+  const final = finalOf(block, tools);
   const go = (index: number) =>
-    typeAtEnd(inside.current?.querySelectorAll<HTMLElement>('[role=textbox]')[index])
+    typeAtEnd(inside.current?.querySelectorAll<HTMLElement>('[role=textbox]')[index]);
   return (
     <Frame
       block={block}
@@ -40,13 +42,11 @@ export function DetailsBlock({
             label={text.openAtStart}
             on={!!block.open}
             onChange={(on) => {
-              const { open: _, ...rest } = block
-              tools.change({ ...rest, ...(on && { open: true }) }, '')
+              const { open: _, ...rest } = block;
+              tools.change({ ...rest, ...(on && { open: true }) }, '');
             }}
           />
-          {text.detailsLimit && (
-            <p className="text-small text-text-muted">{text.detailsLimit}</p>
-          )}
+          {text.detailsLimit && <p className="text-small text-text-muted">{text.detailsLimit}</p>}
         </>
       }
       onEnter={() => go(0)}
@@ -57,11 +57,14 @@ export function DetailsBlock({
         style={{ ...boxCss(final), ...textCss(final) }}
       >
         <div
+          role="presentation"
           className="flex gap-1.5"
           onKeyDown={(event) => {
-            if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
-            event.preventDefault()
-            go(1)
+            if (event.key !== 'Enter' || event.nativeEvent.isComposing) {
+              return;
+            }
+            event.preventDefault();
+            go(1);
           }}
         >
           <CaretDownIcon aria-hidden weight="fill" size={12} className="mt-[7px] shrink-0" />
@@ -90,5 +93,5 @@ export function DetailsBlock({
         </div>
       </div>
     </Frame>
-  )
+  );
 }

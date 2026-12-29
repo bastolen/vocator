@@ -1,9 +1,11 @@
-import { TextAUnderlineIcon } from '@phosphor-icons/react'
-import { ColorChoices, ColorField, IconButton, Popover, Stack } from '@vocator/ui-kit'
-import { useState } from 'react'
-import { expect, fireEvent, waitFor } from 'storybook/test'
-import preview from '../.storybook/preview.tsx'
-import { themeColors } from './theme-colors.ts'
+import { TextAUnderlineIcon } from '@phosphor-icons/react';
+import { useState } from 'react';
+import { expect, fireEvent, waitFor } from 'storybook/test';
+
+import { ColorChoices, ColorField, IconButton, Popover, Stack } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
+import { themeColors } from './theme-colors.ts';
 
 /**
  * Picks a colour for a part of an email: first out of the theme, and any other below it.
@@ -24,13 +26,13 @@ import { themeColors } from './theme-colors.ts'
 const meta = preview.meta({
   title: 'Styling/ColorField',
   component: ColorField,
-})
+});
 
 export const Examples = meta.story(function Example() {
-  const [text, setText] = useState('main')
-  const [link, setLink] = useState('#d9a441')
-  const [own, setOwn] = useState<string>()
-  const [background, setBackground] = useState<string>()
+  const [text, setText] = useState('main');
+  const [link, setLink] = useState('#d9a441');
+  const [own, setOwn] = useState<string>();
+  const [background, setBackground] = useState<string>();
   return (
     <Stack className="w-[208px]">
       <ColorField label="Text color" colors={themeColors} value={text} onChange={setText} />
@@ -56,46 +58,46 @@ export const Examples = meta.story(function Example() {
         onChange={setBackground}
       />
     </Stack>
-  )
-})
+  );
+});
 
 export const Open = Examples.extend({
   tags: ['!autodocs'],
   play: async ({ canvas, userEvent }) => {
-    canvas.getByRole('button', { name: 'Text color Main' }).focus()
-    await userEvent.keyboard('{Enter}')
-    await waitFor(() => expect(canvas.getByRole('dialog', { name: 'Text color' })).toHaveFocus())
-    await userEvent.tab()
-    await expect(canvas.getByRole('radio', { name: 'Main' })).toHaveFocus()
-    await userEvent.keyboard('{ArrowDown}')
-    await expect(canvas.getByRole('button', { name: 'Text color Text on main' })).toBeVisible()
-    await userEvent.tab()
-    const area = canvas.getByRole('slider', { name: 'Saturation and brightness' })
-    await expect(area).toHaveFocus()
+    canvas.getByRole('button', { name: 'Text color Main' }).focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(canvas.getByRole('dialog', { name: 'Text color' })).toHaveFocus());
+    await userEvent.tab();
+    await expect(canvas.getByRole('radio', { name: 'Main' })).toHaveFocus();
+    await userEvent.keyboard('{ArrowDown}');
+    await expect(canvas.getByRole('button', { name: 'Text color Text on main' })).toBeVisible();
+    await userEvent.tab();
+    const area = canvas.getByRole('slider', { name: 'Saturation and brightness' });
+    await expect(area).toHaveFocus();
     // White has no hue, so only the brightness changes here.
-    await userEvent.keyboard('{Shift>}{ArrowDown}{/Shift}')
-    await expect(canvas.getByRole('button', { name: 'Text color #e6e6e6 Custom' })).toBeVisible()
-    await expect(area).toHaveAttribute('aria-valuetext', 'Saturation 0%, brightness 90%')
+    await userEvent.keyboard('{Shift>}{ArrowDown}{/Shift}');
+    await expect(canvas.getByRole('button', { name: 'Text color #e6e6e6 Custom' })).toBeVisible();
+    await expect(area).toHaveAttribute('aria-valuetext', 'Saturation 0%, brightness 90%');
     // A grey keeps the hue that someone picks.
-    const hue = canvas.getByRole('slider', { name: 'Hue' })
-    await fireEvent.change(hue, { target: { value: '120' } })
-    area.focus()
-    await userEvent.keyboard('{Shift>}{ArrowRight}{/Shift}')
-    await expect(canvas.getByRole('button', { name: 'Text color #cfe6cf Custom' })).toBeVisible()
-    const code = canvas.getByRole('textbox', { name: 'Hex code' })
-    await userEvent.clear(code)
-    await userEvent.type(code, 'zz{Enter}')
-    await expect(canvas.getByText(/Use six digits/)).toBeVisible()
-    await userEvent.clear(code)
-    await userEvent.type(code, '1D6{Enter}')
-    await expect(canvas.getByRole('button', { name: 'Text color #11dd66 Custom' })).toBeVisible()
+    const hue = canvas.getByRole('slider', { name: 'Hue' });
+    await fireEvent.change(hue, { target: { value: '120' } });
+    area.focus();
+    await userEvent.keyboard('{Shift>}{ArrowRight}{/Shift}');
+    await expect(canvas.getByRole('button', { name: 'Text color #cfe6cf Custom' })).toBeVisible();
+    const code = canvas.getByRole('textbox', { name: 'Hex code' });
+    await userEvent.clear(code);
+    await userEvent.type(code, 'zz{Enter}');
+    await expect(canvas.getByText(/Use six digits/)).toBeVisible();
+    await userEvent.clear(code);
+    await userEvent.type(code, '1D6{Enter}');
+    await expect(canvas.getByRole('button', { name: 'Text color #11dd66 Custom' })).toBeVisible();
   },
-})
+});
 
 /** The same choices behind a button in a toolbar. */
 export const InToolbar = meta.story({
   render: function Example() {
-    const [color, setColor] = useState<string>()
+    const [color, setColor] = useState<string>();
     return (
       <Popover
         label="Text color"
@@ -111,12 +113,12 @@ export const InToolbar = meta.story({
           warning={color === 'main' ? 'Hard to read on this background.' : false}
         />
       </Popover>
-    )
+    );
   },
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('button', { name: 'Text color' }))
-    await userEvent.click(await canvas.findByRole('radio', { name: 'Main' }))
-    await expect(canvas.getByRole('radio', { name: 'Main' })).toBeChecked()
-    await expect(canvas.getByText('Hard to read on this background.')).toBeVisible()
+    await userEvent.click(canvas.getByRole('button', { name: 'Text color' }));
+    await userEvent.click(await canvas.findByRole('radio', { name: 'Main' }));
+    await expect(canvas.getByRole('radio', { name: 'Main' })).toBeChecked();
+    await expect(canvas.getByText('Hard to read on this background.')).toBeVisible();
   },
-})
+});

@@ -1,4 +1,4 @@
-import { sql, type Kysely } from 'kysely'
+import { sql, type Kysely } from 'kysely';
 
 export async function emailResults(db: Kysely<unknown>) {
   await sql`
@@ -9,7 +9,7 @@ export async function emailResults(db: Kysely<unknown>) {
       -- Only when opens count per person.
       add opened_at timestamptz,
       -- When this person unsubscribed with the link in this email.
-      add unsubscribed_at timestamptz`.execute(db)
+      add unsubscribed_at timestamptz`.execute(db);
   await sql`
     update sent_emails set unsubscribed_at = events.at
     from (
@@ -18,7 +18,7 @@ export async function emailResults(db: Kysely<unknown>) {
       group by 1
     ) events, contacts
     where sent_emails.id::text = events.sent and contacts.id = contact_id
-      and contacts.unsubscribed_at is not null`.execute(db)
+      and contacts.unsubscribed_at is not null`.execute(db);
   await sql`
     create table email_clicks (
       id uuid primary key default uuidv7(),
@@ -29,8 +29,8 @@ export async function emailResults(db: Kysely<unknown>) {
       at timestamptz not null default now(),
       -- A program that checks links did it, so it is in none of the numbers.
       automatic boolean not null default false
-    )`.execute(db)
-  await sql`create index on email_clicks (sent_id, at)`.execute(db)
+    )`.execute(db);
+  await sql`create index on email_clicks (sent_id, at)`.execute(db);
   // How many people opened an email for the first time in an hour. There is nothing in it about who.
   await sql`
     create table email_opens (
@@ -39,7 +39,7 @@ export async function emailResults(db: Kysely<unknown>) {
       hour timestamptz not null,
       opens integer not null,
       unique nulls not distinct (email_id, broadcast_id, hour)
-    )`.execute(db)
+    )`.execute(db);
   // One for each email whose opens only count in the totals. It goes away with the first open, and
   // nothing says whose it was.
   await sql`
@@ -48,6 +48,6 @@ export async function emailResults(db: Kysely<unknown>) {
       email_id uuid not null references emails on delete cascade,
       broadcast_id uuid references broadcasts on delete cascade,
       day date not null default current_date
-    )`.execute(db)
-  await sql`create index on email_open_codes (day)`.execute(db)
+    )`.execute(db);
+  await sql`create index on email_open_codes (day)`.execute(db);
 }

@@ -15,21 +15,21 @@ const { id, status } = await sendEmail({
   emailId,
   why: 'Order 1024',
   once: 'order-1024',
-})
+});
 ```
 
 - `why` is in the timeline of the contact, next to the name of your plugin.
 - With `once`, the same text never sends a second email. Use it when your code can run twice for one thing.
 - Call it after your own transaction, because an email cannot be taken back.
 
-| `status` | What it means |
-| --- | --- |
-| `sent` | The mail service took it |
+| `status`  | What it means                                                                                      |
+| --------- | -------------------------------------------------------------------------------------------------- |
+| `sent`    | The mail service took it                                                                           |
 | `waiting` | It did not work now. Vocator [tries again](../install/commands.md#send-emails-that-wait) for a day |
-| `failed` | It did not work, and `problem` says why |
-| `held` | A plugin held it back, or the contact unsubscribed or is on do not contact |
-| `unclear` | Nobody knows whether it went out, so Vocator does not send it again |
-| `sending` | With the same `once`, another request is busy with it |
+| `failed`  | It did not work, and `problem` says why                                                            |
+| `held`    | A plugin held it back, or the contact unsubscribed or is on do not contact                         |
+| `unclear` | Nobody knows whether it went out, so Vocator does not send it again                                |
+| `sending` | With the same `once`, another request is busy with it                                              |
 
 ## Hold an email back
 
@@ -39,9 +39,9 @@ const { id, status } = await sendEmail({
 ```ts title="src/server.ts"
 holdBackEmails(async (db, { contactId, emailId, name, version, source }) => {
   if (await isOnHoliday(db, contactId)) {
-    return { text: 'Is on holiday', texts: { nl: 'Is op vakantie' } }
+    return { text: 'Is on holiday', texts: { nl: 'Is op vakantie' } };
   }
-})
+});
 ```
 
 The reason is in the timeline, with the name of your plugin. Vocator does not send that email later. After an error or
@@ -57,9 +57,11 @@ Vocator itself already stops marketing emails to people who
 When someone unsubscribes in another system, tell Vocator with `setContactable`:
 
 ```ts title="src/server.ts"
-await db.transaction().execute((transaction) =>
-  setContactable(transaction, contactId, 'unsubscribed', 'Asked for it in the webshop'),
-)
+await db
+  .transaction()
+  .execute((transaction) =>
+    setContactable(transaction, contactId, 'unsubscribed', 'Asked for it in the webshop'),
+  );
 ```
 
 Besides `unsubscribed`, it can be `subscribed`, `blocked` for no email at all, or `unblocked`. The timeline shows the
@@ -116,25 +118,25 @@ const plugin: ServerPlugin = ({ addMailProvider }) => {
         method: 'POST',
         headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
         body: JSON.stringify({ from, to, replyTo, subject, html, text, attachments, headers }),
-      })
+      });
       if (response.status === 401) {
-        throw Object.assign(new Error('Example Mail refuses the key'), { problem: 'key' })
+        throw Object.assign(new Error('Example Mail refuses the key'), { problem: 'key' });
       }
-      if (!response.ok) throw new Error(`Example Mail answered ${response.status}`)
+      if (!response.ok) throw new Error(`Example Mail answered ${response.status}`);
     },
-  })
-}
+  });
+};
 ```
 
-| Part | What it is for |
-| --- | --- |
-| `title` and `description` | What people see when they choose. `titles` and `descriptions` have other languages |
-| `settings` | What to fill in. All of it is text, and all of it is needed |
-| `env` | The name in `.env`, which starts with the id of your plugin. For `my-mail`, that is `MY_MAIL_` |
-| `hint` and `hints` | A line under the field |
-| `pattern` | What the text has to look like |
-| `secret` | Encrypts it, and never sends it to a browser |
-| `send` | Sends one email. When it throws an error, the email was not sent. `replyTo` is where answers go, and can be empty. Send the `headers` along when they are there, because the button to unsubscribe in an inbox needs them |
+| Part                      | What it is for                                                                                                                                                                                                            |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `title` and `description` | What people see when they choose. `titles` and `descriptions` have other languages                                                                                                                                        |
+| `settings`                | What to fill in. All of it is text, and all of it is needed                                                                                                                                                               |
+| `env`                     | The name in `.env`, which starts with the id of your plugin. For `my-mail`, that is `MY_MAIL_`                                                                                                                            |
+| `hint` and `hints`        | A line under the field                                                                                                                                                                                                    |
+| `pattern`                 | What the text has to look like                                                                                                                                                                                            |
+| `secret`                  | Encrypts it, and never sends it to a browser                                                                                                                                                                              |
+| `send`                    | Sends one email. When it throws an error, the email was not sent. `replyTo` is where answers go, and can be empty. Send the `headers` along when they are there, because the button to unsubscribe in an inbox needs them |
 
 A `problem` on the error makes Vocator say what to do. It can be `offline`, `key`, `access`, `sender`,
 `recipient`, `limit` or `refused`. Vocator does not show the message of the error.
@@ -158,34 +160,34 @@ addMailProvider({
   // …
   async send({ key }, mail) {
     // …
-    return { id: answer.messageId }
+    return { id: answer.messageId };
   },
   reports: {
     steps: ['Open Webhooks at Example Mail and add the address below.'],
     async read({ key }, { headers, body }) {
-      if (!isSigned(headers, body, key)) throw new Error('The signature is not right')
+      if (!isSigned(headers, body, key)) throw new Error('The signature is not right');
       return JSON.parse(body).map((event) => ({
         id: event.messageId,
         kind: 'bounced',
         reason: 'no-mailbox',
         permanent: true,
         answer: event.text,
-      }))
+      }));
     },
   },
-})
+});
 ```
 
-| Part | What it is for |
-| --- | --- |
-| `id` | What `send` gives back. Every report has the same one. `mail.id` is the one of Vocator, if your service takes it |
-| `steps` | What someone has to do at the service. Vocator shows the address below it |
-| `turnOn` | Tells the service the address by itself. People then get a button in place of the steps |
-| `read` | Turns what came in into reports. Everyone can send something, so check it, and throw an error when it is not right |
-| `kind` | `arrived`, `bounced` or `spam` |
-| `reason` | Why it bounced: `no-mailbox`, `no-domain`, `full`, `suppressed`, `content`, `too-large`, `refused` or `unknown` |
-| `permanent` | Whether nothing will ever arrive there. Vocator then stops sending to the address at once |
-| `answer` | The words of the other server, for the timeline |
+| Part        | What it is for                                                                                                     |
+| ----------- | ------------------------------------------------------------------------------------------------------------------ |
+| `id`        | What `send` gives back. Every report has the same one. `mail.id` is the one of Vocator, if your service takes it   |
+| `steps`     | What someone has to do at the service. Vocator shows the address below it                                          |
+| `turnOn`    | Tells the service the address by itself. People then get a button in place of the steps                            |
+| `read`      | Turns what came in into reports. Everyone can send something, so check it, and throw an error when it is not right |
+| `kind`      | `arrived`, `bounced` or `spam`                                                                                     |
+| `reason`    | Why it bounced: `no-mailbox`, `no-domain`, `full`, `suppressed`, `content`, `too-large`, `refused` or `unknown`    |
+| `permanent` | Whether nothing will ever arrive there. Vocator then stops sending to the address at once                          |
+| `answer`    | The words of the other server, for the timeline                                                                    |
 
 The same report may come in more than once. When `send` already hears that the address is wrong, add `bounce` to the
 error, with the same `reason`, `permanent` and `answer`.
@@ -199,22 +201,22 @@ Add `checkDomain` when your service can tell whether SPF and DKIM are right for 
 addMailProvider({
   // …
   async checkDomain({ key }, { domain }, { findTxt }) {
-    const { spf, dkim } = await askExampleMail(key, domain)
-    const record = { type: 'TXT', name: dkim.name, value: dkim.value } as const
+    const { spf, dkim } = await askExampleMail(key, domain);
+    const record = { type: 'TXT', name: dkim.name, value: dkim.value } as const;
     return {
       spf: spf.valid ? { state: 'good' } : { state: 'wrong', why: 'missing' },
       dkim: dkim.valid ? { state: 'good' } : { state: 'wrong', why: 'missing', records: [record] },
-    }
+    };
   },
-})
+});
 ```
 
-| Part | What it is for |
-| --- | --- |
-| `state` | `good`, `advice` when it can be stronger, `wrong`, or `unknown` when your service does not say it |
-| `why` | The reason, which Vocator shows in the language of the reader. The type `DomainWhy` lists them |
-| `records` | What to add to the DNS, with the whole name |
-| `findTxt` | Finds the TXT records with a name, for what your service does not tell |
+| Part      | What it is for                                                                                    |
+| --------- | ------------------------------------------------------------------------------------------------- |
+| `state`   | `good`, `advice` when it can be stronger, `wrong`, or `unknown` when your service does not say it |
+| `why`     | The reason, which Vocator shows in the language of the reader. The type `DomainWhy` lists them    |
+| `records` | What to add to the DNS, with the whole name                                                       |
+| `findTxt` | Finds the TXT records with a name, for what your service does not tell                            |
 
 Throw an error with a `problem`, as in `send`, when the service does not answer. Without `checkDomain`, Vocator looks in the
 DNS itself, and asks people for the name of the DKIM record. It always looks up DMARC itself.

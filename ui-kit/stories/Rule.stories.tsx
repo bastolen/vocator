@@ -5,7 +5,9 @@ import {
   NotePencilIcon,
   PlusIcon,
   TagIcon,
-} from '@phosphor-icons/react'
+} from '@phosphor-icons/react';
+import { useState } from 'react';
+
 import {
   Button,
   NumberField,
@@ -15,12 +17,12 @@ import {
   RuleJoin,
   SelectField,
   type Join,
-} from '@vocator/ui-kit'
-import { useState } from 'react'
-import preview from '../.storybook/preview.tsx'
+} from '@vocator/ui-kit';
 
-const nothing = () => {}
-const choices = (...labels: string[]) => labels.map((label) => ({ value: label, label }))
+import preview from '../.storybook/preview.tsx';
+
+const nothing = () => {};
+const choices = (...labels: string[]) => labels.map((label) => ({ value: label, label }));
 
 /**
  * Rules for a segment, a filter or a split, written as a sentence.
@@ -32,11 +34,11 @@ const choices = (...labels: string[]) => labels.map((label) => ({ value: label, 
 const meta = preview.meta({
   title: 'Forms/Rule',
   component: Rule,
-})
+});
 
 export const Examples = meta.story(function Example() {
-  const [outside, setOutside] = useState<Join>('and')
-  const [inside, setInside] = useState<Join>('or')
+  const [outside, setOutside] = useState<Join>('and');
+  const [inside, setInside] = useState<Join>('or');
   return (
     <div>
       <RuleGroup label="Where they live">
@@ -88,5 +90,5 @@ export const Examples = meta.story(function Example() {
         </Row>
       </div>
     </div>
-  )
-})
+  );
+});

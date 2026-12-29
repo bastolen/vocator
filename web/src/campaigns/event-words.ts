@@ -42,7 +42,7 @@ const en = {
   test: (when: string) =>
     `With the data of the last request, from ${when}. It can be about someone else.`,
   testEmpty: 'There was no request yet, so there is no data.',
-}
+};
 
 const nl: typeof en = {
   start: 'Een ander systeem start hem',
@@ -88,6 +88,6 @@ const nl: typeof en = {
   test: (when) =>
     `Met de gegevens van het laatste verzoek, van ${when}. Die kunnen over iemand anders gaan.`,
   testEmpty: 'Er was nog geen verzoek, dus er zijn geen gegevens.',
-}
+};
 
-export const eventWords = { en, nl }
+export const eventWords = { en, nl };

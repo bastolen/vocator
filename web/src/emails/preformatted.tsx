@@ -1,27 +1,29 @@
-import { useWords } from '@vocator/ui-kit'
-import { useRef } from 'react'
-import type { Leaf } from '../../../server/src/email-content.ts'
-import { finalOf, Frame, type Tools } from './block.tsx'
-import { boxCss, classesOf, textCss } from './look.ts'
-import { typeAtEnd } from './rich-text.tsx'
-import { TextPart, useTextButtons } from './text-part.tsx'
-import { emailWords } from './words.ts'
+import { useRef } from 'react';
 
-type Preformatted = Extract<Leaf, { type: 'preformatted' }>
+import { useWords } from '@vocator/ui-kit';
+
+import type { Leaf } from '../../../server/src/email-content.ts';
+import { finalOf, Frame, type Tools } from './block-parts.tsx';
+import { boxCss, classesOf, textCss } from './look.ts';
+import { typeAtEnd } from './rich-text.tsx';
+import { TextPart, useTextButtons } from './text-part.tsx';
+import { emailWords } from './words.ts';
+
+type Preformatted = Extract<Leaf, { type: 'preformatted' }>;
 
 export function PreformattedBlock({
   block,
   label,
   tools,
 }: {
-  block: Preformatted
-  label: string
-  tools: Tools
+  block: Preformatted;
+  label: string;
+  tools: Tools;
 }) {
-  const text = useWords(emailWords)
-  const inside = useRef<HTMLDivElement>(null)
-  const { onActive, buttons } = useTextButtons(block, tools)
-  const final = finalOf(block, tools)
+  const text = useWords(emailWords);
+  const inside = useRef<HTMLDivElement>(null);
+  const { onActive, buttons } = useTextButtons(block, tools);
+  const final = finalOf(block, tools);
   return (
     <Frame
       block={block}
@@ -47,5 +49,5 @@ export function PreformattedBlock({
         />
       </div>
     </Frame>
-  )
+  );
 }

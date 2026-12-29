@@ -1,8 +1,9 @@
-import { relative, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { defineMdastPlugin } from 'satteri'
+import { relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const pages = resolve(import.meta.dirname, 'content/docs')
+import { defineMdastPlugin } from 'satteri';
+
+const pages = resolve(import.meta.dirname, 'content/docs');
 
 /**
  * Pages link to each other as files, such as `../use/roles.md#reach`, so the links also work on
@@ -11,11 +12,15 @@ const pages = resolve(import.meta.dirname, 'content/docs')
 export const pageLinks = defineMdastPlugin({
   name: 'page-links',
   link(node, context) {
-    const [, file, hash = ''] = node.url.match(/^([^:#]+\.mdx?)(#.*)?$/) ?? []
-    if (!file) return
-    const page = relative(pages, fileURLToPath(new URL(file, context.fileURL)))
-    if (page.startsWith('..')) throw new Error(`${node.url} in ${context.fileURL} is not a page.`)
-    const path = page.replace(/\.mdx?$/, '').replace(/(^|\/)index$/, '')
-    context.setProperty(node, 'url', `/${path ? `${path}/` : ''}${hash}`)
+    const [, file, hash = ''] = node.url.match(/^([^:#]+\.mdx?)(#.*)?$/) ?? [];
+    if (!file) {
+      return;
+    }
+    const page = relative(pages, fileURLToPath(new URL(file, context.fileURL)));
+    if (page.startsWith('..')) {
+      throw new Error(`${node.url} in ${context.fileURL} is not a page.`);
+    }
+    const path = page.replace(/\.mdx?$/, '').replace(/(^|\/)index$/, '');
+    context.setProperty(node, 'url', `/${path ? `${path}/` : ''}${hash}`);
   },
-})
+});

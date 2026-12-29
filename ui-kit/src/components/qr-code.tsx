@@ -1,19 +1,19 @@
-import { encode } from 'uqr'
+import { encode } from 'uqr';
 
 export interface QrCodeProps {
   /** What the phone reads. */
-  value: string
+  value: string;
   /** What it is for, for someone who cannot see it. */
-  label: string
-  size?: number
+  label: string;
+  size?: number;
 }
 
 /** A square that a phone reads with its camera. */
 export function QrCode({ value, label, size = 184 }: QrCodeProps) {
-  const { data, size: cells } = encode(value, { ecc: 'M', border: 3 })
+  const { data, size: cells } = encode(value, { ecc: 'M', border: 3 });
   const path = data
     .flatMap((row, y) => row.map((dark, x) => (dark ? `M${x} ${y}h1v1h-1z` : '')))
-    .join('')
+    .join('');
   return (
     <svg
       role="img"
@@ -28,5 +28,5 @@ export function QrCode({ value, label, size = 184 }: QrCodeProps) {
       <path fill="#fff" d={`M0 0h${cells}v${cells}H0z`} />
       <path fill="#000" d={path} />
     </svg>
-  )
+  );
 }

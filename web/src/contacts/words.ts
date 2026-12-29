@@ -1,4 +1,4 @@
-import { plural } from '@vocator/ui-kit'
+import { plural } from '@vocator/ui-kit';
 
 const en = {
   // The list
@@ -68,7 +68,7 @@ const en = {
   deleteContact: 'Delete contact',
   deleteText:
     'All details of this person are deleted for good, also for your colleagues. This cannot be undone.',
-}
+};
 
 const nl: typeof en = {
   count: (count, shown) => plural('nl', count, { one: '1 persoon', other: `${shown} mensen` }),
@@ -135,6 +135,6 @@ const nl: typeof en = {
   deleteContact: 'Contact verwijderen',
   deleteText:
     'Alle gegevens van deze persoon worden definitief verwijderd, ook voor je collega’s. Je kunt dit niet ongedaan maken.',
-}
+};
 
-export const contactWords = { en, nl }
+export const contactWords = { en, nl };

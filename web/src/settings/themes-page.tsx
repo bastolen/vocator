@@ -7,8 +7,10 @@ import {
   PaletteIcon,
   TrashIcon,
   UploadSimpleIcon,
-} from '@phosphor-icons/react'
-import { api, useApi } from '@vocator/plugin-kit/screen'
+} from '@phosphor-icons/react';
+import { useState } from 'react';
+
+import { api, useApi } from '@vocator/plugin-kit/screen';
 import {
   Button,
   Content,
@@ -29,57 +31,58 @@ import {
   useLanguage,
   useWords,
   type MenuItem,
-} from '@vocator/ui-kit'
-import { useState } from 'react'
-import type { Theme } from '../../../server/src/email-style.ts'
-import type { ThemeProblem } from '../../../server/src/theme-file.ts'
-import { DeleteTemplate, savedDetail, type Saved } from '../emails/templates.tsx'
-import { usePhone } from '../use-phone.ts'
-import { useQuickTask, useTask } from '../use-task.ts'
-import { useWhen } from '../when.ts'
-import { words } from '../words.ts'
-import { themeWords } from './theme-words.ts'
+} from '@vocator/ui-kit';
+
+import type { Theme } from '../../../server/src/email-style.ts';
+import type { ThemeProblem } from '../../../server/src/theme-file.ts';
+import { DeleteTemplate, savedDetail, type Saved } from '../emails/templates.tsx';
+import { sure } from '../sure.ts';
+import { usePhone } from '../use-phone.ts';
+import { useQuickTask, useTask } from '../use-task.ts';
+import { useWhen } from '../when.ts';
+import { words } from '../words.ts';
+import { themeWords } from './theme-words.ts';
 
 interface Row {
   /** Empty for the look of Vocator itself, which is always there. */
-  id: string | null
-  theme: Theme
-  isDefault: boolean
-  changedAt: string | null
+  id: string | null;
+  theme: Theme;
+  isDefault: boolean;
+  changedAt: string | null;
   /** Empty when that person is deleted. */
-  changedBy: string | null
+  changedBy: string | null;
   /** Who brought it. Only the plugin can replace it or take it away. */
-  plugin: { title: string; titles: Record<string, string> } | null
+  plugin: { title: string; titles: Record<string, string> } | null;
   /** How many drafts have it. */
-  emails: number
-  pages: number
-  forms: number
-  templates: { id: string; name: string }[]
+  emails: number;
+  pages: number;
+  forms: number;
+  templates: { id: string; name: string }[];
 }
 
 type Task =
   | { kind: 'upload' }
   | { kind: 'replace' | 'delete'; row: Row }
-  | { kind: 'delete-template'; template: Saved }
+  | { kind: 'delete-template'; template: Saved };
 
-const mostBytes = 20 * 1024 * 1024
+const mostBytes = 20 * 1024 * 1024;
 
 export function ThemesPage() {
-  const text = useWords(themeWords)
-  const own = useWords(words)
-  const found = useApi<{ themes: Row[]; saved: Saved[] }>('/themes')
-  const [task, setTask] = useState<Task>()
-  const close = () => setTask(undefined)
+  const text = useWords(themeWords);
+  const own = useWords(words);
+  const found = useApi<{ themes: Row[]; saved: Saved[] }>('/themes');
+  const [task, setTask] = useState<Task>();
+  const close = () => setTask(undefined);
   const done = () => {
-    close()
-    found.reload()
-  }
+    close();
+    found.reload();
+  };
   const upload = (
     <Button icon={UploadSimpleIcon} onClick={() => setTask({ kind: 'upload' })}>
       {text.upload}
     </Button>
-  )
-  const hasOwn = found.data?.themes.some(({ id, plugin }) => id && !plugin)
+  );
+  const hasOwn = found.data?.themes.some(({ id, plugin }) => id && !plugin);
   return (
     <Page title={own.themes} intro={text.intro} actions={hasOwn && upload}>
       <Content {...found}>
@@ -106,53 +109,56 @@ export function ThemesPage() {
         <DeleteTemplate template={task.template} onClose={close} onDone={done} />
       )}
     </Page>
-  )
+  );
 }
 
 /** Something of a theme in the language of the person, when the designer wrote that down. */
 function useNameOf() {
-  const { language } = useLanguage()
+  const { language } = useLanguage();
   return ({ name, names }: { name: string; names?: Record<string, string> }) =>
-    names?.[language] ?? name
+    names?.[language] ?? name;
 }
 
+/** One theme, with a small preview, where it is used and its menu. */
 function ThemeCard({
   row,
   onTask,
   onChanged,
 }: {
-  row: Row
-  onTask: (task: Task) => void
-  onChanged: () => void
+  row: Row;
+  onTask: (task: Task) => void;
+  onChanged: () => void;
 }) {
-  const text = useWords(themeWords)
-  const own = useWords(words)
-  const { language, number } = useLanguage()
-  const phone = usePhone()
-  const when = useWhen()
-  const nameOf = useNameOf()
-  const quickly = useQuickTask()
-  const { id, theme, isDefault, changedAt, changedBy, plugin, emails, pages, forms, templates } = row
-  const name = nameOf(theme)
+  const text = useWords(themeWords);
+  const own = useWords(words);
+  const { language, number } = useLanguage();
+  const phone = usePhone();
+  const when = useWhen();
+  const nameOf = useNameOf();
+  const quickly = useQuickTask();
+  const { id, theme, isDefault, changedAt, changedBy, plugin, emails, pages, forms, templates } =
+    row;
+  const name = nameOf(theme);
 
   const choose = () =>
     quickly(async () => {
-      await api('/themes/default', { method: 'PUT', json: { id } })
-      onChanged()
-      toast({ title: text.nowForNew(name) })
-    })
+      await api('/themes/default', { method: 'PUT', json: { id } });
+      onChanged();
+      toast({ title: text.nowForNew(name) });
+    });
 
   const items: MenuItem[] = [
     { label: text.download, icon: DownloadSimpleIcon, onSelect: () => download(id) },
-  ]
+  ];
   if (id && !plugin) {
-    const replace = () => onTask({ kind: 'replace', row })
-    items.unshift({ label: text.replace, icon: ArrowsClockwiseIcon, onSelect: replace })
-    const remove = () => onTask({ kind: 'delete', row })
-    items.push('divider', { label: own.delete, icon: TrashIcon, danger: true, onSelect: remove })
+    const replace = () => onTask({ kind: 'replace', row });
+    items.unshift({ label: text.replace, icon: ArrowsClockwiseIcon, onSelect: replace });
+    const remove = () => onTask({ kind: 'delete', row });
+    items.push('divider', { label: own.delete, icon: TrashIcon, danger: true, onSelect: remove });
   }
-  if (!isDefault)
-    items.unshift({ label: text.useForNew, icon: EnvelopeSimpleIcon, onSelect: choose })
+  if (!isDefault) {
+    items.unshift({ label: text.useForNew, icon: EnvelopeSimpleIcon, onSelect: choose });
+  }
 
   return (
     <li className="flex min-w-0 flex-col overflow-hidden rounded-card shadow-[0_0_0_1px_var(--color-line)]">
@@ -204,27 +210,27 @@ function ThemeCard({
         </section>
       </div>
     </li>
-  )
+  );
 }
 
 /** Keeps a name in one piece in a sentence, also from right to left. */
-const isolate = (name: string) => `\u2068${name}\u2069`
+const isolate = (name: string) => `\u2068${name}\u2069`;
 
 function download(id: string | null) {
-  const link = document.createElement('a')
-  link.href = `/auth/api/themes/${id ?? 'own'}/file`
-  link.download = ''
-  link.click()
+  const link = document.createElement('a');
+  link.href = `/auth/api/themes/${id ?? 'own'}/file`;
+  link.download = '';
+  link.click();
 }
 
 /** A drawing of an email in the colours of the theme. The names of the colours are below it. */
 function Preview({ theme: { colors, style } }: { theme: Theme }) {
   const color = (value: string | undefined, usual: string) =>
-    value?.startsWith('#') ? value : colors.find(({ key }) => key === (value ?? usual))?.value
-  const text = color(style.color, 'text')
+    value?.startsWith('#') ? value : colors.find(({ key }) => key === (value ?? usual))?.value;
+  const text = color(style.color, 'text');
   const bar = (backgroundColor: string | undefined, width: string, height = 5) => (
     <span className="block rounded-full" style={{ backgroundColor, width, height }} />
-  )
+  );
   return (
     <div
       aria-hidden
@@ -251,12 +257,12 @@ function Preview({ theme: { colors, style } }: { theme: Theme }) {
         </span>
       </div>
     </div>
-  )
+  );
 }
 
 function Colors({ theme }: { theme: Theme }) {
-  const text = useWords(themeWords)
-  const nameOf = useNameOf()
+  const text = useWords(themeWords);
+  const nameOf = useNameOf();
   return (
     <ul aria-label={text.colors} className="flex flex-wrap gap-1.5">
       {theme.colors.map((color) => (
@@ -270,11 +276,11 @@ function Colors({ theme }: { theme: Theme }) {
         </li>
       ))}
     </ul>
-  )
+  );
 }
 
 function SavedTemplates({ saved, onTask }: { saved: Saved[]; onTask: (task: Task) => void }) {
-  const text = useWords(themeWords)
+  const text = useWords(themeWords);
   return (
     <Section title={text.saved} intro={text.savedIntro}>
       {saved.length ? (
@@ -301,7 +307,7 @@ function SavedTemplates({ saved, onTask }: { saved: Saved[]; onTask: (task: Task
         <p className="text-text-muted">{text.noSaved}</p>
       )}
     </Section>
-  )
+  );
 }
 
 /** For a new theme, and to replace one. */
@@ -310,40 +316,48 @@ function FileDialog({
   onClose,
   onDone,
 }: {
-  row?: Row
-  onClose: () => void
-  onDone: () => void
+  row?: Row;
+  onClose: () => void;
+  onDone: () => void;
 }) {
-  const text = useWords(themeWords)
-  const own = useWords(words)
-  const nameOf = useNameOf()
-  const [file, setFile] = useState<File>()
-  const [mistake, setMistake] = useState<string>()
-  const { busy, run, problem, error, clear } = useTask()
-  const isWrong = error?.code === 'theme-wrong'
+  const text = useWords(themeWords);
+  const own = useWords(words);
+  const nameOf = useNameOf();
+  const [file, setFile] = useState<File>();
+  const [mistake, setMistake] = useState<string>();
+  const { busy, run, problem, error, clear } = useTask();
+  const isWrong = error?.code === 'theme-wrong';
 
   function take(file?: File) {
-    setFile(file)
-    setMistake(undefined)
-    clear()
+    setFile(file);
+    setMistake(undefined);
+    clear();
   }
 
   async function submit() {
-    if (!file) return setMistake(text.chooseFile)
-    if (file.size > mostBytes) return setMistake(text.fileTooLarge)
+    if (!file) {
+      return setMistake(text.chooseFile);
+    }
+    if (file.size > mostBytes) {
+      return setMistake(text.fileTooLarge);
+    }
     // The browser cannot read it any more when someone saved it again after choosing it.
-    const body = await file.arrayBuffer().catch(() => undefined)
-    if (!body) return setMistake(text.fileChanged)
+    const body = await file.arrayBuffer().catch(() => undefined);
+    if (!body) {
+      return setMistake(text.fileChanged);
+    }
     const sent = await run(() =>
       api(row ? `/themes/${row.id}` : '/themes', {
         method: row ? 'PUT' : 'POST',
         body,
         headers: { 'Content-Type': 'application/zip' },
       }),
-    )
-    if (!sent) return
-    toast({ title: row ? text.replaced : text.uploaded })
-    onDone()
+    );
+    if (!sent) {
+      return;
+    }
+    toast({ title: row ? text.replaced : text.uploaded });
+    onDone();
   }
 
   return (
@@ -375,18 +389,19 @@ function FileDialog({
       {isWrong && (
         <Notice tone="bad" stacked title={text.notRight}>
           {text.notRightText}
-          <Problems problems={error!.issues as ThemeProblem[]} />
+          <Problems problems={sure(error).issues as ThemeProblem[]} />
         </Notice>
       )}
     </Dialog>
-  )
+  );
 }
 
 function Problems({ problems }: { problems: ThemeProblem[] }) {
-  const text = useWords(themeWords)
+  const text = useWords(themeWords);
   return (
     <ul className="mt-2 flex list-disc flex-col gap-1.5 ps-4">
       {problems.map(({ problem, file, at = [], value = '' }, index) => (
+        // eslint-disable-next-line react/no-array-index-key -- The same one can be there twice, and it has no state.
         <li key={index} className="wrap-anywhere">
           {file && (
             <b className="block font-semibold">
@@ -402,7 +417,7 @@ function Problems({ problems }: { problems: ThemeProblem[] }) {
         </li>
       ))}
     </ul>
-  )
+  );
 }
 
 function DeleteTheme({
@@ -410,20 +425,22 @@ function DeleteTheme({
   onClose,
   onDone,
 }: {
-  row: Row
-  onClose: () => void
-  onDone: () => void
+  row: Row;
+  onClose: () => void;
+  onDone: () => void;
 }) {
-  const text = useWords(themeWords)
-  const own = useWords(words)
-  const { number } = useLanguage()
-  const name = useNameOf()(theme)
-  const { busy, run, problem } = useTask()
+  const text = useWords(themeWords);
+  const own = useWords(words);
+  const { number } = useLanguage();
+  const name = useNameOf()(theme);
+  const { busy, run, problem } = useTask();
   const remove = async () => {
-    if (!(await run(() => api(`/themes/${id}`, { method: 'DELETE' })))) return
-    toast({ title: own.deleted(name) })
-    onDone()
-  }
+    if (!(await run(() => api(`/themes/${id}`, { method: 'DELETE' })))) {
+      return;
+    }
+    toast({ title: own.deleted(name) });
+    onDone();
+  };
   return (
     <DeleteDialog
       open
@@ -435,9 +452,7 @@ function DeleteTheme({
     >
       {problem ??
         [
-          emails
-            ? text.deleteUsed(emails, number(emails))
-            : !pages && !forms && text.deleteUnused,
+          emails ? text.deleteUsed(emails, number(emails)) : !pages && !forms && text.deleteUnused,
           pages > 0 && text.deleteUsedPages(pages, number(pages)),
           forms > 0 && text.deleteUsedForms(forms, number(forms)),
           text.deleteText,
@@ -447,5 +462,5 @@ function DeleteTheme({
           .filter(Boolean)
           .join(' ')}
     </DeleteDialog>
-  )
+  );
 }

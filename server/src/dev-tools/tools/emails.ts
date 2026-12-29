@@ -1,6 +1,6 @@
-import { Content } from '../../email-content.ts'
-import { newRevision, past, pick, since, type Tool } from '../tool.ts'
-import { makeBlocks, subjects } from '../words.ts'
+import { Content } from '../../email-content.ts';
+import { newRevision, past, pick, since, type Tool } from '../tool.ts';
+import { makeBlocks, subjects } from '../words.ts';
 
 export default {
   title: 'Emails',
@@ -8,11 +8,11 @@ export default {
   order: 3,
   count: 25,
   async add(db, count) {
-    const makers = await db.selectFrom('users').select('id').where('active', '=', true).execute()
+    const makers = await db.selectFrom('users').select('id').where('active', '=', true).execute();
     const emails = Array.from({ length: count }, () => {
-      const subject = pick(subjects)
-      const createdAt = past()
-      const maker = makers.length ? pick(makers).id : null
+      const subject = pick(subjects);
+      const createdAt = past();
+      const maker = makers.length ? pick(makers).id : null;
       return {
         name: `${subject}, ${createdAt.getFullYear()}`,
         draft: Content.parse({
@@ -21,8 +21,8 @@ export default {
         }),
         ...{ revision: newRevision(), createdBy: maker, changedBy: maker },
         ...{ createdAt, changedAt: since(createdAt) },
-      }
-    })
-    await db.insertInto('emails').values(emails).execute()
+      };
+    });
+    await db.insertInto('emails').values(emails).execute();
   },
-} satisfies Tool
+} satisfies Tool;

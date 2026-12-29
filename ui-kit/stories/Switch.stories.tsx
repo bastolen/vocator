@@ -1,7 +1,10 @@
-import { Stack, Switch } from '@vocator/ui-kit'
-import { useState } from 'react'
-import { expect } from 'storybook/test'
-import preview from '../.storybook/preview.tsx'
+import { useState } from 'react';
+import { expect } from 'storybook/test';
+
+import { Stack, Switch } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
+import { sure } from '../src/components/sure.ts';
 
 /**
  * Turns something on or off at once.
@@ -16,11 +19,11 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Fields/Switch',
   component: Switch,
-})
+});
 
 export const Examples = meta.story(function Example() {
-  const [tracking, setTracking] = useState(true)
-  const [digest, setDigest] = useState(false)
+  const [tracking, setTracking] = useState(true);
+  const [digest, setDigest] = useState(false);
   return (
     <Stack>
       <Switch
@@ -36,17 +39,18 @@ export const Examples = meta.story(function Example() {
         onChange={setDigest}
       />
     </Stack>
-  )
-})
+  );
+});
 
 export const WithTheKeyboard = Examples.extend({
   tags: ['!autodocs'],
   play: async ({ canvas, userEvent }) => {
-    const first = canvas.getAllByRole('switch')[0]!
-    const before = first.getAttribute('aria-checked') ?? String((first as HTMLInputElement).checked)
-    first.focus()
-    await userEvent.keyboard(' ')
-    const after = first.getAttribute('aria-checked') ?? String((first as HTMLInputElement).checked)
-    await expect(after).not.toBe(before)
+    const first = sure(canvas.getAllByRole('switch')[0]);
+    const before =
+      first.getAttribute('aria-checked') ?? String((first as HTMLInputElement).checked);
+    first.focus();
+    await userEvent.keyboard(' ');
+    const after = first.getAttribute('aria-checked') ?? String((first as HTMLInputElement).checked);
+    await expect(after).not.toBe(before);
   },
-})
+});

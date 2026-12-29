@@ -1,44 +1,56 @@
-import type { Database, User } from '@vocator/plugin-kit/server'
-import { sql, type Kysely, type SqlBool } from 'kysely'
-import type { AppName } from './contact-events.ts'
-import { reachedLimit, type ReachedAt } from './email-limit.ts'
-import type { EmailSource } from './sending.ts'
-import type { EmailKind } from './unsubscribing.ts'
+import { sql, type Kysely, type SqlBool } from 'kysely';
+
+import type { Database, User } from '@vocator/plugin-kit/server';
+
+import type { AppName } from './contact-events.ts';
+import { reachedLimit, type ReachedAt } from './email-limit.ts';
+import type { EmailSource } from './sending.ts';
+import { sure } from './sure.ts';
+import type { EmailKind } from './unsubscribing.ts';
 
 /** Who sends it, because not everyone may reach every contact. */
-type Reader = Pick<User, 'reach'>
+type Reader = Pick<User, 'reach'>;
 
 /** Who a broadcast is for. */
 export interface Audience {
-  emailId: string
-  kind: EmailKind
+  emailId: string;
+  kind: EmailKind;
   /** The segments, and those that are left out. */
-  segments: string[]
-  without: string[]
+  segments: string[];
+  without: string[];
   /** Whether people who already got this email get it once more. */
-  again: boolean
+  again: boolean;
   /** Who got this many marketing emails gets no more for now. */
-  limit?: ReachedAt
+  limit?: ReachedAt;
 }
 
 /** Why someone in the segments does not get it. The first one that fits counts. */
 export const skipReasons = [
-  ...(['without', 'hidden', 'no-address', 'blocked', 'bounced', 'unsubscribed', 'got', 'limit'] as const),
-] as const
-export type SkipReason = (typeof skipReasons)[number]
+  ...([
+    'without',
+    'hidden',
+    'no-address',
+    'blocked',
+    'bounced',
+    'unsubscribed',
+    'got',
+    'limit',
+  ] as const),
+] as const;
+export type SkipReason = (typeof skipReasons)[number];
 
 export interface AudienceCount {
   /** How many people get it. */
-  people: number
-  skipped: Partial<Record<SkipReason, number>>
+  people: number;
+  skipped: Partial<Record<SkipReason, number>>;
   /** Counting took too long, so these are estimates. */
-  isEstimate: boolean
+  isEstimate: boolean;
 }
 
 /** How long an exact count may take, in milliseconds. */
-const patience = 1000
+const patience = 1000;
 /** About how many contacts an estimate looks at. */
-const sampleSize = 20_000
+const sampleSize = 20_000;
 
 /** The reason that someone does not get it, or null when they do. It goes with `contacts`. */
 const reasonFor = (
@@ -61,15 +73,18 @@ const reasonFor = (
         and got.status in ('waiting', 'sending', 'sent', 'unclear')
     ) then 'got'
     when ${kind === 'marketing' && limit ? reachedLimit(sql`contacts.id`, limit) : sql`false`} then 'limit'
-  end`
+  end`;
 
 /** Whether a contact is in one of the segments. Someone in more of them counts once. */
 const isIn = ({ segments }: Audience) => sql<SqlBool>`exists (
   select from segment_members member
   where member.contact_id = contacts.id and member.segment_id = any(${segments}::uuid[])
-)`
+)`;
 
-type Row = { reason: SkipReason | null; count: string }
+interface Row {
+  reason: SkipReason | null;
+  count: string;
+}
 
 /** Counts who gets it and who does not. Only numbers, never who that is. */
 export async function countAudience(
@@ -79,19 +94,21 @@ export async function countAudience(
 ): Promise<AudienceCount> {
   try {
     const rows = await db.transaction().execute(async (transaction) => {
-      const most = String(patience)
-      await sql`select set_config('statement_timeout', ${most}, true)`.execute(transaction)
+      const most = String(patience);
+      await sql`select set_config('statement_timeout', ${most}, true)`.execute(transaction);
       return (
         await sql<Row>`
           select ${reasonFor(audience, user)} as reason, count(*) from contacts
           where ${isIn(audience)} group by 1`.execute(transaction)
-      ).rows
-    })
-    return toCount(rows, 1)
+      ).rows;
+    });
+    return toCount(rows, 1);
   } catch (error) {
     // PostgreSQL stopped, because it took too long.
-    if ((error as { code?: string }).code !== '57014') throw error
-    return estimate(db, audience, user)
+    if ((error as { code?: string }).code !== '57014') {
+      throw error;
+    }
+    return estimate(db, audience, user);
   }
 }
 
@@ -99,36 +116,44 @@ export async function countAudience(
 export async function estimate(db: Kysely<Database>, audience: Audience, user: Reader) {
   const { rows: sizes } = await sql<{ size: number }>`
     select greatest(reltuples, 1)::float8 as size from pg_class
-    where oid = 'contacts'::regclass`.execute(db)
-  const part = Math.min(1, sampleSize / sizes[0]!.size)
+    where oid = 'contacts'::regclass`.execute(db);
+  const part = Math.min(1, sampleSize / sure(sizes[0]).size);
   const { rows } = await sql<Row>`
     select ${reasonFor(audience, user)} as reason, count(*)
     from contacts tablesample system (${part * 100}) repeatable (1)
-    where ${isIn(audience)} group by 1`.execute(db)
-  return { ...toCount(rows, 1 / part), isEstimate: true }
+    where ${isIn(audience)} group by 1`.execute(db);
+  return { ...toCount(rows, 1 / part), isEstimate: true };
 }
 
 function toCount(rows: Row[], times: number): AudienceCount {
-  const count: AudienceCount = { people: 0, skipped: {}, isEstimate: false }
+  const count: AudienceCount = { people: 0, skipped: {}, isEstimate: false };
   for (const { reason, count: found } of rows) {
-    const number = times === 1 ? Number(found) : roundOff(Number(found) * times)
-    if (reason) count.skipped[reason] = number
-    else count.people = number
+    const number = times === 1 ? Number(found) : roundOff(Number(found) * times);
+    if (reason) {
+      count.skipped[reason] = number;
+    } else {
+      count.people = number;
+    }
   }
-  return count
+  return count;
 }
 
 /** An estimate with more digits than two would only look exact. */
-const roundOff = (number: number) => Number(number.toPrecision(2))
+const roundOff = (number: number) => Number(number.toPrecision(2));
 
 /** Lets everyone who gets it wait for their email. Gives how many that are, and how many had enough. */
 export async function addPeople(
   db: Kysely<Database>,
   audience: Audience,
   user: Reader,
-  { id, name, userId, app }: { id: string; name: string; userId: string | null; app: AppName | null },
+  {
+    id,
+    name,
+    userId,
+    app,
+  }: { id: string; name: string; userId: string | null; app: AppName | null },
 ) {
-  const source: EmailSource = { type: 'broadcast', id, userId, ...(app && { app }) }
+  const source: EmailSource = { type: 'broadcast', id, userId, ...(app && { app }) };
   // The code is as long as the others, and just as impossible to guess.
   const { rows } = await sql<{ total: number; limited: number }>`
     with found as materialized (
@@ -144,6 +169,6 @@ export async function addPeople(
       returning 1
     )
     select (select count(*) from added)::int as total,
-      (select count(*) from found where reason = 'limit')::int as limited`.execute(db)
-  return rows[0]!
+      (select count(*) from found where reason = 'limit')::int as limited`.execute(db);
+  return sure(rows[0]);
 }

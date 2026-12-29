@@ -1,6 +1,8 @@
-import type { Database } from '@vocator/plugin-kit/server'
-import { sql, type Kysely } from 'kysely'
-import { fail } from './errors.ts'
+import { sql, type Kysely } from 'kysely';
+
+import type { Database } from '@vocator/plugin-kit/server';
+
+import { fail } from './errors.ts';
 
 /**
  * Counts a try to guess a password or code of an account, before it is checked. After five wrong
@@ -9,7 +11,7 @@ import { fail } from './errors.ts'
  * not give away who has an account.
  */
 export async function countAttempt(db: Kysely<Database>, email: string) {
-  await sql`delete from login_attempts where next_at < now() - interval '1 day'`.execute(db)
+  await sql`delete from login_attempts where next_at < now() - interval '1 day'`.execute(db);
   // One statement, so many tries at the same moment cannot slip through together.
   const { rows } = await sql`
     insert into login_attempts as earlier (email) values (${email})
@@ -20,10 +22,10 @@ export async function countAttempt(db: Kysely<Database>, email: string) {
         else least(power(2, least(earlier.attempts, 20) - 4), 60) * interval '1 second'
       end
     where earlier.next_at <= clock_timestamp()
-    returning attempts`.execute(db)
+    returning attempts`.execute(db);
   if (!rows.length) {
-    const wait = await secondsToWait(db, email)
-    throw fail(429, 'Too many tries. Wait a minute and try again.', 'too-many', wait)
+    const wait = await secondsToWait(db, email);
+    throw fail(429, 'Too many tries. Wait a minute and try again.', 'too-many', wait);
   }
 }
 
@@ -31,8 +33,8 @@ export async function countAttempt(db: Kysely<Database>, email: string) {
 export async function secondsToWait(db: Kysely<Database>, email: string) {
   const { rows } = await sql<{ wait: number }>`
     select ceil(extract(epoch from next_at - clock_timestamp()))::int as wait
-    from login_attempts where email = ${email}`.execute(db)
-  return rows[0] && rows[0].wait > 0 ? rows[0].wait : undefined
+    from login_attempts where email = ${email}`.execute(db);
+  return rows[0] && rows[0].wait > 0 ? rows[0].wait : undefined;
 }
 
 /**
@@ -40,10 +42,10 @@ export async function secondsToWait(db: Kysely<Database>, email: string) {
  * and still has to give a code: whoever can read their email would otherwise get new tries that way.
  */
 export async function skipWait(db: Kysely<Database>, email: string) {
-  await sql`update login_attempts set next_at = now() where email = ${email}`.execute(db)
+  await sql`update login_attempts set next_at = now() where email = ${email}`.execute(db);
 }
 
 /** Starts counting from zero, because someone signed in or gave the right password. */
 export async function forgetAttempts(db: Kysely<Database>, email: string) {
-  await sql`delete from login_attempts where email = ${email}`.execute(db)
+  await sql`delete from login_attempts where email = ${email}`.execute(db);
 }

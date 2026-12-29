@@ -1,3 +1,9 @@
+import { pipeline } from 'node:stream/promises';
+
+import { Router, type RequestHandler, type Response } from 'express';
+import type { Kysely } from 'kysely';
+import { z } from 'zod';
+
 import type {
   Database,
   ExportColumn,
@@ -5,27 +11,25 @@ import type {
   ExportValue,
   PluginContext,
   User,
-} from '@vocator/plugin-kit/server'
-import { Router, type RequestHandler, type Response } from 'express'
-import { pipeline } from 'node:stream/promises'
-import type { Kysely } from 'kysely'
-import { z } from 'zod'
-import { record } from './activity.ts'
-import { chosen, Target } from './bulk-changes.ts'
-import { addEvents } from './contact-events.ts'
-import { maySeeSensitive, readFields } from './contact-fields.ts'
-import { contactColumns, inOrder, noContact, Order, tagsOf } from './contacts.ts'
-import { Words } from './email-content.ts'
-import { fail } from './errors.ts'
-import { csv } from './export-csv.ts'
-import type { FieldType, FieldValue } from './field-types.ts'
-import { notAllowed } from './permissions.ts'
-import type { PluginRules } from './rule-query.ts'
+} from '@vocator/plugin-kit/server';
+
+import { record } from './activity.ts';
+import { chosen, Target } from './bulk-changes.ts';
+import { addEvents } from './contact-events.ts';
+import { maySeeSensitive, readFields } from './contact-fields.ts';
+import { contactColumns, inOrder, noContact, Order, tagsOf } from './contacts.ts';
+import { Words } from './email-content.ts';
+import { fail } from './errors.ts';
+import { csv } from './export-csv.ts';
+import type { FieldType, FieldValue } from './field-types.ts';
+import { notAllowed } from './permissions.ts';
+import type { PluginRules } from './rule-query.ts';
+import { sure } from './sure.ts';
 
 /** The kinds of files that plugins make, by `hello:json`. */
-export type ExportFormats = Map<string, { permission?: string; format: ExportFormat }>
+export type ExportFormats = Map<string, { permission?: string; format: ExportFormat }>;
 
-const Text = Words(200).pipe(z.string().trim().min(1))
+const Text = Words(200).pipe(z.string().trim().min(1));
 const Export = z.object({
   target: Target,
   order: Order.prefault({}),
@@ -46,57 +50,63 @@ const Export = z.object({
   format: z.string().max(200).optional(),
   yes: Text.default('Yes'),
   no: Text.default('No'),
-})
+});
 
 /** How many contacts are read at once. */
-const batch = 500
+const batch = 500;
 
 interface Options {
-  db: Kysely<Database>
-  allow: PluginContext['allow']
-  confirmChanges: RequestHandler
-  rules: PluginRules
-  timeZone: () => Promise<string>
-  formats: ExportFormats
+  db: Kysely<Database>;
+  allow: PluginContext['allow'];
+  confirmChanges: RequestHandler;
+  rules: PluginRules;
+  timeZone: () => Promise<string>;
+  formats: ExportFormats;
 }
 
 /** Downloads contacts as a file, at `/auth/api/contacts/export`. No copy of it stays here. */
 export function exportRouter(options: Options) {
-  const { db, allow, confirmChanges, rules, timeZone, formats } = options
-  const router = Router()
+  const { db, allow, confirmChanges, rules, timeZone, formats } = options;
+  const router = Router();
 
   router.post(
     '/',
     allow('contacts.export'),
     confirmChanges,
     async ({ user, body, ip }, response) => {
-      const { target, order, columns: asked, format: id, yes, no } = Export.parse(body)
-      const plugin = id === undefined ? undefined : formats.get(id)
-      if (id !== undefined && !plugin) throw fail(404, 'This format does not exist.', 'no-format')
-      if (plugin?.permission && !user.may(plugin.permission)) throw notAllowed()
-      const columns = await readColumns(db, user, asked, plugin !== undefined)
-      const found = await chosen(db, user, target, 'contacts.export', { rules, timeZone })
-      const ids = (await inOrder(found.select('contacts.id'), order).execute()).map(({ id }) => id)
-      if (!ids.length) throw noContact()
+      const { target, order, columns: asked, format: id, yes, no } = Export.parse(body);
+      const plugin = id === undefined ? undefined : formats.get(id);
+      if (id !== undefined && !plugin) {
+        throw fail(404, 'This format does not exist.', 'no-format');
+      }
+      if (plugin?.permission && !user.may(plugin.permission)) {
+        throw notAllowed();
+      }
+      const columns = await readColumns(db, user, asked, plugin !== undefined);
+      const found = await chosen(db, user, target, 'contacts.export', { rules, timeZone });
+      const ids = (await inOrder(found.select('contacts.id'), order).execute()).map(({ id }) => id);
+      if (!ids.length) {
+        throw noContact();
+      }
       // Before the first contact goes out, so it is also there when someone stops halfway.
       await record(db, {
         ...{ kind: 'contact.exported', userId: user.id, address: ip },
         details: { contacts: ids.length },
-      })
-      const format = plugin?.format ?? csv({ yes, no }, await timeZone())
-      const rows = readRows(db, user, ids, columns)
-      const file = format({ columns: columns.map(({ read: _, ...column }) => column), rows })
-      await send(response, file, plugin ? 'application/octet-stream' : 'text/csv; charset=utf-8')
+      });
+      const format = plugin?.format ?? csv({ yes, no }, await timeZone());
+      const rows = readRows(db, user, ids, columns);
+      const file = format({ columns: columns.map(({ read: _, ...column }) => column), rows });
+      await send(response, file, plugin ? 'application/octet-stream' : 'text/csv; charset=utf-8');
     },
-  )
+  );
 
-  return router
+  return router;
 }
 
-type Contact = Awaited<ReturnType<typeof readContacts>>[number]
-type Column = ExportColumn & { read: (contact: Contact) => ExportValue }
+type Contact = Awaited<ReturnType<typeof readContacts>>[number];
+type Column = ExportColumn & { read: (contact: Contact) => ExportValue };
 
-const toSecond = (time: Date | null) => time && `${time.toISOString().slice(0, 19)}Z`
+const toSecond = (time: Date | null) => time && `${time.toISOString().slice(0, 19)}Z`;
 
 const mainColumns: Record<string, Pick<Column, 'type' | 'read'>> = {
   vocatorId: { type: 'text', read: ({ id }) => id },
@@ -113,16 +123,18 @@ const mainColumns: Record<string, Pick<Column, 'type' | 'read'>> = {
   blocked: { type: 'date-time', read: ({ blockedAt }) => toSecond(blockedAt) },
   blockedReason: { type: 'text', read: ({ blockedReason }) => blockedReason },
   added: { type: 'date-time', read: ({ createdAt }) => toSecond(createdAt) },
-}
+};
 
 /** In English, as the rest of the values in a file. What someone typed themselves stays as it is. */
 function whyUnsubscribed(contact: {
-  unsubscribedReason: string | null
-  unsubscribedCause: 'bounce' | 'spam' | null
+  unsubscribedReason: string | null;
+  unsubscribedCause: 'bounce' | 'spam' | null;
 }) {
-  const { unsubscribedReason: reason, unsubscribedCause: cause } = contact
-  if (reason || !cause) return reason
-  return cause === 'spam' ? 'Marked as spam' : 'The email address does not work'
+  const { unsubscribedReason: reason, unsubscribedCause: cause } = contact;
+  if (reason || !cause) {
+    return reason;
+  }
+  return cause === 'spam' ? 'Marked as spam' : 'The email address does not work';
 }
 
 /** Refuses what someone may not see, and what is not for plugins. */
@@ -132,25 +144,33 @@ async function readColumns(
   asked: z.infer<typeof Export>['columns'],
   forPlugin: boolean,
 ): Promise<Column[]> {
-  const fields = await readFields(db)
+  const fields = await readFields(db);
   return asked.map(({ id, title, value: asValue }) => {
-    if (Object.hasOwn(mainColumns, id)) return { id, title, ...mainColumns[id]! }
-    const field = fields.find(({ name }) => id === `field:${name}`)
-    if (!field) throw fail(400, `There is no column "${id}".`, 'no-field')
-    if (field.sensitive && (forPlugin || !maySeeSensitive(user))) throw notAllowed()
-    const { name, options } = field
-    const type: FieldType = field.type
-    const labels = new Map(options.map(({ label, value }) => [value, label]))
-    const labelOf = (value: string) => (asValue ? value : (labels.get(value) ?? value))
+    if (Object.hasOwn(mainColumns, id)) {
+      return { id, title, ...sure(mainColumns[id]) };
+    }
+    const field = fields.find(({ name }) => id === `field:${name}`);
+    if (!field) {
+      throw fail(400, `There is no column "${id}".`, 'no-field');
+    }
+    if (field.sensitive && (forPlugin || !maySeeSensitive(user))) {
+      throw notAllowed();
+    }
+    const { name, options } = field;
+    const type: FieldType = field.type;
+    const labels = new Map(options.map(({ label, value }) => [value, label]));
+    const labelOf = (value: string) => (asValue ? value : (labels.get(value) ?? value));
     return {
       ...{ id, title, type },
       read({ fields }) {
-        const value = (fields as Record<string, FieldValue>)[name] ?? null
-        if (Array.isArray(value)) return value.map(labelOf)
-        return type === 'choice' && typeof value === 'string' ? labelOf(value) : value
+        const value = (fields as Record<string, FieldValue>)[name] ?? null;
+        if (Array.isArray(value)) {
+          return value.map(labelOf);
+        }
+        return type === 'choice' && typeof value === 'string' ? labelOf(value) : value;
       },
-    }
-  })
+    };
+  });
 }
 
 /**
@@ -159,19 +179,21 @@ async function readColumns(
  */
 async function* readRows(db: Kysely<Database>, user: User, ids: string[], columns: Column[]) {
   for (let at = 0; at < ids.length; at += batch) {
-    const part = ids.slice(at, at + batch)
+    const part = ids.slice(at, at + batch);
     const contacts = await db.transaction().execute(async (transaction) => {
-      const contacts = await readContacts(transaction, user, part)
+      const contacts = await readContacts(transaction, user, part);
       const events = contacts.map(({ id }) => ({
         contactId: id,
         details: { exported: ids.length },
-      }))
-      await addEvents(transaction, events, { kind: 'contact.exported', userId: user.id })
-      return new Map(contacts.map((contact) => [contact.id, contact]))
-    })
+      }));
+      await addEvents(transaction, events, { kind: 'contact.exported', userId: user.id });
+      return new Map(contacts.map((contact) => [contact.id, contact]));
+    });
     for (const id of part) {
-      const contact = contacts.get(id)
-      if (contact) yield columns.map(({ read }) => read(contact))
+      const contact = contacts.get(id);
+      if (contact) {
+        yield columns.map(({ read }) => read(contact));
+      }
     }
   }
 }
@@ -190,7 +212,7 @@ const readContacts = (db: Kysely<Database>, user: User, ids: string[]) =>
     // In one order, so two exports never wait for each other.
     .orderBy('contacts.id')
     .forKeyShare('contacts')
-    .execute()
+    .execute();
 
 /** After the first part, an error can only break off the download. The browser then says it failed. */
 export async function send(
@@ -198,17 +220,21 @@ export async function send(
   file: AsyncIterable<string | Uint8Array>,
   contentType: string,
 ) {
-  const parts = file[Symbol.asyncIterator]()
-  const first = await parts.next()
-  response.set({ 'Content-Type': contentType, 'Content-Disposition': 'attachment' })
-  if (first.done) return void response.end()
+  const parts = file[Symbol.asyncIterator]();
+  const first = await parts.next();
+  response.set({ 'Content-Type': contentType, 'Content-Disposition': 'attachment' });
+  if (first.done) {
+    return void response.end();
+  }
   try {
     await pipeline(async function* () {
-      yield first.value
-      yield* { [Symbol.asyncIterator]: () => parts }
-    }, response)
+      yield first.value;
+      yield* { [Symbol.asyncIterator]: () => parts };
+    }, response);
   } catch (error) {
     // Someone cancelled it.
-    if ((error as NodeJS.ErrnoException).code !== 'ERR_STREAM_PREMATURE_CLOSE') throw error
+    if ((error as NodeJS.ErrnoException).code !== 'ERR_STREAM_PREMATURE_CLOSE') {
+      throw error;
+    }
   }
 }

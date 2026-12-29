@@ -1,4 +1,4 @@
-import type { FormProblem } from '../../../server/src/form-problems.ts'
+import type { FormProblem } from '../../../server/src/form-problems.ts';
 
 const en = {
   intro: 'Make a form, and decide which contact fields the answers go to.',
@@ -69,11 +69,13 @@ const en = {
   editDescription: 'Edit description',
   described: 'The description is saved',
   where: 'Landing pages with this form',
-  nowhere: 'This form is not on a landing page. Vocator does not know on which other websites it is.',
+  nowhere:
+    'This form is not on a landing page. Vocator does not know on which other websites it is.',
   hiddenUses: 'It is also on landing pages or in patterns that you may not see.',
   pattern: 'Pattern',
   exampleTitle: 'An example of your page',
-  exampleText: 'This page is only here to show the form in its place. You put the form on your own website.',
+  exampleText:
+    'This page is only here to show the form in its place. You put the form on your own website.',
   tryIt: 'You can fill in the form here to try it. Nothing is saved.',
   previewHidden: (titles: string) => `Visitors do not see the hidden fields: ${titles}.`,
   form: 'Form',
@@ -182,7 +184,8 @@ const en = {
     `${option} picked up. Move it with the arrow keys, press Enter to save or Escape to cancel.`,
   optionBack: (option: string) => `${option} is back in its place`,
   showValues: 'Show values',
-  showValuesHint: 'People read the label, and the value is stored. They are the same until you change one.',
+  showValuesHint:
+    'People read the label, and the value is stored. They are the same until you change one.',
   labelAndValue: 'Label, with the value below it',
   pasteOptions: 'Paste a list',
   pasteHint: 'Each line becomes an option.',
@@ -272,15 +275,25 @@ const en = {
   // What has to change before publishing
   problem: ({ at, problem, detail }: FormProblem, block?: string): string => {
     if (at.startsWith('action-')) {
-      if (problem === 'plugin') return `An action after sending: the plugin ${detail} is not installed or did not start. Install it again, or remove the action.`
-      if (problem === 'action-unpublished') return 'An action after sending: publish the email first, or choose another one.'
-      if (problem === 'action-address') return 'An action after sending emails the person. Add an email question that goes to the contact field Email address.'
+      if (problem === 'plugin') {
+        return `An action after sending: the plugin ${detail} is not installed or did not start. Install it again, or remove the action.`;
+      }
+      if (problem === 'action-unpublished') {
+        return 'An action after sending: publish the email first, or choose another one.';
+      }
+      if (problem === 'action-address') {
+        return 'An action after sending emails the person. Add an email question that goes to the contact field Email address.';
+      }
       return problem === 'action-gone'
         ? 'An action after sending: what you chose is gone. Choose something else, or remove the action.'
-        : 'An action after sending: fill in what is missing.'
+        : 'An action after sending: fill in what is missing.';
     }
-    if (at === 'blocks') return 'Add at least one question that visitors can fill in.'
-    if (!block) return 'Every message and the button need a text.'
+    if (at === 'blocks') {
+      return 'Add at least one question that visitors can fill in.';
+    }
+    if (!block) {
+      return 'Every message and the button need a text.';
+    }
     const what: Record<Exclude<FormProblem['problem'], `action${string}`>, string> = {
       empty: 'add a question.',
       title: 'write the question.',
@@ -308,8 +321,8 @@ const en = {
       plugin: `the plugin ${detail} is not installed or did not start. Install it again, or delete the question.`,
       broken: `the plugin made a mistake. ${detail}`,
       own: `${detail}`,
-    }
-    return `${block}: ${what[problem as keyof typeof what]}`
+    };
+    return `${block}: ${what[problem as keyof typeof what]}`;
   },
   textMissing: (text: string) => `${text}: write a text.`,
   afterMissing: 'After sending: give a full URL, such as https://example.com',
@@ -350,7 +363,7 @@ const en = {
     'The form takes over the fonts and colors of the website, so there it looks different from here.',
   themeDeleted: 'This theme is deleted. The form keeps it until you choose another one.',
   placeFirst: 'Publish the form first. Then you can place it on a website.',
-}
+};
 
 const nl: typeof en = {
   intro: 'Maak een formulier, en bepaal naar welke contactvelden de antwoorden gaan.',
@@ -380,7 +393,8 @@ const nl: typeof en = {
   copied: (name) => `Je kunt ${name} nu wijzigen`,
   deleteForm: 'Formulier verwijderen',
   usedOn: (pages) => `Dit formulier staat op: ${pages}. Bezoekers zien het daar niet meer.`,
-  usedElsewhere: 'Dit formulier staat ook op landingspagina’s of in patronen die jij niet mag zien.',
+  usedElsewhere:
+    'Dit formulier staat ook op landingspagina’s of in patronen die jij niet mag zien.',
   deleteText:
     'Het concept, de gepubliceerde versie en alle inzendingen verdwijnen. De contacten blijven. Je kunt dit niet ongedaan maken.',
 
@@ -400,8 +414,7 @@ const nl: typeof en = {
   publish: 'Publiceren',
   publishTitle: (name) => `${name} publiceren`,
   publishText: 'Bezoekers krijgen dan deze versie. Je kunt hierna verder met het concept.',
-  publishNames:
-    'De namen van de vragen liggen vanaf dan vast. Titels kun je nog steeds wijzigen.',
+  publishNames: 'De namen van de vragen liggen vanaf dan vast. Titels kun je nog steeds wijzigen.',
   published: 'Het formulier is gepubliceerd',
   nothingNew: 'Er is niets gewijzigd sinds je het hebt gepubliceerd',
   discard: 'Wijzigingen weggooien',
@@ -420,7 +433,8 @@ const nl: typeof en = {
   editDescription: 'Omschrijving bewerken',
   described: 'De omschrijving is opgeslagen',
   where: 'Landingspagina’s met dit formulier',
-  nowhere: 'Dit formulier staat niet op een landingspagina. Vocator weet niet op welke andere websites het staat.',
+  nowhere:
+    'Dit formulier staat niet op een landingspagina. Vocator weet niet op welke andere websites het staat.',
   hiddenUses: 'Het staat ook op landingspagina’s of in patronen die je niet mag zien.',
   pattern: 'Patroon',
   exampleTitle: 'Een voorbeeld van je pagina',
@@ -533,7 +547,8 @@ const nl: typeof en = {
     `${option} opgepakt. Verplaats met de pijltjestoetsen, druk op Enter om op te slaan of op Escape om te annuleren.`,
   optionBack: (option) => `${option} staat weer op zijn plek`,
   showValues: 'Waarden tonen',
-  showValuesHint: 'Mensen lezen het label, en de waarde wordt opgeslagen. Ze zijn gelijk tot je er een wijzigt.',
+  showValuesHint:
+    'Mensen lezen het label, en de waarde wordt opgeslagen. Ze zijn gelijk tot je er een wijzigt.',
   labelAndValue: 'Label, met de waarde eronder',
   pasteOptions: 'Lijst plakken',
   pasteHint: 'Elke regel wordt een optie.',
@@ -621,15 +636,25 @@ const nl: typeof en = {
 
   problem: ({ at, problem, detail }, block) => {
     if (at.startsWith('action-')) {
-      if (problem === 'plugin') return `Een actie na het versturen: de plugin ${detail} is niet geïnstalleerd of niet gestart. Installeer die opnieuw, of verwijder de actie.`
-      if (problem === 'action-unpublished') return 'Een actie na het versturen: publiceer eerst de e-mail, of kies een andere.'
-      if (problem === 'action-address') return 'Een actie na het versturen e-mailt de persoon. Voeg een e-mailvraag toe die naar het contactveld E-mailadres gaat.'
+      if (problem === 'plugin') {
+        return `Een actie na het versturen: de plugin ${detail} is niet geïnstalleerd of niet gestart. Installeer die opnieuw, of verwijder de actie.`;
+      }
+      if (problem === 'action-unpublished') {
+        return 'Een actie na het versturen: publiceer eerst de e-mail, of kies een andere.';
+      }
+      if (problem === 'action-address') {
+        return 'Een actie na het versturen e-mailt de persoon. Voeg een e-mailvraag toe die naar het contactveld E-mailadres gaat.';
+      }
       return problem === 'action-gone'
         ? 'Een actie na het versturen: wat je koos, is er niet meer. Kies iets anders, of verwijder de actie.'
-        : 'Een actie na het versturen: vul in wat er nog mist.'
+        : 'Een actie na het versturen: vul in wat er nog mist.';
     }
-    if (at === 'blocks') return 'Voeg minstens één vraag toe die bezoekers kunnen invullen.'
-    if (!block) return 'Elke melding en de knop hebben een tekst nodig.'
+    if (at === 'blocks') {
+      return 'Voeg minstens één vraag toe die bezoekers kunnen invullen.';
+    }
+    if (!block) {
+      return 'Elke melding en de knop hebben een tekst nodig.';
+    }
     const what: Record<Exclude<FormProblem['problem'], `action${string}`>, string> = {
       empty: 'voeg een vraag toe.',
       title: 'schrijf de vraag.',
@@ -657,8 +682,8 @@ const nl: typeof en = {
       plugin: `de plugin ${detail} is niet geïnstalleerd of niet gestart. Installeer die opnieuw, of verwijder de vraag.`,
       broken: `de plugin heeft een fout gemaakt. ${detail}`,
       own: `${detail}`,
-    }
-    return `${block}: ${what[problem as keyof typeof what]}`
+    };
+    return `${block}: ${what[problem as keyof typeof what]}`;
   },
   textMissing: (text) => `${text}: schrijf een tekst.`,
   afterMissing: 'Na het versturen: geef een volledige URL, zoals https://voorbeeld.nl',
@@ -683,7 +708,8 @@ const nl: typeof en = {
   ownHtmlHint:
     'Vocator kan dan niet zien hoe snel iemand was, en de browser niet om een bewijs vragen. Er kan dus meer spam doorkomen.',
   ownHtmlNotes: {
-    condition: 'Sommige vragen tellen alleen bij bepaalde antwoorden. Vocator slaat de andere over.',
+    condition:
+      'Sommige vragen tellen alleen bij bepaalde antwoorden. Vocator slaat de andere over.',
     country: 'Een code van twee letters, zoals NL',
     plugin: 'Deze vraag is van een plugin, en heeft misschien een ander veld nodig',
     trap: 'Alleen spammers vullen dit in, dus houd het leeg en uit het zicht',
@@ -698,7 +724,7 @@ const nl: typeof en = {
     'Het formulier neemt de lettertypen en kleuren van de website over, dus daar ziet het er anders uit dan hier.',
   themeDeleted: 'Dit thema is verwijderd. Het formulier houdt het tot je een ander kiest.',
   placeFirst: 'Publiceer het formulier eerst. Daarna kun je het op een website plaatsen.',
-}
+};
 
-export const formWords = { en, nl }
-export type FormWords = typeof en
+export const formWords = { en, nl };
+export type FormWords = typeof en;

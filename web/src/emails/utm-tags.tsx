@@ -1,12 +1,14 @@
-import { ArrowCounterClockwiseIcon, PlusIcon } from '@phosphor-icons/react'
-import { Button, Field, Section, useWords } from '@vocator/ui-kit'
-import { useRef, useState } from 'react'
-import { utmTags, type Utm } from '../../../server/src/email-content.ts'
-import { campaignOf, splitLink } from '../../../server/src/utm.ts'
-import type { Content } from './draft.ts'
-import { emailWords } from './words.ts'
+import { ArrowCounterClockwiseIcon, PlusIcon } from '@phosphor-icons/react';
+import { useRef, useState } from 'react';
 
-type Tag = (typeof utmTags)[number]
+import { Button, Field, Section, useWords } from '@vocator/ui-kit';
+
+import { utmTags, type Utm } from '../../../server/src/email-content.ts';
+import { campaignOf, splitLink } from '../../../server/src/utm.ts';
+import type { Content } from './draft.ts';
+import { emailWords } from './words.ts';
+
+type Tag = (typeof utmTags)[number];
 
 /** One row for each tag, and under them what a link becomes. */
 export function UtmTags({
@@ -15,22 +17,22 @@ export function UtmTags({
   onChange,
 }: {
   /** The name of the email, which the campaign follows. */
-  name: string
-  content: Content
+  name: string;
+  content: Content;
   /** An empty text takes the tag away. */
-  onChange: (utm: Utm) => void
+  onChange: (utm: Utm) => void;
 }) {
-  const text = useWords(emailWords)
-  const { utm = {} } = content
-  const rows = useRef<HTMLDivElement>(null)
-  const [open, setOpen] = useState(Boolean(utm.term || utm.content))
-  const shown = utmTags.filter((tag) => open || (tag !== 'term' && tag !== 'content'))
-  const follows = utm.campaign === campaignOf(name)
+  const text = useWords(emailWords);
+  const { utm = {} } = content;
+  const rows = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(Boolean(utm.term || utm.content));
+  const shown = utmTags.filter((tag) => open || (tag !== 'term' && tag !== 'content'));
+  const follows = utm.campaign === campaignOf(name);
 
   const goTo = (tag: Tag) =>
     requestAnimationFrame(() =>
       rows.current?.querySelector<HTMLElement>(`[data-tag=${tag}] input`)?.focus(),
-    )
+    );
 
   return (
     <Section title={text.utm} intro={text.utmIntro}>
@@ -39,9 +41,9 @@ export function UtmTags({
         className="divide-y divide-line overflow-clip rounded-card shadow-[0_0_0_1px_var(--color-line)]"
       >
         {shown.map((tag) => {
-          const [label, about] = text.utmTags[tag]
-          const isOwn = tag === 'campaign' && !follows
-          const hint = isOwn ? text.ownCampaign : about
+          const [label, about] = text.utmTags[tag];
+          const isOwn = tag === 'campaign' && !follows;
+          const hint = isOwn ? text.ownCampaign : about;
           return (
             <div
               key={tag}
@@ -62,9 +64,9 @@ export function UtmTags({
                     icon={ArrowCounterClockwiseIcon}
                     className="-ms-2.5"
                     onClick={() => {
-                      onChange({ campaign: campaignOf(name) })
+                      onChange({ campaign: campaignOf(name) });
                       // This button goes away.
-                      goTo('campaign')
+                      goTo('campaign');
                     }}
                   >
                     {text.followName}
@@ -82,7 +84,7 @@ export function UtmTags({
                 onChange={({ target }) => onChange({ [tag]: target.value })}
               />
             </div>
-          )
+          );
         })}
         {!open && (
           <div className="px-6 py-2.5 max-sm:px-4">
@@ -93,8 +95,8 @@ export function UtmTags({
               icon={PlusIcon}
               className="-ms-2.5"
               onClick={() => {
-                setOpen(true)
-                goTo('term')
+                setOpen(true);
+                goTo('term');
               }}
             >
               {text.addTermOrContent}
@@ -104,17 +106,17 @@ export function UtmTags({
         <Example content={content} />
       </div>
     </Section>
-  )
+  );
 }
 
 /** What the first link of the email becomes, or a link that could be in it. */
 function Example({ content }: { content: Content }) {
-  const text = useWords(emailWords)
-  const link = firstLink(content.blocks)
+  const text = useWords(emailWords);
+  const link = firstLink(content.blocks);
   const { address, start, tags, hash } = splitLink(
     link ?? 'https://example.com/courses',
     content.utm ?? {},
-  )
+  );
   return (
     <div className="bg-surface-tint px-6 py-4 max-sm:px-4">
       <p className="text-small text-text-muted">
@@ -135,16 +137,20 @@ function Example({ content }: { content: Content }) {
         <span className="text-text-muted">{hash}</span>
       </p>
     </div>
-  )
+  );
 }
 
 /** The first web link in the blocks, wherever it is in them. */
 function firstLink(value: unknown): string | undefined {
-  if (typeof value !== 'object' || !value) return undefined
+  if (typeof value !== 'object' || !value) {
+    return undefined;
+  }
   for (const [key, inside] of Object.entries(value)) {
     const found =
-      key === 'link' && typeof inside === 'string' ? isWeb(inside.trim()) : firstLink(inside)
-    if (found) return found
+      key === 'link' && typeof inside === 'string' ? isWeb(inside.trim()) : firstLink(inside);
+    if (found) {
+      return found;
+    }
   }
 }
-const isWeb = (link: string) => (/^https?:\/\/./i.test(link) ? link : undefined)
+const isWeb = (link: string) => (/^https?:\/\/./i.test(link) ? link : undefined);

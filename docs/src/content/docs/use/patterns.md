@@ -8,11 +8,11 @@ sidebar:
 A pattern is a part of an email or a [landing page](pages.md) that you use more than once, such as a header, a product or a footer.
 There are two kinds:
 
-| | Normal | Synced |
-| --- | --- | --- |
-| What an email gets | Its own blocks, which you change as you like | One block that is the same in every email |
-| When you change the pattern | Emails stay as they are | Every email that has it changes too |
-| Good for | A layout that you fill in each time | The address of your company |
+|                             | Normal                                       | Synced                                    |
+| --------------------------- | -------------------------------------------- | ----------------------------------------- |
+| What an email gets          | Its own blocks, which you change as you like | One block that is the same in every email |
+| When you change the pattern | Emails stay as they are                      | Every email that has it changes too       |
+| Good for                    | A layout that you fill in each time          | The address of your company               |
 
 Everything on this page about emails is the same for landing pages, unless it says something else.
 

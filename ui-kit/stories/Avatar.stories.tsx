@@ -1,5 +1,6 @@
-import { Avatar, PeoplePill, Person, PersonChip, Row, Stack } from '@vocator/ui-kit'
-import preview from '../.storybook/preview.tsx'
+import { Avatar, PeoplePill, Person, PersonChip, Row, Stack } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * People are round. Nothing else in Vocator is, so you can tell people apart from things at a glance.
@@ -12,11 +13,11 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'People/Avatar',
   component: Avatar,
-})
+});
 
 export const Playground = meta.story({
   args: { name: 'Sanne de Wit', size: 36 },
-})
+});
 
 export const Examples = meta.story(function Example() {
   return (
@@ -32,5 +33,5 @@ export const Examples = meta.story(function Example() {
         <PersonChip name="Sanne de Wit" onRemove={() => {}} />
       </Row>
     </Stack>
-  )
-})
+  );
+});

@@ -1,11 +1,12 @@
-import { inject } from 'vitest'
-import type { Look } from './preview.tsx'
+import { inject } from 'vitest';
+
+import type { Look } from './preview.tsx';
 
 declare module 'vitest' {
   export interface ProvidedContext {
-    look: Look
+    look: Look;
   }
 }
 
 // `vitest.config.ts` runs every story in several looks. The preview shows this one.
-globalThis.testLook = inject('look')
+globalThis.testLook = inject('look');

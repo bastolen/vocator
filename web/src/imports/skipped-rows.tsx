@@ -1,4 +1,4 @@
-import { api } from '@vocator/plugin-kit/screen'
+import { api } from '@vocator/plugin-kit/screen';
 import {
   Button,
   Content,
@@ -8,36 +8,39 @@ import {
   TextLink,
   useLanguage,
   useWords,
-} from '@vocator/ui-kit'
-import type { ContactField } from '../fields/use-fields.ts'
-import { useReason, type OneImport } from './use-imports.ts'
-import { useRows } from './use-rows.ts'
-import { importWords } from './words.ts'
+} from '@vocator/ui-kit';
+
+import type { ContactField } from '../fields/use-fields.ts';
+import { useReason, type OneImport } from './use-imports.ts';
+import { useRows } from './use-rows.ts';
+import { importWords } from './words.ts';
 
 interface SkippedRow {
-  number: number
+  number: number;
   /** Nothing when this person may not see who it is. */
-  who: string | null
-  problem: string
-  field: string | null
-  value: string | null
+  who: string | null;
+  problem: string;
+  field: string | null;
+  value: string | null;
   /** The contact that it is about, when this person may see it. */
-  contactId: string | null
+  contactId: string | null;
 }
 
 /** The rows that were not imported, with the reason. */
 export function SkippedRows({ one, fields }: { one: OneImport; fields: ContactField[] }) {
-  const text = useWords(importWords)
-  const { number } = useLanguage()
-  const reasonOf = useReason(fields)
-  const path = `/imports/${one.id}/skipped`
+  const text = useWords(importWords);
+  const { number } = useLanguage();
+  const reasonOf = useReason(fields);
+  const path = `/imports/${one.id}/skipped`;
   const { rows, more, state, showMore } = useRows<SkippedRow>(
     (before) => api(`${path}?after=${before.at(-1)?.number ?? 0}`),
     path,
-  )
+  );
 
   // They are gone after a while.
-  if (state === 'ready' && !rows?.length) return null
+  if (state === 'ready' && !rows?.length) {
+    return null;
+  }
   return (
     <Section title={text.skippedRows}>
       <Stack>
@@ -97,5 +100,5 @@ export function SkippedRows({ one, fields }: { one: OneImport; fields: ContactFi
         )}
       </Stack>
     </Section>
-  )
+  );
 }

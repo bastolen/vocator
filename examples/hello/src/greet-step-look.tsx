@@ -1,11 +1,12 @@
-import { HandWavingIcon } from '@phosphor-icons/react'
-import type { CampaignStepScreen } from '@vocator/plugin-kit/screen'
-import { Field, useWords } from '@vocator/ui-kit'
+import { HandWavingIcon } from '@phosphor-icons/react';
+
+import type { CampaignStepScreen } from '@vocator/plugin-kit/screen';
+import { Field, useWords } from '@vocator/ui-kit';
 
 const texts = {
   en: { words: 'What to say' },
   nl: { words: 'Wat je wilt zeggen' },
-}
+};
 
 /** How the step looks in a campaign, and its settings next to the canvas. */
 const greet: CampaignStepScreen<{ words: string }> = {
@@ -14,7 +15,7 @@ const greet: CampaignStepScreen<{ words: string }> = {
   title: ({ words }) => words,
 
   Settings({ settings: { words }, onChange }) {
-    const text = useWords(texts)
+    const text = useWords(texts);
     return (
       <Field
         label={text.words}
@@ -22,8 +23,8 @@ const greet: CampaignStepScreen<{ words: string }> = {
         value={words}
         onChange={({ target }) => onChange({ words: target.value })}
       />
-    )
+    );
   },
-}
+};
 
-export const campaignSteps = { greet }
+export const campaignSteps = { greet };

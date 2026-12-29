@@ -7,7 +7,11 @@
     {
       "type": "text",
       "lines": [
-        { "text": [{ "type": "text", "text": "Good to have you with us. Have a look around first." }] }
+        {
+          "text": [
+            { "type": "text", "text": "Good to have you with us. Have a look around first." }
+          ]
+        }
       ]
     },
     {

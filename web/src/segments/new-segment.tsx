@@ -1,19 +1,21 @@
-import { api, useUser } from '@vocator/plugin-kit/screen'
-import { Button, Dialog, Field, NoAccess, Page, toast, useWords } from '@vocator/ui-kit'
-import { useState } from 'react'
-import { useNavigate } from 'react-router'
-import type { RuleGroup } from '../../../server/src/rules.ts'
-import { FormScreen, useKeepTyped } from '../form-screen.tsx'
-import { lastAddress } from '../list-address.ts'
-import { useCloseOver } from '../over.ts'
-import { useTask } from '../use-task.ts'
-import { words } from '../words.ts'
-import { segmentWords } from './words.ts'
+import { useState } from 'react';
+import { useNavigate } from 'react-router';
+
+import { api, useUser } from '@vocator/plugin-kit/screen';
+import { Button, Dialog, Field, NoAccess, Page, toast, useWords } from '@vocator/ui-kit';
+
+import type { RuleGroup } from '../../../server/src/rules.ts';
+import { FormScreen, useKeepTyped } from '../form-screen.tsx';
+import { lastAddress } from '../list-address.ts';
+import { useCloseOver } from '../over.ts';
+import { useTask } from '../use-task.ts';
+import { words } from '../words.ts';
+import { segmentWords } from './words.ts';
 
 /** Makes a segment with the rules of a filter, over the list that it filters. */
 export function SaveAsSegment({ rules, onClose }: { rules: RuleGroup; onClose: () => void }) {
-  const text = useWords(segmentWords)
-  const navigate = useNavigate()
+  const text = useWords(segmentWords);
+  const navigate = useNavigate();
   return (
     <MakeSegment
       title={text.saveAs}
@@ -22,7 +24,7 @@ export function SaveAsSegment({ rules, onClose }: { rules: RuleGroup; onClose: (
       onClose={onClose}
       onMade={(id) => navigate(`/segments/${id}`)}
     />
-  )
+  );
 }
 
 /** Makes a segment without leaving the page. */
@@ -33,24 +35,24 @@ export function MakeSegment({
   onClose,
   onMade,
 }: {
-  title: string
-  intro?: string
-  rules?: RuleGroup
-  onClose: () => void
-  onMade: (id: string) => void
+  title: string;
+  intro?: string;
+  rules?: RuleGroup;
+  onClose: () => void;
+  onMade: (id: string) => void;
 }) {
-  const text = useWords(segmentWords)
-  const own = useWords(words)
-  const [name, setName] = useState('')
-  const [description, setDescription] = useState('')
-  const { busy, run, problem } = useTask()
+  const text = useWords(segmentWords);
+  const own = useWords(words);
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+  const { busy, run, problem } = useTask();
   const save = () =>
     run(async () => {
-      const json = { name, description, rules }
-      const { id } = await api<{ id: string }>('/segments', { json })
-      toast({ title: text.made(`\u2068${name.trim()}\u2069`) })
-      onMade(id)
-    })
+      const json = { name, description, rules };
+      const { id } = await api<{ id: string }>('/segments', { json });
+      toast({ title: text.made(`\u2068${name.trim()}\u2069`) });
+      onMade(id);
+    });
   return (
     <Dialog
       large
@@ -74,35 +76,35 @@ export function MakeSegment({
         onDescription={setDescription}
       />
     </Dialog>
-  )
+  );
 }
 
 /** At `/segments/new`. The rules come after it, on the page of the segment. */
 export function NewSegment({ asPage }: { asPage?: boolean }) {
-  const text = useWords(segmentWords)
-  const own = useWords(words)
-  const navigate = useNavigate()
-  const back = lastAddress('/segments')
-  const close = useCloseOver(back)
-  const mayEdit = useUser().may('segments.edit')
-  const [name, setName] = useState('')
-  const [description, setDescription] = useState('')
-  const typed = useKeepTyped(Boolean(name.trim() || description.trim()))
-  const { busy, run, problem } = useTask()
+  const text = useWords(segmentWords);
+  const own = useWords(words);
+  const navigate = useNavigate();
+  const back = lastAddress('/segments');
+  const close = useCloseOver(back);
+  const mayEdit = useUser().may('segments.edit');
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+  const typed = useKeepTyped(Boolean(name.trim() || description.trim()));
+  const { busy, run, problem } = useTask();
   if (!mayEdit) {
     return (
       <Page title={text.newSegment} back={back}>
         <NoAccess />
       </Page>
-    )
+    );
   }
   const make = () =>
     run(async () => {
-      const { id } = await api<{ id: string }>('/segments', { json: { name, description } })
-      typed.saved()
-      toast({ title: text.made(`\u2068${name.trim()}\u2069`) })
-      navigate(`/segments/${id}`, { replace: true })
-    })
+      const { id } = await api<{ id: string }>('/segments', { json: { name, description } });
+      typed.saved();
+      toast({ title: text.made(`\u2068${name.trim()}\u2069`) });
+      void navigate(`/segments/${id}`, { replace: true });
+    });
   return (
     <FormScreen
       asPage={asPage}
@@ -126,7 +128,7 @@ export function NewSegment({ asPage }: { asPage?: boolean }) {
         onDescription={setDescription}
       />
     </FormScreen>
-  )
+  );
 }
 
 export function SegmentFields({
@@ -136,14 +138,14 @@ export function SegmentFields({
   onName,
   onDescription,
 }: {
-  name: string
-  description: string
-  problem?: string
-  onName: (name: string) => void
-  onDescription: (description: string) => void
+  name: string;
+  description: string;
+  problem?: string;
+  onName: (name: string) => void;
+  onDescription: (description: string) => void;
 }) {
-  const text = useWords(segmentWords)
-  const shared = { height: 44 as const, autoComplete: 'off' }
+  const text = useWords(segmentWords);
+  const shared = { height: 44 as const, autoComplete: 'off' };
   return (
     <>
       <Field
@@ -165,5 +167,5 @@ export function SegmentFields({
         onChange={({ target }) => onDescription(target.value)}
       />
     </>
-  )
+  );
 }

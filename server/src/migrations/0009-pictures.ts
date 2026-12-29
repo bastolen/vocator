@@ -1,4 +1,4 @@
-import { sql, type Kysely } from 'kysely'
+import { sql, type Kysely } from 'kysely';
 
 export async function pictures(db: Kysely<unknown>) {
   await sql`
@@ -16,21 +16,21 @@ export async function pictures(db: Kysely<unknown>) {
       data bytea not null,
       created_by uuid references users on delete set null,
       created_at timestamptz not null default now()
-    )`.execute(db)
+    )`.execute(db);
   // A picture is compressed already, so PostgreSQL does not have to try.
-  await sql`alter table pictures alter column data set storage external`.execute(db)
-  await sql`create index on pictures (created_at, id)`.execute(db)
-  await sql`create index on pictures (created_by)`.execute(db)
+  await sql`alter table pictures alter column data set storage external`.execute(db);
+  await sql`create index on pictures (created_at, id)`.execute(db);
+  await sql`create index on pictures (created_by)`.execute(db);
 
   // Browsers and inboxes keep a picture for a year, so there can never be another one at its address.
   await sql`
     create function keep_picture() returns trigger language plpgsql as $$
     begin
       raise exception 'A picture never changes. Add another one.';
-    end $$`.execute(db)
+    end $$`.execute(db);
   await sql`
     create trigger keep_picture before update of id, type, width, height, size, data on pictures
-    for each row execute function keep_picture()`.execute(db)
+    for each row execute function keep_picture()`.execute(db);
 
   // Which pictures a published version needs. PostgreSQL refuses to delete those.
   await sql`
@@ -38,6 +38,6 @@ export async function pictures(db: Kysely<unknown>) {
       version_id uuid not null references email_versions on delete cascade,
       picture_id uuid not null references pictures on delete restrict,
       primary key (version_id, picture_id)
-    )`.execute(db)
-  await sql`create index on email_version_pictures (picture_id)`.execute(db)
+    )`.execute(db);
+  await sql`create index on email_version_pictures (picture_id)`.execute(db);
 }

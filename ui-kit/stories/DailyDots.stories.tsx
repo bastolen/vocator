@@ -1,5 +1,6 @@
-import { DailyDots, peoplePerDot, Stack, Surface } from '@vocator/ui-kit'
-import preview from '../.storybook/preview.tsx'
+import { DailyDots, peoplePerDot, Stack, Surface } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * How many people came each day. The dashboard starts with it.
@@ -19,13 +20,16 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Charts/DailyDots',
   component: DailyDots,
-})
+});
 
-const people = [5, 8, 3, 0, 9, 12, 15, 6, 8, 2, 10, 14, 22, 11, 7, 4, 3, 12, 18, 16, 9, 8, 5, 13, 21, 17, 4, 2, 0, 6]
+const people = [
+  5, 8, 3, 0, 9, 12, 15, 6, 8, 2, 10, 14, 22, 11, 7, 4, 3, 12, 18, 16, 9, 8, 5, 13, 21, 17, 4, 2, 0,
+  6,
+];
 const days = people.map((people, day) => ({
   people,
   label: day === 29 ? 'Today' : day < 2 ? `${29 + day} Nov` : `${day - 1} Dec`,
-}))
+}));
 const args = {
   label: 'New contacts for each of the last 30 days',
   title: 'New contacts',
@@ -34,12 +38,12 @@ const args = {
   ticks: [0, 7, 14, 21],
   marks: [{ day: 16, title: 'Import', detail: '12,400 contacts' }],
   called: true,
-}
+};
 
-export const Playground = meta.story({ args })
+export const Playground = meta.story({ args });
 
 export const Examples = meta.story(function Example() {
-  const many = days.map(({ label, people }) => ({ label, people: people * 37 }))
+  const many = days.map(({ label, people }) => ({ label, people: people * 37 }));
   return (
     <Stack gap="large">
       <Surface on="wine">
@@ -59,5 +63,5 @@ export const Examples = meta.story(function Example() {
         />
       </Stack>
     </Stack>
-  )
-})
+  );
+});

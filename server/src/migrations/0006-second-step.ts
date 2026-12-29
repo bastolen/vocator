@@ -1,12 +1,12 @@
-import { sql, type Kysely } from 'kysely'
+import { sql, type Kysely } from 'kysely';
 
 export async function secondStep(db: Kysely<unknown>) {
   // Whether a password alone is not enough. It follows from the two tables below.
   await sql`alter table users add column two_factor_enabled boolean not null default false`.execute(
     db,
-  )
+  );
   // What someone gave besides their password: app, email, backup or passkey.
-  await sql`alter table user_sessions add column second_step text`.execute(db)
+  await sql`alter table user_sessions add column second_step text`.execute(db);
 
   // Codes, one row for each person who has a second step. Better Auth reads and writes it too.
   await sql`
@@ -22,7 +22,7 @@ export async function secondStep(db: Kysely<unknown>) {
       backup_codes text not null default '',
       failed_verification_count integer not null default 0,
       locked_until timestamptz
-    )`.execute(db)
+    )`.execute(db);
 
   await sql`
     create table passkeys (
@@ -37,8 +37,8 @@ export async function secondStep(db: Kysely<unknown>) {
       transports text,
       aaguid text,
       created_at timestamptz not null default now()
-    )`.execute(db)
-  await sql`create index on passkeys (user_id)`.execute(db)
+    )`.execute(db);
+  await sql`create index on passkeys (user_id)`.execute(db);
 
   // The codes of an app from the last minutes, because each one works only once.
   await sql`
@@ -47,7 +47,7 @@ export async function secondStep(db: Kysely<unknown>) {
       code text not null,
       at timestamptz not null default now(),
       primary key (user_id, code)
-    )`.execute(db)
+    )`.execute(db);
 
   // How many emails someone got since a moment, see email-limits.ts.
   await sql`
@@ -57,5 +57,5 @@ export async function secondStep(db: Kysely<unknown>) {
       sent integer not null default 1,
       since timestamptz not null default now(),
       primary key (user_id, kind)
-    )`.execute(db)
+    )`.execute(db);
 }

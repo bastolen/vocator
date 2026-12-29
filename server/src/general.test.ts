@@ -1,152 +1,155 @@
-import { afterAll, expect, onTestFinished, test } from 'vitest'
-import { createTestDatabase, startVocator, type Send } from './testing.ts'
+import { afterAll, expect, onTestFinished, test } from 'vitest';
 
-const { db, drop } = await createTestDatabase()
-afterAll(drop)
+import { createTestDatabase, startVocator, type Send } from './testing.ts';
 
-const address = '/auth/api/general'
+const { db, drop } = await createTestDatabase();
+afterAll(drop);
+
+const address = '/auth/api/general';
 const start = async (env = {}) => {
-  const vocator = await startVocator({ db, env })
-  onTestFinished(vocator.stop)
-  return vocator
-}
-const read = async (send: Send) => (await send(address)).json()
-const put = (send: Send, json: object) => send(address, { method: 'PUT', json })
+  const vocator = await startVocator({ db, env });
+  onTestFinished(vocator.stop);
+  return vocator;
+};
+const read = async (send: Send) => (await send(address)).json();
+const put = (send: Send, json: object) => send(address, { method: 'PUT', json });
 const save = (send: Send, timeZone: string, version = 0) =>
-  put(send, { timeZone: { value: timeZone, version } })
+  put(send, { timeZone: { value: timeZone, version } });
 
 test('an administrator chooses the time zone, and .env wins', async () => {
-  const { logInAsAdmin } = await start()
-  const admin = await logInAsAdmin()
+  const { logInAsAdmin } = await start();
+  const admin = await logInAsAdmin();
   expect(await read(admin)).toMatchObject({
     timeZone: { value: 'UTC', version: 0, inEnv: false },
     country: { value: '', version: 0, inEnv: false },
-  })
-  expect((await save(admin, 'Europe/Nowhere')).status).toBe(400)
-  expect((await save(admin, 'Europe/Amsterdam')).status).toBe(200)
-  expect(await read(admin)).toMatchObject({ timeZone: { value: 'Europe/Amsterdam' } })
+  });
+  expect((await save(admin, 'Europe/Nowhere')).status).toBe(400);
+  expect((await save(admin, 'Europe/Amsterdam')).status).toBe(200);
+  expect(await read(admin)).toMatchObject({ timeZone: { value: 'Europe/Amsterdam' } });
   // Someone else who still sees the old one.
-  expect((await save(admin, 'Asia/Tokyo')).status).toBe(409)
+  expect((await save(admin, 'Asia/Tokyo')).status).toBe(409);
   const entry = await db
     .selectFrom('activity')
     .select('details')
     .where('kind', '=', 'general.time-zone')
-    .executeTakeFirstOrThrow()
-  expect(entry.details).toEqual({ from: 'UTC', to: 'Europe/Amsterdam' })
+    .executeTakeFirstOrThrow();
+  expect(entry.details).toEqual({ from: 'UTC', to: 'Europe/Amsterdam' });
 
-  const later = await (await start({ TIME_ZONE: 'Asia/Tokyo' })).logInAsAdmin()
-  expect(await read(later)).toMatchObject({ timeZone: { inEnv: true, value: 'Asia/Tokyo' } })
-  const refused = await save(later, 'UTC', 1)
-  expect([refused.status, (await refused.json()).code]).toEqual([409, 'set-in-env'])
-})
+  const later = await (await start({ TIME_ZONE: 'Asia/Tokyo' })).logInAsAdmin();
+  expect(await read(later)).toMatchObject({ timeZone: { inEnv: true, value: 'Asia/Tokyo' } });
+  const refused = await save(later, 'UTC', 1);
+  expect([refused.status, (await refused.json()).code]).toEqual([409, 'set-in-env']);
+});
 
 test('the default country can be chosen and removed, also when the time zone is in .env', async () => {
-  const admin = await (await start({ TIME_ZONE: 'Asia/Tokyo' })).logInAsAdmin()
-  const { countries } = await read(admin)
-  expect(countries).toContain('NL')
-  const choose = (value: string, version: number) => put(admin, { country: { value, version } })
-  expect((await choose('XX', 0)).status).toBe(400)
-  expect((await choose('NL', 0)).status).toBe(200)
-  expect(await read(admin)).toMatchObject({ country: { value: 'NL', version: 1 } })
-  expect((await choose('', 1)).status).toBe(200)
-  expect(await read(admin)).toMatchObject({ country: { value: '' } })
+  const admin = await (await start({ TIME_ZONE: 'Asia/Tokyo' })).logInAsAdmin();
+  const { countries } = await read(admin);
+  expect(countries).toContain('NL');
+  const choose = (value: string, version: number) => put(admin, { country: { value, version } });
+  expect((await choose('XX', 0)).status).toBe(400);
+  expect((await choose('NL', 0)).status).toBe(200);
+  expect(await read(admin)).toMatchObject({ country: { value: 'NL', version: 1 } });
+  expect((await choose('', 1)).status).toBe(200);
+  expect(await read(admin)).toMatchObject({ country: { value: '' } });
   const entries = await db
     .selectFrom('activity')
     .select('details')
     .where('kind', '=', 'general.country')
     .orderBy('at')
-    .execute()
+    .execute();
   expect(entries.map(({ details }) => details)).toEqual([
     { from: '', to: 'NL' },
     { from: 'NL', to: '' },
-  ])
+  ]);
 
-  const later = await (await start({ DEFAULT_COUNTRY: 'be' })).logInAsAdmin()
-  expect(await read(later)).toMatchObject({ country: { inEnv: true, value: 'BE' } })
-  expect((await put(later, { country: { value: 'NL', version: 2 } })).status).toBe(409)
-})
+  const later = await (await start({ DEFAULT_COUNTRY: 'be' })).logInAsAdmin();
+  expect(await read(later)).toMatchObject({ country: { inEnv: true, value: 'BE' } });
+  expect((await put(later, { country: { value: 'NL', version: 2 } })).status).toBe(409);
+});
 
 test('the websites that may show forms can be chosen and removed, and .env wins', async () => {
-  const admin = await (await start()).logInAsAdmin()
-  expect(await read(admin)).toMatchObject({ formWebsites: { value: '', version: 0, inEnv: false } })
+  const admin = await (await start()).logInAsAdmin();
+  expect(await read(admin)).toMatchObject({
+    formWebsites: { value: '', version: 0, inEnv: false },
+  });
   const choose = (value: string, version: number) =>
-    put(admin, { formWebsites: { value, version } })
-  expect((await choose('example.com\nnot a website', 0)).status).toBe(400)
-  expect((await choose('https://www.example.com/a\nexample.com\nschool.test', 0)).status).toBe(200)
-  expect(await read(admin)).toMatchObject({ formWebsites: { value: 'example.com,school.test' } })
-  expect((await choose('', 1)).status).toBe(200)
-  expect(await read(admin)).toMatchObject({ formWebsites: { value: '' } })
+    put(admin, { formWebsites: { value, version } });
+  expect((await choose('example.com\nnot a website', 0)).status).toBe(400);
+  expect((await choose('https://www.example.com/a\nexample.com\nschool.test', 0)).status).toBe(200);
+  expect(await read(admin)).toMatchObject({ formWebsites: { value: 'example.com,school.test' } });
+  expect((await choose('', 1)).status).toBe(200);
+  expect(await read(admin)).toMatchObject({ formWebsites: { value: '' } });
   const entries = await db
     .selectFrom('activity')
     .select('details')
     .where('kind', '=', 'general.form-websites')
     .orderBy('at')
-    .execute()
+    .execute();
   expect(entries.map(({ details }) => details)).toEqual([
     { from: '', to: 'example.com, school.test' },
     { from: 'example.com, school.test', to: '' },
-  ])
+  ]);
 
-  const later = await (await start({ FORM_WEBSITES: 'example.org' })).logInAsAdmin()
-  expect(await read(later)).toMatchObject({ formWebsites: { inEnv: true, value: 'example.org' } })
-  expect((await put(later, { formWebsites: { value: '', version: 2 } })).status).toBe(409)
-})
+  const later = await (await start({ FORM_WEBSITES: 'example.org' })).logInAsAdmin();
+  expect(await read(later)).toMatchObject({ formWebsites: { inEnv: true, value: 'example.org' } });
+  expect((await put(later, { formWebsites: { value: '', version: 2 } })).status).toBe(409);
+});
 
 test('only an administrator chooses the allowed hosts, and .env wins', async () => {
-  const vocator = await start()
-  const admin = await vocator.logInAsAdmin()
+  const vocator = await start();
+  const admin = await vocator.logInAsAdmin();
   const choose = (value: string, version: number, from = admin) =>
-    put(from, { allowedHosts: { value, version } })
-  const editor = await vocator.logInWithRole({ 'general.view': 'all', 'general.edit': 'all' })
-  expect((await choose('example.com', 0, editor)).status).toBe(403)
-  expect((await choose('not a host', 0)).status).toBe(400)
-  expect((await choose('*.Example.com,10.0.0.0/24', 0)).status).toBe(200)
-  expect(await read(admin)).toMatchObject({ allowedHosts: { value: '*.example.com,10.0.0.0/24' } })
+    put(from, { allowedHosts: { value, version } });
+  const editor = await vocator.logInWithRole({ 'general.view': 'all', 'general.edit': 'all' });
+  expect((await choose('example.com', 0, editor)).status).toBe(403);
+  expect((await choose('not a host', 0)).status).toBe(400);
+  expect((await choose('*.Example.com,10.0.0.0/24', 0)).status).toBe(200);
+  expect(await read(admin)).toMatchObject({ allowedHosts: { value: '*.example.com,10.0.0.0/24' } });
   const [entry] = await db
     .selectFrom('activity')
     .select('details')
     .where('kind', '=', 'general.allowed-hosts')
-    .execute()
-  expect(entry?.details).toEqual({ from: '', to: '*.example.com, 10.0.0.0/24' })
+    .execute();
+  expect(entry?.details).toEqual({ from: '', to: '*.example.com, 10.0.0.0/24' });
 
-  const later = await (await start({ ALLOWED_HOSTS: 'crm.internal' })).logInAsAdmin()
-  expect(await read(later)).toMatchObject({ allowedHosts: { inEnv: true, value: 'crm.internal' } })
-  expect((await put(later, { allowedHosts: { value: '', version: 1 } })).status).toBe(409)
-})
+  const later = await (await start({ ALLOWED_HOSTS: 'crm.internal' })).logInAsAdmin();
+  expect(await read(later)).toMatchObject({ allowedHosts: { inEnv: true, value: 'crm.internal' } });
+  expect((await put(later, { allowedHosts: { value: '', version: 1 } })).status).toBe(409);
+});
 
 test('the line to unsubscribe needs a link, and an empty one is that of Vocator', async () => {
-  const admin = await (await start()).logInAsAdmin()
-  const own = (await read(admin)).unsubscribeNl.value
-  expect(own).toContain('[Uitschrijven]')
+  const admin = await (await start()).logInAsAdmin();
+  const own = (await read(admin)).unsubscribeNl.value;
+  expect(own).toContain('[Uitschrijven]');
   const choose = (value: string, version: number) =>
-    put(admin, { unsubscribeNl: { value, version } })
+    put(admin, { unsubscribeNl: { value, version } });
   for (const wrong of ['No link', '[One] and [two]', '[ ]']) {
-    expect((await choose(wrong, 0)).status, wrong).toBe(400)
+    expect((await choose(wrong, 0)).status, wrong).toBe(400);
   }
-  expect((await choose('Geen zin meer? [Meld je af].', 0)).status).toBe(200)
+  expect((await choose('Geen zin meer? [Meld je af].', 0)).status).toBe(200);
   expect(await read(admin)).toMatchObject({
     unsubscribeNl: { value: 'Geen zin meer? [Meld je af].' },
     unsubscribeEn: { version: 0 },
-  })
-  expect((await choose('', 1)).status).toBe(200)
-  expect((await read(admin)).unsubscribeNl.value).toBe(own)
+  });
+  expect((await choose('', 1)).status).toBe(200);
+  expect((await read(admin)).unsubscribeNl.value).toBe(own);
 
-  const later = await (await start({ UNSUBSCRIBE_LINE_EN: 'Bye? [Stop]' })).logInAsAdmin()
-  expect(await read(later)).toMatchObject({ unsubscribeEn: { inEnv: true, value: 'Bye? [Stop]' } })
-  const refused = await put(later, { unsubscribeEn: { value: '', version: 0 } })
-  expect(refused.status).toBe(409)
-})
+  const later = await (await start({ UNSUBSCRIBE_LINE_EN: 'Bye? [Stop]' })).logInAsAdmin();
+  expect(await read(later)).toMatchObject({ unsubscribeEn: { inEnv: true, value: 'Bye? [Stop]' } });
+  const refused = await put(later, { unsubscribeEn: { value: '', version: 0 } });
+  expect(refused.status).toBe(409);
+});
 
 test('only for people with the permission', async () => {
-  const { logInWithRole } = await start()
-  expect((await (await logInWithRole({ 'segments.view': 'all' }))(address)).status).toBe(403)
-  const viewer = await logInWithRole({ 'general.view': 'all' })
-  expect((await viewer(address)).status).toBe(200)
-  expect((await save(viewer, 'UTC')).status).toBe(403)
-})
+  const { logInWithRole } = await start();
+  expect((await (await logInWithRole({ 'segments.view': 'all' }))(address)).status).toBe(403);
+  const viewer = await logInWithRole({ 'general.view': 'all' });
+  expect((await viewer(address)).status).toBe(200);
+  expect((await save(viewer, 'UTC')).status).toBe(403);
+});
 
 test('Vocator does not start with a time zone in .env that does not exist', async () => {
   await expect(startVocator({ db, env: { TIME_ZONE: 'Mars' } })).rejects.toThrow(
     'TIME_ZONE has to be a time zone, such as Europe/Amsterdam',
-  )
-})
+  );
+});

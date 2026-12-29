@@ -1,7 +1,9 @@
-import { FileIcon, TrashIcon } from '@phosphor-icons/react'
-import { Glyph, IconButton, PreviewCards } from '@vocator/ui-kit'
-import { useState } from 'react'
-import preview from '../.storybook/preview.tsx'
+import { FileIcon, TrashIcon } from '@phosphor-icons/react';
+import { useState } from 'react';
+
+import { Glyph, IconButton, PreviewCards } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * Things that people choose by how they look, such as the template of a new email.
@@ -21,7 +23,7 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Fields/PreviewCards',
   component: PreviewCards,
-})
+});
 
 const drawing = (color: string) => (
   <span className="flex h-full w-2/3 flex-col gap-2 bg-white p-4">
@@ -29,10 +31,10 @@ const drawing = (color: string) => (
     <span className="h-1.5 rounded-full bg-neutral-400" />
     <span className="h-1.5 w-5/6 rounded-full bg-neutral-400" />
   </span>
-)
+);
 
 export const Examples = meta.story(function Example() {
-  const [start, setStart] = useState('empty')
+  const [start, setStart] = useState('empty');
   return (
     <PreviewCards
       label="Start with"
@@ -67,5 +69,5 @@ export const Examples = meta.story(function Example() {
         },
       ]}
     />
-  )
-})
+  );
+});

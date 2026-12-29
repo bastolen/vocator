@@ -6,23 +6,26 @@ import {
   WarningIcon,
   WarningOctagonIcon,
   XIcon,
-} from '@phosphor-icons/react'
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { Button } from './actions.tsx'
-import { cx, Glyph, IconTile, type Icon } from './base.tsx'
-import { Avatar } from './labels.tsx'
-import { useLanguage, useText } from './language.tsx'
+} from '@phosphor-icons/react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+
+import { Button } from './actions.tsx';
+import { cx, Glyph, IconTile, type Icon } from './base.tsx';
+import { Avatar } from './labels.tsx';
+import { useLanguage, useText } from './language.tsx';
+import { sure } from './sure.ts';
+import { useNewest } from './use-newest.ts';
 
 export interface NoticeProps {
-  tone?: 'info' | 'good' | 'wait' | 'bad'
-  title?: string
-  children?: ReactNode
+  tone?: 'info' | 'good' | 'wait' | 'bad';
+  title?: string;
+  children?: ReactNode;
   /** One small button. */
-  action?: ReactNode
+  action?: ReactNode;
   /** Puts the text on its own line, under the title. */
-  stacked?: boolean
+  stacked?: boolean;
   /** Replaces the usual icon of this tone. */
-  icon?: Icon
+  icon?: Icon;
 }
 
 const notices = {
@@ -30,11 +33,11 @@ const notices = {
   good: { look: 'bg-success-tint text-on-success-tint', icon: CheckIcon },
   wait: { look: 'bg-warning-tint text-on-warning-tint', icon: WarningIcon },
   bad: { look: 'bg-danger-tint text-on-danger-tint', icon: WarningOctagonIcon },
-}
+};
 
 /** Stays on the screen as long as it is true. For news about something you just did, use toast(). */
 export function Notice({ tone = 'info', title, children, action, stacked, icon }: NoticeProps) {
-  const { look, icon: usual } = notices[tone]
+  const { look, icon: usual } = notices[tone];
   return (
     <div
       role={tone === 'bad' ? 'alert' : undefined}
@@ -51,16 +54,16 @@ export function Notice({ tone = 'info', title, children, action, stacked, icon }
         </span>
       )}
     </div>
-  )
+  );
 }
 
 export interface EmptyProps {
-  icon?: Icon
-  title: string
+  icon?: Icon;
+  title: string;
   /** Says what will be here, or what to do. */
-  children?: ReactNode
+  children?: ReactNode;
   /** One button that makes the first one. */
-  action?: ReactNode
+  action?: ReactNode;
 }
 
 /** What a list shows when there is nothing in it. */
@@ -78,7 +81,7 @@ export function Empty({ icon, title, children, action }: EmptyProps) {
       )}
       {action && <div className="mt-4">{action}</div>}
     </div>
-  )
+  );
 }
 
 /** How far something is. */
@@ -88,13 +91,13 @@ export function Progress({
   max,
   detail,
 }: {
-  label: string
-  value: number
-  max: number
-  detail?: ReactNode
+  label: string;
+  value: number;
+  max: number;
+  detail?: ReactNode;
 }) {
-  const text = useText()
-  const { number } = useLanguage()
+  const text = useText();
+  const { number } = useLanguage();
   return (
     <div>
       <div
@@ -115,7 +118,7 @@ export function Progress({
         {detail && <span className="text-text-muted">{detail}</span>}
       </p>
     </div>
-  )
+  );
 }
 
 /**
@@ -126,11 +129,11 @@ export function Loading({
   lines = 3,
   kind = 'text',
 }: {
-  lines?: number
-  /** What will be there. */ kind?: 'text' | 'list' | 'form'
+  lines?: number;
+  /** What will be there. */ kind?: 'text' | 'list' | 'form';
 }) {
-  const text = useText()
-  const bar = 'rounded-tag bg-surface-strong forced-colors:border'
+  const text = useText();
+  const bar = 'rounded-tag bg-surface-strong forced-colors:border';
   return (
     <div
       role="status"
@@ -142,14 +145,14 @@ export function Loading({
     >
       <span className="sr-only">{text.loading}</span>
       {Array.from({ length: lines }, (_, index) => {
-        const width = `${[92, 78, 85, 60][index % 4]! / (kind === 'text' ? 1 : 2)}%`
+        const width = `${sure([92, 78, 85, 60][index % 4]) / (kind === 'text' ? 1 : 2)}%`;
         if (kind === 'form') {
           return (
             <span key={index} className="flex flex-col gap-1.5">
               <span className={cx(bar, 'h-3.5 w-28')} />
               <span className={cx(bar, 'h-10 rounded-control')} />
             </span>
-          )
+          );
         }
         if (kind === 'list') {
           return (
@@ -160,12 +163,12 @@ export function Loading({
                 <span className={cx(bar, 'h-3 w-1/4')} />
               </span>
             </span>
-          )
+          );
         }
-        return <span key={index} className={cx(bar, 'h-4')} style={{ width }} />
+        return <span key={index} className={cx(bar, 'h-4')} style={{ width }} />;
       })}
     </div>
-  )
+  );
 }
 
 /** What a list or a form shows when it could not be loaded. */
@@ -174,11 +177,11 @@ export function Failed({
   children,
   onRetry,
 }: {
-  title?: string
-  /** What went wrong and what to do. */ children?: ReactNode
-  onRetry?: () => void
+  title?: string;
+  /** What went wrong and what to do. */ children?: ReactNode;
+  onRetry?: () => void;
 }) {
-  const text = useText()
+  const text = useText();
   return (
     <div role="alert">
       <Empty
@@ -189,7 +192,7 @@ export function Failed({
         {children ?? text.failedText}
       </Empty>
     </div>
-  )
+  );
 }
 
 /** What someone sees who may not open this. */
@@ -198,32 +201,32 @@ export function NoAccess({
   children,
   action,
 }: {
-  title?: string
-  /** Who can help. */ children?: ReactNode
-  action?: ReactNode
+  title?: string;
+  /** Who can help. */ children?: ReactNode;
+  action?: ReactNode;
 }) {
-  const text = useText()
+  const text = useText();
   return (
     <Empty icon={LockSimpleIcon} title={title ?? text.noAccessTitle} action={action}>
       {children ?? text.noAccessText}
     </Empty>
-  )
+  );
 }
 
 export interface ContentProps<T> {
-  state: 'loading' | 'failed' | 'no-access' | 'empty' | 'ready'
+  state: 'loading' | 'failed' | 'no-access' | 'empty' | 'ready';
   /** What was loaded. */
-  data?: T
+  data?: T;
   /** What is inside, so that loading already looks like it. */
-  kind?: 'text' | 'list' | 'form'
+  kind?: 'text' | 'list' | 'form';
   /** Usually an `Empty` with a button that makes the first one. */
-  empty?: ReactNode
+  empty?: ReactNode;
   /** What went wrong, in words that help. */
-  problem?: ReactNode
+  problem?: ReactNode;
   /** Loads it again. */
-  onRetry?: () => void
+  onRetry?: () => void;
   /** The list or the form. It is only called once everything is there. */
-  children: (data: T) => ReactNode
+  children: (data: T) => ReactNode;
 }
 
 /**
@@ -239,13 +242,13 @@ export function Content<T>({
   onRetry,
   children,
 }: ContentProps<T>) {
-  const text = useText()
-  const frame = useRef<HTMLDivElement>(null)
+  const text = useText();
+  const frame = useRef<HTMLDivElement>(null);
 
   function retry() {
     // The button goes away, so the keyboard waits here for what comes.
-    frame.current?.focus()
-    onRetry?.()
+    frame.current?.focus();
+    onRetry?.();
   }
 
   return (
@@ -261,39 +264,39 @@ export function Content<T>({
       {state === 'empty' && (empty ?? <Empty title={text.emptyTitle} />)}
       {state === 'ready' && children(data as T)}
     </div>
-  )
+  );
 }
 
 export interface ToastOptions {
-  kind?: 'done' | 'info' | 'wait' | 'failed' | 'busy'
-  title: string
-  detail?: string
+  kind?: 'done' | 'info' | 'wait' | 'failed' | 'busy';
+  title: string;
+  detail?: string;
   /** Shows this person's letters instead of an icon. */
-  person?: string
+  person?: string;
   /** One thing to do, such as Undo. */
-  action?: { label: string; onClick: () => void }
+  action?: { label: string; onClick: () => void };
   /** For `busy`: how far it is, from 0 to 1. */
-  progress?: number
+  progress?: number;
 }
 
 interface ToastItem extends ToastOptions {
-  id: number
+  id: number;
 }
 
 /** How many are on the screen at once. The others wait. */
-const shown = 3
+const shown = 3;
 
 /** After this it goes away by itself. What went wrong and what is busy stays. */
 const secondsOf = ({ kind, action }: ToastOptions) =>
-  kind === 'done' || kind === 'info' || !kind ? (action ? 10 : 5) : undefined
+  kind === 'done' || kind === 'info' || !kind ? (action ? 10 : 5) : undefined;
 
-let toasts: ToastItem[] = []
-let lastId = 0
-const listeners = new Set<() => void>()
+let toasts: ToastItem[] = [];
+let lastId = 0;
+const listeners = new Set<() => void>();
 
 function setToasts(next: ToastItem[]) {
-  toasts = next
-  listeners.forEach((listener) => listener())
+  toasts = next;
+  listeners.forEach((listener) => listener());
 }
 
 /**
@@ -303,37 +306,39 @@ function setToasts(next: ToastItem[]) {
  *   news.update({ kind: 'done', title: '2,310 contacts added' })
  */
 export function toast(options: ToastOptions) {
-  const id = ++lastId
+  const id = ++lastId;
   // Newer news takes the place of the oldest that goes away by itself.
-  const old = toasts.length < shown ? undefined : toasts.find((item) => secondsOf(item))
-  setToasts([...toasts.filter((item) => item !== old), { id, ...options }])
+  const old = toasts.length < shown ? undefined : toasts.find((item) => secondsOf(item));
+  setToasts([...toasts.filter((item) => item !== old), { id, ...options }]);
   return {
     update: (next: ToastOptions) =>
       setToasts(toasts.map((item) => (item.id === id ? { id, ...next } : item))),
     close: () => setToasts(toasts.filter((item) => item.id !== id)),
-  }
+  };
 }
 
 /** Vocator shows this once, around all screens. Plugins only call toast(). */
 export function Toasts() {
-  const text = useText()
+  const text = useText();
   const items = useSyncExternalStore(
     (listener) => {
-      listeners.add(listener)
-      return () => listeners.delete(listener)
+      listeners.add(listener);
+      return () => listeners.delete(listener);
     },
     () => toasts,
-  )
-  const cameFrom = useRef<HTMLElement>(null)
+  );
+  const cameFrom = useRef<HTMLElement>(null);
   return (
     <div
       role="region"
       aria-label={text.news}
       aria-live="polite"
       onFocus={({ currentTarget, relatedTarget }) => {
-        if (!currentTarget.contains(relatedTarget)) cameFrom.current = relatedTarget as HTMLElement
+        if (!currentTarget.contains(relatedTarget)) {
+          cameFrom.current = relatedTarget as HTMLElement;
+        }
       }}
-      className="pointer-events-none fixed bottom-6 start-6 z-50 flex flex-col gap-2 max-sm:inset-x-3 max-sm:bottom-[90px]"
+      className="pointer-events-none fixed start-6 bottom-6 z-50 flex flex-col gap-2 max-sm:inset-x-3 max-sm:bottom-[90px]"
     >
       {items.slice(0, shown).map((item) => (
         <Toast
@@ -341,13 +346,15 @@ export function Toasts() {
           {...item}
           timed
           onClose={() => {
-            if (document.activeElement?.closest('[data-toast]')) cameFrom.current?.focus()
-            setToasts(toasts.filter((other) => other.id !== item.id))
+            if (document.activeElement?.closest('[data-toast]')) {
+              cameFrom.current?.focus();
+            }
+            setToasts(toasts.filter((other) => other.id !== item.id));
           }}
         />
       ))}
     </div>
-  )
+  );
 }
 
 const toastIcons = {
@@ -356,21 +363,21 @@ const toastIcons = {
   wait: WarningIcon,
   failed: WarningOctagonIcon,
   busy: CircleNotchIcon,
-}
+};
 const toastColours = {
   done: 'text-[#9cdccb] in-data-[on-wine]:bg-success-tint in-data-[on-wine]:text-on-success-tint',
   info: 'text-petal in-data-[on-wine]:bg-surface-strong in-data-[on-wine]:text-link',
   wait: 'text-[#f3c878] in-data-[on-wine]:bg-warning-tint in-data-[on-wine]:text-on-warning-tint',
   failed: 'text-[#ffb59c] in-data-[on-wine]:bg-danger-tint in-data-[on-wine]:text-on-danger-tint',
   busy: 'text-petal in-data-[on-wine]:bg-surface-strong in-data-[on-wine]:text-link',
-}
+};
 
 export interface ToastProps extends ToastOptions {
-  onClose: () => void
+  onClose: () => void;
   /** Lets it go away by itself, unless it asks for something. */
-  timed?: boolean
+  timed?: boolean;
   /** White, for a page on wine. Found out by itself when left out. */
-  onWine?: boolean
+  onWine?: boolean;
 }
 
 /** One toast. Use toast() instead, unless you are drawing an example. */
@@ -385,38 +392,39 @@ export function Toast({
   timed,
   onWine,
 }: ToastProps) {
-  const text = useText()
-  const seconds = secondsOf({ kind, title, action })
-  const [wine] = useState(() => onWine ?? !!document.querySelector('[data-page=wine]'))
+  const text = useText();
+  const seconds = secondsOf({ kind, title, action });
+  const [wine] = useState(() => onWine ?? !!document.querySelector('[data-page=wine]'));
   // Nobody has to be fast: the time stands still while someone is at it, or in another tab.
-  const [pointed, setPointed] = useState(false)
-  const [focused, setFocused] = useState(false)
-  const [away, setAway] = useState(() => document.hidden)
-  const paused = pointed || focused || away
-  const [calm] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
-  const left = useRef(0)
-  const close = useRef(onClose)
-  close.current = onClose
+  const [pointed, setPointed] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [away, setAway] = useState(() => document.hidden);
+  const paused = pointed || focused || away;
+  const [calm] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const left = useRef(0);
+  const close = useNewest(onClose);
 
   useEffect(() => {
-    const look = () => setAway(document.hidden)
-    document.addEventListener('visibilitychange', look)
-    return () => document.removeEventListener('visibilitychange', look)
-  }, [])
+    const look = () => setAway(document.hidden);
+    document.addEventListener('visibilitychange', look);
+    return () => document.removeEventListener('visibilitychange', look);
+  }, []);
 
   useEffect(() => {
-    left.current = (seconds ?? 0) * 1000
-  }, [seconds])
+    left.current = (seconds ?? 0) * 1000;
+  }, [seconds]);
 
   useEffect(() => {
-    if (!timed || !seconds || paused) return
-    const started = Date.now()
-    const timer = setTimeout(() => close.current(), left.current)
-    return () => {
-      clearTimeout(timer)
-      left.current -= Date.now() - started
+    if (!timed || !seconds || paused) {
+      return;
     }
-  }, [timed, seconds, paused])
+    const started = Date.now();
+    const timer = setTimeout(() => close.current(), left.current);
+    return () => {
+      clearTimeout(timer);
+      left.current -= Date.now() - started;
+    };
+  }, [timed, seconds, paused, close]);
 
   return (
     <div
@@ -428,7 +436,7 @@ export function Toast({
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
       className={cx(
-        'pointer-events-auto relative flex w-[348px] max-w-full items-start gap-3 overflow-hidden rounded-card py-[13px] pe-2 ps-3.5 shadow-float motion-safe:animate-[rise_0.16s_ease-out] max-sm:w-full',
+        'pointer-events-auto relative flex w-[348px] max-w-full items-start gap-3 overflow-hidden rounded-card py-[13px] ps-3.5 pe-2 shadow-float motion-safe:animate-[rise_0.16s_ease-out] max-sm:w-full',
         wine ? 'bg-float' : 'bg-toast text-white',
       )}
     >
@@ -470,7 +478,7 @@ export function Toast({
       {progress !== undefined ? (
         <span
           className={cx(
-            'absolute bottom-0 start-0 h-[3px] transition-[width]',
+            'absolute start-0 bottom-0 h-[3px] transition-[width]',
             wine ? 'bg-mulberry' : 'bg-petal',
           )}
           style={{ width: `${progress * 100}%` }}
@@ -481,7 +489,7 @@ export function Toast({
           <span
             data-time-left
             className={cx(
-              'absolute bottom-0 start-0 h-[3px] w-full origin-left rtl:origin-right forced-colors:bg-[CanvasText]',
+              'absolute start-0 bottom-0 h-[3px] w-full origin-left rtl:origin-right forced-colors:bg-[CanvasText]',
               wine ? 'bg-mulberry' : 'bg-petal',
             )}
             style={
@@ -497,7 +505,7 @@ export function Toast({
         )
       )}
     </div>
-  )
+  );
 }
 
 function ToastAction({
@@ -506,17 +514,17 @@ function ToastAction({
   onClose,
   below,
 }: {
-  label: string
-  onClick: () => void
-  onClose: () => void
-  below?: boolean
+  label: string;
+  onClick: () => void;
+  onClose: () => void;
+  below?: boolean;
 }) {
   return (
     <button
       type="button"
       onClick={() => {
-        onClick()
-        onClose()
+        onClick();
+        onClose();
       }}
       className={cx(
         'shrink-0 font-bold text-petal underline underline-offset-3 outline-white in-data-[on-wine]:text-link',
@@ -525,5 +533,5 @@ function ToastAction({
     >
       {label}
     </button>
-  )
+  );
 }

@@ -1,4 +1,4 @@
-import type { Response } from 'express'
+import type { Response } from 'express';
 
 /**
  * Every code that the API itself answers with. The documentation has a list of them, made from this.
@@ -7,7 +7,8 @@ import type { Response } from 'express'
 export const apiErrors = {
   'key-missing': {
     ...{ status: 401, title: 'The key is missing' },
-    detail: 'Send the key of the app in the header "Authorization: Bearer voc_…", or a token of OAuth.',
+    detail:
+      'Send the key of the app in the header "Authorization: Bearer voc_…", or a token of OAuth.',
   },
   'key-unknown': {
     ...{ status: 401, title: 'The key does not work' },
@@ -319,22 +320,22 @@ export const apiErrors = {
     ...{ status: 500, title: 'Something went wrong' },
     detail: 'This is a problem in Vocator. Its log on the server says more.',
   },
-} as const satisfies Record<string, { status: number; title: string; detail: string }>
+} as const satisfies Record<string, { status: number; title: string; detail: string }>;
 
-export type ApiErrorCode = keyof typeof apiErrors
+export type ApiErrorCode = keyof typeof apiErrors;
 
 /** Something in a request that is not right, such as `{ field: 'email', message: 'Required' }`. */
 export interface FieldError {
-  field: string
-  message: string
+  field: string;
+  message: string;
 }
 
 interface More {
   /** After how many seconds a new try is possible. */
-  wait?: number
-  errors?: FieldError[]
-  detail?: string
-  allow?: string
+  wait?: number;
+  errors?: FieldError[];
+  detail?: string;
+  allow?: string;
 }
 
 /** Thrown to refuse a request to the API. */
@@ -342,28 +343,40 @@ export const refuse = (code: ApiErrorCode, more: More = {}) =>
   Object.assign(new Error(more.detail ?? apiErrors[code].detail), {
     ...{ status: apiErrors[code].status, code, title: apiErrors[code].title },
     ...more,
-  })
+  });
 
-export const errorPage = 'https://docs.vocator.app/api/errors/'
+export const errorPage = 'https://docs.vocator.app/api/errors/';
+
+/** What an error can say when a request refuses something, with `refuse`, `fail` or in another way. */
+type Refusal = More & { status: number; title?: string; code?: string; message: string };
+
+const isRefusal = (error: unknown): error is Refusal => {
+  const { status } = (error ?? {}) as Partial<Refusal>;
+  return status !== undefined && status >= 400 && status < 500;
+};
 
 /** Sends an error as in RFC 9457, and gives what to write in the log. */
-export function sendProblem(response: Response, error: any): { status: number; code: string } {
+export function sendProblem(response: Response, error: unknown): { status: number; code: string } {
   // A request of Vocator or a plugin can refuse with `fail`, or with an error of its own.
-  const isRefusal = error?.status >= 400 && error.status < 500
-  const { status, title, code, message, wait, errors, allow } = isRefusal
-    ? error
-    : refuse('server-error')
-  if (!isRefusal) console.error(error)
-  const shownCode: string = code ?? 'refused'
+  const refusal: Refusal = isRefusal(error) ? error : refuse('server-error');
+  const { status, title, code, message, wait, errors, allow } = refusal;
+  if (refusal !== error) {
+    console.error(error);
+  }
+  const shownCode: string = code ?? 'refused';
   const known = Object.hasOwn(apiErrors, shownCode)
     ? apiErrors[shownCode as ApiErrorCode]
-    : undefined
-  if (wait) response.set('Retry-After', String(wait))
-  if (allow) response.set('Allow', allow)
+    : undefined;
+  if (wait) {
+    response.set('Retry-After', String(wait));
+  }
+  if (allow) {
+    response.set('Allow', allow);
+  }
   if (status === 401) {
     // Libraries for OAuth renew a token when they read this.
-    const reason = shownCode === 'key-missing' ? '' : ', error="invalid_token"'
-    response.set('WWW-Authenticate', `Bearer realm="Vocator"${reason}`)
+    const reason = shownCode === 'key-missing' ? '' : ', error="invalid_token"';
+    response.set('WWW-Authenticate', `Bearer realm="Vocator"${reason}`);
   }
   response
     .status(status)
@@ -379,6 +392,6 @@ export function sendProblem(response: Response, error: any): { status: number; c
         },
         ...(errors && { errors }),
       }),
-    )
-  return { status, code: shownCode }
+    );
+  return { status, code: shownCode };
 }

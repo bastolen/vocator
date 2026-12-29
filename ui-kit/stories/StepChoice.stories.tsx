@@ -1,6 +1,8 @@
-import { ArmchairIcon, ClockIcon, EnvelopeSimpleIcon, TagIcon } from '@phosphor-icons/react'
-import { Row, StepChoice } from '@vocator/ui-kit'
-import preview from '../.storybook/preview.tsx'
+import { ArmchairIcon, ClockIcon, EnvelopeSimpleIcon, TagIcon } from '@phosphor-icons/react';
+
+import { Row, StepChoice } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * A step on the shelf, ready to be added to a campaign.
@@ -11,7 +13,7 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Campaigns/StepChoice',
   component: StepChoice,
-})
+});
 
 export const Examples = meta.story(function Example() {
   return (
@@ -21,5 +23,5 @@ export const Examples = meta.story(function Example() {
       <StepChoice icon={TagIcon} title="Add a tag" />
       <StepChoice icon={ArmchairIcon} title="Book a seat" />
     </Row>
-  )
-})
+  );
+});

@@ -1,6 +1,8 @@
-import { SliderField } from '@vocator/ui-kit'
-import { useState } from 'react'
-import preview from '../.storybook/preview.tsx'
+import { useState } from 'react';
+
+import { SliderField } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * Picks a number where about right is good enough, such as how to share people over two versions.
@@ -15,10 +17,10 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Fields/SliderField',
   component: SliderField,
-})
+});
 
 export const Examples = meta.story(function Example() {
-  const [share, setShare] = useState(30)
+  const [share, setShare] = useState(30);
   return (
     <SliderField
       label="People who get the new version"
@@ -28,5 +30,5 @@ export const Examples = meta.story(function Example() {
       format={(value) => `${value}%`}
       hint="The others get the version you have now."
     />
-  )
-})
+  );
+});

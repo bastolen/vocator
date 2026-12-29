@@ -1,7 +1,9 @@
-import { ArrowsSplitIcon, ClockIcon, EnvelopeSimpleIcon, TrashIcon } from '@phosphor-icons/react'
-import { Row, Stack, StepCard, StepPlus, StepTile, Surface } from '@vocator/ui-kit'
-import { fn } from 'storybook/test'
-import preview from '../.storybook/preview.tsx'
+import { ArrowsSplitIcon, ClockIcon, EnvelopeSimpleIcon, TrashIcon } from '@phosphor-icons/react';
+import { fn } from 'storybook/test';
+
+import { Row, Stack, StepCard, StepPlus, StepTile, Surface } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * A step in a campaign that does something for a person.
@@ -18,7 +20,7 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Campaigns/StepCard',
   component: StepCard,
-})
+});
 
 export const Playground = meta.story({
   args: {
@@ -28,7 +30,7 @@ export const Playground = meta.story({
     result: '58% opened',
     onClick: fn(),
   },
-})
+});
 
 export const Examples = meta.story(function Example() {
   return (
@@ -71,5 +73,5 @@ export const Examples = meta.story(function Example() {
         <StepPlus between aria-label="Add a step here" className="opacity-100" />
       </Row>
     </Stack>
-  )
-})
+  );
+});

@@ -1,27 +1,31 @@
-import { cx, useWords } from '@vocator/ui-kit'
-import { useRef } from 'react'
-import type { Section } from '../../../server/src/email-content.ts'
-import { fullBackground } from '../../../server/src/email-style.ts'
-import { AnyBlock, finalOf, Frame, type Tools } from './block.tsx'
-import { useInPage } from './in-page.ts'
-import { boxCss, classesOf } from './look.ts'
-import { emailWords } from './words.ts'
+import { useRef } from 'react';
+
+import { cx, useWords } from '@vocator/ui-kit';
+
+import type { Section } from '../../../server/src/email-content.ts';
+import { fullBackground } from '../../../server/src/email-style.ts';
+import { finalOf, Frame, type BlockComponent, type Tools } from './block-parts.tsx';
+import { useInPage } from './in-page.ts';
+import { boxCss, classesOf } from './look.ts';
+import { emailWords } from './words.ts';
 
 /** A box around blocks. What is in it can be a row with columns too. */
 export function GroupBlock({
+  Any,
   block,
   label,
   tools,
 }: {
-  block: Section
-  label: string
-  tools: Tools
+  Any: BlockComponent;
+  block: Section;
+  label: string;
+  tools: Tools;
 }) {
-  const text = useWords(emailWords)
-  const list = useRef<HTMLOListElement>(null)
-  const { blocks, style } = block
-  const { background, border, borderRadius, padding, width } = finalOf(block, tools)
-  const isFull = useInPage() && width === 'full'
+  const text = useWords(emailWords);
+  const list = useRef<HTMLOListElement>(null);
+  const { blocks, style } = block;
+  const { background, border, borderRadius, padding, width } = finalOf(block, tools);
+  const isFull = useInPage() && width === 'full';
   return (
     <Frame
       block={block}
@@ -50,12 +54,12 @@ export function GroupBlock({
         >
           {blocks.map((inside) => (
             <li key={inside.id}>
-              <AnyBlock block={inside} tools={tools} />
+              <Any block={inside} tools={tools} />
             </li>
           ))}
           {!blocks.length && <li className="v-tools px-1.5 py-3">{tools.adder(block.id)}</li>}
         </ol>
       </div>
     </Frame>
-  )
+  );
 }

@@ -1,7 +1,9 @@
-import type { ApiRequest, Database } from '@vocator/plugin-kit/server'
-import type { Kysely } from 'kysely'
-import { z } from 'zod'
-import { refuse } from './api-errors.ts'
+import type { Kysely } from 'kysely';
+import { z } from 'zod';
+
+import type { ApiRequest, Database } from '@vocator/plugin-kit/server';
+
+import { refuse } from './api-errors.ts';
 import {
   apiRequest,
   fieldFromApi,
@@ -10,14 +12,15 @@ import {
   pageOf,
   readCursor,
   type ApiTools,
-} from './api-request.ts'
-import { byApp } from './by.ts'
-import { readFields } from './contact-fields.ts'
-import { addRule, changeRule, deleteRule, noRule, orderRules } from './duplicates-routes.ts'
-import { prepare } from './duplicates.ts'
-import { mostFields } from './match-kinds.ts'
+} from './api-request.ts';
+import { byApp } from './by.ts';
+import { readFields } from './contact-fields.ts';
+import { addRule, changeRule, deleteRule, noRule, orderRules } from './duplicates-routes.ts';
+import { prepare } from './duplicates.ts';
+import { mostFields } from './match-kinds.ts';
+import { sure } from './sure.ts';
 
-const Id = z.object({ id: z.uuid().describe('The ID of the rule.') })
+const Id = z.object({ id: z.uuid().describe('The ID of the rule.') });
 
 const RuleField = z.object({
   field: z.string().describe('Such as `firstName`, `phone` or `fields.birthdate`.'),
@@ -27,12 +30,12 @@ const RuleField = z.object({
       'How to compare it. `exact` looks at every character. `text` does not look at capitals, accents, spaces and punctuation, and `phone` compares numbers in the international format. A plugin can add more, such as `hello:vowels`.',
     ),
   emptyIsSame: z.boolean().describe('Whether two empty fields are the same too.'),
-})
+});
 const action = z
   .enum(['show', 'update'])
   .describe(
     'What happens when new details match a contact: `show` adds a contact and shows both as possible duplicates, and `update` changes the contact that is there.',
-  )
+  );
 const Rule = z.object({
   id: z.uuid(),
   fields: z.array(RuleField).describe('All of them have to match.'),
@@ -41,7 +44,7 @@ const Rule = z.object({
     .boolean()
     .describe('Whether Vocator has compared the contacts that were there already with this rule.'),
   works: z.boolean().describe('It does not while the plugin that compares a field is off.'),
-})
+});
 const fields = z
   .array(
     z.strictObject({
@@ -55,8 +58,8 @@ const fields = z
   .refine((fields) => new Set(fields.map(({ field }) => field)).size === fields.length, {
     message: 'A field is in it twice.',
   })
-  .describe('All of them have to match.')
-const NewRule = z.strictObject({ fields, action })
+  .describe('All of them have to match.');
+const NewRule = z.strictObject({ fields, action });
 
 const example = {
   id: '0199f1e2-6b1d-7f3a-92c8-4e7d5a9b3c61',
@@ -66,7 +69,7 @@ const example = {
   ],
   action: 'show' as const,
   ...{ checked: true, works: true },
-}
+};
 
 /** What other systems can do with duplicate rules. */
 export const duplicateRuleRequests = (tools: ApiTools): Record<string, ApiRequest> => ({
@@ -79,21 +82,21 @@ export const duplicateRuleRequests = (tools: ApiTools): Record<string, ApiReques
     answer: pageOf(Rule),
     example: { answer: { data: [example], next: null } },
     async run({ db, query: { after } }) {
-      const [position, id] = readCursor(after, z.tuple([z.int(), z.uuid()])) ?? []
+      const [position, id] = readCursor(after, z.tuple([z.int(), z.uuid()])) ?? [];
       const rows = await readRules(db)
         .$if(position !== undefined, (query) =>
           query.where((row) =>
             row.or([
-              row('position', '>', position!),
-              row.and([row('position', '=', position!), row('id', '>', id!)]),
+              row('position', '>', sure(position)),
+              row.and([row('position', '=', sure(position)), row('id', '>', sure(id))]),
             ]),
           ),
         )
         .limit(tools.pageSize + 1)
-        .execute()
-      const toRule = await ruleMaker(db, tools)
-      const placeOf = ({ position, id }: Row) => [position, id]
-      return tools.page(rows, '/duplicate-rules', {}, placeOf, toRule)
+        .execute();
+      const toRule = await ruleMaker(db, tools);
+      const placeOf = ({ position, id }: Row) => [position, id];
+      return tools.page(rows, '/duplicate-rules', {}, placeOf, toRule);
     },
   }),
 
@@ -119,10 +122,10 @@ export const duplicateRuleRequests = (tools: ApiTools): Record<string, ApiReques
       answer: { ...example, checked: false },
     },
     async run({ app, db, address, body, afterwards }) {
-      const rule = { action: body.action, fields: fromApi(body.fields) }
-      const id = await addRule(db, rule, byApp(app, address), tools)
-      afterwards(tools.checkFew)
-      return oneRule(db, id, tools)
+      const rule = { action: body.action, fields: fromApi(body.fields) };
+      const id = await addRule(db, rule, byApp(app, address), tools);
+      afterwards(tools.checkFew);
+      return oneRule(db, id, tools);
     },
   }),
 
@@ -136,10 +139,10 @@ export const duplicateRuleRequests = (tools: ApiTools): Record<string, ApiReques
     answer: Rule,
     example: { body: { action: 'show' }, answer: example },
     async run({ app, db, address, params, body, afterwards }) {
-      const change = { action: body.action, fields: body.fields && fromApi(body.fields) }
-      await changeRule(db, params.id, change, byApp(app, address), tools)
-      afterwards(tools.checkFew)
-      return oneRule(db, params.id, tools)
+      const change = { action: body.action, fields: body.fields && fromApi(body.fields) };
+      await changeRule(db, params.id, change, byApp(app, address), tools);
+      afterwards(tools.checkFew);
+      return oneRule(db, params.id, tools);
     },
   }),
 
@@ -159,47 +162,51 @@ export const duplicateRuleRequests = (tools: ApiTools): Record<string, ApiReques
     answer: z.object({ ids: z.array(z.uuid()) }),
     example: { body: { ids: [example.id] }, answer: { ids: [example.id] } },
     async run({ db, body: { ids } }) {
-      const all = await db.selectFrom('duplicateRules').select('id').forUpdate().execute()
-      const isAll = ids.length === all.length && all.every(({ id }) => ids.includes(id))
+      const all = await db.selectFrom('duplicateRules').select('id').forUpdate().execute();
+      const isAll = ids.length === all.length && all.every(({ id }) => ids.includes(id));
       if (!isAll) {
         throw refuse('check-input', {
           errors: [{ field: 'ids', message: 'Send the ID of every rule once.' }],
-        })
+        });
       }
-      await orderRules(db, ids)
-      return { ids }
+      await orderRules(db, ids);
+      return { ids };
     },
   }),
-})
+});
 
 const readRules = (db: Kysely<Database>) =>
   db
     .selectFrom('duplicateRules')
     .select(['id', 'fields', 'action', 'checked', 'position'])
     .orderBy('position')
-    .orderBy('id')
-type Row = Awaited<ReturnType<ReturnType<typeof readRules>['execute']>>[number]
+    .orderBy('id');
+type Row = Awaited<ReturnType<ReturnType<typeof readRules>['execute']>>[number];
 
 async function ruleMaker(db: Kysely<Database>, { ways }: ApiTools) {
-  const custom = await readFields(db)
+  const custom = await readFields(db);
   return ({ id, fields, action, checked }: Row): z.infer<typeof Rule> => ({
     ...{ id, action, checked },
     fields: fields.map(({ name, match, emptyIsSame }) => ({
       ...{ field: fieldToApi(name), match, emptyIsSame },
     })),
     works: Boolean(prepare(fields, custom, ways)),
-  })
+  });
 }
 
 async function oneRule(db: Kysely<Database>, id: string, tools: ApiTools) {
-  const row = await readRules(db).where('id', '=', id).executeTakeFirst()
-  if (!row) throw noRule()
-  return (await ruleMaker(db, tools))(row)
+  const row = await readRules(db).where('id', '=', id).executeTakeFirst();
+  if (!row) {
+    throw noRule();
+  }
+  return (await ruleMaker(db, tools))(row);
 }
 
 const fromApi = (given: z.infer<typeof fields>) =>
   given.map(({ field, match, emptyIsSame }, index) => {
-    const name = fieldFromApi(field)
-    if (name !== undefined) return { name, match, emptyIsSame }
-    throw refuse('no-field', { errors: [{ field: `fields.${index}.field`, message: 'Unknown' }] })
-  })
+    const name = fieldFromApi(field);
+    if (name !== undefined) {
+      return { name, match, emptyIsSame };
+    }
+    throw refuse('no-field', { errors: [{ field: `fields.${index}.field`, message: 'Unknown' }] });
+  });

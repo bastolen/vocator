@@ -1,6 +1,8 @@
-import { Radios, Stack } from '@vocator/ui-kit'
-import { useState } from 'react'
-import preview from '../.storybook/preview.tsx'
+import { useState } from 'react';
+
+import { Radios, Stack } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * Exactly one of two to five choices, all in sight.
@@ -18,11 +20,11 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Fields/Radios',
   component: Radios,
-})
+});
 
 export const Examples = meta.story(function Example() {
-  const [again, setAgain] = useState('always')
-  const [phone, setPhone] = useState('first')
+  const [again, setAgain] = useState('always');
+  const [phone, setPhone] = useState('first');
   return (
     <Stack>
       <Radios
@@ -45,5 +47,5 @@ export const Examples = meta.story(function Example() {
         ]}
       />
     </Stack>
-  )
-})
+  );
+});

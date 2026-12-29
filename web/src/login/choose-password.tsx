@@ -1,62 +1,84 @@
-import { ClockIcon } from '@phosphor-icons/react'
-import { api, ApiError } from '@vocator/plugin-kit/screen'
-import { Avatar, Button, Failed, Field, NewPasswordField, Notice, useWords } from '@vocator/ui-kit'
-import { useEffect, useState } from 'react'
-import { useTask } from '../use-task.ts'
-import { words } from '../words.ts'
-import { CodeStep, type SecondStep } from './code-step.tsx'
-import { loginButton, loginForm, LoginLayout } from './layout.tsx'
+import { ClockIcon } from '@phosphor-icons/react';
+import { useCallback, useEffect, useState } from 'react';
+
+import { api, ApiError } from '@vocator/plugin-kit/screen';
+import { Avatar, Button, Failed, Field, NewPasswordField, Notice, useWords } from '@vocator/ui-kit';
+
+import { sure } from '../sure.ts';
+import { useTask } from '../use-task.ts';
+import { words } from '../words.ts';
+import { CodeStep, type SecondStep } from './code-step.tsx';
+import { loginButton, loginForm, LoginLayout } from './layout.tsx';
 
 interface Person {
-  name: string
-  email: string
-  invitedBy: string | null
+  name: string;
+  email: string;
+  invitedBy: string | null;
   /** Whether this is their first password. */
-  invited: boolean
+  invited: boolean;
 }
 
-const open = (path: string) => location.replace(path)
+const open = (path: string) => location.replace(path);
 
 /** Where the link in an invitation goes, and the one for a forgotten password. */
 export function ChoosePassword() {
-  const [token] = useState(() => location.hash.slice(1))
-  const [person, setPerson] = useState<Person>()
-  const [failure, setFailure] = useState<unknown>()
+  const [token] = useState(() => location.hash.slice(1));
+  const [person, setPerson] = useState<Person>();
+  const [failure, setFailure] = useState<unknown>();
 
-  const load = () => {
-    setFailure(undefined)
-    api<Person>('/link', { json: { token } }).then(setPerson, setFailure)
+  const load = useCallback(
+    () => void api<Person>('/link', { json: { token } }).then(setPerson, setFailure),
+    [token],
+  );
+  useEffect(load, [load]);
+
+  if (failure instanceof ApiError) {
+    return <LinkExpired />;
   }
-  useEffect(load, [token])
-
-  if (failure instanceof ApiError) return <LinkExpired />
-  if (failure) return <Failed onRetry={load} />
-  if (!person) return null
-  return <PasswordForm token={token} person={person} />
+  if (failure) {
+    return (
+      <Failed
+        onRetry={() => {
+          setFailure(undefined);
+          load();
+        }}
+      />
+    );
+  }
+  if (!person) {
+    return null;
+  }
+  return <PasswordForm token={token} person={person} />;
 }
 
+/** Someone chooses a password here, after an invitation or because they forgot it. */
 function PasswordForm({ token, person }: { token: string; person: Person }) {
-  const text = useWords(words)
-  const [name, setName] = useState(person.name)
-  const [password, setPassword] = useState('')
-  const [steps, setSteps] = useState<SecondStep>()
-  const { busy, run, problem } = useTask()
+  const text = useWords(words);
+  const [name, setName] = useState(person.name);
+  const [password, setPassword] = useState('');
+  const [steps, setSteps] = useState<SecondStep>();
+  const { busy, run, problem } = useTask();
 
   async function save() {
-    const json = { token, password, name }
-    let next: SecondStep | undefined
+    const json = { token, password, name };
+    let next: SecondStep | undefined;
     const work = async () => {
-      next = (await api<{ secondStep?: SecondStep }>('/link/use', { json })).secondStep
+      next = (await api<{ secondStep?: SecondStep }>('/link/use', { json })).secondStep;
+    };
+    if (!(await run(work))) {
+      return;
     }
-    if (!(await run(work))) return
-    if (next) setSteps(next)
-    else open('/auth')
+    if (next) {
+      setSteps(next);
+    } else {
+      open('/auth');
+    }
   }
 
   if (steps) {
     return (
       <CodeStep steps={steps} onDone={() => open('/auth')} onBack={() => open('/auth/login')} />
-    )
+    );
   }
 
   return (
@@ -77,14 +99,14 @@ function PasswordForm({ token, person }: { token: string; person: Person }) {
           </div>
         )
       }
-      title={person.invited ? text.welcome(person.name.split(' ')[0]!) : text.newPasswordTitle}
+      title={person.invited ? text.welcome(sure(person.name.split(' ')[0])) : text.newPasswordTitle}
       intro={person.invited ? text.welcomeText : text.chooseNewText}
     >
       <form
         className={loginForm}
         onSubmit={(event) => {
-          event.preventDefault()
-          void save()
+          event.preventDefault();
+          void save();
         }}
       >
         {problem && <Notice tone="bad" title={problem} />}
@@ -122,11 +144,11 @@ function PasswordForm({ token, person }: { token: string; person: Person }) {
         </Button>
       </form>
     </LoginLayout>
-  )
+  );
 }
 
 function LinkExpired() {
-  const text = useWords(words)
+  const text = useWords(words);
   return (
     <LoginLayout
       icon={ClockIcon}
@@ -138,5 +160,5 @@ function LinkExpired() {
         {text.goToLogin}
       </Button>
     </LoginLayout>
-  )
+  );
 }

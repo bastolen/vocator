@@ -4,8 +4,10 @@ import {
   PlayIcon,
   StopIcon,
   UsersThreeIcon,
-} from '@phosphor-icons/react'
-import { api, useApi, useUser } from '@vocator/plugin-kit/screen'
+} from '@phosphor-icons/react';
+import { useState, type ReactNode } from 'react';
+
+import { api, useApi, useUser } from '@vocator/plugin-kit/screen';
 import {
   Button,
   Card,
@@ -30,36 +32,37 @@ import {
   useLanguage,
   useWords,
   type StatusProps,
-} from '@vocator/ui-kit'
-import { useState, type ReactNode } from 'react'
-import type { SkipReason } from '../../../server/src/broadcast-people.ts'
-import { sentWords } from '../contacts/sent-words.ts'
-import { useExplain, useTask } from '../use-task.ts'
-import { WaitsFor } from '../waits-for.tsx'
-import { useWhen } from '../when.ts'
-import { words } from '../words.ts'
-import type { Email } from './draft.ts'
-import { sendWords } from './send-words.ts'
-import { isOver, useBroadcasts, useCount, type Broadcast, type People } from './use-broadcasts.ts'
+} from '@vocator/ui-kit';
+
+import type { SkipReason } from '../../../server/src/broadcast-people.ts';
+import { sentWords } from '../contacts/sent-words.ts';
+import { sure } from '../sure.ts';
+import { useExplain, useTask } from '../use-task.ts';
+import { WaitsFor } from '../waits-for.tsx';
+import { useWhen } from '../when.ts';
+import { words } from '../words.ts';
+import type { Email } from './draft.ts';
+import { sendWords } from './send-words.ts';
+import { isOver, useBroadcasts, useCount, type Broadcast, type People } from './use-broadcasts.ts';
 
 interface Segment {
-  id: string
-  name: string
-  people: number
-  updatedAt: string | null
-  closed: boolean
+  id: string;
+  name: string;
+  people: number;
+  updatedAt: string | null;
+  closed: boolean;
 }
 
 /** Sends an email to everyone in segments, and shows what was sent before. */
 export function Send({ email, canEmail }: { email: Email; canEmail: boolean }) {
-  const text = useWords(sendWords)
-  const sent = useWords(sentWords)
-  const { may } = useUser()
-  const broadcasts = useBroadcasts(email)
-  const version = email.versions[0]
-  const mayChoose = may('segments.view') && may('contacts.view')
-  const { sends, follow, change } = broadcasts
-  const about = { sends, follow, change }
+  const text = useWords(sendWords);
+  const sent = useWords(sentWords);
+  const { may } = useUser();
+  const broadcasts = useBroadcasts(email);
+  const version = email.versions[0];
+  const mayChoose = may('segments.view') && may('contacts.view');
+  const { sends, follow, change } = broadcasts;
+  const about = { sends, follow, change };
 
   /** To make a new one, or why that is not possible. */
   function start() {
@@ -68,17 +71,19 @@ export function Send({ email, canEmail }: { email: Email; canEmail: boolean }) {
         <Empty icon={PaperPlaneTiltIcon} title={text.publishFirst}>
           {text.publishFirstText}
         </Empty>
-      )
+      );
     }
     if (!canEmail) {
       return (
         <Notice tone="wait" title={sent.cannotEmail}>
           {may('mail.view') && <TextLink to="/settings/email">{sent.toSettings}</TextLink>}
         </Notice>
-      )
+      );
     }
-    if (!mayChoose) return <Notice title={text.notAllowed} />
-    return <New email={email} version={version.number} follow={follow} />
+    if (!mayChoose) {
+      return <Notice title={text.notAllowed} />;
+    }
+    return <New email={email} version={version.number} follow={follow} />;
   }
 
   return (
@@ -89,7 +94,7 @@ export function Send({ email, canEmail }: { email: Email; canEmail: boolean }) {
       kind="list"
     >
       {(all) => {
-        const over = all.filter(isOver)
+        const over = all.filter(isOver);
         return (
           <div className="flex max-w-3xl flex-col gap-10">
             {all
@@ -110,10 +115,10 @@ export function Send({ email, canEmail }: { email: Email; canEmail: boolean }) {
               )}
             </Section>
           </div>
-        )
+        );
       }}
     </Content>
-  )
+  );
 }
 
 /** Chooses who gets it and when. */
@@ -122,41 +127,43 @@ function New({
   version,
   follow,
 }: {
-  email: Email
-  version: number
-  follow: (broadcast: Broadcast) => void
+  email: Email;
+  version: number;
+  follow: (broadcast: Broadcast) => void;
 }) {
-  const text = useWords(sendWords)
-  const { number, date } = useLanguage()
-  const { timeZone } = Intl.DateTimeFormat().resolvedOptions()
-  const segments = useApi<Segment[]>('/segments')
-  const empty = { segments: [] as string[], without: [] as string[], again: false }
-  const [who, setWho] = useState(empty)
-  const [isLater, setIsLater] = useState(false)
-  const [day, setDay] = useState('')
-  const [time, setTime] = useState('09:00')
-  const [inBackground, setInBackground] = useState(true)
-  const [wrong, setWrong] = useState<{ segments?: string; moment?: string }>({})
+  const text = useWords(sendWords);
+  const { number, date } = useLanguage();
+  const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
+  const segments = useApi<Segment[]>('/segments');
+  const empty = { segments: [] as string[], without: [] as string[], again: false };
+  const [who, setWho] = useState(empty);
+  const [isLater, setIsLater] = useState(false);
+  const [day, setDay] = useState('');
+  const [time, setTime] = useState('09:00');
+  const [inBackground, setInBackground] = useState(true);
+  const [wrong, setWrong] = useState<{ segments?: string; moment?: string }>({});
   /** What someone is asked about. With the same ID, pressing again sends nothing twice. */
-  const [asked, setAsked] = useState<{ id: string; startAt?: string }>()
-  const people: People = { email: email.id, ...who }
-  const counted = useCount(people)
+  const [asked, setAsked] = useState<{ id: string; startAt?: string }>();
+  const people: People = { email: email.id, ...who };
+  const counted = useCount(people);
   const change = (next: Partial<typeof who>) => {
-    setWrong({})
-    setWho((before) => ({ ...before, ...next }))
-  }
-  const moment = (at: string) => date(at, { dateStyle: 'long', timeStyle: 'short' })
+    setWrong({});
+    setWho((before) => ({ ...before, ...next }));
+  };
+  const moment = (at: string) => date(at, { dateStyle: 'long', timeStyle: 'short' });
 
   function ask() {
-    const start = isLater && day && time ? new Date(`${day}T${time}`) : undefined
-    const isPast = isLater && (!start || start.getTime() <= Date.now())
+    const start = isLater && day && time ? new Date(`${day}T${time}`) : undefined;
+    const isPast = isLater && (!start || start.getTime() <= Date.now());
     const next = {
       ...(!who.segments.length && { segments: text.segmentsNeeded }),
       ...(isPast && { moment: text.pastMoment }),
+    };
+    setWrong(next);
+    if (Object.keys(next).length) {
+      return;
     }
-    setWrong(next)
-    if (Object.keys(next).length) return
-    setAsked({ id: crypto.randomUUID(), startAt: start?.toISOString() })
+    setAsked({ id: crypto.randomUUID(), startAt: start?.toISOString() });
   }
 
   return (
@@ -217,8 +224,8 @@ function New({
                 ]}
                 value={isLater ? 'later' : 'now'}
                 onChange={(value) => {
-                  setWrong({})
-                  setIsLater(value === 'later')
+                  setWrong({});
+                  setIsLater(value === 'later');
                 }}
               />
               {isLater ? (
@@ -231,8 +238,8 @@ function New({
                         min={isoToday()}
                         value={day}
                         onChange={(day) => {
-                          setWrong({})
-                          setDay(day)
+                          setWrong({});
+                          setDay(day);
                         }}
                       />
                     </div>
@@ -242,8 +249,8 @@ function New({
                         required
                         value={time}
                         onChange={({ target }) => {
-                          setWrong({})
-                          setTime(target.value)
+                          setWrong({});
+                          setTime(target.value);
                         }}
                       />
                     </div>
@@ -289,38 +296,38 @@ function New({
           action={asked.startAt ? text.plan : text.send}
           onClose={() => setAsked(undefined)}
           onDone={async () => {
-            const way = inBackground || asked.startAt ? 'background' : 'browser'
-            const json = { ...people, ...asked, way }
-            const broadcast = await api<Broadcast>('/broadcasts', { json })
-            setAsked(undefined)
-            setWho(empty)
-            setIsLater(false)
-            follow(broadcast)
-            const { startAt } = asked
+            const way = inBackground || asked.startAt ? 'background' : 'browser';
+            const json = { ...people, ...asked, way };
+            const broadcast = await api<Broadcast>('/broadcasts', { json });
+            setAsked(undefined);
+            setWho(empty);
+            setIsLater(false);
+            follow(broadcast);
+            const { startAt } = asked;
             // It is above this form, which can be out of sight. The dialog gives the focus back first.
-            setTimeout(() => document.getElementById(broadcast.id)?.focus())
-            toast({ title: startAt ? text.planned(moment(startAt)) : text.started })
+            setTimeout(() => document.getElementById(broadcast.id)?.focus());
+            toast({ title: startAt ? text.planned(moment(startAt)) : text.started });
           }}
         />
       )}
     </Section>
-  )
+  );
 }
 
 const isoToday = () => {
-  const now = new Date()
-  const two = (value: number) => String(value).padStart(2, '0')
-  return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`
-}
+  const now = new Date();
+  const two = (value: number) => String(value).padStart(2, '0');
+  return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+};
 
 /** Segments with how many people are in them, and since when that is so. */
 function Choice({
   segments,
   ...props
 }: Omit<Parameters<typeof ChoicesField>[0], 'options'> & { segments: Segment[] }) {
-  const text = useWords(sendWords)
-  const { number } = useLanguage()
-  const { moment } = useWhen()
+  const text = useWords(sendWords);
+  const { number } = useLanguage();
+  const { moment } = useWhen();
   return (
     <ChoicesField
       {...props}
@@ -333,23 +340,23 @@ function Choice({
             : text.neverUpdated,
         }))}
     />
-  )
+  );
 }
 
 /** For in the middle of a sentence. */
-const lower = (words: string) => words[0]!.toLowerCase() + words.slice(1)
+const lower = (words: string) => sure(words[0]).toLowerCase() + words.slice(1);
 
 /** How many people get it, and why others do not. */
 function Numbers({
   counted: { count, failed, isBusy, again },
   isLater,
 }: {
-  counted: ReturnType<typeof useCount>
-  isLater: boolean
+  counted: ReturnType<typeof useCount>;
+  isLater: boolean;
 }) {
-  const text = useWords(sendWords)
-  const explain = useExplain()
-  const { number } = useLanguage()
+  const text = useWords(sendWords);
+  const explain = useExplain();
+  const { number } = useLanguage();
   if (failed && !isBusy) {
     return (
       <Notice
@@ -361,10 +368,10 @@ function Numbers({
           </Button>
         }
       />
-    )
+    );
   }
-  const reasons = Object.keys(text.reasons) as SkipReason[]
-  const skipped = reasons.filter((reason) => count?.skipped[reason])
+  const reasons = Object.keys(text.reasons) as SkipReason[];
+  const skipped = reasons.filter((reason) => count?.skipped[reason]);
   return (
     <Card quiet aria-live="polite" aria-busy={isBusy}>
       {!count ? (
@@ -385,8 +392,8 @@ function Numbers({
                     <dt>{text.reasons[reason]}</dt>
                     <dd className="shrink-0 tabular-nums">
                       {count.isEstimate
-                        ? text.aboutNumber(number(count.skipped[reason]!))
-                        : number(count.skipped[reason]!)}
+                        ? text.aboutNumber(number(sure(count.skipped[reason])))
+                        : number(sure(count.skipped[reason]))}
                     </dd>
                   </div>
                 ))}
@@ -401,7 +408,7 @@ function Numbers({
         </div>
       )}
     </Card>
-  )
+  );
 }
 
 function Ask({
@@ -412,15 +419,15 @@ function Ask({
   onClose,
   onDone,
 }: {
-  title: string
-  intro: ReactNode
-  action: string
-  cancel?: string
-  onClose: () => void
-  onDone: () => Promise<unknown>
+  title: string;
+  intro: ReactNode;
+  action: string;
+  cancel?: string;
+  onClose: () => void;
+  onDone: () => Promise<unknown>;
 }) {
-  const own = useWords(words)
-  const { busy, run, problem } = useTask()
+  const own = useWords(words);
+  const { busy, run, problem } = useTask();
   return (
     <Dialog
       open
@@ -439,42 +446,46 @@ function Ask({
     >
       {problem && <Notice tone="bad" title={problem} />}
     </Dialog>
-  )
+  );
 }
 
 const tones: Record<Broadcast['status'], StatusProps['tone']> = {
   ...{ planned: 'wait', sending: 'live', paused: 'wait', sent: 'good', stopped: 'quiet' },
-}
+};
 
 /** Where it goes, with the segments that are left out. */
 export function useTitle() {
-  const text = useWords(sendWords)
-  const { locale } = useLanguage()
+  const text = useWords(sendWords);
+  const { locale } = useLanguage();
   const names = (segments: Broadcast['segments']) =>
     new Intl.ListFormat(locale).format(
       segments.map(({ name }) => (name === null ? text.hiddenSegment : `\u2068${name}\u2069`)),
-    )
+    );
   return ({ segments, without }: Broadcast) =>
     [text.to(names(segments)), without.length > 0 && text.leavingOut(names(without))]
       .filter(Boolean)
-      .join(', ')
+      .join(', ');
 }
 
-const countOrder = ['sent', 'sending', 'waiting', 'held', 'failed', 'unclear'] as const
+const countOrder = ['sent', 'sending', 'waiting', 'held', 'failed', 'unclear'] as const;
 
 /** What happened to the emails, such as "412 sent, 3 held back". */
 function useCounts() {
-  const text = useWords(sendWords)
-  const { number } = useLanguage()
+  const text = useWords(sendWords);
+  const { number } = useLanguage();
   return ({ count, status, total, limited }: Broadcast) => {
     const known = countOrder.flatMap((key) =>
       count[key] ? [text.counts[key](number(count[key]))] : [],
-    )
-    const left = (total ?? 0) - Object.values(count).reduce((sum, count) => sum + count, 0)
-    if (status === 'stopped' && left > 0) known.push(text.notReached(number(left)))
-    if (limited) known.push(text.limited(number(limited)))
-    return known.join(', ') || (status === 'sent' ? text.nobody : '')
-  }
+    );
+    const left = (total ?? 0) - Object.values(count).reduce((sum, count) => sum + count, 0);
+    if (status === 'stopped' && left > 0) {
+      known.push(text.notReached(number(left)));
+    }
+    if (limited) {
+      known.push(text.limited(number(limited)));
+    }
+    return known.join(', ') || (status === 'sent' ? text.nobody : '');
+  };
 }
 
 /** One that did not end. */
@@ -487,37 +498,40 @@ function Current({
   ReturnType<typeof useBroadcasts>,
   'sends' | 'follow' | 'change'
 >) {
-  const text = useWords(sendWords)
-  const sent = useWords(sentWords)
-  const { may } = useUser()
-  const { date, number } = useLanguage()
-  const titleOf = useTitle()
-  const countsOf = useCounts()
-  const { busy, run, problem } = useTask()
-  const [isStopping, setIsStopping] = useState(false)
+  const text = useWords(sendWords);
+  const sent = useWords(sentWords);
+  const { may } = useUser();
+  const { date, number } = useLanguage();
+  const titleOf = useTitle();
+  const countsOf = useCounts();
+  const { busy, run, problem } = useTask();
+  const [isStopping, setIsStopping] = useState(false);
   /** How they want to continue, while they read what the risk is. */
-  const [asks, setAsks] = useState<'browser' | 'background'>()
-  const { id, status, way, count, total, startAt, startedAt, nextTry, isWaiting } = broadcast
-  const by = `\u2068${broadcast.userName}\u2069`
-  const isHere = sends === id
-  const moment = (at: string) => date(at, { dateStyle: 'long', timeStyle: 'short' })
-  const isDue = Date.parse(startAt) <= Date.now()
-  const done = (total ?? 0) - (count.waiting ?? 0) - (count.sending ?? 0)
-  const why = broadcast.problem
-  const { reports } = broadcast
+  const [asks, setAsks] = useState<'browser' | 'background'>();
+  const { id, status, way, count, total, startAt, startedAt, nextTry, isWaiting } = broadcast;
+  const by = `\u2068${broadcast.userName}\u2069`;
+  const isHere = sends === id;
+  const moment = (at: string) => date(at, { dateStyle: 'long', timeStyle: 'short' });
+  // eslint-disable-next-line react-hooks/purity -- Something else draws this again as time goes by.
+  const isDue = Date.parse(startAt) <= Date.now();
+  const done = (total ?? 0) - (count.waiting ?? 0) - (count.sending ?? 0);
+  const why = broadcast.problem;
+  const { reports } = broadcast;
   function whyPaused() {
     if ((why === 'bounces' || why === 'spam') && reports) {
-      const { sent, bounced, spam } = reports
-      const count = why === 'spam' ? spam : bounced
-      const part = number(sent && count / sent, { style: 'percent', maximumFractionDigits: 1 })
-      return text.tooMany[why](number(count), number(sent), part)
+      const { sent, bounced, spam } = reports;
+      const count = why === 'spam' ? spam : bounced;
+      const part = number(sent && count / sent, { style: 'percent', maximumFractionDigits: 1 });
+      return text.tooMany[why](number(count), number(sent), part);
     }
-    return text.whyPaused[why!] ?? sent.problems[why as keyof typeof sent.problems]
+    return why
+      ? (text.whyPaused[why] ?? sent.problems[why as keyof typeof sent.problems])
+      : undefined;
   }
   const goOnIn = async (way: 'browser' | 'background') =>
-    follow(await api<Broadcast>(`/broadcasts/${id}/continue`, { json: { way } }))
+    follow(await api<Broadcast>(`/broadcasts/${id}/continue`, { json: { way } }));
   const goOn = (way: 'browser' | 'background') =>
-    reports ? setAsks(way) : void run(() => goOnIn(way))
+    reports ? setAsks(way) : void run(() => goOnIn(way));
   return (
     <Card id={id} tabIndex={-1} role="group" aria-label={titleOf(broadcast)}>
       <Stack>
@@ -541,9 +555,7 @@ function Current({
           </div>
         )}
         {status === 'paused' && why && (
-          <Notice tone={why === 'closed' ? 'wait' : 'bad'}>
-            {whyPaused()}
-          </Notice>
+          <Notice tone={why === 'closed' ? 'wait' : 'bad'}>{whyPaused()}</Notice>
         )}
         {status === 'sending' && nextTry && (
           <p>{text.triesAgain(date(nextTry, { timeStyle: 'short' }))}</p>
@@ -595,8 +607,8 @@ function Current({
           action={text.goOnAnyway}
           onClose={() => setAsks(undefined)}
           onDone={async () => {
-            await goOnIn(asks)
-            setAsks(undefined)
+            await goOnIn(asks);
+            setAsks(undefined);
           }}
         />
       )}
@@ -608,22 +620,22 @@ function Current({
           cancel={text.keepGoing}
           onClose={() => setIsStopping(false)}
           onDone={async () => {
-            await change(id, 'stop')
-            setIsStopping(false)
+            await change(id, 'stop');
+            setIsStopping(false);
           }}
         />
       )}
     </Card>
-  )
+  );
 }
 
 /** One that is over. */
 function Earlier({ broadcast }: { broadcast: Broadcast }) {
-  const text = useWords(sendWords)
-  const { moment } = useWhen()
-  const titleOf = useTitle()
-  const countsOf = useCounts()
-  const { status, startedAt, createdAt, userName } = broadcast
+  const text = useWords(sendWords);
+  const { moment } = useWhen();
+  const titleOf = useTitle();
+  const countsOf = useCounts();
+  const { status, startedAt, createdAt, userName } = broadcast;
   return (
     <ListItem
       to={broadcast.startedAt ? `?tab=results&broadcast=${broadcast.id}` : undefined}
@@ -636,5 +648,5 @@ function Earlier({ broadcast }: { broadcast: Broadcast }) {
       }
       after={<Status tone={tones[status]}>{text.statuses[status]}</Status>}
     />
-  )
+  );
 }

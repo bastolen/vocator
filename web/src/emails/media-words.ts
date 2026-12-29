@@ -48,7 +48,7 @@ const en = {
   },
   watch: 'Watch the video',
   watchThis: (title: string) => `Watch the video: ${title}`,
-}
+};
 
 const nl: typeof en = {
   image: 'Afbeelding',
@@ -96,6 +96,6 @@ const nl: typeof en = {
   },
   watch: 'Bekijk de video',
   watchThis: (title) => `Bekijk de video: ${title}`,
-}
+};
 
-export const mediaWords = { en, nl }
+export const mediaWords = { en, nl };

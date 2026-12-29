@@ -1,8 +1,10 @@
-import { plural } from '@vocator/ui-kit'
+import { plural } from '@vocator/ui-kit';
+
+import { sure } from '../sure.ts';
 
 const people =
   (language: 'en' | 'nl', one: string, other: string) => (count: number, shown: string) =>
-    plural(language, count, { one, other: other.replace('#', shown) })
+    plural(language, count, { one, other: other.replace('#', shown) });
 
 const en = {
   import: 'Import',
@@ -178,14 +180,14 @@ const en = {
     'import-failed': 'Something went wrong with this row',
   } as Record<string, string>,
   aboutField: (field: string, reason: string) =>
-    `${field}: ${reason[0]!.toLowerCase()}${reason.slice(1)}`,
+    `${field}: ${sure(reason[0]).toLowerCase()}${reason.slice(1)}`,
 
   /** Above the list of contacts. */
   filter: 'Import',
   filterAdded: (name: string) => `${name}, new`,
   gone: 'This import does not exist any more',
   goneText: 'Someone cancelled or deleted it, or nobody finished it in time.',
-}
+};
 
 const nl: typeof en = {
   import: 'Importeren',
@@ -358,13 +360,13 @@ const nl: typeof en = {
     'external-id-shared': 'Meerdere contacten hebben dit externe ID, dus voeg ze eerst samen',
     'import-failed': 'Er ging iets mis met deze rij',
   },
-  aboutField: (field, reason) => `${field}: ${reason[0]!.toLowerCase()}${reason.slice(1)}`,
+  aboutField: (field, reason) => `${field}: ${sure(reason[0]).toLowerCase()}${reason.slice(1)}`,
 
   filter: 'Import',
   filterAdded: (name) => `${name}, nieuw`,
   gone: 'Deze import bestaat niet meer',
   goneText:
     'Iemand heeft de import geannuleerd of verwijderd, of niemand heeft hem op tijd afgemaakt.',
-}
+};
 
-export const importWords = { en, nl }
+export const importWords = { en, nl };

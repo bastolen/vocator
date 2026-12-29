@@ -1,24 +1,25 @@
-import { plural } from '@vocator/ui-kit'
-import type { OpensWay } from '../../server/src/email-following.ts'
-import type { Kind } from '../../server/src/activity.ts'
+import { plural } from '@vocator/ui-kit';
+
+import type { Kind } from '../../server/src/activity.ts';
+import type { OpensWay } from '../../server/src/email-following.ts';
 
 interface KindWords {
   /** In the filter. */
-  label: string
+  label: string;
   /** What someone reads. `who` did it, and `what` is the person or thing it was about. */
-  sentence: (who: string, what: string, details: Record<string, unknown>) => string
+  sentence: (who: string, what: string, details: Record<string, unknown>) => string;
 }
 
 /** The words of the activity log. Every kind of the server needs them. */
 const countryIn = (language: string, code: string) =>
-  new Intl.DisplayNames(language, { type: 'region' }).of(code)
+  new Intl.DisplayNames(language, { type: 'region' }).of(code);
 
 const opens: Record<OpensWay, string> = {
   person: 'per person',
   totals: 'only totals',
   off: 'off',
-}
-const opensNl: typeof opens = { person: 'per persoon', totals: 'alleen totalen', off: 'uit' }
+};
+const opensNl: typeof opens = { person: 'per persoon', totals: 'alleen totalen', off: 'uit' };
 
 const en = {
   intro: (days: number) =>
@@ -388,8 +389,7 @@ const en = {
     },
     'mail.reports': {
       label: 'Reports of emails turned on',
-      sentence: (who, what) =>
-        `${who} turned on the reports of ${what || 'the mail service'}`,
+      sentence: (who, what) => `${who} turned on the reports of ${what || 'the mail service'}`,
     },
     'mail.mailbox.changed': {
       label: 'Mailbox for bounces changed',
@@ -536,7 +536,8 @@ const en = {
     },
     'campaign.live': {
       label: 'Campaign put live',
-      sentence: (who, what, { version }) => `${who} put version ${version} of the campaign ${what} live`,
+      sentence: (who, what, { version }) =>
+        `${who} put version ${version} of the campaign ${what} live`,
     },
     'campaign.stopped': {
       label: 'Campaign stopped',
@@ -759,7 +760,7 @@ const en = {
       sentence: (_who, what) => `The plugin ${what} was removed`,
     },
   } satisfies Record<Kind, KindWords> as Record<string, KindWords>,
-}
+};
 
 const nl: typeof en = {
   intro: (days) =>
@@ -1146,8 +1147,7 @@ const nl: typeof en = {
     },
     'mail.reports': {
       label: 'Rapporten van e-mails aangezet',
-      sentence: (who, what) =>
-        `${who} heeft de rapporten van ${what || 'de maildienst'} aangezet`,
+      sentence: (who, what) => `${who} heeft de rapporten van ${what || 'de maildienst'} aangezet`,
     },
     'mail.mailbox.changed': {
       label: 'Mailbox voor bounces gewijzigd',
@@ -1520,6 +1520,6 @@ const nl: typeof en = {
       sentence: (_who, what) => `De plugin ${what} is verwijderd`,
     },
   },
-}
+};
 
-export const activityWords = { en, nl }
+export const activityWords = { en, nl };

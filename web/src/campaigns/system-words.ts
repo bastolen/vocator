@@ -31,12 +31,13 @@ const en = {
   problems: {
     address: 'The address is not right',
     host: 'The host is not in the list of allowed hosts',
-    private: 'The host points to your own network, and that IP address is not in the list of allowed hosts',
+    private:
+      'The host points to your own network, and that IP address is not in the list of allowed hosts',
     offline: 'The system does not answer',
     secret: 'The secret value of a header cannot be read. Fill it in again',
   } as Record<string, string>,
   status: (status: string) => `The system answered with status ${status}`,
-}
+};
 
 const nl: typeof en = {
   method: 'Methode',
@@ -70,17 +71,18 @@ const nl: typeof en = {
   problems: {
     address: 'Het adres klopt niet',
     host: 'De host staat niet in de lijst met toegestane hosts',
-    private: 'De host wijst naar je eigen netwerk, en dat IP-adres staat niet in de lijst met toegestane hosts',
+    private:
+      'De host wijst naar je eigen netwerk, en dat IP-adres staat niet in de lijst met toegestane hosts',
     offline: 'Het systeem antwoordt niet',
     secret: 'De geheime waarde van een header is niet te lezen. Vul die opnieuw in',
   },
   status: (status) => `Het systeem antwoordde met status ${status}`,
-}
+};
 
-export const systemWords = { en, nl }
+export const systemWords = { en, nl };
 
 /** Says a problem of this step. Nothing when it is about something else. */
 export function saySystemProblem(problem: string, text: typeof en) {
-  const [, kind = '', status = ''] = problem.match(/^system:(\w+)(?::(\d+))?$/) ?? []
-  return kind === 'status' ? text.status(status) : text.problems[kind]
+  const [, kind = '', status = ''] = problem.match(/^system:(\w+)(?::(\d+))?$/) ?? [];
+  return kind === 'status' ? text.status(status) : text.problems[kind];
 }

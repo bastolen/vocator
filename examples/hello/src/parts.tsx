@@ -1,6 +1,7 @@
-import { api, type ContactPartProps, type Parts } from '@vocator/plugin-kit/screen'
-import { Button, List, ListItem, plural, Stack, useWords } from '@vocator/ui-kit'
-import { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react';
+
+import { api, type ContactPartProps, type Parts } from '@vocator/plugin-kit/screen';
+import { Button, List, ListItem, plural, Stack, useWords } from '@vocator/ui-kit';
 
 const words = {
   en: {
@@ -19,25 +20,25 @@ const words = {
         ? plural('nl', count, { one: 'Eén keer begroet', other: `${count} keer begroet` })
         : 'Nog niet begroet',
   },
-}
+};
 
 const load = (ids: string[]) =>
-  api<Record<string, number>>('/plugins/hello/contacts', { json: { ids } })
+  api<Record<string, number>>('/plugins/hello/contacts', { json: { ids } });
 
 /** A card on the page of a contact. */
 function GreetCard({ contact, reload }: ContactPartProps) {
-  const text = useWords(words)
-  const [count, setCount] = useState<number>()
+  const text = useWords(words);
+  const [count, setCount] = useState<number>();
   useEffect(() => {
-    load([contact.id]).then((greetings) => setCount(greetings[contact.id] ?? 0))
-  }, [contact.id])
+    void load([contact.id]).then((greetings) => setCount(greetings[contact.id] ?? 0));
+  }, [contact.id]);
 
   async function greet() {
-    const path = `/plugins/hello/contacts/${contact.id}/greet`
-    const { greetings } = await api<{ greetings: number }>(path, { method: 'POST' })
-    setCount(greetings)
+    const path = `/plugins/hello/contacts/${contact.id}/greet`;
+    const { greetings } = await api<{ greetings: number }>(path, { method: 'POST' });
+    setCount(greetings);
     // Also shows the greeting in the timeline.
-    reload()
+    reload();
   }
 
   return (
@@ -47,20 +48,22 @@ function GreetCard({ contact, reload }: ContactPartProps) {
         {text.say}
       </Button>
     </Stack>
-  )
+  );
 }
 
 /** A part of the dashboard. `data` is what `addDashboardPart` in server.ts gives. */
 function LatestGreetings({ data }: { data: { id: string; name: string }[] }) {
-  const text = useWords(words)
-  if (!data.length) return <p>{text.none}</p>
+  const text = useWords(words);
+  if (!data.length) {
+    return <p>{text.none}</p>;
+  }
   return (
     <List>
       {data.map(({ id, name }) => (
         <ListItem key={id} title={name} />
       ))}
     </List>
-  )
+  );
 }
 
 /** Has the parts of this plugin, by their key in the package.json. */
@@ -69,4 +72,4 @@ export const parts: Parts = {
   // `load` gets all contacts on the page at once, so the list asks the server only once.
   greetings: { load, Cell: ({ value = 0 }: { value: number }) => value },
   latest: { Part: LatestGreetings },
-}
+};

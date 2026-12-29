@@ -1,7 +1,10 @@
-import { SidesField, Stack, type Sides } from '@vocator/ui-kit'
-import { useState } from 'react'
-import { expect } from 'storybook/test'
-import preview from '../.storybook/preview.tsx'
+import { useState } from 'react';
+import { expect } from 'storybook/test';
+
+import { SidesField, Stack, type Sides } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
+import { sure } from '../src/components/sure.ts';
 
 /**
  * The space on four sides, such as the padding of a block.
@@ -18,7 +21,7 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Styling/SidesField',
   component: SidesField,
-})
+});
 
 export const Examples = meta.story(function Example() {
   const [padding, setPadding] = useState<Sides | undefined>({
@@ -26,8 +29,8 @@ export const Examples = meta.story(function Example() {
     end: 16,
     bottom: 16,
     start: 16,
-  })
-  const [inner, setInner] = useState<Sides | undefined>({ top: 12, bottom: 12, start: 24 })
+  });
+  const [inner, setInner] = useState<Sides | undefined>({ top: 12, bottom: 12, start: 24 });
   return (
     <Stack className="w-[208px]">
       <SidesField label="Padding" value={padding} onChange={setPadding} />
@@ -38,27 +41,27 @@ export const Examples = meta.story(function Example() {
         onChange={setInner}
       />
     </Stack>
-  )
-})
+  );
+});
 
 export const LinkedAndNot = Examples.extend({
   tags: ['!autodocs'],
   play: async ({ canvas, userEvent }) => {
-    const top = canvas.getAllByRole('spinbutton', { name: 'Top px' })[0]!
-    const bottom = canvas.getAllByRole('spinbutton', { name: 'Bottom px' })[0]!
-    await userEvent.clear(top)
-    await userEvent.type(top, '20')
-    await expect(bottom).toHaveValue(20)
-    const link = canvas.getAllByRole('button', { name: 'Same on all sides' })[0]!
-    await userEvent.click(link)
-    await userEvent.clear(top)
-    await userEvent.type(top, '21')
-    await expect(top).toHaveValue(21)
-    await expect(bottom).toHaveValue(20)
-    await userEvent.click(link)
-    await expect(bottom).toHaveValue(21)
+    const top = sure(canvas.getAllByRole('spinbutton', { name: 'Top px' })[0]);
+    const bottom = sure(canvas.getAllByRole('spinbutton', { name: 'Bottom px' })[0]);
+    await userEvent.clear(top);
+    await userEvent.type(top, '20');
+    await expect(bottom).toHaveValue(20);
+    const link = sure(canvas.getAllByRole('button', { name: 'Same on all sides' })[0]);
+    await userEvent.click(link);
+    await userEvent.clear(top);
+    await userEvent.type(top, '21');
+    await expect(top).toHaveValue(21);
+    await expect(bottom).toHaveValue(20);
+    await userEvent.click(link);
+    await expect(bottom).toHaveValue(21);
   },
-})
+});
 
 /** An email from right to left: `start` is on the right. */
 export const OtherDirection = meta.story({
@@ -69,10 +72,12 @@ export const OtherDirection = meta.story({
     onChange: () => {},
   },
   play: async ({ canvas }) => {
-    const left = canvas.getByRole('spinbutton', { name: 'Left px' })
-    const right = canvas.getByRole('spinbutton', { name: 'Right px' })
-    await expect(left).toHaveValue(10)
-    await expect(right).toHaveValue(30)
-    await expect(left.getBoundingClientRect().left).toBeLessThan(right.getBoundingClientRect().left)
+    const left = canvas.getByRole('spinbutton', { name: 'Left px' });
+    const right = canvas.getByRole('spinbutton', { name: 'Right px' });
+    await expect(left).toHaveValue(10);
+    await expect(right).toHaveValue(30);
+    await expect(left.getBoundingClientRect().left).toBeLessThan(
+      right.getBoundingClientRect().left,
+    );
   },
-})
+});

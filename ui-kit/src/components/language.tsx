@@ -5,27 +5,29 @@ import {
   useMemo,
   useState,
   type ReactNode,
-} from 'react'
-import { words, type Words } from './words.ts'
+} from 'react';
 
-const key = 'vocator-language'
-const rightToLeft = ['ar', 'fa', 'he', 'ur']
+import { sure } from './sure.ts';
+import { words, type Words } from './words.ts';
 
-export type Direction = 'ltr' | 'rtl'
+const key = 'vocator-language';
+const rightToLeft = ['ar', 'fa', 'he', 'ur'];
+
+export type Direction = 'ltr' | 'rtl';
 
 export interface Language {
   /** Such as `nl`. */
-  language: string
+  language: string;
   /** For dates and numbers, such as `nl-BE`. */
-  locale: string
-  direction: Direction
+  locale: string;
+  direction: Direction;
   /** `1204` becomes `1,204` or `1.204`. */
-  number: (value: number, options?: Intl.NumberFormatOptions) => string
+  number: (value: number, options?: Intl.NumberFormatOptions) => string;
   /** A day as in `2027-01-14`, or a moment. */
-  date: (value: string | Date, options?: Intl.DateTimeFormatOptions) => string
+  date: (value: string | Date, options?: Intl.DateTimeFormatOptions) => string;
   /** What someone picked, or `device`. */
-  choice: string
-  choose: (choice: string) => void
+  choice: string;
+  choose: (choice: string) => void;
 }
 
 function build(
@@ -47,16 +49,16 @@ function build(
       ).toLocaleString(locale, options),
     choice,
     choose,
-  }
+  };
 }
 
-const Context = createContext<Language>(build('en'))
+const Context = createContext<Language>(build('en'));
 
-const known = (choice: string | null) => (choice && choice in words ? choice : undefined)
+const known = (choice: string | null) => (choice && choice in words ? choice : undefined);
 
 function stored() {
   try {
-    return known(localStorage.getItem(key))
+    return known(localStorage.getItem(key));
   } catch {
     // Without storage, Vocator follows the device.
   }
@@ -69,36 +71,36 @@ export function LanguageProvider({
   children,
 }: {
   /** Only for examples and tests. */
-  language?: string
+  language?: string;
   /** Only for examples and tests. A language brings its own direction. */
-  direction?: Direction
-  children: ReactNode
+  direction?: Direction;
+  children: ReactNode;
 }) {
-  const [choice, setChoice] = useState(() => stored() ?? 'device')
+  const [choice, setChoice] = useState(() => stored() ?? 'device');
   const value = useMemo(() => {
-    const device = navigator.languages.map((name) => name.split('-')[0]!).find(known) ?? 'en'
-    const language = fixed ?? known(choice) ?? device
+    const device = navigator.languages.map((name) => sure(name.split('-')[0])).find(known) ?? 'en';
+    const language = fixed ?? known(choice) ?? device;
     // The device also knows the country, such as `nl-BE`. An example looks the same everywhere.
     const locale = fixed
       ? undefined
-      : navigator.languages.find((name) => name.split('-')[0] === language)
+      : navigator.languages.find((name) => name.split('-')[0] === language);
     const built = build(language, locale, choice, (next) => {
-      setChoice(next)
-      localStorage.setItem(key, next)
-    })
-    return direction ? { ...built, direction } : built
-  }, [fixed, direction, choice])
+      setChoice(next);
+      localStorage.setItem(key, next);
+    });
+    return direction ? { ...built, direction } : built;
+  }, [fixed, direction, choice]);
 
   useLayoutEffect(() => {
-    document.documentElement.lang = value.language
-    document.documentElement.dir = value.direction
-  }, [value])
+    document.documentElement.lang = value.language;
+    document.documentElement.dir = value.direction;
+  }, [value]);
 
-  return <Context value={value}>{children}</Context>
+  return <Context value={value}>{children}</Context>;
 }
 
 /** The language, and dates and numbers the way people write them in it. */
-export const useLanguage = () => useContext(Context)
+export const useLanguage = () => useContext(Context);
 
 /**
  * Picks the text in the language of the user. What is not translated stays English.
@@ -109,14 +111,14 @@ export const useLanguage = () => useContext(Context)
  *   })
  */
 export function useWords<T extends object>(
-  translations: { en: T } & { [language: string]: Partial<T> },
+  translations: { en: T } & Record<string, Partial<T>>,
 ): T {
-  const { language } = useLanguage()
-  return { ...translations.en, ...translations[language] }
+  const { language } = useLanguage();
+  return { ...translations.en, ...translations[language] };
 }
 
 /** The words of the components themselves. */
-export const useText = (): Words => useWords(words)
+export const useText = (): Words => useWords(words);
 
 /** Whether this part of the page reads from right to left. */
-export const readsRightToLeft = (element: Element) => getComputedStyle(element).direction === 'rtl'
+export const readsRightToLeft = (element: Element) => getComputedStyle(element).direction === 'rtl';

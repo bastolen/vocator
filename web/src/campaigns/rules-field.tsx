@@ -1,13 +1,16 @@
-import { UsersThreeIcon } from '@phosphor-icons/react'
-import { Button, useWords } from '@vocator/ui-kit'
-import { useState } from 'react'
-import type { RuleGroup } from '../../../server/src/rules.ts'
-import { RulesDialog } from '../segments/rules-dialog.tsx'
-import { useSayWho } from './path-fields.tsx'
-import { campaignWords } from './words.ts'
+import { UsersThreeIcon } from '@phosphor-icons/react';
+import { useState } from 'react';
+
+import { Button, useWords } from '@vocator/ui-kit';
+
+import type { RuleGroup } from '../../../server/src/rules.ts';
+import { RulesDialog } from '../segments/rules-dialog.tsx';
+import { sure } from '../sure.ts';
+import { useSayWho } from './path-fields.tsx';
+import { campaignWords } from './words.ts';
 
 /** Always the same list, so nothing is worked out again. */
-const noAnswers: [] = []
+const noAnswers: [] = [];
 
 /** Rules about a contact in a panel. Someone changes them in a dialog. */
 export function RulesField({
@@ -20,25 +23,25 @@ export function RulesField({
   rules,
   onChange,
 }: {
-  label: string
-  hint: string
+  label: string;
+  hint: string;
   /** What it says without rules. */
-  none: string
+  none: string;
   /** At the top of the dialog. */
-  intro: string
-  goneText: string
+  intro: string;
+  goneText: string;
   /** Only when it also works without rules. */
-  removeLabel?: string
-  rules?: RuleGroup
-  onChange: (rules?: RuleGroup) => void
+  removeLabel?: string;
+  rules?: RuleGroup;
+  onChange: (rules?: RuleGroup) => void;
 }) {
-  const text = useWords(campaignWords)
-  const { about, say } = useSayWho(noAnswers)
-  const [isOpen, setIsOpen] = useState(false)
-  const has = Boolean(rules?.rules.length)
+  const text = useWords(campaignWords);
+  const { about, say } = useSayWho(noAnswers);
+  const [isOpen, setIsOpen] = useState(false);
+  const has = Boolean(rules?.rules.length);
   function save(rules?: RuleGroup) {
-    setIsOpen(false)
-    onChange(rules)
+    setIsOpen(false);
+    onChange(rules);
   }
   return (
     <div role="group" aria-label={label} className="flex flex-col items-start gap-2">
@@ -46,7 +49,7 @@ export function RulesField({
         <p className="font-semibold">{label}</p>
         <p className="text-small text-text-muted">{hint}</p>
       </div>
-      <p className="wrap-anywhere">{has ? (say?.(rules!) ?? ' ') : none}</p>
+      <p className="wrap-anywhere">{has ? (say?.(sure(rules)) ?? ' ') : none}</p>
       <Button
         type="button"
         kind="second"
@@ -71,5 +74,5 @@ export function RulesField({
         />
       )}
     </div>
-  )
+  );
 }

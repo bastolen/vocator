@@ -1,4 +1,4 @@
-import type { EmailPattern } from '@vocator/plugin-kit/server'
+import type { EmailPattern } from '@vocator/plugin-kit/server';
 
 /** Blocks that people insert together, and then change as they like. */
 export const welcomePattern: EmailPattern = {
@@ -19,4 +19,4 @@ export const welcomePattern: EmailPattern = {
       lines: [{ text: [{ type: 'text', text: 'Good to have you here.' }] }],
     },
   ],
-}
+};

@@ -1,25 +1,27 @@
-import { useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
-import { cx } from './base.tsx'
-import { useLanguage, useText } from './language.tsx'
+import { useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+
+import { cx } from './base.tsx';
+import { useLanguage, useText } from './language.tsx';
+import { sure } from './sure.ts';
 
 export interface BarsProps {
   /** Says what the chart shows, in one sentence. Read aloud instead of the picture. */
-  label: string
-  bars: { label: string; value: number }[]
+  label: string;
+  bars: { label: string; value: number }[];
   /** A dotted line, such as what you may send that day. One value per bar. */
-  limit?: number[]
+  limit?: number[];
   /** The bar to look at. The last one when left out. */
-  highlight?: number
-  height?: number
+  highlight?: number;
+  height?: number;
 }
 
 /** A number per day or per hour. */
 export function Bars({ label, bars, limit, highlight = bars.length - 1, height = 180 }: BarsProps) {
-  const text = useText()
-  const { number } = useLanguage()
-  const top = Math.max(1, ...bars.map((bar) => bar.value), ...(limit ?? []))
-  const step = 100 / bars.length
-  const y = (value: number) => height - (value / top) * (height - 4)
+  const text = useText();
+  const { number } = useLanguage();
+  const top = Math.max(1, ...bars.map((bar) => bar.value), ...(limit ?? []));
+  const step = 100 / bars.length;
+  const y = (value: number) => height - (value / top) * (height - 4);
   return (
     <figure aria-label={label} className="m-0">
       <svg
@@ -32,6 +34,7 @@ export function Bars({ label, bars, limit, highlight = bars.length - 1, height =
       >
         {bars.map((bar, index) => (
           <rect
+            // eslint-disable-next-line react/no-array-index-key -- The same one can be there twice, and it has no state.
             key={index}
             x={index * step + step * 0.18}
             width={step * 0.64}
@@ -67,6 +70,7 @@ export function Bars({ label, bars, limit, highlight = bars.length - 1, height =
         <table className="mt-1 w-full max-w-xs text-start">
           <tbody>
             {bars.map((bar, index) => (
+              // eslint-disable-next-line react/no-array-index-key -- The same one can be there twice, and it has no state.
               <tr key={index} className="border-t border-line">
                 <th scope="row" className="py-1 font-normal">
                   {bar.label}
@@ -83,48 +87,48 @@ export function Bars({ label, bars, limit, highlight = bars.length - 1, height =
         </table>
       </details>
     </figure>
-  )
+  );
 }
 
 export interface LineNumbers {
   /** What the numbers are, such as "People". */
-  title: string
+  title: string;
   /** One for each period. */
-  values: number[]
+  values: number[];
 }
 
 export interface LineProps {
   /** Says what the chart shows, in one sentence. */
-  label: string
+  label: string;
   /** Every hour, day, week or month, from old to new, the way people read it. */
-  periods: string[]
+  periods: string[];
   /** One to three lines on the same scale. The first is the one to look at. */
-  lines: LineNumbers[]
-  height?: number
+  lines: LineNumbers[];
+  height?: number;
   /** Moments that explain a change, such as something that was sent. */
-  marks?: LineMark[]
+  marks?: LineMark[];
   /** Fills what is under the first line. */
-  area?: boolean
+  area?: boolean;
   /** Leaves out what each line is. Then the page says it, with a `LineSample`. */
-  hideNames?: boolean
+  hideNames?: boolean;
   /** Also names a few periods between the first and the last one. */
-  ticks?: boolean
+  ticks?: boolean;
 }
 
 export interface LineMark {
   /** Which period it is in. */
-  at: number
-  title: string
-  detail: string
+  at: number;
+  title: string;
+  detail: string;
 }
 
 /** A few round numbers from zero to this one. */
 function roundNumbers(most: number) {
-  const rough = Math.max(1, most / 4)
-  const ten = 10 ** Math.floor(Math.log10(rough))
-  const step = ten * [1, 2, 5, 10].find((size) => size * ten >= rough)!
-  const count = Math.max(1, Math.ceil(most / step))
-  return Array.from({ length: count + 1 }, (_, index) => index * step)
+  const rough = Math.max(1, most / 4);
+  const ten = 10 ** Math.floor(Math.log10(rough));
+  const step = ten * sure([1, 2, 5, 10].find((size) => size * ten >= rough));
+  const count = Math.max(1, Math.ceil(most / step));
+  return Array.from({ length: count + 1 }, (_, index) => index * step);
 }
 
 /** Each line has its own pattern too, for whoever cannot tell the colors apart. */
@@ -132,30 +136,36 @@ const looks = [
   { line: 'stroke-link', dot: 'bg-link', width: 3 },
   { line: 'stroke-line-second', dot: 'bg-line-second', width: 2, dashes: '7 4' },
   { line: 'stroke-line-third', dot: 'bg-line-third', width: 2.5, dashes: '0.1 5' },
-]
-type Look = (typeof looks)[number]
+];
+type Look = (typeof looks)[number];
 
-const Stroke = ({ look, path }: { look: Look; path: string }) => (
-  <path
-    d={path}
-    fill="none"
-    className={look.line}
-    strokeWidth={look.width}
-    strokeDasharray={look.dashes}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    vectorEffect="non-scaling-stroke"
-  />
-)
+function Stroke({ look, path }: { look: Look; path: string }) {
+  return (
+    <path
+      d={path}
+      fill="none"
+      className={look.line}
+      strokeWidth={look.width}
+      strokeDasharray={look.dashes}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      vectorEffect="non-scaling-stroke"
+    />
+  );
+}
 
-const Sample = ({ look }: { look: Look }) => (
-  <svg aria-hidden width="26" height="8" className="shrink-0">
-    <Stroke look={look} path="M2 4H24" />
-  </svg>
-)
+function Sample({ look }: { look: Look }) {
+  return (
+    <svg aria-hidden width="26" height="8" className="shrink-0">
+      <Stroke look={look} path="M2 4H24" />
+    </svg>
+  );
+}
 
 /** How a line of `Line` looks: 0 for the first one. */
-export const LineSample = ({ line }: { line: number }) => <Sample look={looks[line]!} />
+export function LineSample({ line }: { line: number }) {
+  return <Sample look={sure(looks[line])} />;
+}
 
 /** How a number changes, with up to two other numbers that explain why. */
 export function Line({
@@ -168,41 +178,52 @@ export function Line({
   hideNames,
   ticks,
 }: LineProps) {
-  const text = useText()
-  const { number } = useLanguage()
-  const [here, setHere] = useState<number>()
-  const last = periods.length - 1
-  if (last < 0) return null
-  const x = (index: number) => (last ? (100 * index) / last : 100)
-  const marks = roundNumbers(Math.max(...lines.flatMap(({ values }) => values)))
-  const high = marks.at(-1)!
-  const y = (value: number) => 100 - (100 * value) / high
-  const shown = here ?? last
+  const text = useText();
+  const { number } = useLanguage();
+  const [here, setHere] = useState<number>();
+  const last = periods.length - 1;
+  if (last < 0) {
+    return null;
+  }
+  const x = (index: number) => (last ? (100 * index) / last : 100);
+  const marks = roundNumbers(Math.max(...lines.flatMap(({ values }) => values)));
+  const high = sure(marks.at(-1));
+  const y = (value: number) => 100 - (100 * value) / high;
+  const shown = here ?? last;
   const marksAt = (period: number) =>
-    moments.filter(({ at }) => at === period).map(({ title, detail }) => `${title}, ${detail}`)
+    moments.filter(({ at }) => at === period).map(({ title, detail }) => `${title}, ${detail}`);
   const pathOf = (values: number[]) =>
-    values.map((one, at) => `${at ? 'L' : 'M'}${x(at)} ${y(one)}`).join('')
+    values.map((one, at) => `${at ? 'L' : 'M'}${x(at)} ${y(one)}`).join('');
 
   function point(event: PointerEvent<HTMLElement>) {
-    const { left, right, width } = event.currentTarget.getBoundingClientRect()
-    const isMirrored = getComputedStyle(event.currentTarget).direction === 'rtl'
-    const part = (isMirrored ? right - event.clientX : event.clientX - left) / width
-    setHere(Math.round(Math.min(1, Math.max(0, part)) * last))
+    const { left, right, width } = event.currentTarget.getBoundingClientRect();
+    const isMirrored = getComputedStyle(event.currentTarget).direction === 'rtl';
+    const part = (isMirrored ? right - event.clientX : event.clientX - left) / width;
+    setHere(Math.round(Math.min(1, Math.max(0, part)) * last));
   }
+  /** The arrow keys, Home and End go along the points of the chart. Escape hides the values. */
   function onKeyDown(event: KeyboardEvent<HTMLElement>) {
-    const isMirrored = getComputedStyle(event.currentTarget).direction === 'rtl'
-    const later = isMirrored ? 'ArrowLeft' : 'ArrowRight'
-    const earlier = isMirrored ? 'ArrowRight' : 'ArrowLeft'
-    const { key } = event
-    if (key === 'Escape') return setHere(undefined)
-    let next
-    if (key === later || key === 'ArrowUp') next = Math.min(last, shown + 1)
-    else if (key === earlier || key === 'ArrowDown') next = Math.max(0, shown - 1)
-    else if (key === 'Home') next = 0
-    else if (key === 'End') next = last
-    else return
-    event.preventDefault()
-    setHere(next)
+    const isMirrored = getComputedStyle(event.currentTarget).direction === 'rtl';
+    const later = isMirrored ? 'ArrowLeft' : 'ArrowRight';
+    const earlier = isMirrored ? 'ArrowRight' : 'ArrowLeft';
+    const { key } = event;
+    if (key === 'Escape') {
+      return setHere(undefined);
+    }
+    let next;
+    if (key === later || key === 'ArrowUp') {
+      next = Math.min(last, shown + 1);
+    } else if (key === earlier || key === 'ArrowDown') {
+      next = Math.max(0, shown - 1);
+    } else if (key === 'Home') {
+      next = 0;
+    } else if (key === 'End') {
+      next = last;
+    } else {
+      return;
+    }
+    event.preventDefault();
+    setHere(next);
   }
 
   return (
@@ -228,7 +249,7 @@ export function Line({
           <div className="col-start-2 flex flex-wrap gap-x-5 pb-3">
             {lines.map(({ title }, index) => (
               <span key={title} className="flex items-center gap-2 text-text">
-                <Sample look={looks[index]!} />
+                <Sample look={sure(looks[index])} />
                 {title}
               </span>
             ))}
@@ -264,6 +285,7 @@ export function Line({
           ))}
           {moments.map(({ at }, index) => (
             <span
+              // eslint-disable-next-line react/no-array-index-key -- The same one can be there twice, and it has no state.
               key={index}
               className="absolute inset-y-0 border-s border-dashed border-control-border"
               style={{ insetInlineStart: `${x(at)}%` }}
@@ -284,31 +306,31 @@ export function Line({
           >
             {area && last > 0 && (
               <path
-                d={`${pathOf(lines[0]!.values)}L100 100L0 100Z`}
+                d={`${pathOf(sure(lines[0]).values)}L100 100L0 100Z`}
                 className="fill-link/8 forced-colors:hidden"
               />
             )}
             {lines.map(({ values }, index) => (
-              <Stroke
-                key={index}
-                look={looks[index]!}
-                path={pathOf(values)}
-              />
+              // eslint-disable-next-line react/no-array-index-key -- The same one can be there twice, and it has no state.
+              <Stroke key={index} look={sure(looks[index])} path={pathOf(values)} />
             ))}
           </svg>
           {lines.map(({ values }, index) => {
             // The first line shows where it is now. The others only when there is no line yet.
-            if (here === undefined && index > 0 && last > 0) return null
+            if (here === undefined && index > 0 && last > 0) {
+              return null;
+            }
             return (
               <span
+                // eslint-disable-next-line react/no-array-index-key -- The same one can be there twice, and it has no state.
                 key={index}
                 className={cx(
                   'absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-surface rtl:translate-x-1/2',
-                  looks[index]!.dot,
+                  sure(looks[index]).dot,
                 )}
                 style={{ insetInlineStart: `${x(shown)}%`, top: `${y(values[shown] ?? 0)}%` }}
               />
-            )
+            );
           })}
           {here !== undefined && (
             <span
@@ -322,7 +344,7 @@ export function Line({
               <span className="block pb-1 text-text-muted">{periods[here]}</span>
               {lines.map(({ title, values }, index) => (
                 <span key={title} className="flex items-center gap-2">
-                  <Sample look={looks[index]!} />
+                  <Sample look={sure(looks[index])} />
                   <span className="grow pe-3">{title}</span>
                   <b className="font-semibold tabular-nums">{number(values[here] ?? 0)}</b>
                 </span>
@@ -359,6 +381,7 @@ export function Line({
               {/* The newest first. */}
               {periods
                 .map((period, at) => (
+                  // eslint-disable-next-line react/no-array-index-key -- The same one can be there twice, and it has no state.
                   <tr key={at} className="border-t border-line">
                     <th scope="row" className="py-1 text-start font-normal">
                       {period}
@@ -387,7 +410,7 @@ export function Line({
         </div>
       </details>
     </figure>
-  )
+  );
 }
 
 /** What happened, above the line of its moment. Where there is no room, the newest one stays. */
@@ -396,22 +419,23 @@ function LineMarks({
   count,
   place,
 }: {
-  marks: LineMark[]
-  count: number
-  place: (at: number) => number
+  marks: LineMark[];
+  count: number;
+  place: (at: number) => number;
 }) {
-  const places = marks.map(({ at }) => at)
-  const [small, large] = [0.45, 0.22].map((part) => marksWithRoom(places, count, count * part))
+  const places = marks.map(({ at }) => at);
+  const [small, large] = [0.45, 0.22].map((part) => marksWithRoom(places, count, count * part));
   return (
     <div aria-hidden className="@container relative col-start-2 h-11">
       {marks.map(({ at, title, detail }, index) => (
         <span
+          // eslint-disable-next-line react/no-array-index-key -- The same one can be there twice, and it has no state.
           key={index}
           className={cx(
             'absolute bottom-1 max-w-[39cqw] @min-[600px]:max-w-[21cqw]',
             isAtEnd(at, count) && 'text-end',
-            small!.includes(at) ? 'block' : 'hidden',
-            large!.includes(at) ? '@min-[600px]:block' : '@min-[600px]:hidden',
+            sure(small).includes(at) ? 'block' : 'hidden',
+            sure(large).includes(at) ? '@min-[600px]:block' : '@min-[600px]:hidden',
           )}
           style={
             isAtEnd(at, count)
@@ -424,14 +448,14 @@ function LineMarks({
         </span>
       ))}
     </div>
-  )
+  );
 }
 
 /** About six periods, or three where it is narrow. */
 function Ticks({ periods, place }: { periods: string[]; place: (at: number) => number }) {
-  const last = periods.length - 1
-  const step = Math.ceil(last / 6)
-  const shown = periods.map((_, at) => at).filter((at) => at % step === 0)
+  const last = periods.length - 1;
+  const step = Math.ceil(last / 6);
+  const shown = periods.map((_, at) => at).filter((at) => at % step === 0);
   return (
     <div className="@container relative col-start-2 h-7">
       {shown.map((at, index) => (
@@ -449,7 +473,7 @@ function Ticks({ periods, place }: { periods: string[]; place: (at: number) => n
         </span>
       ))}
     </div>
-  )
+  );
 }
 
 /** Compares a few things. The longest bar is the largest number. */
@@ -457,11 +481,11 @@ export function Ranking({
   label,
   items,
 }: {
-  label: string
-  items: { label: string; value: number; highlight?: boolean }[]
+  label: string;
+  items: { label: string; value: number; highlight?: boolean }[];
 }) {
-  const { number } = useLanguage()
-  const top = Math.max(1, ...items.map((item) => item.value))
+  const { number } = useLanguage();
+  const top = Math.max(1, ...items.map((item) => item.value));
   return (
     <ul aria-label={label} className="flex flex-col gap-3">
       {items.map((item) => (
@@ -483,7 +507,7 @@ export function Ranking({
         </li>
       ))}
     </ul>
-  )
+  );
 }
 
 /** One dot per person, or per group of people. Only for people. */
@@ -495,16 +519,16 @@ export function PeopleDots({
   perRow = 20,
   size = 11,
 }: {
-  label: string
-  /** People we know, or who did it. */ filled: number
-  /** The others. */ open?: number
-  /** The one dot to look at, counted from 0. */ called?: number
-  perRow?: number
-  size?: number
+  label: string;
+  /** People we know, or who did it. */ filled: number;
+  /** The others. */ open?: number;
+  /** The one dot to look at, counted from 0. */ called?: number;
+  perRow?: number;
+  size?: number;
 }) {
-  const total = filled + open
-  const pitch = size * 1.55
-  const columns = Math.min(perRow, total)
+  const total = filled + open;
+  const pitch = size * 1.55;
+  const columns = Math.min(perRow, total);
   return (
     <svg
       role="img"
@@ -514,7 +538,7 @@ export function PeopleDots({
       className="block max-w-full rtl:-scale-x-100"
     >
       {Array.from({ length: total }, (_, index) => {
-        const isCalled = index === called
+        const isCalled = index === called;
         return (
           <circle
             key={index}
@@ -530,41 +554,43 @@ export function PeopleDots({
                   : 'fill-none stroke-[light-dark(#a93a6c,#c2527f)]'
             }
           />
-        )
+        );
       })}
     </svg>
-  )
+  );
 }
 
 export interface DailyDotsProps {
   /** Says what the chart shows, in one sentence. Read aloud instead of the picture. */
-  label: string
+  label: string;
   /** From old to new. */
-  days: { label: string; people: number }[]
+  days: { label: string; people: number }[];
   /** What the numbers are, such as "New contacts". For the table. */
-  title: string
+  title: string;
   /** How many people a dot is. Take it from `peoplePerDot`, and say it in words near the chart. */
-  perDot: number
+  perDot: number;
   /** The labels under the chart, by the place of the day. The last day always has one. */
-  ticks: number[]
+  ticks: number[];
   /** What happened on a day that is not in the dots, such as an import. */
-  marks?: { day: number; title: string; detail: string }[]
+  marks?: { day: number; title: string; detail: string }[];
   /** Makes the last dot of the last day coral, for the person who came last. */
-  called?: boolean
+  called?: boolean;
 }
 
-const dotsPerRow = 3
-const dotRows = 8
+const dotsPerRow = 3;
+const dotRows = 8;
 /** The space for a dot. The dot itself is smaller. */
-const dotSpace = 13
-const daySpace = 45
+const dotSpace = 13;
+const daySpace = 45;
 
 /** A round number of people for each dot, so the busiest day still fits. */
 export function peoplePerDot(people: number[]) {
-  const most = Math.max(1, ...people) / (dotsPerRow * dotRows)
-  if (most <= 1) return 1
-  const ten = 10 ** Math.floor(Math.log10(most))
-  return ten * [1, 2, 5, 10].find((size) => size * ten >= most)!
+  const most = Math.max(1, ...people) / (dotsPerRow * dotRows);
+  if (most <= 1) {
+    return 1;
+  }
+  const ten = 10 ** Math.floor(Math.log10(most));
+  return ten * sure([1, 2, 5, 10].find((size) => size * ten >= most));
 }
 
 /**
@@ -572,19 +598,21 @@ export function peoplePerDot(people: number[]) {
  * first. The words never lie over the line of another mark.
  */
 function marksWithRoom(marks: number[], days: number, width: number) {
-  const taken: [number, number][] = []
+  const taken: [number, number][] = [];
   return marks.toReversed().filter((day) => {
-    const place: [number, number] = isAtEnd(day, days) ? [day - width, day] : [day, day + width]
+    const place: [number, number] = isAtEnd(day, days) ? [day - width, day] : [day, day + width];
     const isFree =
       marks.every((other) => other === day || other <= place[0] || other >= place[1]) &&
-      taken.every(([start, end]) => end <= place[0] || start >= place[1])
-    if (isFree) taken.push(place)
-    return isFree
-  })
+      taken.every(([start, end]) => end <= place[0] || start >= place[1]);
+    if (isFree) {
+      taken.push(place);
+    }
+    return isFree;
+  });
 }
 
 /** Then the words are before the line, because there is no room after it. */
-const isAtEnd = (day: number, days: number) => day > days * 0.6
+const isAtEnd = (day: number, days: number) => day > days * 0.6;
 
 /** How many people came each day, with a dot for each person or for each group of people. */
 export function DailyDots({
@@ -596,19 +624,19 @@ export function DailyDots({
   marks = [],
   called,
 }: DailyDotsProps) {
-  const text = useText()
-  const { number } = useLanguage()
-  const count = days.length
-  const last = count - 1
-  const height = dotRows * dotSpace
-  const dotsOf = (people: number) => Math.ceil(people / perDot)
-  const places = marks.map(({ day }) => day)
-  const [small, middle, large] = [11, 6, 4].map((width) => marksWithRoom(places, count, width))
+  const text = useText();
+  const { number } = useLanguage();
+  const count = days.length;
+  const last = count - 1;
+  const height = dotRows * dotSpace;
+  const dotsOf = (people: number) => Math.ceil(people / perDot);
+  const places = marks.map(({ day }) => day);
+  const [small, middle, large] = [11, 6, 4].map((width) => marksWithRoom(places, count, width));
   return (
     <figure aria-label={label} className="@container m-0">
       <div className={cx('relative', marks.length > 0 && 'pt-14')}>
         {marks.map(({ day, title, detail }) => {
-          const above = (100 * Math.ceil(dotsOf(days[day]!.people) / dotsPerRow)) / dotRows
+          const above = (100 * Math.ceil(dotsOf(sure(days[day]).people) / dotsPerRow)) / dotRows;
           return (
             <div
               key={day}
@@ -625,16 +653,16 @@ export function DailyDots({
                 className={cx(
                   'absolute top-0 w-max text-small text-text-muted',
                   isAtEnd(day, count) ? 'end-2.5 text-end' : 'start-2.5',
-                  small!.includes(day) ? 'block' : 'hidden',
-                  middle!.includes(day) ? '@min-[600px]:block' : '@min-[600px]:hidden',
-                  large!.includes(day) ? '@min-[900px]:block' : '@min-[900px]:hidden',
+                  sure(small).includes(day) ? 'block' : 'hidden',
+                  sure(middle).includes(day) ? '@min-[600px]:block' : '@min-[600px]:hidden',
+                  sure(large).includes(day) ? '@min-[900px]:block' : '@min-[900px]:hidden',
                 )}
               >
                 <span className="block font-semibold text-text">{title}</span>
                 {detail}
               </span>
             </div>
-          )
+          );
         })}
         <svg
           viewBox={`0 0 ${count * daySpace} ${height}`}
@@ -642,6 +670,7 @@ export function DailyDots({
           className="block h-auto w-full overflow-visible rtl:-scale-x-100"
         >
           {days.map(({ label, people }, day) => (
+            // eslint-disable-next-line react/no-array-index-key -- The same one can be there twice, and it has no state.
             <g key={day}>
               <title>{`${label}: ${number(people)}`}</title>
               {/* Also gives the empty space of the day the title. */}
@@ -649,7 +678,11 @@ export function DailyDots({
               {Array.from({ length: dotsOf(people) }, (_, dot) => (
                 <circle
                   key={dot}
-                  cx={day * daySpace + (daySpace - dotsPerRow * dotSpace) / 2 + ((dot % dotsPerRow) + 0.5) * dotSpace}
+                  cx={
+                    day * daySpace +
+                    (daySpace - dotsPerRow * dotSpace) / 2 +
+                    ((dot % dotsPerRow) + 0.5) * dotSpace
+                  }
                   cy={height - (Math.floor(dot / dotsPerRow) + 0.5) * dotSpace}
                   r="5"
                   className={
@@ -663,7 +696,10 @@ export function DailyDots({
           ))}
         </svg>
       </div>
-      <figcaption aria-hidden className="relative mt-1 h-7 border-t border-line text-small text-text-muted">
+      <figcaption
+        aria-hidden
+        className="relative mt-1 h-7 border-t border-line text-small text-text-muted"
+      >
         {ticks
           .filter((day) => day < last)
           .map((day) => (
@@ -672,7 +708,7 @@ export function DailyDots({
               className="absolute top-1.5"
               style={{ insetInlineStart: `${(100 * day) / count}%` }}
             >
-              {days[day]!.label}
+              {sure(days[day]).label}
             </span>
           ))}
         <span className="absolute end-0 top-1.5 font-semibold text-text">{days[last]?.label}</span>
@@ -695,6 +731,7 @@ export function DailyDots({
               {/* The newest first. */}
               {days
                 .map(({ label, people }, day) => (
+                  // eslint-disable-next-line react/no-array-index-key -- The same one can be there twice, and it has no state.
                   <tr key={day} className="border-t border-line">
                     <th scope="row" className="py-1 text-start font-normal">
                       {label}
@@ -715,7 +752,7 @@ export function DailyDots({
         </div>
       </details>
     </figure>
-  )
+  );
 }
 
 /** A very small line in a list. Put the numbers next to it, because it only shows the direction. */
@@ -725,18 +762,20 @@ export function Trend({
   height = 30,
 }: {
   /** From old to new. */
-  values: number[]
-  width?: number
-  height?: number
+  values: number[];
+  width?: number;
+  height?: number;
 }) {
-  const low = Math.min(...values)
-  const high = Math.max(...values)
-  const room = 5
+  const low = Math.min(...values);
+  const high = Math.max(...values);
+  const room = 5;
   const x = (at: number) =>
-    values.length > 1 ? room + (at / (values.length - 1)) * (width - 2 * room) : width - room
+    values.length > 1 ? room + (at / (values.length - 1)) * (width - 2 * room) : width - room;
   // One that stays the same is in the middle.
   const y = (value: number) =>
-    high === low ? height / 2 : height - room - ((value - low) / (high - low)) * (height - 2 * room)
+    high === low
+      ? height / 2
+      : height - room - ((value - low) / (high - low)) * (height - 2 * room);
   return (
     <svg width={width} height={height} aria-hidden className="shrink-0 rtl:-scale-x-100">
       <path
@@ -748,16 +787,16 @@ export function Trend({
         className="stroke-link"
       />
       {values.length > 0 && (
-        <circle cx={x(values.length - 1)} cy={y(values.at(-1)!)} r="4" className="fill-link" />
+        <circle cx={x(values.length - 1)} cy={y(sure(values.at(-1)))} r="4" className="fill-link" />
       )}
     </svg>
-  )
+  );
 }
 
 export interface FlowStep {
   /** How many people came here. */
-  people: number
-  next?: FlowStep[]
+  people: number;
+  next?: FlowStep[];
 }
 
 /** The shape of a campaign: the thicker the line, the more people. A draft is a thin line with open squares. */
@@ -767,31 +806,31 @@ export function Flow({
   draft,
   height = 90,
 }: {
-  label: string
-  start: FlowStep
-  draft?: boolean
-  height?: number
+  label: string;
+  start: FlowStep;
+  draft?: boolean;
+  height?: number;
 }) {
-  const width = 600
-  const gap = 12
-  const depth = (step: FlowStep): number => 1 + Math.max(0, ...(step.next ?? []).map(depth))
+  const width = 600;
+  const gap = 12;
+  const depth = (step: FlowStep): number => 1 + Math.max(0, ...(step.next ?? []).map(depth));
   const ends = (step: FlowStep): number =>
-    step.next?.length ? step.next.reduce((sum, next) => sum + ends(next), 0) : 1
-  const across = (width - (draft ? 14 : 5)) / Math.max(1, depth(start) - 1)
-  const scale = (height - gap * (ends(start) - 1)) / Math.max(1, start.people)
-  const thickness = (step: FlowStep) => (draft ? 2 : Math.max(1.5, step.people * scale))
+    step.next?.length ? step.next.reduce((sum, next) => sum + ends(next), 0) : 1;
+  const across = (width - (draft ? 14 : 5)) / Math.max(1, depth(start) - 1);
+  const scale = (height - gap * (ends(start) - 1)) / Math.max(1, start.people);
+  const thickness = (step: FlowStep) => (draft ? 2 : Math.max(1.5, step.people * scale));
   const room = (step: FlowStep): number =>
     Math.max(
       draft ? 12 : thickness(step),
       (step.next ?? []).reduce((sum, next) => sum + room(next), 0) +
         gap * Math.max(0, (step.next?.length ?? 0) - 1),
-    )
+    );
 
-  const lines: ReactNode[] = []
-  const marks: ReactNode[] = []
+  const lines: ReactNode[] = [];
+  const marks: ReactNode[] = [];
   function draw(step: FlowStep, x: number, top: number) {
-    const middle = top + room(step) / 2
-    const own = thickness(step)
+    const middle = top + room(step) / 2;
+    const own = thickness(step);
     marks.push(
       draft ? (
         <rect
@@ -815,19 +854,19 @@ export function Flow({
           className="fill-[light-dark(#8e1b4f,#f8cfc6)]"
         />
       ),
-    )
-    const next = step.next ?? []
-    let from = middle - next.reduce((sum, child) => sum + thickness(child), 0) / 2
+    );
+    const next = step.next ?? [];
+    let from = middle - next.reduce((sum, child) => sum + thickness(child), 0) / 2;
     let childTop =
       middle -
-      (next.reduce((sum, child) => sum + room(child), 0) + gap * Math.max(0, next.length - 1)) / 2
+      (next.reduce((sum, child) => sum + room(child), 0) + gap * Math.max(0, next.length - 1)) / 2;
     for (const child of next) {
-      const size = thickness(child)
-      const y1 = from + size / 2
-      const y2 = childTop + room(child) / 2
-      const x1 = x + (draft ? 7 : 5)
-      const x2 = x + across + (draft ? 7 : 0)
-      const half = (x1 + x2) / 2
+      const size = thickness(child);
+      const y1 = from + size / 2;
+      const y2 = childTop + room(child) / 2;
+      const x1 = x + (draft ? 7 : 5);
+      const x2 = x + across + (draft ? 7 : 0);
+      const half = (x1 + x2) / 2;
       lines.push(
         <path
           key={lines.length}
@@ -836,15 +875,15 @@ export function Flow({
           strokeWidth={size}
           className={draft ? 'stroke-control-border' : 'stroke-[light-dark(#c07898,#b8487b)]'}
         />,
-      )
-      draw(child, x + across, childTop)
-      from += size
-      childTop += room(child) + gap
+      );
+      draw(child, x + across, childTop);
+      from += size;
+      childTop += room(child) + gap;
     }
   }
   // A draft with many paths needs more room than a line. The line around a square needs some too.
-  const high = draft ? Math.max(height, room(start) + 4) : height
-  draw(start, 0, (high - room(start)) / 2)
+  const high = draft ? Math.max(height, room(start) + 4) : height;
+  draw(start, 0, (high - room(start)) / 2);
 
   return (
     <svg
@@ -856,5 +895,5 @@ export function Flow({
       {lines}
       {marks}
     </svg>
-  )
+  );
 }

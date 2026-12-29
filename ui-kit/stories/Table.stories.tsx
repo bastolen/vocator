@@ -1,7 +1,9 @@
-import { DotsThreeIcon } from '@phosphor-icons/react'
-import { Activity, IconButton, Pages, Person, Stack, Status, Table } from '@vocator/ui-kit'
-import { useState } from 'react'
-import preview from '../.storybook/preview.tsx'
+import { DotsThreeIcon } from '@phosphor-icons/react';
+import { useState } from 'react';
+
+import { Activity, IconButton, Pages, Person, Stack, Status, Table } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 const people = [
   {
@@ -28,7 +30,7 @@ const people = [
     runs: 12,
     ok: false,
   },
-]
+];
 
 /**
  * People or things in rows, to compare them.
@@ -49,12 +51,12 @@ const people = [
 const meta = preview.meta({
   title: 'Data/Table',
   component: Table,
-})
+});
 
 export const Examples = meta.story(function Example() {
-  const [selected, setSelected] = useState(['1'])
-  const [sort, setSort] = useState({ id: 'name', down: false })
-  const [page, setPage] = useState(1)
+  const [selected, setSelected] = useState(['1']);
+  const [sort, setSort] = useState({ id: 'name', down: false });
+  const [page, setPage] = useState(1);
   return (
     <Stack>
       <Table
@@ -108,5 +110,5 @@ export const Examples = meta.story(function Example() {
       />
       <Pages page={page} pageSize={50} total={2310} onPage={setPage} />
     </Stack>
-  )
-})
+  );
+});

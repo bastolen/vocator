@@ -4,8 +4,10 @@ import {
   PencilSimpleIcon,
   PlusIcon,
   TrashIcon,
-} from '@phosphor-icons/react'
-import { api, ApiError, useApi } from '@vocator/plugin-kit/screen'
+} from '@phosphor-icons/react';
+import { useEffect, useState } from 'react';
+
+import { api, ApiError, useApi } from '@vocator/plugin-kit/screen';
 import {
   Button,
   Code,
@@ -27,74 +29,77 @@ import {
   Switch,
   toast,
   useWords,
-} from '@vocator/ui-kit'
-import { useEffect, useState } from 'react'
-import { useTask } from '../use-task.ts'
-import { words } from '../words.ts'
+} from '@vocator/ui-kit';
+
+import { useTask } from '../use-task.ts';
+import { words } from '../words.ts';
 
 interface Allowed {
-  address: string
-  name: string
+  address: string;
+  name: string;
   /** Lets in about everyone. */
-  wide: boolean
+  wide: boolean;
 }
 
 interface Addresses {
-  version: number
-  on: boolean
+  version: number;
+  on: boolean;
   /** The name of a header, or `connection`. */
-  source: string
-  allowed: Allowed[]
+  source: string;
+  allowed: Allowed[];
   /** The address of this browser, as Vocator sees it now. */
-  address: string
+  address: string;
   /** Whether that is on the list. */
-  listed: boolean
+  listed: boolean;
   /** What connects to Vocator, such as the web server in front of it. */
-  connection: string
+  connection: string;
 }
 
 type Change = Partial<Pick<Addresses, 'on' | 'source'>> & {
-  allowed?: Pick<Allowed, 'address' | 'name'>[]
-}
+  allowed?: Pick<Allowed, 'address' | 'name'>[];
+};
 
 /** Sends a change, with the reason for when the password is asked. */
-type Save = (change: Change, reason: string, action: string) => Promise<void>
+type Save = (change: Change, reason: string, action: string) => Promise<void>;
 
 /** What a dialog on this screen is about. */
-type Task = { kind: 'edit'; entry?: Allowed; address?: string } | { kind: 'remove'; entry: Allowed }
+type Task =
+  { kind: 'edit'; entry?: Allowed; address?: string } | { kind: 'remove'; entry: Allowed };
 
 export function AddressesPage() {
-  const text = useWords(words)
-  const addresses = useApi<Addresses>('/addresses')
+  const text = useWords(words);
+  const addresses = useApi<Addresses>('/addresses');
   return (
     <Page title={text.addresses} intro={text.addressesIntro}>
       <Content {...addresses}>
         {(data) => <Settings data={data} reload={addresses.reload} />}
       </Content>
     </Page>
-  )
+  );
 }
 
 function Settings({ data, reload }: { data: Addresses; reload: () => void }) {
-  const text = useWords(words)
-  const [task, setTask] = useState<Task>()
-  const { run, problem, clear } = useTask()
-  const { version, on, source, allowed, address, listed } = data
-  const wide = allowed.filter((entry) => entry.wide)
+  const text = useWords(words);
+  const [task, setTask] = useState<Task>();
+  const { run, problem, clear } = useTask();
+  const { version, on, source, allowed, address, listed } = data;
+  const wide = allowed.filter((entry) => entry.wide);
 
   const save: Save = async (change, reason, action) => {
-    const json = { version, on, source, allowed, ...change }
+    const json = { version, on, source, allowed, ...change };
     try {
-      await api('/addresses', { method: 'PUT', json, reason: { text: reason, action } })
+      await api('/addresses', { method: 'PUT', json, reason: { text: reason, action } });
     } catch (error) {
-      if (error instanceof ApiError && error.code === 'changed-meanwhile') reload()
-      throw error
+      if (error instanceof ApiError && error.code === 'changed-meanwhile') {
+        reload();
+      }
+      throw error;
     }
-    setTask(undefined)
-    clear()
-    reload()
-    toast({ title: text.saved })
-  }
+    setTask(undefined);
+    clear();
+    reload();
+    toast({ title: text.saved });
+  };
 
   const turn = (on: boolean) =>
     run(() =>
@@ -103,7 +108,7 @@ function Settings({ data, reload }: { data: Addresses; reload: () => void }) {
         on ? text.reasonAddressesOn : text.reasonAddressesOff,
         on ? text.switchOn : text.switchOff,
       ),
-    )
+    );
 
   return (
     <div className="flex max-w-[680px] flex-col gap-8 [&>*+*]:border-t [&>*+*]:border-line [&>*+*]:pt-7">
@@ -194,22 +199,24 @@ function Settings({ data, reload }: { data: Addresses; reload: () => void }) {
         <RemoveDialog {...task} allowed={allowed} save={save} onClose={() => setTask(undefined)} />
       )}
     </div>
-  )
+  );
 }
 
 /** Keeps an address in one piece in a sentence, also from right to left. As `<bdi>` does. */
-const isolate = (address: string) => `\u2066${address}\u2069`
+const isolate = (address: string) => `\u2066${address}\u2069`;
 
-const Address = ({ children }: { children: string }) => (
-  <bdi dir="ltr" className="break-all">
-    {children}
-  </bdi>
-)
+function Address({ children }: { children: string }) {
+  return (
+    <bdi dir="ltr" className="break-all">
+      {children}
+    </bdi>
+  );
+}
 
-const nameOf = ({ name, address }: Allowed) => name || address
+const nameOf = ({ name, address }: Allowed) => name || address;
 
 const without = (allowed: Allowed[], entry?: Allowed) =>
-  allowed.filter(({ address }) => address !== entry?.address)
+  allowed.filter(({ address }) => address !== entry?.address);
 
 /** For a new address, and to change one. */
 function EditDialog({
@@ -219,18 +226,18 @@ function EditDialog({
   save,
   onClose,
 }: {
-  entry?: Allowed
-  address?: string
-  allowed: Allowed[]
-  save: Save
-  onClose: () => void
+  entry?: Allowed;
+  address?: string;
+  allowed: Allowed[];
+  save: Save;
+  onClose: () => void;
 }) {
-  const text = useWords(words)
-  const [address, setAddress] = useState(entry?.address ?? suggested)
-  const [name, setName] = useState(entry?.name ?? '')
-  const { busy, run, problem } = useTask()
-  const title = entry ? text.changeAddress : text.addAddress
-  const next = { address, name }
+  const text = useWords(words);
+  const [address, setAddress] = useState(entry?.address ?? suggested);
+  const [name, setName] = useState(entry?.name ?? '');
+  const { busy, run, problem } = useTask();
+  const title = entry ? text.changeAddress : text.addAddress;
+  const next = { address, name };
 
   const submit = () =>
     run(() =>
@@ -244,7 +251,7 @@ function EditDialog({
         text.reasonAddresses,
         entry ? text.save : text.addAddress,
       ),
-    )
+    );
 
   return (
     <Dialog
@@ -287,7 +294,7 @@ function EditDialog({
         onChange={(event) => setName(event.target.value)}
       />
     </Dialog>
-  )
+  );
 }
 
 function RemoveDialog({
@@ -296,13 +303,13 @@ function RemoveDialog({
   save,
   onClose,
 }: {
-  entry: Allowed
-  allowed: Allowed[]
-  save: Save
-  onClose: () => void
+  entry: Allowed;
+  allowed: Allowed[];
+  save: Save;
+  onClose: () => void;
 }) {
-  const text = useWords(words)
-  const { busy, run, problem } = useTask()
+  const text = useWords(words);
+  const { busy, run, problem } = useTask();
   return (
     <DeleteDialog
       open
@@ -316,36 +323,36 @@ function RemoveDialog({
     >
       {problem ?? text.removeAddressText}
     </DeleteDialog>
-  )
+  );
 }
 
-const usual = ['connection', 'x-forwarded-for', 'cf-connecting-ip'] as const
-type Choice = (typeof usual)[number] | 'other'
+const usual = ['connection', 'x-forwarded-for', 'cf-connecting-ip'] as const;
+type Choice = (typeof usual)[number] | 'other';
 
 /** Where Vocator reads the address of a visitor. */
 function SourceForm({ data, save }: { data: Addresses; save: Save }) {
-  const text = useWords(words)
-  const { source, connection } = data
-  const saved: Choice = usual.find((one) => one === source) ?? 'other'
-  const [choice, setChoice] = useState(saved)
-  const [typed, setTyped] = useState(saved === 'other' ? source : '')
-  const { busy, run, problem } = useTask()
-  const forwarded = useSeen('x-forwarded-for', connection)
-  const cloudflare = useSeen('cf-connecting-ip', connection)
-  const other = useSeen(typed, connection)
+  const text = useWords(words);
+  const { source, connection } = data;
+  const saved: Choice = usual.find((one) => one === source) ?? 'other';
+  const [choice, setChoice] = useState(saved);
+  const [typed, setTyped] = useState(saved === 'other' ? source : '');
+  const { busy, run, problem } = useTask();
+  const forwarded = useSeen('x-forwarded-for', connection);
+  const cloudflare = useSeen('cf-connecting-ip', connection);
+  const other = useSeen(typed, connection);
 
   const submit = () =>
     run(() =>
       save({ source: choice === 'other' ? typed : choice }, text.reasonSource, text.saveSource),
-    )
+    );
 
   return (
     <Section title={text.source} intro={text.sourceText}>
       <Form
         className="max-w-none"
         onSubmit={(event) => {
-          event.preventDefault()
-          void submit()
+          event.preventDefault();
+          void submit();
         }}
       >
         {problem && <Notice tone="bad" title={problem} />}
@@ -396,27 +403,34 @@ function SourceForm({ data, save }: { data: Addresses; save: Save }) {
         </Button>
       </Form>
     </Section>
-  )
+  );
 }
 
 /** Says which address a header gives for this request, a moment after someone typed its name. */
 function useSeen(header: string, connection: string) {
-  const text = useWords(words)
-  const [seen, setSeen] = useState<{ header: string; address: string | null }>()
+  const text = useWords(words);
+  const [seen, setSeen] = useState<{ header: string; address: string | null }>();
   useEffect(() => {
-    if (!/^[a-z0-9-]+$/i.test(header)) return
-    let current = true
-    const timer = setTimeout(async () => {
+    if (!/^[a-z0-9-]+$/i.test(header)) {
+      return;
+    }
+    let current = true;
+    async function look() {
       const answer = await api<{ address: string | null }>(`/addresses/seen/${header}`).catch(
         () => undefined,
-      )
-      if (current && answer) setSeen({ header, ...answer })
-    }, 300)
-    return () => {
-      current = false
-      clearTimeout(timer)
+      );
+      if (current && answer) {
+        setSeen({ header, ...answer });
+      }
     }
-  }, [header])
-  if (seen?.header !== header) return ''
-  return seen.address ? text.seesNow(isolate(seen.address)) : text.notSent(isolate(connection))
+    const timer = setTimeout(() => void look(), 300);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [header]);
+  if (seen?.header !== header) {
+    return '';
+  }
+  return seen.address ? text.seesNow(isolate(seen.address)) : text.notSent(isolate(connection));
 }

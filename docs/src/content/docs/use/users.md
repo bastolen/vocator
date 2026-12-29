@@ -20,12 +20,12 @@ The link works once, for 48 hours. You can make a new one in the menu behind the
 
 ## Change someone
 
-| To do this | Choose |
-| --- | --- |
-| Give them another role | The role next to their name |
-| Help them with a new password | **Send a link for a new password** |
-| Stop them from signing in, and keep the account | **Switch off** |
-| Remove the account for good | **Delete** |
+| To do this                                      | Choose                             |
+| ----------------------------------------------- | ---------------------------------- |
+| Give them another role                          | The role next to their name        |
+| Help them with a new password                   | **Send a link for a new password** |
+| Stop them from signing in, and keep the account | **Switch off**                     |
+| Remove the account for good                     | **Delete**                         |
 
 An [app](apps.md#let-an-app-manage-users) can also invite, change and delete people, but never administrators.
 

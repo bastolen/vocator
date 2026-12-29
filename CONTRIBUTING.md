@@ -27,18 +27,25 @@ screens and API.
 4. Commit using [Conventional Commits](https://www.conventionalcommits.org) (see below).
 5. Open a pull request and fill in the template. CI must pass before it can be merged.
 
+## Code style
+
+ESLint, Stylelint and Prettier decide the style, and a Git hook runs them on the files in your commit.
+[Code style](docs/src/content/docs/develop/start.md#code-style) explains the commands.
+
 ## Tests
 
 [Check your work](docs/src/content/docs/develop/start.md#check-your-work) explains how to run them. CI
-runs them on every pull request, along with the builds and a check for known security problems in the
-packages Vocator uses.
+runs them on every pull request, along with the linters, the builds and a check for known security
+problems in the packages Vocator uses.
 
-A pull request that only changes the documentation skips the tests, and one that can't affect the UI
-kit skips the tests of its stories. The rules are in `.github/tests-to-run.sh`: add a new folder there
+A pull request that only changes the documentation or the linters skips the tests, and one that can't
+affect the UI kit skips the tests of its stories. The rules are in `.github/tests-to-run.sh`: add a new folder there
 if it can skip tests too. After a merge, `main` skips the tests when the pull request already passed
 with exactly the same files, and runs all of them otherwise.
 
 ## Commit messages
+
+A Git hook checks that commit messages have this form:
 
 ```text
 <type>(<optional scope>): <description>

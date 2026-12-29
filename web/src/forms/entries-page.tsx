@@ -5,8 +5,11 @@ import {
   FunnelSimpleIcon,
   TrayIcon,
   WarningIcon,
-} from '@phosphor-icons/react'
-import { api, useUser } from '@vocator/plugin-kit/screen'
+} from '@phosphor-icons/react';
+import { useCallback, useEffect, useId, useState } from 'react';
+import { useParams } from 'react-router';
+
+import { api, useUser } from '@vocator/plugin-kit/screen';
 import {
   Button,
   Content,
@@ -27,80 +30,82 @@ import {
   TextLink,
   useLanguage,
   useWords,
-} from '@vocator/ui-kit'
-import { useCallback, useEffect, useId, useState } from 'react'
-import { useParams } from 'react-router'
-import type { FieldType, Option } from '../../../server/src/field-types.ts'
-import type { ShownAnswer as Answer } from '../../../server/src/form-entries.ts'
-import { readNames, readPage, useListAddress, writeNames, type Changes } from '../list-address.ts'
-import { usePhone } from '../use-phone.ts'
-import { useWhen } from '../when.ts'
-import { ExportEntries, KeepEntries } from './entry-dialogs.tsx'
-import { entryWords } from './entry-words.ts'
-import { ShownAnswer, useTitleOf } from './shown-answer.tsx'
+} from '@vocator/ui-kit';
+
+import type { FieldType, Option } from '../../../server/src/field-types.ts';
+import type { ShownAnswer as Answer } from '../../../server/src/form-entries.ts';
+import { readNames, readPage, useListAddress, writeNames, type Changes } from '../list-address.ts';
+import { sure } from '../sure.ts';
+import { useNewest } from '../use-newest.ts';
+import { usePhone } from '../use-phone.ts';
+import { useWhen } from '../when.ts';
+import { ExportEntries, KeepEntries } from './entry-dialogs.tsx';
+import { entryWords } from './entry-words.ts';
+import { ShownAnswer, useTitleOf } from './shown-answer.tsx';
 
 interface Question {
-  name: string
+  name: string;
   /** Nothing when it is not in the form any more. */
-  title: string | null
-  type: FieldType | null
-  options?: Option[]
+  title: string | null;
+  type: FieldType | null;
+  options?: Option[];
 }
 
 interface EntryRow {
-  id: string
-  createdAt: string
-  address: string | null
+  id: string;
+  createdAt: string;
+  address: string | null;
   /** Whether something went wrong after it was sent. */
-  failed: boolean
-  answers: Answer[]
-  hasContact: boolean
-  contact: { id: string; name: string } | null
+  failed: boolean;
+  answers: Answer[];
+  hasContact: boolean;
+  contact: { id: string; name: string } | null;
 }
 
 interface Found {
-  form: { id: string; name: string; keepDays: number | null }
-  questions: Question[]
-  entries: EntryRow[]
-  total: number
-  pageSize: number
-  counts: { entries: number; spam: number }
+  form: { id: string; name: string; keepDays: number | null };
+  questions: Question[];
+  entries: EntryRow[];
+  total: number;
+  pageSize: number;
+  counts: { entries: number; spam: number };
 }
 
-const isDay = (day: string | null) => (day && /^\d{4}-\d\d-\d\d$/.test(day) ? day : undefined)
+const isDay = (day: string | null) => (day && /^\d{4}-\d\d-\d\d$/.test(day) ? day : undefined);
 /** In the address, the answer that someone filters on is `answer.course=pottery`. */
-const answerKey = (name: string) => `answer.${name}`
+const answerKey = (name: string) => `answer.${name}`;
 
 /** What visitors sent with a form. Everything that someone chooses here is in the address. */
 export function EntriesPage() {
-  const text = useWords(entryWords)
-  const { id } = useParams()
-  const { number } = useLanguage()
-  const phone = usePhone()
-  const { may } = useUser()
-  const [dialog, setDialog] = useState<'export' | 'keep'>()
-  const titleOf = useTitleOf()
-  const { values, words, typed, type, change } = useListAddress()
-  const filterId = useId()
-  const spam = values.get('tab') === 'spam'
-  const [from, to] = [isDay(values.get('from')), isDay(values.get('to'))]
+  const text = useWords(entryWords);
+  const { id } = useParams();
+  const { number } = useLanguage();
+  const phone = usePhone();
+  const { may } = useUser();
+  const [dialog, setDialog] = useState<'export' | 'keep'>();
+  const titleOf = useTitleOf();
+  const { values, words, typed, type, change } = useListAddress();
+  const filterId = useId();
+  const spam = values.get('tab') === 'spam';
+  const [from, to] = [isDay(values.get('from')), isDay(values.get('to'))];
   const chosen = Object.fromEntries(
-    [...values].flatMap(([key, value]) => (key.startsWith('answer.') ? [[key.slice(7), value]] : [])),
-  )
+    [...values].flatMap(([key, value]) =>
+      key.startsWith('answer.') ? [[key.slice(7), value]] : [],
+    ),
+  );
   // Nothing happens after spam, so nothing can go wrong there.
-  const failed = !spam && values.get('failed') === 'yes'
-  const count =
-    Object.keys(chosen).length + [from, to, failed].filter(Boolean).length
-  const [showsFilter, setShowsFilter] = useState(count > 0)
-  const down = values.get('sort') !== 'oldest'
-  const page = readPage(values)
+  const failed = !spam && values.get('failed') === 'yes';
+  const count = Object.keys(chosen).length + [from, to, failed].filter(Boolean).length;
+  const [showsFilter, setShowsFilter] = useState(count > 0);
+  const down = values.get('sort') !== 'oldest';
+  const page = readPage(values);
   const search = {
     ...{ query: words, spam, failed, down, answers: chosen },
     ...{ ...(from && { from }), ...(to && { to }) },
-  }
-  const found = useEntries(id!, { ...search, page })
-  const { data } = found
-  const isFiltered = Boolean(words.trim()) || count > 0
+  };
+  const found = useEntries(sure(id), { ...search, page });
+  const { data } = found;
+  const isFiltered = Boolean(words.trim()) || count > 0;
 
   const columns = [
     { id: 'contact', title: text.contact },
@@ -108,38 +113,40 @@ export function EntriesPage() {
       ...{ id: `answer.${question.name}`, title: titleOf(question), question },
     })),
     { id: 'address', title: text.address },
-  ]
+  ];
   const atFirst = [
     'contact',
     ...(data?.questions ?? [])
       .filter(({ title }) => title !== null)
       .slice(0, 3)
       .map(({ name }) => `answer.${name}`),
-  ]
-  const shown = readNames(values, 'columns') ?? atFirst
+  ];
+  const shown = readNames(values, 'columns') ?? atFirst;
   const toggle = (id: string) => {
     const next = columns
       .map((column) => column.id)
-      .filter((other) => (other === id ? !shown.includes(id) : shown.includes(other)))
-    change({ columns: writeNames(next, atFirst) }, { replace: true })
-  }
+      .filter((other) => (other === id ? !shown.includes(id) : shown.includes(other)));
+    change({ columns: writeNames(next, atFirst) }, { replace: true });
+  };
 
   // A page that is not there any more, such as in an old link.
-  const lastPage = data && Math.max(1, Math.ceil(data.total / data.pageSize))
+  const lastPage = data && Math.max(1, Math.ceil(data.total / data.pageSize));
+  const goTo = useNewest(change);
+  const { current: isCurrent } = found;
   useEffect(() => {
-    if (found.current && lastPage && page > lastPage) {
-      change({ page: lastPage > 1 ? String(lastPage) : undefined }, { replace: true })
+    if (isCurrent && lastPage && page > lastPage) {
+      goTo.current({ page: lastPage > 1 ? String(lastPage) : undefined }, { replace: true });
     }
-  }, [found.current, lastPage, page])
+  }, [isCurrent, lastPage, page, goTo]);
 
-  const filter = (changes: Changes) => change({ ...changes, page: undefined })
+  const filter = (changes: Changes) => change({ ...changes, page: undefined });
   function clear() {
     filter({
       ...{ from: undefined, to: undefined, failed: undefined },
       ...Object.fromEntries(Object.keys(chosen).map((name) => [answerKey(name), undefined])),
-    })
-    type('')
-    document.getElementById(`${filterId}-button`)?.focus()
+    });
+    type('');
+    document.getElementById(`${filterId}-button`)?.focus();
   }
 
   return (
@@ -258,7 +265,9 @@ export function EntriesPage() {
                       key={question.name}
                       question={question}
                       value={chosen[question.name] ?? ''}
-                      onChange={(value) => filter({ [answerKey(question.name)]: value || undefined })}
+                      onChange={(value) =>
+                        filter({ [answerKey(question.name)]: value || undefined })
+                      }
                     />
                   ))}
                 </div>
@@ -312,7 +321,7 @@ export function EntriesPage() {
       </Tabs>
       {data && dialog === 'export' && (
         <ExportEntries
-          form={id!}
+          form={sure(id)}
           name={data.form.name}
           total={data.total}
           columns={[
@@ -329,22 +338,22 @@ export function EntriesPage() {
       )}
       {data && dialog === 'keep' && (
         <KeepEntries
-          form={id!}
+          form={sure(id)}
           days={data.form.keepDays}
           onClose={() => setDialog(undefined)}
           onDone={() => {
-            setDialog(undefined)
-            found.reload()
+            setDialog(undefined);
+            found.reload();
           }}
         />
       )}
     </Page>
-  )
+  );
 }
 
-const utmNames = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content']
+const utmNames = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'];
 /** In a file, the column of a question has a colon, as the fields of contacts do. */
-const exportId = (id: string) => id.replace(/^answer\./, 'answer:')
+const exportId = (id: string) => id.replace(/^answer\./, 'answer:');
 
 /** Only for a question with fixed answers. For the others there is the search field. */
 function AnswerFilter({
@@ -352,19 +361,21 @@ function AnswerFilter({
   value,
   onChange,
 }: {
-  question: Question
-  value: string
-  onChange: (value: string) => void
+  question: Question;
+  value: string;
+  onChange: (value: string) => void;
 }) {
-  const text = useWords(entryWords)
+  const text = useWords(entryWords);
   const options =
     question.type === 'yes-no'
       ? [
           { value: 'yes', label: text.yes },
           { value: 'no', label: text.no },
         ]
-      : question.options
-  if (!options) return null
+      : question.options;
+  if (!options) {
+    return null;
+  }
   return (
     <SelectField
       label={question.title ?? question.name}
@@ -372,7 +383,7 @@ function AnswerFilter({
       value={value}
       onChange={onChange}
     />
-  )
+  );
 }
 
 function Entries({
@@ -382,17 +393,17 @@ function Entries({
   down,
   onSort,
 }: {
-  entries: EntryRow[]
-  columns: { id: string; title: string; question?: Question }[]
-  path: string
-  down: boolean
-  onSort: (down: boolean) => void
+  entries: EntryRow[];
+  columns: { id: string; title: string; question?: Question }[];
+  path: string;
+  down: boolean;
+  onSort: (down: boolean) => void;
 }) {
-  const text = useWords(entryWords)
-  const phone = usePhone()
-  const when = useWhen()
-  const { date } = useLanguage()
-  const quiet = (words: string) => <span className="text-text-muted">{words}</span>
+  const text = useWords(entryWords);
+  const phone = usePhone();
+  const when = useWhen();
+  const { date } = useLanguage();
+  const quiet = (words: string) => <span className="text-text-muted">{words}</span>;
 
   if (phone) {
     return (
@@ -415,7 +426,7 @@ function Entries({
           />
         ))}
       </List>
-    )
+    );
   }
   return (
     <Table
@@ -441,70 +452,78 @@ function Entries({
           ...{ id, title },
           cell: ({ contact, hasContact, address, answers }: EntryRow) => {
             if (question) {
-              const answer = answers.find(({ name }) => name === question.name)
+              const answer = answers.find(({ name }) => name === question.name);
               return (
                 answer && (
                   <span className="line-clamp-2">
                     <ShownAnswer answer={answer} />
                   </span>
                 )
-              )
+              );
             }
-            if (id === 'address') return <bdi dir="ltr">{address}</bdi>
-            if (!contact) return quiet(hasContact ? text.otherContact : text.noContact)
+            if (id === 'address') {
+              return <bdi dir="ltr">{address}</bdi>;
+            }
+            if (!contact) {
+              return quiet(hasContact ? text.otherContact : text.noContact);
+            }
             return (
               <TextLink alone to={`/contacts/${contact.id}`}>
                 <bdi>{contact.name}</bdi>
               </TextLink>
-            )
+            );
           },
         })),
       ]}
     />
-  )
+  );
 }
 
 function Failed() {
-  const { failed } = useWords(entryWords)
+  const { failed } = useWords(entryWords);
   return (
     <Status tone="bad" icon={WarningIcon}>
       {failed}
     </Status>
-  )
+  );
 }
 
 interface Search {
-  query: string
-  spam: boolean
-  failed: boolean
-  down: boolean
-  page: number
-  from?: string
-  to?: string
-  answers: Record<string, string>
+  query: string;
+  spam: boolean;
+  failed: boolean;
+  down: boolean;
+  page: number;
+  from?: string;
+  to?: string;
+  answers: Record<string, string>;
 }
 
 /** The list that someone asked for last. What was there stays until it is loaded. */
 function useEntries(form: string, search: Search) {
-  const wanted = JSON.stringify({ form, search })
-  const [answer, setAnswer] = useState<{ data?: Found; failed?: unknown; of?: string }>({})
-  const [round, setRound] = useState(0)
+  const wanted = JSON.stringify({ form, search });
+  const [answer, setAnswer] = useState<{ data?: Found; failed?: unknown; of?: string }>({});
+  const [round, setRound] = useState(0);
   useEffect(() => {
-    const stop = new AbortController()
-    api<Found>(`/forms/${form}/entries/search`, { json: search, signal: stop.signal }).then(
+    const stop = new AbortController();
+    const asked: { form: string; search: Search } = JSON.parse(wanted);
+    api<Found>(`/forms/${asked.form}/entries/search`, {
+      json: asked.search,
+      signal: stop.signal,
+    }).then(
       (data) => !stop.signal.aborted && setAnswer({ data, of: wanted }),
       (failed) => !stop.signal.aborted && setAnswer({ failed }),
-    )
-    return () => stop.abort()
-  }, [wanted, round])
+    );
+    return () => stop.abort();
+  }, [wanted, round]);
   const onRetry = useCallback(() => {
-    setAnswer({})
-    setRound((round) => round + 1)
-  }, [])
-  const reload = useCallback(() => setRound((round) => round + 1), [])
-  const { data, failed, of } = answer
+    setAnswer({});
+    setRound((round) => round + 1);
+  }, []);
+  const reload = useCallback(() => setRound((round) => round + 1), []);
+  const { data, failed, of } = answer;
   return {
     ...{ data, onRetry, reload, current: of === wanted },
     state: failed ? ('failed' as const) : data ? ('ready' as const) : ('loading' as const),
-  }
+  };
 }

@@ -37,8 +37,7 @@ const en = {
 
   // A synced pattern in an email
   blockName: (block: string, name: string) => `${block}: ${name}`,
-  blockText:
-    'This is the same everywhere it is used. To change it only here, detach it first.',
+  blockText: 'This is the same everywhere it is used. To change it only here, detach it first.',
   loading: 'Loading the pattern',
   gone: 'This pattern was deleted.',
   edit: 'Edit pattern',
@@ -46,9 +45,11 @@ const en = {
   detached: (name: string) => `${name} is normal blocks now`,
 
   // The page with all patterns
-  intro: 'Parts of emails and landing pages that you use more than once, such as a header or a footer.',
+  intro:
+    'Parts of emails and landing pages that you use more than once, such as a header or a footer.',
   none: 'No patterns yet',
-  noneText: 'Make one here, or select one or more blocks in an email or a landing page and choose Create pattern.',
+  noneText:
+    'Make one here, or select one or more blocks in an email or a landing page and choose Create pattern.',
   kind: 'Kind',
   usedIn: 'Used in',
   whereUsed: 'Where it is used',
@@ -81,8 +82,10 @@ const en = {
   newerDraft: 'Live, with a newer draft',
   version: 'Version',
   draftText: 'Nobody can insert this pattern until you publish it.',
-  newerText: 'Emails and landing pages still have the live version. They only change when you publish the draft.',
-  liveText: 'This is what emails and landing pages have. What you change stays a draft until you publish it.',
+  newerText:
+    'Emails and landing pages still have the live version. They only change when you publish the draft.',
+  liveText:
+    'This is what emails and landing pages have. What you change stays a draft until you publish it.',
   liveOnly: 'This is what emails and landing pages have now.',
   copyNewer: 'Whoever inserts this pattern gets the live version, until you publish the draft.',
   copyLive:
@@ -116,9 +119,9 @@ const en = {
     places ? `The pattern is published, also in ${places}` : 'The pattern is published',
   nothingNew: 'Nothing has changed since you published it',
   cannotPublish: 'To publish a synced pattern, you also need permission to edit emails.',
-}
+};
 
-export type PatternWords = typeof en
+export type PatternWords = typeof en;
 
 const nl: PatternWords = {
   patterns: 'Patronen',
@@ -166,7 +169,8 @@ const nl: PatternWords = {
   detach: 'Loskoppelen',
   detached: (name) => `${name} bestaat nu uit gewone blokken`,
 
-  intro: 'Delen van e-mails en landingspagina’s die je vaker gebruikt, zoals een kop of een voettekst.',
+  intro:
+    'Delen van e-mails en landingspagina’s die je vaker gebruikt, zoals een kop of een voettekst.',
   none: 'Nog geen patronen',
   noneText:
     'Maak er hier een, of selecteer een of meer blokken in een e-mail of landingspagina en kies Patroon maken.',
@@ -200,8 +204,10 @@ const nl: PatternWords = {
   newerDraft: 'Live, met een nieuwer concept',
   version: 'Versie',
   draftText: 'Niemand kan dit patroon invoegen tot je het publiceert.',
-  newerText: 'E-mails en landingspagina’s hebben nog de live versie. Ze wijzigen pas als je het concept publiceert.',
-  liveText: 'Dit staat in de e-mails en landingspagina’s. Wat je wijzigt, blijft een concept tot je het publiceert.',
+  newerText:
+    'E-mails en landingspagina’s hebben nog de live versie. Ze wijzigen pas als je het concept publiceert.',
+  liveText:
+    'Dit staat in de e-mails en landingspagina’s. Wat je wijzigt, blijft een concept tot je het publiceert.',
   liveOnly: 'Dit staat nu in de e-mails en landingspagina’s.',
   copyNewer: 'Wie dit patroon invoegt, krijgt de live versie, tot je het concept publiceert.',
   copyLive:
@@ -236,6 +242,6 @@ const nl: PatternWords = {
   nothingNew: 'Er is niets gewijzigd sinds je het publiceerde',
   cannotPublish:
     'Om een gesynchroniseerd patroon te publiceren, moet je ook e-mails mogen bewerken.',
-}
+};
 
-export const patternWords = { en, nl }
+export const patternWords = { en, nl };

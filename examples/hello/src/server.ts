@@ -1,25 +1,27 @@
-import type { Database, ServerPlugin } from '@vocator/plugin-kit/server'
-import { sql, type Generated, type Kysely } from 'kysely'
-import { z } from 'zod'
-import { countdownBlock } from './countdown-block.ts'
-import { greetStep } from './greet-step.ts'
-import { greetingBlock, greetingOnPage } from './greeting-block.ts'
-import { scaleQuestion } from './scale-question.ts'
-import { welcomePattern } from './welcome-pattern.ts'
+import { sql, type Generated, type Kysely } from 'kysely';
+import { z } from 'zod';
+
+import type { Database, ServerPlugin } from '@vocator/plugin-kit/server';
+
+import { countdownBlock } from './countdown-block.ts';
+import { greetStep } from './greet-step.ts';
+import { greetingBlock, greetingOnPage } from './greeting-block.ts';
+import { scaleQuestion } from './scale-question.ts';
+import { welcomePattern } from './welcome-pattern.ts';
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
-    helloGreetings: { id: Generated<string>; name: string; userId: string }
-    helloContacts: { contactId: string; greetings: number }
+    helloGreetings: { id: Generated<string>; name: string; userId: string };
+    helloContacts: { contactId: string; greetings: number };
   }
 }
 
-const Greeting = z.object({ name: z.string().min(1) })
+const Greeting = z.object({ name: z.string().min(1) });
 const Greetings = z.object({
   data: z.array(z.object({ id: z.uuid(), name: z.string().describe('Who was greeted.') })),
-})
-const Contact = z.object({ id: z.uuid() })
-const Contacts = z.object({ ids: z.array(z.uuid()).max(100) })
+});
+const Contact = z.object({ id: z.uuid() });
+const Contacts = z.object({ ids: z.array(z.uuid()).max(100) });
 
 const plugin: ServerPlugin = async ({
   router,
@@ -49,10 +51,10 @@ const plugin: ServerPlugin = async ({
   addDashboardPart,
   addAttention,
 }) => {
-  addEmailBlock('greeting', greetingBlock)
-  addPageBlock('greeting', greetingOnPage)
-  addPageBlock('countdown', countdownBlock)
-  addEmailPattern('welcome', welcomePattern)
+  addEmailBlock('greeting', greetingBlock);
+  addPageBlock('greeting', greetingOnPage);
+  addPageBlock('countdown', countdownBlock);
+  addEmailPattern('welcome', welcomePattern);
 
   /** Counts a greeting, and adds it to the timeline of each contact. */
   async function greet(
@@ -63,12 +65,12 @@ const plugin: ServerPlugin = async ({
     await sql`
       insert into hello_contacts (contact_id, greetings)
       select id, 1 from unnest(${contactIds}::uuid[]) id
-      on conflict (contact_id) do update set greetings = hello_contacts.greetings + 1`.execute(db)
+      on conflict (contact_id) do update set greetings = hello_contacts.greetings + 1`.execute(db);
     for (const contactId of contactIds) {
-      await addContactEvent(db, { contactId, kind: 'greeted', ...event })
+      await addContactEvent(db, { contactId, kind: 'greeted', ...event });
     }
   }
-  addCampaignStep('greet', greetStep(greet))
+  addCampaignStep('greet', greetStep(greet));
 
   // Fills in {{greeting:from}}: who greeted this contact last. It gives nothing for someone who was never
   // greeted, and the email then has the words for when it is empty.
@@ -76,26 +78,28 @@ const plugin: ServerPlugin = async ({
     const { rows } = await sql<{ from: string }>`
       select users.name as "from" from contact_events join users on users.id = user_id
       where contact_id = ${contactId} and kind = 'hello:greeted'
-      order by at desc limit 1`.execute(db)
-    return { from: rows[0]?.from }
-  })
-  addFormQuestion('scale', scaleQuestion)
+      order by at desc limit 1`.execute(db);
+    return { from: rows[0]?.from };
+  });
+  addFormQuestion('scale', scaleQuestion);
   // People rarely write more than two links in one answer.
   addSpamCheck('links', ({ answers }) =>
     Object.values(answers).some((answer) => String(answer).split(/https?:\/\//i).length > 3),
-  )
+  );
   checkFieldType('stars', (stars: number) => {
-    if (![1, 2, 3, 4, 5].includes(stars)) throw new Error('Choose one to five stars.')
-    return stars
-  })
+    if (![1, 2, 3, 4, 5].includes(stars)) {
+      throw new Error('Choose one to five stars.');
+    }
+    return stars;
+  });
 
   // "Anna Maria" and "Maria Anna" are the same in a duplicate rule.
   const inOrder = (text: string) =>
-    text.toLowerCase().split(/\s+/).filter(Boolean).toSorted().join(' ')
+    text.toLowerCase().split(/\s+/).filter(Boolean).toSorted().join(' ');
   addComparison('words', {
     keys: (text) => [inOrder(text)],
     same: (one, other) => inOrder(one) === inOrder(other),
-  })
+  });
 
   // For segments. Without a line in the table, someone was never greeted.
   addContactRule(
@@ -103,7 +107,7 @@ const plugin: ServerPlugin = async ({
     (contact) => sql`coalesce(
       (select greetings from hello_contacts where contact_id = ${contact}), 0
     )`,
-  )
+  );
 
   // Your own plugin gets them from somewhere else, such as a webshop.
   addImportSource('people', {
@@ -114,26 +118,26 @@ const plugin: ServerPlugin = async ({
         ['grace@example.com', 'Grace', null],
       ],
     }),
-  })
+  });
 
   await migrate({
-    async '0001-greetings'(db) {
+    '0001-greetings': async function (db) {
       await sql`
         create table hello_greetings (
           id uuid primary key default uuidv7(),
           name text not null,
           user_id uuid not null references users on delete cascade
-        )`.execute(db)
+        )`.execute(db);
     },
-    async '0002-contacts'(db) {
+    '0002-contacts': async function (db) {
       // `on delete cascade`, so nothing about a contact stays when someone deletes it.
       await sql`
         create table hello_contacts (
           contact_id uuid primary key references contacts on delete cascade,
           greetings int not null
-        )`.execute(db)
+        )`.execute(db);
     },
-  })
+  });
 
   // Two contacts become one, so the greetings of both count for the one that stays.
   whenContactsMerge(async (db, { oldId, contactId }) => {
@@ -141,44 +145,48 @@ const plugin: ServerPlugin = async ({
       insert into hello_contacts (contact_id, greetings)
       select ${contactId}, greetings from hello_contacts where contact_id = ${oldId}
       on conflict (contact_id) do update
-        set greetings = hello_contacts.greetings + excluded.greetings`.execute(db)
-  })
+        set greetings = hello_contacts.greetings + excluded.greetings`.execute(db);
+  });
 
   // For the contacts that someone selects in the list.
   addContactAction('greet', async (db, { contactIds, userId }) => {
-    await greet(db, contactIds, { userId })
+    await greet(db, contactIds, { userId });
     // This starts the campaigns that begin with it. The step above does not, or a campaign that
     // greets would start itself again and again.
     for (const contactId of contactIds) {
       const { rows } = await sql<{ greetings: number }>`
-        select greetings from hello_contacts where contact_id = ${contactId}`.execute(db)
-      const { greetings } = rows[0]!
-      const values = { greetings, at: new Date() }
-      await startCampaigns(db, 'greeted', { contactId, once: `${contactId}:${greetings}`, values })
+        select greetings from hello_contacts where contact_id = ${contactId}`.execute(db);
+      // Greeting them just now made sure that there is one.
+      const greetings = rows[0]?.greetings ?? 0;
+      const values = { greetings, at: new Date() };
+      await startCampaigns(db, 'greeted', { contactId, once: `${contactId}:${greetings}`, values });
     }
-  })
+  });
 
   // After someone sent a form. It only gets the forms where a colleague added this action.
   addFormAction('greet', async (db, { contactId, settings }) => {
+    if (!contactId) {
+      return;
+    }
     await sql`
       insert into hello_contacts (contact_id, greetings) values (${contactId}, 1)
-      on conflict (contact_id) do update set greetings = hello_contacts.greetings + 1`.execute(db)
+      on conflict (contact_id) do update set greetings = hello_contacts.greetings + 1`.execute(db);
     await addContactEvent(db, {
-      ...{ contactId: contactId!, kind: 'greeted' },
+      ...{ contactId, kind: 'greeted' },
       ...(settings.note && { detail: settings.note }),
-    })
-  })
+    });
+  });
 
   // Contacts as JSON. It gives each part as soon as it is there, so a large file needs little memory.
   addExportFormat('json', async function* ({ columns, rows }) {
-    let before = '['
+    let before = '[';
     for await (const row of rows) {
-      const contact = Object.fromEntries(columns.map(({ title }, index) => [title, row[index]]))
-      yield before + JSON.stringify(contact)
-      before = ',\n'
+      const contact = Object.fromEntries(columns.map(({ title }, index) => [title, row[index]]));
+      yield before + JSON.stringify(contact);
+      before = ',\n';
     }
-    yield before === '[' ? '[]' : ']'
-  })
+    yield before === '[' ? '[]' : ']';
+  });
 
   // GET /api/v1/plugins/hello/greetings, for apps with a key. An app sees the greetings of everyone, so
   // this does not ask `reach`. The schemas are also the documentation of it.
@@ -198,7 +206,7 @@ const plugin: ServerPlugin = async ({
         .limit(query.size)
         .execute(),
     }),
-  })
+  });
 
   // For the dashboard. Vocator keeps the answer for everyone with the same rights. So there is no user here,
   // and `reach` selects the greetings that all of them may see.
@@ -211,23 +219,29 @@ const plugin: ServerPlugin = async ({
         .orderBy('id', 'desc')
         .limit(5)
         .execute(),
-  })
+  });
 
   // A line under "Needs attention" on the dashboard, only while there is something to do.
   addAttention('nobody', {
     permission: 'hello.greet',
     async load({ db }) {
-      const greeting = await db.selectFrom('helloGreetings').select('id').limit(1).executeTakeFirst()
-      if (greeting) return []
+      const greeting = await db
+        .selectFrom('helloGreetings')
+        .select('id')
+        .limit(1)
+        .executeTakeFirst();
+      if (greeting) {
+        return [];
+      }
       return [
         {
           ...{ level: 'info', icon: 'people' },
           ...{ text: 'Nobody is greeted yet', texts: { nl: 'Er is nog niemand gegroet' } },
           ...{ action: 'Say hello', actions: { nl: 'Zeg hallo' }, to: '/plugins/hello' },
         },
-      ]
+      ];
     },
-  })
+  });
 
   // GET /auth/api/plugins/hello/greetings
   // Every route starts with `allow`, or the plugin does not start. A role can have "hello.view" only
@@ -239,46 +253,51 @@ const plugin: ServerPlugin = async ({
       .where(request.user.reach('hello.view', 'userId'))
       .orderBy('id', 'desc')
       .limit(10)
-      .execute()
-    response.json(greetings)
-  })
+      .execute();
+    response.json(greetings);
+  });
 
   // POST /auth/api/plugins/hello/greetings
   router.post('/greetings', allow('hello.greet'), async (request, response) => {
-    const { name } = Greeting.parse(request.body)
+    const { name } = Greeting.parse(request.body);
     // The greeting and its line in the activity log belong together: both are saved, or neither.
     await db.transaction().execute(async (transaction) => {
-      const userId = request.user.id
-      await transaction.insertInto('helloGreetings').values({ name, userId }).execute()
-      await record(transaction, { kind: 'greeted', userId, subject: { name }, address: request.ip })
-    })
+      const userId = request.user.id;
+      await transaction.insertInto('helloGreetings').values({ name, userId }).execute();
+      await record(transaction, {
+        kind: 'greeted',
+        userId,
+        subject: { name },
+        address: request.ip,
+      });
+    });
     const { count } = await db
       .selectFrom('helloGreetings')
       .select((row) => row.fn.countAll<string>().as('count'))
-      .executeTakeFirstOrThrow()
-    response.json({ from: request.user.name, to: name, count: Number(count) })
-  })
+      .executeTakeFirstOrThrow();
+    response.json({ from: request.user.name, to: name, count: Number(count) });
+  });
 
   // POST /auth/api/plugins/hello/contacts, for the column and the card.
   // A role can also be limited to its own contacts, so this asks `reach` which ones someone may see.
   router.post('/contacts', allow('hello.greet'), async (request, response) => {
-    const { ids } = Contacts.parse(request.body)
+    const { ids } = Contacts.parse(request.body);
     const greeted = await db
       .selectFrom('helloContacts')
       .innerJoin('contacts', 'contacts.id', 'contactId')
       .select(['contactId', 'greetings'])
       .where('contactId', 'in', ids)
       .where(request.user.reach('contacts.view', 'contacts.ownerId'))
-      .execute()
+      .execute();
     response.json(
       Object.fromEntries(greeted.map(({ contactId, greetings }) => [contactId, greetings])),
-    )
-  })
+    );
+  });
 
   // POST /auth/api/plugins/hello/contacts/:id/greet
   router.post('/contacts/:id/greet', allow('hello.greet'), async (request, response) => {
     // Someone can still have the page open of a contact that was merged into another one.
-    const id = await currentContactId(db, Contact.parse(request.params).id)
+    const id = await currentContactId(db, Contact.parse(request.params).id);
     const greeted = await db.transaction().execute(async (transaction) => {
       const greeted = await transaction
         .insertInto('helloContacts')
@@ -296,16 +315,16 @@ const plugin: ServerPlugin = async ({
             .doUpdateSet({ greetings: sql<number>`hello_contacts.greetings + 1` }),
         )
         .returning('greetings')
-        .executeTakeFirst()
+        .executeTakeFirst();
       // In the timeline of the contact, together with the greeting itself.
       if (greeted) {
-        const userId = request.user.id
-        await addContactEvent(transaction, { contactId: id, kind: 'greeted', userId })
+        const userId = request.user.id;
+        await addContactEvent(transaction, { contactId: id, kind: 'greeted', userId });
       }
-      return greeted
-    })
-    response.status(greeted ? 200 : 404).json({ greetings: greeted?.greetings ?? 0 })
-  })
-}
+      return greeted;
+    });
+    response.status(greeted ? 200 : 404).json({ greetings: greeted?.greetings ?? 0 });
+  });
+};
 
-export default plugin
+export default plugin;

@@ -29,8 +29,10 @@ import {
   WarningIcon,
   WebhooksLogoIcon,
   UsersThreeIcon,
-} from '@phosphor-icons/react'
-import { useUser } from '@vocator/plugin-kit/screen'
+} from '@phosphor-icons/react';
+import { createElement, Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+
+import { useUser } from '@vocator/plugin-kit/screen';
 import {
   Button,
   canOpen,
@@ -48,64 +50,72 @@ import {
   useWords,
   type TimelineEvent,
   type TimelineReason,
-} from '@vocator/ui-kit'
-import { createElement, Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
-import type { Match } from '../../../server/src/contact-events.ts'
-import type { FieldValue } from '../../../server/src/field-types.ts'
-import { runsOf } from '../../../server/src/timeline-runs.ts'
-import { RunSteps, runState } from '../campaigns/run-steps.tsx'
-import { campaignWords } from '../campaigns/words.ts'
-import { ShownValue } from '../fields/field-value.tsx'
-import type { ContactField } from '../fields/use-fields.ts'
-import { ShownAnswer, useTitleOf } from '../forms/shown-answer.tsx'
-import { useContactEventTypes } from '../plugin-parts.tsx'
-import { useWhen } from '../when.ts'
-import { words } from '../words.ts'
-import { DeleteNote, NoteForm } from './note-dialogs.tsx'
-import { SentEmailDialog } from './send-email.tsx'
-import { sentWords } from './sent-words.ts'
-import { timelineWords } from './timeline-words.ts'
-import type { OneContact } from './use-contacts.ts'
-import { useTimeline, type ContactEvent, type Only } from './use-timeline.ts'
-import { contactWords } from './words.ts'
+} from '@vocator/ui-kit';
+
+import type { Match } from '../../../server/src/contact-events.ts';
+import type { FieldValue } from '../../../server/src/field-types.ts';
+import { runsOf } from '../../../server/src/timeline-runs.ts';
+import { RunSteps, runState } from '../campaigns/run-steps.tsx';
+import { campaignWords } from '../campaigns/words.ts';
+import { ShownValue } from '../fields/field-value.tsx';
+import type { ContactField } from '../fields/use-fields.ts';
+import { ShownAnswer, useTitleOf } from '../forms/shown-answer.tsx';
+import { useContactEventTypes } from '../plugin-parts.tsx';
+import { sure } from '../sure.ts';
+import { useWhen } from '../when.ts';
+import { words } from '../words.ts';
+import { DeleteNote, NoteForm } from './note-dialogs.tsx';
+import { SentEmailDialog } from './send-email.tsx';
+import { sentWords } from './sent-words.ts';
+import { timelineWords } from './timeline-words.ts';
+import type { OneContact } from './use-contacts.ts';
+import { useTimeline, type ContactEvent, type Only } from './use-timeline.ts';
+import { contactWords } from './words.ts';
 
 /** Everything that happened with a contact, newest first, with the notes of colleagues. */
 export function ContactTimeline({
   contact,
   fields,
 }: {
-  contact: OneContact
+  contact: OneContact;
   /** Empty until they are loaded. */
-  fields?: ContactField[]
+  fields?: ContactField[];
 }) {
-  const text = useWords(timelineWords)
-  const { number } = useLanguage()
-  const when = useWhen()
-  const plugins = useContactEventTypes()
-  const { may } = useUser()
-  const [only, setOnly] = useState<Only>('')
-  const [open, setOpen] = useState<{ kind: 'write' | 'edit' | 'delete' | 'email'; event?: ContactEvent }>()
-  const timeline = useTimeline(contact, only)
-  const toItem = useItem(fields ?? [], (kind, event) => setOpen({ kind, event }))
-  const list = useRef<HTMLDivElement>(null)
-  const end = useRef<HTMLParagraphElement>(null)
+  const text = useWords(timelineWords);
+  const { number } = useLanguage();
+  const when = useWhen();
+  const plugins = useContactEventTypes();
+  const { may } = useUser();
+  const [only, setOnly] = useState<Only>('');
+  const [open, setOpen] = useState<{
+    kind: 'write' | 'edit' | 'delete' | 'email';
+    event?: ContactEvent;
+  }>();
+  const timeline = useTimeline(contact, only);
+  const toItem = useItem(fields ?? [], (kind, event) => setOpen({ kind, event }));
+  const list = useRef<HTMLDivElement>(null);
+  const end = useRef<HTMLParagraphElement>(null);
   /** Whether someone just asked for older events, so the keyboard can go on when that was all. */
-  const wantsOlder = useRef(false)
-  const { data, waiting } = timeline
+  const wantsOlder = useRef(false);
+  const { data, waiting } = timeline;
   /** The ids of the items that someone opened. */
-  const [opened, setOpened] = useState<string[]>([])
-  const [said, setSaid] = useState('')
+  const [opened, setOpened] = useState<string[]>([]);
+  const [said, setSaid] = useState('');
   const items = itemsOf(data?.events ?? []).map((events) => ({
-    ...{ at: events[0]!.at, item: toItem(events) },
-  }))
-  const foldable = items.filter(({ item }) => canOpen(item)).map(({ item }) => item.id)
-  const allOpen = foldable.every((id) => opened.includes(id))
+    ...{ at: sure(events[0]).at, item: toItem(events) },
+  }));
+  const foldable = items.filter(({ item }) => canOpen(item)).map(({ item }) => item.id);
+  const allOpen = foldable.every((id) => opened.includes(id));
 
   useEffect(() => {
-    if (waiting || !wantsOlder.current) return
-    wantsOlder.current = false
-    if (!data?.more) end.current?.focus()
-  }, [waiting, data])
+    if (waiting || !wantsOlder.current) {
+      return;
+    }
+    wantsOlder.current = false;
+    if (!data?.more) {
+      end.current?.focus();
+    }
+  }, [waiting, data]);
 
   const choices: Only[] = [
     ...(['', 'people', 'notes', 'changes'] as const),
@@ -114,11 +124,11 @@ export function ContactTimeline({
     ...(may('emails.view') ? ['emails' as const] : []),
     ...(may('forms.view') ? ['forms' as const] : []),
     ...(plugins.length ? ['plugins' as const] : []),
-  ]
+  ];
   const nameOf = (choice: Only) =>
-    data ? `${text.only[choice]} (${number(data.counts[choice || 'all'])})` : text.only[choice]
-  const close = () => setOpen(undefined)
-  const dialog = { contactId: contact.id, onClose: close }
+    data ? `${text.only[choice]} (${number(data.counts[choice || 'all'])})` : text.only[choice];
+  const close = () => setOpen(undefined);
+  const dialog = { contactId: contact.id, onClose: close };
   return (
     <Section
       title={text.timeline}
@@ -130,8 +140,8 @@ export function ContactTimeline({
               icon={allOpen ? ArrowsInLineVerticalIcon : ArrowsOutLineVerticalIcon}
               className="sm:-my-1.5"
               onClick={() => {
-                setOpened(allOpen ? [] : foldable)
-                setSaid(allOpen ? text.allFolded : text.allOpen)
+                setOpened(allOpen ? [] : foldable);
+                setSaid(allOpen ? text.allFolded : text.allOpen);
               }}
             >
               {allOpen ? text.foldAll : text.openAll}
@@ -142,13 +152,18 @@ export function ContactTimeline({
             items={choices.map((choice) => ({
               ...{ label: nameOf(choice), checked: choice === only },
               onSelect: () => {
-                timeline.restart()
-                setOnly(choice)
+                timeline.restart();
+                setOnly(choice);
               },
             }))}
             trigger={(open) => (
               // The heading stays level with the one beside it.
-              <Button {...open} kind="second" className="sm:-my-1.5" aria-label={`${text.show}: ${text.only[only]}`}>
+              <Button
+                {...open}
+                kind="second"
+                className="sm:-my-1.5"
+                aria-label={`${text.show}: ${text.only[only]}`}
+              >
                 {text.only[only]}
                 <Glyph icon={CaretDownIcon} size={12} />
               </Button>
@@ -181,8 +196,8 @@ export function ContactTimeline({
                 <Timeline
                   open={opened}
                   onOpen={(ids) => {
-                    setOpened(ids)
-                    setSaid('')
+                    setOpened(ids);
+                    setSaid('');
                   }}
                   days={[...Map.groupBy(items, ({ at }) => when.heading(new Date(at)))].map(
                     ([title, items]) => ({ title, events: items.map(({ item }) => item) }),
@@ -197,8 +212,8 @@ export function ContactTimeline({
                   busy={waiting}
                   className="self-start"
                   onClick={() => {
-                    wantsOlder.current = true
-                    timeline.showOlder()
+                    wantsOlder.current = true;
+                    timeline.showOlder();
                   }}
                 >
                   {text.showOlder}
@@ -219,42 +234,44 @@ export function ContactTimeline({
           {...dialog}
           note={open.event}
           onDone={() => {
-            close()
+            close();
             // Otherwise the new note is not there to see.
-            if (only !== 'notes') setOnly('')
-            timeline.reload()
+            if (only !== 'notes') {
+              setOnly('');
+            }
+            timeline.reload();
           }}
         />
       )}
       {open?.kind === 'email' && (
         <SentEmailDialog
           contactId={contact.id}
-          sent={open.event!.details.email!.sent!}
+          sent={sure(sure(sure(open.event).details.email).sent)}
           onClose={close}
         />
       )}
       {open?.kind === 'delete' && (
         <DeleteNote
           {...dialog}
-          noteId={open.event!.id}
+          noteId={sure(open.event).id}
           onDone={() => {
-            close()
-            timeline.reload()
+            close();
+            timeline.reload();
             // The menu of the note goes away, so the keyboard waits here.
-            setTimeout(() => list.current?.focus())
+            setTimeout(() => list.current?.focus());
           }}
         />
       )}
     </Section>
-  )
+  );
 }
 
 /** Keeps a name from mixing up the direction of the sentence around it, as `<bdi>` does. */
-const isolate = (name: string) => `\u2068${name}\u2069`
+const isolate = (name: string) => `\u2068${name}\u2069`;
 
 /** What belongs together becomes one item, but joining and leaving a segment never do. */
 const itemsOf = (events: ContactEvent[]) =>
-  runsOf(events).flatMap((run) => [...Map.groupBy(run, ({ kind }) => kind).values()])
+  runsOf(events).flatMap((run) => [...Map.groupBy(run, ({ kind }) => kind).values()]);
 
 /**
  * Turns what happened into an item in the language of the reader. For a new kind of event, say here
@@ -264,24 +281,24 @@ function useItem(
   fields: ContactField[],
   onOpen: (kind: 'edit' | 'delete' | 'email', event: ContactEvent) => void,
 ) {
-  const text = useWords(timelineWords)
-  const own = useWords(words)
-  const { locale, language, date, number } = useLanguage()
-  const reasonOf = useReason(fields)
-  const changesOf = useChanges(fields)
-  const plugins = useContactEventTypes()
-  const titleOf = useTitleOf()
-  const sent = useWords(sentWords)
-  const ofCampaign = useWords(campaignWords)
-  const moment = (at: string) => date(at, { dateStyle: 'long', timeStyle: 'short' })
+  const text = useWords(timelineWords);
+  const own = useWords(words);
+  const { locale, language, date, number } = useLanguage();
+  const reasonOf = useReason(fields);
+  const changesOf = useChanges(fields);
+  const plugins = useContactEventTypes();
+  const titleOf = useTitleOf();
+  const sent = useWords(sentWords);
+  const ofCampaign = useWords(campaignWords);
+  const moment = (at: string) => date(at, { dateStyle: 'long', timeStyle: 'short' });
   const listOf = (names: string[]) =>
-    new Intl.ListFormat(locale, { type: 'unit' }).format(names.map(isolate))
+    new Intl.ListFormat(locale, { type: 'unit' }).format(names.map(isolate));
 
   /** The changes of an event: their names always show, and someone can open the values. */
   function changed(event: ContactEvent, isNamed = false) {
-    const { addedTags = [], removedTags = [] } = event.details
-    const changes = changesOf(event)
-    const names = [...new Set(changes.map(({ name }) => name))]
+    const { addedTags = [], removedTags = [] } = event.details;
+    const changes = changesOf(event);
+    const names = [...new Set(changes.map(({ name }) => name))];
     return {
       detail: stack(
         !isNamed && listOf(names),
@@ -306,73 +323,79 @@ function useItem(
           content: <Changes items={changes} />,
         },
       }),
-    }
+    };
   }
 
+  /**
+   * The title, icon and details for one event, or for several of the same kind that show as one.
+   */
   function shape(events: ContactEvent[]): Omit<TimelineEvent, 'id' | 'time' | 'why' | 'actions'> {
-    const event = events[0]!
-    const { kind, details, note, changedAt } = event
-    const other = isolate(event.other || details.merged || text.anotherContact)
+    const event = sure(events[0]);
+    const { kind, details, note, changedAt } = event;
+    const other = isolate(event.other || details.merged || text.anotherContact);
     if (kind === 'segment.joined' || kind === 'segment.left') {
-      const isJoined = kind === 'segment.joined'
-      const names = events.map(({ details }) => details.segment ?? '')
-      const icon = FunnelSimpleIcon
+      const isJoined = kind === 'segment.joined';
+      const names = events.map(({ details }) => details.segment ?? '');
+      const icon = FunnelSimpleIcon;
       if (names.length === 1) {
-        return { icon, title: (isJoined ? text.joined : text.left)(isolate(names[0]!)) }
+        return { icon, title: (isJoined ? text.joined : text.left)(isolate(sure(names[0]))) };
       }
       return {
         ...{ icon, title: (isJoined ? text.joinedMany : text.leftMany)(number(names.length)) },
         detail: (
           <Tags>
             {names.map((name, index) => (
+              // eslint-disable-next-line react/no-array-index-key -- The same one can be there twice, and it has no state.
               <Tag key={index} wrap>
                 {name}
               </Tag>
             ))}
           </Tags>
         ),
-      }
+      };
     }
     if (kind === 'contact.added') {
-      return { title: text.added, icon: UserPlusIcon, ...changed(event) }
+      return { title: text.added, icon: UserPlusIcon, ...changed(event) };
     }
     if (kind === 'note') {
       return {
         ...{ title: text.note, icon: NoteIcon, text: note ?? '' },
         detail: changedAt && text.edited(moment(changedAt)),
-      }
+      };
     }
     if (kind === 'contact.merged') {
-      return { title: text.merged(other), icon: ArrowsMergeIcon, ...changed(event) }
+      return { title: text.merged(other), icon: ArrowsMergeIcon, ...changed(event) };
     }
     if (kind === 'contact.different') {
       return details.different
         ? { title: text.different(other), icon: ArrowsSplitIcon }
-        : { title: text.sameAfterAll(other), icon: ArrowsMergeIcon }
+        : { title: text.sameAfterAll(other), icon: ArrowsMergeIcon };
     }
     if (kind === 'contact.exported') {
-      const { exported = 1, form } = details
+      const { exported = 1, form } = details;
       const title = form
         ? text.exportedAnswers(isolate(form.name), number(exported), exported)
-        : text.exported(exported, number(exported))
-      return { title, icon: FileArrowDownIcon }
+        : text.exported(exported, number(exported));
+      return { title, icon: FileArrowDownIcon };
     }
     if (kind in text.contactable) {
-      const isBack = kind === 'contact.subscribed' || kind === 'contact.unblocked'
+      const isBack = kind === 'contact.subscribed' || kind === 'contact.unblocked';
       return {
         title: text.contactable[kind as keyof typeof text.contactable],
         icon: isBack ? EnvelopeSimpleIcon : ProhibitIcon,
-      }
+      };
     }
     if (kind === 'email.opened' || kind === 'email.clicked') {
-      const { email, click, automatic } = details
-      const name = isolate(email?.name ?? '')
-      if (kind === 'email.opened') return { title: sent.opened(name), icon: EnvelopeOpenIcon }
+      const { email, click, automatic } = details;
+      const name = isolate(email?.name ?? '');
+      if (kind === 'email.opened') {
+        return { title: sent.opened(name), icon: EnvelopeOpenIcon };
+      }
       if (automatic) {
         return {
           ...{ title: sent.checked(name), icon: ShieldCheckIcon },
           detail: sent.checkedText(automatic, number(automatic)),
-        }
+        };
       }
       return {
         ...{ title: sent.clicked(name), icon: CursorClickIcon },
@@ -381,12 +404,14 @@ function useItem(
             {click.link}
           </bdi>
         ),
-      }
+      };
     }
     if (kind === 'email.bounced' || kind === 'email.spam') {
-      const { email, bounce } = details
-      const name = isolate(email?.name ?? '')
-      if (kind === 'email.spam') return { title: sent.spam(name), icon: WarningIcon }
+      const { email, bounce } = details;
+      const name = isolate(email?.name ?? '');
+      if (kind === 'email.spam') {
+        return { title: sent.spam(name), icon: WarningIcon };
+      }
       return {
         ...{ title: sent.bounced(name), icon: WarningIcon },
         detail: bounce && sent.bounceReasons[bounce.reason],
@@ -400,12 +425,12 @@ function useItem(
             ),
           },
         }),
-      }
+      };
     }
     if (kind.startsWith('email.')) {
-      const status = kind.slice('email.'.length) as keyof typeof sent.events
-      const { email, problem, held } = details
-      const name = isolate(email?.name ?? '')
+      const status = kind.slice('email.'.length) as keyof typeof sent.events;
+      const { email, problem, held } = details;
+      const name = isolate(email?.name ?? '');
       return {
         ...{ title: sent.events[status](name), icon: PaperPlaneTiltIcon },
         detail: stack(
@@ -427,12 +452,15 @@ function useItem(
             </Button>
           ),
         ),
-      }
+      };
     }
     if (kind === 'campaign.started') {
-      const { run } = event
+      const { run } = event;
       return {
-        ...{ title: ofCampaign.startedRun(isolate(details.campaign!.name)), icon: FlowArrowIcon },
+        ...{
+          title: ofCampaign.startedRun(isolate(sure(details.campaign).name)),
+          icon: FlowArrowIcon,
+        },
         detail: run && runState(run, ofCampaign),
         ...(run && {
           fold: {
@@ -440,12 +468,12 @@ function useItem(
             content: <RunSteps run={run} />,
           },
         }),
-      }
+      };
     }
     if (kind === 'form.sent') {
-      const { answers = [] } = event
-      const changes = changesOf(event)
-      const { fold: _, detail: tags } = changed(event, true)
+      const { answers = [] } = event;
+      const changes = changesOf(event);
+      const { fold: _, detail: tags } = changed(event, true);
       return {
         ...{ title: text.sent(isolate(details.form?.name ?? '')), icon: ListChecksIcon },
         detail: stack(
@@ -479,53 +507,53 @@ function useItem(
             ),
           },
         }),
-      }
+      };
     }
     if (kind === 'contact.changed') {
-      const { main = {}, fields = {}, owner, addedTags = [], removedTags = [] } = details
-      const names = changesOf(event).map(({ name }) => name)
-      const count = Object.keys({ ...main, ...fields }).length
+      const { main = {}, fields = {}, owner, addedTags = [], removedTags = [] } = details;
+      const names = changesOf(event).map(({ name }) => name);
+      const count = Object.keys({ ...main, ...fields }).length;
       if (!count && owner) {
-        const title = owner[1] ? text.newOwner(isolate(owner[1])) : text.noOwner
-        const { fold, ...rest } = changed(event, true)
+        const title = owner[1] ? text.newOwner(isolate(owner[1])) : text.noOwner;
+        const { fold, ...rest } = changed(event, true);
         // Without an owner before, there is nothing more to say.
-        return { title, icon: UserCircleIcon, ...rest, ...(owner[0] && { fold }) }
+        return { title, icon: UserCircleIcon, ...rest, ...(owner[0] && { fold }) };
       }
       if (!count && addedTags.length + removedTags.length > 0) {
-        return { title: text.changedTags, icon: TagIcon, ...changed(event) }
+        return { title: text.changedTags, icon: TagIcon, ...changed(event) };
       }
       return {
         title:
           names.length === 0
             ? text.changed
             : names.length === 1
-              ? text.oneChanged(isolate(names[0]!))
+              ? text.oneChanged(isolate(sure(names[0])))
               : text.manyChanged(names.length, number(names.length)),
         ...{ icon: PencilSimpleIcon, ...changed(event, names.length === 1) },
-      }
+      };
     }
-    const { what = '', detail } = details
-    const plugin = plugins.find(({ id }) => id === kind)
+    const { what = '', detail } = details;
+    const plugin = plugins.find(({ id }) => id === kind);
     const places: Record<string, string> = {
       who: isolate(event.userName ?? plugin?.pluginName ?? ''),
       what: what && isolate(what),
-    }
+    };
     return {
       // A plugin that was removed took its words along.
       title: plugin
-        ? plugin.title.replace(/\{(who|what)\}/g, (_, place: string) => places[place]!)
+        ? plugin.title.replace(/\{(who|what)\}/g, (_, place: string) => sure(places[place]))
         : text.pluginGone,
       detail: stack(
         !plugin && what && <bdi>{what}</bdi>,
         detail && <bdi className="whitespace-pre-line">{detail}</bdi>,
       ),
       icon: PuzzlePieceIcon,
-    }
+    };
   }
 
   return (events: ContactEvent[]): TimelineEvent => {
-    const event = events[0]!
-    const { title, ...rest } = shape(events)
+    const event = sure(events[0]);
+    const { title, ...rest } = shape(events);
     const items = [
       ...(event.mayEdit
         ? [{ label: text.editNote, icon: PencilSimpleIcon, onSelect: () => onOpen('edit', event) }]
@@ -538,7 +566,7 @@ function useItem(
             },
           ]
         : []),
-    ]
+    ];
     return {
       ...rest,
       id: event.id,
@@ -558,40 +586,41 @@ function useItem(
           )}
         />
       ),
-    }
-  }
+    };
+  };
 }
 
 /** Who did it, or what caused it when nobody did. An old event may not know. */
 function useReason(fields: ContactField[]) {
-  const text = useWords(timelineWords)
-  const sent = useWords(sentWords)
-  const own = useWords(words)
-  const contact = useWords(contactWords)
-  const { locale, number, language } = useLanguage()
-  const names = new Intl.ListFormat(locale)
-  const plugins = useContactEventTypes()
+  const text = useWords(timelineWords);
+  const sent = useWords(sentWords);
+  const own = useWords(words);
+  const contact = useWords(contactWords);
+  const { locale, number, language } = useLanguage();
+  const names = new Intl.ListFormat(locale);
+  const plugins = useContactEventTypes();
 
   /** Why it was this contact, or why another one was added. */
   function matchText(isAdded: boolean, { by, fields: names = [] }: Match) {
     const inRule: Record<string, string> = {
       ...{ first_name: contact.firstName, last_name: contact.lastName },
       ...{ email: own.email, phone: contact.phone },
-    }
+    };
     const titles = names.map(
-      (name) => inRule[name] ?? fields.find((field) => field.name === name)?.title ?? text.deletedField,
-    )
-    const sentence = { ...text.matched, ...(isAdded && text.looksLike) }[by]
-    return typeof sentence === 'string' ? sentence : sentence(titles.map(isolate).join(' + '))
+      (name) =>
+        inRule[name] ?? fields.find((field) => field.name === name)?.title ?? text.deletedField,
+    );
+    const sentence = { ...text.matched, ...(isAdded && text.looksLike) }[by];
+    return typeof sentence === 'string' ? sentence : sentence(titles.map(isolate).join(' + '));
   }
 
   return ({ kind, userName, details }: ContactEvent): TimelineReason => {
-    const { broadcast, bulk, reason, match, cause, why, bounce } = details
-    const isPlugin = kind.includes(':')
+    const { broadcast, bulk, reason, match, cause, why, bounce } = details;
+    const isPlugin = kind.includes(':');
     const plugin =
-      details.plugin ?? (isPlugin ? plugins.find(({ id }) => id === kind)?.pluginName : undefined)
-    const itsPlugin = plugin && text.byPlugin(isolate(plugin))
-    const itsApp = details.app && text.byApp(isolate(details.app.name))
+      details.plugin ?? (isPlugin ? plugins.find(({ id }) => id === kind)?.pluginName : undefined);
+    const itsPlugin = plugin && text.byPlugin(isolate(plugin));
+    const itsApp = details.app && text.byApp(isolate(details.app.name));
     const more = [
       why && <bdi>{why}</bdi>,
       cause === 'merge' && text.byMerging,
@@ -601,21 +630,21 @@ function useReason(fields: ContactField[]) {
       broadcast && text.broadcast(names.format(broadcast.segments.map(isolate))),
       reason && text.reasons[reason],
       match && matchText(kind === 'contact.added', match),
-    ]
+    ];
     if (details.import) {
-      const { id, name } = details.import
-      const file = <bdi>{name}</bdi>
+      const { id, name } = details.import;
+      const file = <bdi>{name}</bdi>;
       const title = (
         <>
           {text.byImport}
           {id ? <TextLink to={`/contacts/import/${id}`}>{file}</TextLink> : file}
         </>
-      )
-      return { icon: FileArrowUpIcon, title, detail: stack(...more) }
+      );
+      return { icon: FileArrowUpIcon, title, detail: stack(...more) };
     }
     if (details.campaign && kind !== 'campaign.started') {
-      const { id, name } = details.campaign
-      const campaign = <bdi>{name}</bdi>
+      const { id, name } = details.campaign;
+      const campaign = <bdi>{name}</bdi>;
       return {
         icon: FlowArrowIcon,
         title: (
@@ -625,11 +654,11 @@ function useReason(fields: ContactField[]) {
           </>
         ),
         detail: stack(...more),
-      }
+      };
     }
     if (details.by) {
-      const { id, name } = details.by
-      const campaign = <bdi>{name}</bdi>
+      const { id, name } = details.by;
+      const campaign = <bdi>{name}</bdi>;
       return {
         icon: FlowArrowIcon,
         title: (
@@ -639,110 +668,125 @@ function useReason(fields: ContactField[]) {
           </>
         ),
         detail: stack(...more),
-      }
+      };
     }
     if (details.joined) {
-      const { id, name } = details.joined
-      const segment = <bdi>{name}</bdi>
+      const { id, name } = details.joined;
+      const segment = <bdi>{name}</bdi>;
       return {
         icon: UsersThreeIcon,
         title: (
           <>
-            {text.byJoining}{' '}
-            {id ? <TextLink to={`/segments/${id}`}>{segment}</TextLink> : segment}
+            {text.byJoining} {id ? <TextLink to={`/segments/${id}`}>{segment}</TextLink> : segment}
           </>
         ),
         detail: stack(...more),
-      }
+      };
     }
     if (details.began) {
-      const { title, titles } = details.began
+      const { title, titles } = details.began;
       return {
         icon: PuzzlePieceIcon,
         title: <bdi>{titles[language] ?? title}</bdi>,
         detail: stack(...more),
-      }
+      };
     }
     // A colleague exports, and not the form.
     if (details.form && kind !== 'contact.exported') {
-      const { id, name, entry } = details.form
-      const isSent = kind === 'form.sent'
-      const words = isSent ? text.entry : <bdi>{name}</bdi>
-      const link = id && entry && (
-        <TextLink to={`/forms/${id}/entries/${entry}`}>{words}</TextLink>
-      )
+      const { id, name, entry } = details.form;
+      const isSent = kind === 'form.sent';
+      const words = isSent ? text.entry : <bdi>{name}</bdi>;
+      const link = id && entry && <TextLink to={`/forms/${id}/entries/${entry}`}>{words}</TextLink>;
       return {
         icon: ListChecksIcon,
-        title: isSent ? (link ?? text.byForm) : <>{text.byForm} {link ?? words}</>,
+        title: isSent ? (
+          (link ?? text.byForm)
+        ) : (
+          <>
+            {text.byForm} {link ?? words}
+          </>
+        ),
         detail: stack(itsApp, ...more),
-      }
+      };
     }
     if (kind === 'email.bounced') {
-      return { icon: EnvelopeSimpleIcon, title: text.byService, detail: stack(...more) }
+      return { icon: EnvelopeSimpleIcon, title: text.byService, detail: stack(...more) };
     }
     if (['email.opened', 'email.clicked', 'email.spam'].includes(kind)) {
       return details.automatic
         ? { icon: RobotIcon, title: text.byProgram, detail: stack(...more) }
-        : { icon: UserCircleIcon, title: text.byThemselves, detail: stack(...more) }
+        : { icon: UserCircleIcon, title: text.byThemselves, detail: stack(...more) };
     }
     if (details.email && kind.startsWith('contact.')) {
-      const name = isolate(details.email.name)
+      const name = isolate(details.email.name);
       // They did not use a link in it when Vocator did this by itself.
-      const isByVocator = cause === 'bounce' || cause === 'spam'
-      const title = isByVocator ? text.becauseOfEmail(name) : text.withEmail(name)
-      return { icon: EnvelopeSimpleIcon, title, detail: stack(...more) }
+      const isByVocator = cause === 'bounce' || cause === 'spam';
+      const title = isByVocator ? text.becauseOfEmail(name) : text.withEmail(name);
+      return { icon: EnvelopeSimpleIcon, title, detail: stack(...more) };
     }
-    if (userName) return { person: userName, detail: stack(itsApp, itsPlugin, ...more) }
-    if (itsApp) return { icon: WebhooksLogoIcon, title: itsApp, detail: stack(...more) }
-    if (itsPlugin) return { icon: PuzzlePieceIcon, title: itsPlugin, detail: stack(...more) }
+    if (userName) {
+      return { person: userName, detail: stack(itsApp, itsPlugin, ...more) };
+    }
+    if (itsApp) {
+      return { icon: WebhooksLogoIcon, title: itsApp, detail: stack(...more) };
+    }
+    if (itsPlugin) {
+      return { icon: PuzzlePieceIcon, title: itsPlugin, detail: stack(...more) };
+    }
     if (cause === 'rules') {
-      const title = kind === 'segment.joined' ? text.fitsRules : text.leftRules
-      return { icon: FunnelSimpleIcon, title }
+      const title = kind === 'segment.joined' ? text.fitsRules : text.leftRules;
+      return { icon: FunnelSimpleIcon, title };
     }
-    if (cause === 'user') return { icon: UserCircleIcon, title: text.byHand }
+    if (cause === 'user') {
+      return { icon: UserCircleIcon, title: text.byHand };
+    }
     // Without a name, the first thing that is known takes its place.
-    const [first, ...others] = more.filter(Boolean)
-    if (first) return { icon: ArrowsMergeIcon, title: first, detail: stack(...others) }
-    return { icon: isPlugin ? PuzzlePieceIcon : QuestionIcon, title: text.unknown }
-  }
+    const [first, ...others] = more.filter(Boolean);
+    if (first) {
+      return { icon: ArrowsMergeIcon, title: first, detail: stack(...others) };
+    }
+    return { icon: isPlugin ? PuzzlePieceIcon : QuestionIcon, title: text.unknown };
+  };
 }
 
 /** The values that changed, with what they were. */
 function useChanges(fields: ContactField[]) {
-  const text = useWords(timelineWords)
-  const contact = useWords(contactWords)
-  const own = useWords(words)
+  const text = useWords(timelineWords);
+  const contact = useWords(contactWords);
+  const own = useWords(words);
   const main: Record<string, string> = {
     ...{ firstName: contact.firstName, lastName: contact.lastName, email: own.email },
     ...{ phone: contact.phone, externalId: contact.externalId },
-  }
+  };
   const showMain = (name: string, value: string | null) =>
-    value && <bdi dir={name === 'firstName' || name === 'lastName' ? undefined : 'ltr'}>{value}</bdi>
+    value && (
+      <bdi dir={name === 'firstName' || name === 'lastName' ? undefined : 'ltr'}>{value}</bdi>
+    );
 
   const change = (name: string, [from, to]: readonly [ReactNode, ReactNode]) => ({
     name,
     now: to ?? <span className="font-normal text-text-muted">{text.empty}</span>,
     before: from === null ? text.wasEmpty : createElement(Fragment, null, ...text.was(from)),
-  })
+  });
   const notKept = (name: string, value?: ReactNode) => ({
     ...{ name, now: value, before: text.notKept },
-  })
+  });
 
   return ({ details }: ContactEvent) => {
-    const custom = (name: string) => fields.find((field) => field.name === name)
+    const custom = (name: string) => fields.find((field) => field.name === name);
     const show = (field: ContactField, value: unknown) =>
-      value === null ? null : <ShownValue field={field} value={value as FieldValue} />
-    const { notKept: gone } = details
+      value === null ? null : <ShownValue field={field} value={value as FieldValue} />;
+    const { notKept: gone } = details;
     return [
       ...Object.entries(details.main ?? {}).map(([name, [from, to]]) =>
         change(main[name] ?? name, [showMain(name, from), showMain(name, to)]),
       ),
       ...Object.entries(details.fields ?? {}).map(([name, values]) => {
-        const field = custom(name)
+        const field = custom(name);
         if (!field || !values) {
-          return { name: field?.title ?? text.deletedField, now: text.hiddenValue }
+          return { name: field?.title ?? text.deletedField, now: text.hiddenValue };
         }
-        return change(field.title, [show(field, values[0]), show(field, values[1])])
+        return change(field.title, [show(field, values[0]), show(field, values[1])]);
       }),
       ...(details.owner
         ? [
@@ -756,26 +800,27 @@ function useChanges(fields: ContactField[]) {
         notKept(main[name] ?? name, showMain(name, value)),
       ),
       ...Object.entries(gone?.fields ?? {}).map(([name, value]) => {
-        const field = custom(name)
-        return notKept(field?.title ?? text.deletedField, field && show(field, value))
+        const field = custom(name);
+        return notKept(field?.title ?? text.deletedField, field && show(field, value));
       }),
       ...(gone?.owner ? [notKept(text.owner, <bdi>{gone.owner}</bdi>)] : []),
-    ]
-  }
+    ];
+  };
 }
 
-const Tags = ({ children }: { children: ReactNode }) => (
-  <span className="flex flex-wrap gap-1.5 text-text">{children}</span>
-)
+function Tags({ children }: { children: ReactNode }) {
+  return <span className="flex flex-wrap gap-1.5 text-text">{children}</span>;
+}
 
 /** Each on a line of its own, or nothing at all when there are none. */
 function stack(...lines: ReactNode[]) {
-  const shown = lines.filter(Boolean)
+  const shown = lines.filter(Boolean);
   return shown.length ? (
     <span className="flex flex-col gap-1">
       {shown.map((line, index) => (
+        // eslint-disable-next-line react/no-array-index-key -- The same one can be there twice, and it has no state.
         <span key={index}>{line}</span>
       ))}
     </span>
-  ) : undefined
+  ) : undefined;
 }

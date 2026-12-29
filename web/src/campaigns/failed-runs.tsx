@@ -3,8 +3,10 @@ import {
   DotsThreeIcon,
   SkipForwardIcon,
   XCircleIcon,
-} from '@phosphor-icons/react'
-import { api, useApi, useUser } from '@vocator/plugin-kit/screen'
+} from '@phosphor-icons/react';
+import { useState } from 'react';
+
+import { api, useApi, useUser } from '@vocator/plugin-kit/screen';
 import {
   Button,
   Content,
@@ -21,25 +23,25 @@ import {
   useLanguage,
   useWords,
   type MenuItem,
-} from '@vocator/ui-kit'
-import { useState } from 'react'
-import type { FailedStep } from '../../../server/src/campaign-failures.ts'
-import type { CampaignStep } from '../../../server/src/campaign-content.ts'
-import { sentWords } from '../contacts/sent-words.ts'
-import { saySystemProblem, systemWords } from './system-words.ts'
-import { useTask } from '../use-task.ts'
-import { words } from '../words.ts'
-import { useCampaign } from './context.ts'
-import { moment } from './live.tsx'
-import { describe, useStepKinds } from './steps.tsx'
-import { campaignWords } from './words.ts'
+} from '@vocator/ui-kit';
 
-type What = 'again' | 'skip' | 'end'
-type Which = { run: string } | { version: number; step: string }
+import type { CampaignStep } from '../../../server/src/campaign-content.ts';
+import type { FailedStep } from '../../../server/src/campaign-failures.ts';
+import { sentWords } from '../contacts/sent-words.ts';
+import { useTask } from '../use-task.ts';
+import { words } from '../words.ts';
+import { useCampaign } from './context.ts';
+import { moment } from './live.tsx';
+import { describe, useStepKinds } from './steps.tsx';
+import { saySystemProblem, systemWords } from './system-words.ts';
+import { campaignWords } from './words.ts';
+
+type What = 'again' | 'skip' | 'end';
+type Which = { run: string } | { version: number; step: string };
 /** As the browser gets it. */
 type Failed = Omit<FailedStep, 'people'> & {
-  people: (Omit<FailedStep['people'][number], 'failedAt'> & { failedAt: string | null })[]
-}
+  people: (Omit<FailedStep['people'][number], 'failedAt'> & { failedAt: string | null })[];
+};
 
 /** Every step that did not work, and who stays there. Someone can solve it for one person or for all. */
 export function FailedRuns({
@@ -47,32 +49,32 @@ export function FailedRuns({
   onClose,
   onDone,
 }: {
-  id: string
-  onClose: () => void
-  onDone: () => void
+  id: string;
+  onClose: () => void;
+  onDone: () => void;
 }) {
-  const text = useWords(campaignWords)
-  const own = useWords(words)
-  const sent = useWords(sentWords)
-  const { number, date } = useLanguage()
-  const { tools } = useCampaign()
-  const kinds = useStepKinds()
-  const { may } = useUser()
-  const mayRun = may('campaigns.run')
-  const failed = useApi<Failed[]>(`/campaigns/${id}/failed`)
-  const system = useWords(systemWords)
-  const { busy, run, problem } = useTask()
+  const text = useWords(campaignWords);
+  const own = useWords(words);
+  const sent = useWords(sentWords);
+  const { number, date } = useLanguage();
+  const { tools } = useCampaign();
+  const kinds = useStepKinds();
+  const { may } = useUser();
+  const mayRun = may('campaigns.run');
+  const failed = useApi<Failed[]>(`/campaigns/${id}/failed`);
+  const system = useWords(systemWords);
+  const { busy, run, problem } = useTask();
   /** What someone wants to end. That cannot be undone, so it asks first. */
-  const [ending, setEnding] = useState<{ which: Which; runs: number }>()
+  const [ending, setEnding] = useState<{ which: Which; runs: number }>();
 
   const solve = (what: What, which: Which) =>
     run(async () => {
-      const json = { what, which }
-      const { runs } = await api<{ runs: number }>(`/campaigns/${id}/failed`, { json })
-      toast({ title: text.solved[what](runs, number(runs)) })
-      failed.reload()
-      onDone()
-    })
+      const json = { what, which };
+      const { runs } = await api<{ runs: number }>(`/campaigns/${id}/failed`, { json });
+      toast({ title: text.solved[what](runs, number(runs)) });
+      failed.reload();
+      onDone();
+    });
   const items = (which: Which): MenuItem[] => [
     { label: text.again, icon: ArrowClockwiseIcon, onSelect: () => solve('again', which) },
     { label: text.skip, icon: SkipForwardIcon, onSelect: () => solve('skip', which) },
@@ -83,20 +85,23 @@ export function FailedRuns({
       danger: true,
       onSelect: () => setEnding({ which, runs: 1 }),
     },
-  ]
+  ];
   const why = (problem: string | null) =>
-    problem && (sent.problems[problem as keyof typeof sent.problems] ??
+    problem &&
+    (sent.problems[problem as keyof typeof sent.problems] ??
       saySystemProblem(problem, system) ??
-      problem)
+      problem);
 
   if (ending) {
-    const { which, runs } = ending
+    const { which, runs } = ending;
     return (
       <Dialog
         open
         onClose={() => setEnding(undefined)}
         onSubmit={async () => {
-          if (await solve('end', which)) setEnding(undefined)
+          if (await solve('end', which)) {
+            setEnding(undefined);
+          }
         }}
         title={text.endFailed(runs, number(runs))}
         intro={text.endNow}
@@ -113,7 +118,7 @@ export function FailedRuns({
       >
         {problem && <Notice tone="bad">{problem}</Notice>}
       </Dialog>
-    )
+    );
   }
   return (
     <Dialog
@@ -133,8 +138,8 @@ export function FailedRuns({
         {(steps) => (
           <div className="flex flex-col gap-7">
             {steps.map(({ version, step, runs, people }) => {
-              const { icon, title } = describe(step as CampaignStep, kinds, tools, text.email)
-              const all = { version, step: step.id }
+              const { icon, title } = describe(step as CampaignStep, kinds, tools, text.email);
+              const all = { version, step: step.id };
               return (
                 <section key={`${version} ${step.id}`} aria-label={title}>
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -209,7 +214,9 @@ export function FailedRuns({
                                 <IconButton
                                   {...open}
                                   icon={DotsThreeIcon}
-                                  label={own.moreFor(contact?.name ?? (entry ? text.spamEntry : text.hiddenPerson))}
+                                  label={own.moreFor(
+                                    contact?.name ?? (entry ? text.spamEntry : text.hiddenPerson),
+                                  )}
                                 />
                               )}
                             />
@@ -224,11 +231,11 @@ export function FailedRuns({
                     </p>
                   )}
                 </section>
-              )
+              );
             })}
           </div>
         )}
       </Content>
     </Dialog>
-  )
+  );
 }

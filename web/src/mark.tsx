@@ -1,4 +1,4 @@
-const letter = 'M4 10H35L53.75 60 61 40H82L64 90H34Z'
+const letter = 'M4 10H35L53.75 60 61 40H82L64 90H34Z';
 
 /** The V with its dot, for the menu at the top. */
 export function Mark() {
@@ -7,7 +7,7 @@ export function Mark() {
       <path className="fill-plaster" d={letter} />
       <circle className="fill-call" cx="78.5" cy="21" r="14" />
     </svg>
-  )
+  );
 }
 
 /** The same V, so large that it runs off the edge. */
@@ -17,5 +17,5 @@ export function LargeMark({ className }: { className?: string }) {
       <path className="fill-[#6b1a40]" d={letter} />
       <circle className="fill-call" cx="78.5" cy="21" r="14" />
     </svg>
-  )
+  );
 }

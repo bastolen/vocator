@@ -1,37 +1,40 @@
-import type { Database } from '@vocator/plugin-kit/server'
-import express, { Router } from 'express'
-import { sql, type Kysely } from 'kysely'
-import { z } from 'zod'
-import { contactWasActive } from './contacts.ts'
-import { Words } from './email-content.ts'
-import { escape } from './email-render.ts'
-import { stylesOf } from './form-page.ts'
-import type { FormLook } from './form-style.ts'
-import { formPageHeaders } from './headers.ts'
-import { exampleCode } from './merge-sources.ts'
-import { defaultTheme, formLookOf } from './themes.ts'
-import { setContactable } from './unsubscribing.ts'
+import express, { Router } from 'express';
+import { sql, type Kysely } from 'kysely';
+import { z } from 'zod';
 
-type Language = 'en' | 'nl'
-type Step = 'ask' | 'done' | 'thanks' | 'back' | 'gone' | 'example'
+import type { Database } from '@vocator/plugin-kit/server';
+
+import { contactWasActive } from './contacts.ts';
+import { Words } from './email-content.ts';
+import { escape } from './email-render.ts';
+import { stylesOf } from './form-page.ts';
+import type { FormLook } from './form-style.ts';
+import { formPageHeaders } from './headers.ts';
+import { exampleCode } from './merge-sources.ts';
+import { sure } from './sure.ts';
+import { defaultTheme, formLookOf } from './themes.ts';
+import { setContactable } from './unsubscribing.ts';
+
+type Language = 'en' | 'nl';
+type Step = 'ask' | 'done' | 'thanks' | 'back' | 'gone' | 'example';
 
 /** The button of an inbox sends no `do`, only `List-Unsubscribe=One-Click`. */
 const Sent = z.object({
   do: z.enum(['unsubscribe', 'undo', 'reason']).default('unsubscribe'),
   reason: Words(500).pipe(z.string().trim()).default(''),
-})
+});
 
 /**
  * Where people unsubscribe, at `/unsubscribe/<code>`. The code in their email is all they need.
  * Opening the page changes nothing, because security scanners open every link.
  */
 export function unsubscribeRouter(db: Kysely<Database>) {
-  const router = Router()
+  const router = Router();
   const languageOf = (request: express.Request): Language =>
-    request.acceptsLanguages('en', 'nl') === 'nl' ? 'nl' : 'en'
+    request.acceptsLanguages('en', 'nl') === 'nl' ? 'nl' : 'en';
 
   const page = async (language: Language, step: Step) =>
-    draw(language, step, await formLookOf(db, await defaultTheme(db)))
+    draw(language, step, await formLookOf(db, await defaultTheme(db)));
 
   const find = (code: string) =>
     /^[\w-]{32}$/.test(code)
@@ -42,52 +45,58 @@ export function unsubscribeRouter(db: Kysely<Database>) {
           .select('contacts.unsubscribedAt')
           .where('code', '=', code)
           .executeTakeFirst()
-      : undefined
+      : undefined;
 
   router.get('/:code', async (request, response) => {
-    const { code } = request.params
-    const language = languageOf(request)
-    response.set(formPageHeaders).type('html')
-    if (code === exampleCode) return void response.send(await page(language, 'example'))
-    const found = await find(code)
-    if (!found) return void response.status(404).send(await page(language, 'gone'))
-    response.send(await page(language, found.unsubscribedAt ? 'done' : 'ask'))
-  })
+    const { code } = request.params;
+    const language = languageOf(request);
+    response.set(formPageHeaders).type('html');
+    if (code === exampleCode) {
+      return void response.send(await page(language, 'example'));
+    }
+    const found = await find(code);
+    if (!found) {
+      return void response.status(404).send(await page(language, 'gone'));
+    }
+    response.send(await page(language, found.unsubscribedAt ? 'done' : 'ask'));
+  });
 
   router.post(
     '/:code',
     express.urlencoded({ extended: false, limit: '10kb' }),
     async (request, response) => {
-      const language = languageOf(request)
-      response.set(formPageHeaders).type('html')
-      const found = await find(request.params.code!)
-      if (!found) return void response.status(404).send(await page(language, 'gone'))
-      const { do: what, reason } = Sent.parse(request.body ?? {})
-      const { contactId, emailId, sent, name, version } = found
+      const language = languageOf(request);
+      response.set(formPageHeaders).type('html');
+      const found = await find(sure(request.params.code));
+      if (!found) {
+        return void response.status(404).send(await page(language, 'gone'));
+      }
+      const { do: what, reason } = Sent.parse(request.body ?? {});
+      const { contactId, emailId, sent, name, version } = found;
       const email = {
         ...{ name, sent },
         ...(emailId && { id: emailId }),
         ...(version !== null && { version }),
-      }
+      };
       if (what === 'reason') {
-        if (reason) await addReason(contactId, sent, reason)
-        return void response.send(await page(language, 'thanks'))
+        if (reason) {
+          await addReason(contactId, sent, reason);
+        }
+        return void response.send(await page(language, 'thanks'));
       }
-      const way = what === 'undo' ? 'subscribed' : 'unsubscribed'
-      await db
-        .transaction()
-        .execute(async (transaction) => {
-          await setContactable(transaction, contactId, way, { details: { email } })
-          await transaction
-            .updateTable('sentEmails')
-            .set({ unsubscribedAt: what === 'undo' ? null : sql`coalesce(unsubscribed_at, now())` })
-            .where('id', '=', sent)
-            .execute()
-        })
-      await contactWasActive(db, contactId)
-      response.send(await page(language, what === 'undo' ? 'back' : 'done'))
+      const way = what === 'undo' ? 'subscribed' : 'unsubscribed';
+      await db.transaction().execute(async (transaction) => {
+        await setContactable(transaction, contactId, way, { details: { email } });
+        await transaction
+          .updateTable('sentEmails')
+          .set({ unsubscribedAt: what === 'undo' ? null : sql`coalesce(unsubscribed_at, now())` })
+          .where('id', '=', sent)
+          .execute();
+      });
+      await contactWasActive(db, contactId);
+      response.send(await page(language, what === 'undo' ? 'back' : 'done'));
     },
-  )
+  );
 
   /** Only when they unsubscribed with this email, so an old link changes nothing of someone else. */
   const addReason = (contactId: string, sent: string, reason: string) =>
@@ -98,7 +107,7 @@ export function unsubscribeRouter(db: Kysely<Database>) {
         .where('id', '=', contactId)
         .where('unsubscribedAt', 'is not', null)
         .forUpdate()
-        .executeTakeFirst()
+        .executeTakeFirst();
       const last = await transaction
         .selectFrom('contactEvents')
         .select(['id', sql<string | null>`details #>> '{email,sent}'`.as('sent')])
@@ -107,21 +116,23 @@ export function unsubscribeRouter(db: Kysely<Database>) {
         .orderBy('at', 'desc')
         .orderBy('id', 'desc')
         .limit(1)
-        .executeTakeFirst()
-      if (!contact || last?.sent !== sent) return
+        .executeTakeFirst();
+      if (!contact || last?.sent !== sent) {
+        return;
+      }
       await transaction
         .updateTable('contacts')
         .set({ unsubscribedReason: reason, changedAt: sql`now()` })
         .where('id', '=', contactId)
-        .execute()
+        .execute();
       await transaction
         .updateTable('contactEvents')
         .set({ details: sql`details || ${JSON.stringify({ why: reason })}::jsonb` })
         .where('id', '=', last.id)
-        .execute()
-    })
+        .execute();
+    });
 
-  return router
+  return router;
 }
 
 const words = {
@@ -139,33 +150,45 @@ const words = {
   },
   nl: {
     ask: ['Uitschrijven?', 'Je krijgt dan geen nieuws en aanbiedingen meer van ons per e-mail.'],
-    done: ['Je bent uitgeschreven', 'Je krijgt geen nieuws en aanbiedingen meer van ons per e-mail.'],
+    done: [
+      'Je bent uitgeschreven',
+      'Je krijgt geen nieuws en aanbiedingen meer van ons per e-mail.',
+    ],
     thanks: ['Bedankt', 'Je bent uitgeschreven, en we hebben je antwoord ontvangen.'],
-    back: ['Je bent weer ingeschreven', 'Je krijgt ons nieuws en onze aanbiedingen weer per e-mail.'],
+    back: [
+      'Je bent weer ingeschreven',
+      'Je krijgt ons nieuws en onze aanbiedingen weer per e-mail.',
+    ],
     gone: ['Deze link werkt niet', 'Misschien is hij oud, of hij is niet compleet.'],
-    example: ['Dit is een voorbeeld', 'In een echte e-mail kan iemand zich met deze link uitschrijven.'],
+    example: [
+      'Dit is een voorbeeld',
+      'In een echte e-mail kan iemand zich met deze link uitschrijven.',
+    ],
     unsubscribe: 'Uitschrijven',
     undo: 'Weer inschrijven',
     reason: 'Waarom heb je je uitgeschreven? Je hoeft niet te antwoorden.',
     send: 'Versturen',
   },
-} as const satisfies Record<Language, Record<Step, readonly [string, string]> & Record<string, unknown>>
+} as const satisfies Record<
+  Language,
+  Record<Step, readonly [string, string]> & Record<string, unknown>
+>;
 
 /** A page without scripts, so it works everywhere. It looks like a form with the default theme. */
 function draw(language: Language, step: Step, look: FormLook) {
-  const text = words[language]
-  const [title, line] = text[step]
+  const text = words[language];
+  const [title, line] = text[step];
   const button = (what: string, label: string, kind = 'vf-send') =>
-    `<div class="vf-block"><button class="${kind}" name="do" value="${what}">${escape(label)}</button></div>`
-  const form = (inside: string) => `<form method="post">${inside}</form>`
-  const undo = form(button('undo', text.undo, 'vf-back'))
+    `<div class="vf-block"><button class="${kind}" name="do" value="${what}">${escape(label)}</button></div>`;
+  const form = (inside: string) => `<form method="post">${inside}</form>`;
+  const undo = form(button('undo', text.undo, 'vf-back'));
   const more = {
     ...{ ask: form(button('unsubscribe', text.unsubscribe)), thanks: undo },
     ...{ back: '', gone: '', example: '' },
     done: `${form(
       `<div class="vf-block"><label for="reason">${escape(text.reason)}</label><textarea class="vf-field" id="reason" name="reason" rows="3" maxlength="500"></textarea></div>${button('reason', text.send)}`,
     )}${undo}`,
-  }[step]
+  }[step];
   return `<!doctype html>
 <html lang="${language}">
 <head>
@@ -178,5 +201,5 @@ function draw(language: Language, step: Step, look: FormLook) {
 <main class="vocator-form"><div class="vf-block"><h1>${escape(title)}</h1><p>${escape(line)}</p></div>${more}</main>
 </body>
 </html>
-`
+`;
 }

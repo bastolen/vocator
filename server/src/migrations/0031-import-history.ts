@@ -1,11 +1,11 @@
-import { sql, type Kysely } from 'kysely'
+import { sql, type Kysely } from 'kysely';
 
 export async function importHistory(db: Kysely<unknown>) {
   // What still waits has its rows in the old way, so someone has to choose the file again.
-  await sql`delete from contact_imports where result is null`.execute(db)
+  await sql`delete from contact_imports where result is null`.execute(db);
   await sql`
     update contact_imports set status = 'done', finished_at = coalesce(finished_at, now())
-    where status <> 'done'`.execute(db)
+    where status <> 'done'`.execute(db);
   await sql`
     alter table contact_imports
       drop constraint contact_imports_status_check,
@@ -48,14 +48,14 @@ export async function importHistory(db: Kysely<unknown>) {
       add column failures int not null default 0,
       -- Whether the one who started it got an email, and a message on the screen.
       add column told boolean not null default true,
-      add column seen boolean not null default true`.execute(db)
+      add column seen boolean not null default true`.execute(db);
   await sql`update contact_imports set lines = result_rows.count from (
     select id, (result ->> 'added')::int + (result ->> 'updated')::int + (result ->> 'same')::int
       + (result ->> 'skipped')::int as count
     from contact_imports
-  ) result_rows where result_rows.id = contact_imports.id`.execute(db)
+  ) result_rows where result_rows.id = contact_imports.id`.execute(db);
   await sql`
-    create index on contact_imports (user_id) where not seen`.execute(db)
+    create index on contact_imports (user_id) where not seen`.execute(db);
 
   // The file, until its import ends. In parts, because it can be larger than the memory.
   await sql`
@@ -64,9 +64,9 @@ export async function importHistory(db: Kysely<unknown>) {
       position bigint not null,
       bytes bytea not null,
       primary key (import_id, position)
-    )`.execute(db)
+    )`.execute(db);
   // Without trying to make it smaller, which takes longer than it helps.
-  await sql`alter table contact_import_files alter column bytes set storage external`.execute(db)
+  await sql`alter table contact_import_files alter column bytes set storage external`.execute(db);
 
   // Only the rows that were skipped.
   await sql`
@@ -82,7 +82,7 @@ export async function importHistory(db: Kysely<unknown>) {
       -- The contact that it was about, or that was in the way. It can be gone since.
       contact_id uuid,
       primary key (import_id, number)
-    )`.execute(db)
+    )`.execute(db);
 
   await sql`
     insert into contact_import_skipped (import_id, number, who, problem, field, value)
@@ -97,8 +97,8 @@ export async function importHistory(db: Kysely<unknown>) {
       from jsonb_array_elements_text(settings -> 'columns') with ordinality one(name, place)
       where name is not null
     ) named
-    where contact_import_rows.problem is not null`.execute(db)
-  await sql`drop table contact_import_rows`.execute(db)
+    where contact_import_rows.problem is not null`.execute(db);
+  await sql`drop table contact_import_rows`.execute(db);
 
   // Who was in the file already, as a hash. It goes away soon after the round ends.
   await sql`
@@ -106,5 +106,5 @@ export async function importHistory(db: Kysely<unknown>) {
       round uuid not null,
       person uuid not null,
       primary key (round, person)
-    )`.execute(db)
+    )`.execute(db);
 }

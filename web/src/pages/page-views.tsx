@@ -1,26 +1,29 @@
-import { useApi } from '@vocator/plugin-kit/screen'
-import { Bars, Content, Section, Segmented, Stack, useLanguage, useWords } from '@vocator/ui-kit'
-import { useState } from 'react'
-import type { PageViews as Views } from '../../../server/src/page-views.ts'
-import { pageWords } from './words.ts'
+import { useState } from 'react';
 
-const periods = ['7', '30', '90'] as const
+import { useApi } from '@vocator/plugin-kit/screen';
+import { Bars, Content, Section, Segmented, Stack, useLanguage, useWords } from '@vocator/ui-kit';
+
+import type { PageViews as Views } from '../../../server/src/page-views.ts';
+import { sure } from '../sure.ts';
+import { pageWords } from './words.ts';
+
+const periods = ['7', '30', '90'] as const;
 
 /** How often visitors got the page. Vocator does not know who they were. */
 export function PageViews({ id, published }: { id: string; published: boolean }) {
-  const text = useWords(pageWords)
-  const { number, date } = useLanguage()
-  const [period, setPeriod] = useState<(typeof periods)[number]>('30')
-  const views = useApi<Views>(`/pages/${id}/views?days=${period}`)
+  const text = useWords(pageWords);
+  const { number, date } = useLanguage();
+  const [period, setPeriod] = useState<(typeof periods)[number]>('30');
+  const views = useApi<Views>(`/pages/${id}/views?days=${period}`);
   // At noon, so no time zone makes it the day before.
   const dayOf = (day: string) =>
-    date(new Date(`${day}T12:00:00`), { day: 'numeric', month: 'long' })
+    date(new Date(`${day}T12:00:00`), { day: 'numeric', month: 'long' });
   if (!published && views.data?.total === 0) {
     return (
       <Section title={text.views}>
         <p className="text-text-muted">{text.noViewsYet}</p>
       </Section>
-    )
+    );
   }
   return (
     <Section title={text.views}>
@@ -36,18 +39,18 @@ export function PageViews({ id, published }: { id: string; published: boolean })
         </div>
         <Content {...views}>
           {({ days, total }) => {
-            const shown = number(days.reduce((sum, { views }) => sum + views, 0))
+            const shown = number(days.reduce((sum, { views }) => sum + views, 0));
             return (
               <Stack>
                 <dl className="flex flex-wrap gap-x-12 gap-y-4">
                   {[
-                    [text.viewsToday, number(days.at(-1)!.views)],
+                    [text.viewsToday, number(sure(days.at(-1)).views)],
                     [text.viewsIn(number(days.length)), shown],
                     [text.viewsEver, number(total)],
                   ].map(([title, value]) => (
                     <div key={title} className="flex flex-col-reverse">
                       <dt className="text-small text-text-muted">{title}</dt>
-                      <dd className="m-0 font-heading text-[32px] leading-tight">{value}</dd>
+                      <dd className="m-0 font-display text-[32px] leading-tight">{value}</dd>
                     </div>
                   ))}
                 </dl>
@@ -56,10 +59,10 @@ export function PageViews({ id, published }: { id: string; published: boolean })
                   bars={days.map(({ day, views }) => ({ label: dayOf(day), value: views }))}
                 />
               </Stack>
-            )
+            );
           }}
         </Content>
       </Stack>
     </Section>
-  )
+  );
 }

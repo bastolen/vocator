@@ -1,7 +1,9 @@
-import { Columns, RowsField } from '@vocator/ui-kit'
-import { useState } from 'react'
-import { expect, userEvent, waitFor } from 'storybook/test'
-import preview from '../.storybook/preview.tsx'
+import { useState } from 'react';
+import { expect, userEvent, waitFor } from 'storybook/test';
+
+import { Columns, RowsField } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * A list of short texts, with a row for each.
@@ -19,14 +21,14 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Fields/RowsField',
   component: RowsField,
-})
+});
 
-const words = { rowLabel: (number: string) => `Website ${number}`, addLabel: 'Add a website' }
+const words = { rowLabel: (number: string) => `Website ${number}`, addLabel: 'Add a website' };
 
 export const Examples = meta.story(function Example() {
-  const [rows, setRows] = useState(['example.com', 'example.org'])
-  const [none, setNone] = useState<string[]>([])
-  const [wrong, setWrong] = useState(['example.com', 'not a website'])
+  const [rows, setRows] = useState(['example.com', 'example.org']);
+  const [none, setNone] = useState<string[]>([]);
+  const [wrong, setWrong] = useState(['example.com', 'not a website']);
   return (
     <Columns min={280}>
       <RowsField
@@ -45,22 +47,22 @@ export const Examples = meta.story(function Example() {
         onChange={setWrong}
       />
     </Columns>
-  )
-})
+  );
+});
 
 export const Keyboard = meta.story({
   render: function Example() {
-    const [rows, setRows] = useState(['example.com'])
-    return <RowsField {...words} label="Websites" rows={rows} onChange={setRows} />
+    const [rows, setRows] = useState(['example.com']);
+    return <RowsField {...words} label="Websites" rows={rows} onChange={setRows} />;
   },
   async play({ canvas }) {
-    await userEvent.click(canvas.getByRole('button', { name: 'Add a website' }))
-    await waitFor(() => expect(canvas.getByLabelText('Website 2')).toHaveFocus())
-    await userEvent.paste('example.org\nexample.net')
-    await waitFor(() => expect(canvas.getByLabelText('Website 3')).toHaveFocus())
-    await expect(canvas.getByLabelText('Website 2')).toHaveValue('example.org')
-    await userEvent.click(canvas.getByRole('button', { name: /Remove .*example\.com/ }))
-    await waitFor(() => expect(canvas.getByLabelText('Website 1')).toHaveFocus())
-    await expect(canvas.getByLabelText('Website 1')).toHaveValue('example.org')
+    await userEvent.click(canvas.getByRole('button', { name: 'Add a website' }));
+    await waitFor(() => expect(canvas.getByLabelText('Website 2')).toHaveFocus());
+    await userEvent.paste('example.org\nexample.net');
+    await waitFor(() => expect(canvas.getByLabelText('Website 3')).toHaveFocus());
+    await expect(canvas.getByLabelText('Website 2')).toHaveValue('example.org');
+    await userEvent.click(canvas.getByRole('button', { name: /Remove .*example\.com/ }));
+    await waitFor(() => expect(canvas.getByLabelText('Website 1')).toHaveFocus());
+    await expect(canvas.getByLabelText('Website 1')).toHaveValue('example.org');
   },
-})
+});

@@ -1,7 +1,10 @@
-import { SizeField, Stack, type Size } from '@vocator/ui-kit'
-import { useState } from 'react'
-import { expect } from 'storybook/test'
-import preview from '../.storybook/preview.tsx'
+import { useState } from 'react';
+import { expect } from 'storybook/test';
+
+import { SizeField, Stack, type Size } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
+import { sure } from '../src/components/sure.ts';
 
 /**
  * Picks a font size: S, M, L or XL out of the theme, or a number of your own.
@@ -18,14 +21,14 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Styling/SizeField',
   component: SizeField,
-})
+});
 
-const sizes = { s: 13, m: 16, l: 20, xl: 28 }
+const sizes = { s: 13, m: 16, l: 20, xl: 28 };
 
 export const Examples = meta.story(function Example() {
-  const [text, setText] = useState<Size | undefined>('m')
-  const [heading, setHeading] = useState<Size | undefined>(34)
-  const [own, setOwn] = useState<Size>()
+  const [text, setText] = useState<Size | undefined>('m');
+  const [heading, setHeading] = useState<Size | undefined>(34);
+  const [own, setOwn] = useState<Size>();
   return (
     <Stack className="w-[208px]">
       <SizeField label="Font size" sizes={sizes} value={text} onChange={setText} />
@@ -39,24 +42,24 @@ export const Examples = meta.story(function Example() {
         onChange={setOwn}
       />
     </Stack>
-  )
-})
+  );
+});
 
 export const OwnNumber = Examples.extend({
   tags: ['!autodocs'],
   play: async ({ canvas, userEvent }) => {
-    const [first, , last] = canvas.getAllByRole('spinbutton', { name: 'Custom size px' })
-    await userEvent.type(first!, '18')
-    await expect(first).toHaveValue(18)
+    const [first, , last] = canvas.getAllByRole('spinbutton', { name: 'Custom size px' });
+    await userEvent.type(sure(first), '18');
+    await expect(first).toHaveValue(18);
     await expect(canvas.getAllByRole('button', { name: 'M, 16 px' })[0]).toHaveAttribute(
       'aria-pressed',
       'false',
-    )
-    await userEvent.clear(first!)
-    await userEvent.type(first!, '300')
-    await userEvent.tab()
-    await expect(first).toHaveValue(96)
-    await userEvent.type(last!, '{ArrowUp}')
-    await expect(last).toHaveValue(21)
+    );
+    await userEvent.clear(sure(first));
+    await userEvent.type(sure(first), '300');
+    await userEvent.tab();
+    await expect(first).toHaveValue(96);
+    await userEvent.type(sure(last), '{ArrowUp}');
+    await expect(last).toHaveValue(21);
   },
-})
+});

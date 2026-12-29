@@ -1,5 +1,6 @@
-import { PeopleDots, Stack } from '@vocator/ui-kit'
-import preview from '../.storybook/preview.tsx'
+import { PeopleDots, Stack } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * A dot for each person, or for each group of people. The Vocator way to show a share.
@@ -11,7 +12,7 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Charts/PeopleDots',
   component: PeopleDots,
-})
+});
 
 export const Playground = meta.story({
   args: {
@@ -21,7 +22,7 @@ export const Playground = meta.story({
     called: 57,
     perRow: 25,
   },
-})
+});
 
 export const Examples = meta.story(function Example() {
   return (
@@ -35,5 +36,5 @@ export const Examples = meta.story(function Example() {
       />
       <p>58 of 100 people opened the invitation.</p>
     </Stack>
-  )
-})
+  );
+});

@@ -1,5 +1,7 @@
-import { EyeIcon } from '@phosphor-icons/react'
-import { api, useApi } from '@vocator/plugin-kit/screen'
+import { EyeIcon } from '@phosphor-icons/react';
+import { useState, type ReactNode } from 'react';
+
+import { api, useApi } from '@vocator/plugin-kit/screen';
 import {
   Button,
   Content,
@@ -15,47 +17,49 @@ import {
   toast,
   useLanguage,
   useWords,
-} from '@vocator/ui-kit'
-import { useState, type ReactNode } from 'react'
-import type { CampaignStart } from '../../../server/src/campaign-content.ts'
-import type { CampaignState, RunCounts, VersionRow } from '../../../server/src/campaign-live.ts'
-import { useTask } from '../use-task.ts'
-import { words } from '../words.ts'
-import { actionWords } from './action-words.ts'
-import { useCampaign } from './context.ts'
-import { MomentFields } from './time-fields.tsx'
-import { eventWords } from './event-words.ts'
-import { campaignWords } from './words.ts'
+} from '@vocator/ui-kit';
+
+import type { CampaignStart } from '../../../server/src/campaign-content.ts';
+import type { CampaignState, RunCounts, VersionRow } from '../../../server/src/campaign-live.ts';
+import { useTask } from '../use-task.ts';
+import { words } from '../words.ts';
+import { actionWords } from './action-words.ts';
+import { useCampaign } from './context.ts';
+import { eventWords } from './event-words.ts';
+import { MomentFields } from './time-fields.tsx';
+import { campaignWords } from './words.ts';
 
 /** As the browser gets it. */
 export type Version = Omit<VersionRow, 'liveAt' | 'plannedFor' | 'endsAt'> & {
-  liveAt: string
-  plannedFor: string | null
-  endsAt: string | null
-}
+  liveAt: string;
+  plannedFor: string | null;
+  endsAt: string | null;
+};
 export type State = Omit<CampaignState, 'liveAt' | 'stoppedAt' | 'endsAt' | 'plan' | 'pause'> & {
-  liveAt: string | null
-  stoppedAt: string | null
-  endsAt: string | null
-  plan: { version: number; at: string } | null
-  pause: (Omit<NonNullable<CampaignState['pause']>, 'at'> & { at: string }) | null
-}
+  liveAt: string | null;
+  stoppedAt: string | null;
+  endsAt: string | null;
+  plan: { version: number; at: string } | null;
+  pause: (Omit<NonNullable<CampaignState['pause']>, 'at'> & { at: string }) | null;
+};
 
 /** Not "now" or "today", because these stay in a sentence about when it began. */
-export const moment = { dateStyle: 'long', timeStyle: 'short' } as const
+export const moment = { dateStyle: 'long', timeStyle: 'short' } as const;
 
 /** For what someone plans: in the time zone of Vocator, just like where they chose it. */
 export function usePlanMoment(): Intl.DateTimeFormatOptions {
-  const { timeZone } = useCampaign()
-  const own = Intl.DateTimeFormat().resolvedOptions().timeZone
-  if (own === timeZone) return moment
+  const { timeZone } = useCampaign();
+  const own = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  if (own === timeZone) {
+    return moment;
+  }
   return {
     ...{ year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' },
     ...{ timeZone, timeZoneName: 'short' },
-  }
+  };
 }
 
-export const useVersions = (id: string) => useApi<Version[]>(`/campaigns/${id}/versions`)
+export const useVersions = (id: string) => useApi<Version[]>(`/campaigns/${id}/versions`);
 
 const statusTones = {
   live: 'live',
@@ -63,18 +67,18 @@ const statusTones = {
   stopped: 'quiet',
   planned: 'wait',
   draft: 'draft',
-} as const
+} as const;
 
 export function CampaignStatus({ status }: { status: State['status'] }) {
-  const text = useWords(campaignWords)
-  return <Status tone={statusTones[status]}>{text.statuses[status]}</Status>
+  const text = useWords(campaignWords);
+  return <Status tone={statusTones[status]}>{text.statuses[status]}</Status>;
 }
 
 interface DayAndTime {
-  date: string
-  time: string
+  date: string;
+  time: string;
 }
-type EndOrFinish = 'finish' | 'end'
+type EndOrFinish = 'finish' | 'end';
 
 /** Asks before the draft becomes the version that new people get. */
 export function GoLive({
@@ -86,42 +90,44 @@ export function GoLive({
   onClose,
   onDone,
 }: {
-  id: string
-  state: State
-  revision: string
-  startsWith: CampaignStart['type']
+  id: string;
+  state: State;
+  revision: string;
+  startsWith: CampaignStart['type'];
   /** Whether a step in it deletes contacts. */
-  deletes: boolean
-  onClose: () => void
-  onDone: (version: number) => void
+  deletes: boolean;
+  onClose: () => void;
+  onDone: (version: number) => void;
 }) {
-  const text = useWords(campaignWords)
-  const event = useWords(eventWords)
-  const own = useWords(words)
-  const actions = useWords(actionWords)
-  const { number, date } = useLanguage()
-  const { busy, run, problem } = useTask()
-  const [older, setOlder] = useState<EndOrFinish>('finish')
-  const planned = usePlanMoment()
-  const [at, setAt] = useState<DayAndTime>()
-  const [until, setUntil] = useState<DayAndTime>()
+  const text = useWords(campaignWords);
+  const event = useWords(eventWords);
+  const own = useWords(words);
+  const actions = useWords(actionWords);
+  const { number, date } = useLanguage();
+  const { busy, run, problem } = useTask();
+  const [older, setOlder] = useState<EndOrFinish>('finish');
+  const planned = usePlanMoment();
+  const [at, setAt] = useState<DayAndTime>();
+  const [until, setUntil] = useState<DayAndTime>();
   /** Someone pressed the button before every date was there. */
-  const [isAsked, setAsked] = useState(false)
-  const missing = (moment?: DayAndTime) => Boolean(moment && !(moment.date && moment.time))
+  const [isAsked, setAsked] = useState(false);
+  const missing = (moment?: DayAndTime) => Boolean(moment && !(moment.date && moment.time));
   const errorOf = (moment: DayAndTime) =>
-    isAsked && missing(moment) ? text.problems['no-date'] : undefined
-  const next = number(state.next)
-  const isSegment = startsWith === 'segment'
-  const { runsNow } = state.counts
+    isAsked && missing(moment) ? text.problems['no-date'] : undefined;
+  const next = number(state.next);
+  const isSegment = startsWith === 'segment';
+  const { runsNow } = state.counts;
   async function save() {
-    setAsked(true)
-    if (missing(at) || missing(until)) return
-    const json = { revision, endOlder: older === 'end', at, until }
+    setAsked(true);
+    if (missing(at) || missing(until)) {
+      return;
+    }
+    const json = { revision, endOlder: older === 'end', at, until };
     await run(async () => {
-      const { version } = await api<{ version: number }>(`/campaigns/${id}/live`, { json })
-      toast({ title: at ? text.isPlanned(next) : text.isLive(next) })
-      onDone(version)
-    })
+      const { version } = await api<{ version: number }>(`/campaigns/${id}/live`, { json });
+      toast({ title: at ? text.isPlanned(next) : text.isLive(next) });
+      onDone(version);
+    });
   }
   return (
     <Dialog
@@ -143,9 +149,7 @@ export function GoLive({
           <Button type="button" kind="second" onClick={onClose}>
             {own.cancel}
           </Button>
-          <Button busy={busy}>
-            {at ? text.plan : text.goLive}
-          </Button>
+          <Button busy={busy}>{at ? text.plan : text.goLive}</Button>
         </>
       }
     >
@@ -201,16 +205,18 @@ export function GoLive({
         )}
       </Stack>
     </Dialog>
-  )
+  );
 }
 
 /** How many people in the segment start as soon as the draft goes live. */
 function WhoStarts({ id, later }: { id: string; later: boolean }) {
-  const text = useWords(campaignWords)
-  const { number } = useLanguage()
-  const people = useApi<{ people: number }>(`/campaigns/${id}/present`).data?.people
-  if (people === undefined) return null
-  return <Notice>{text[later ? 'startThen' : 'startNow'](people, number(people))}</Notice>
+  const text = useWords(campaignWords);
+  const { number } = useLanguage();
+  const people = useApi<{ people: number }>(`/campaigns/${id}/present`).data?.people;
+  if (people === undefined) {
+    return null;
+  }
+  return <Notice>{text[later ? 'startThen' : 'startNow'](people, number(people))}</Notice>;
 }
 
 /** Asks what happens to whoever is in it now. For a campaign that stopped, it only ends those. */
@@ -220,24 +226,26 @@ export function StopCampaign({
   onClose,
   onDone,
 }: {
-  id: string
-  state: State
-  onClose: () => void
-  onDone: () => void
+  id: string;
+  state: State;
+  onClose: () => void;
+  onDone: () => void;
 }) {
-  const text = useWords(campaignWords)
-  const own = useWords(words)
-  const { number } = useLanguage()
-  const { busy, run, problem } = useTask()
+  const text = useWords(campaignWords);
+  const own = useWords(words);
+  const { number } = useLanguage();
+  const { busy, run, problem } = useTask();
   // One that finishes can be paused too.
-  const isLive = ['live', 'paused'].includes(state.status)
-  const [now, setNow] = useState<EndOrFinish>(isLive ? 'finish' : 'end')
-  const { runsNow } = state.counts
+  const isLive = ['live', 'paused'].includes(state.status);
+  const [now, setNow] = useState<EndOrFinish>(isLive ? 'finish' : 'end');
+  const { runsNow } = state.counts;
   async function save() {
-    const json = { endRuns: now === 'end' }
-    if (!(await run(() => api(`/campaigns/${id}/stop`, { json })))) return
-    toast({ title: isLive ? text.isStopped : text.runsEnded })
-    onDone()
+    const json = { endRuns: now === 'end' };
+    if (!(await run(() => api(`/campaigns/${id}/stop`, { json })))) {
+      return;
+    }
+    toast({ title: isLive ? text.isStopped : text.runsEnded });
+    onDone();
   }
   return (
     <Dialog
@@ -270,7 +278,7 @@ export function StopCampaign({
         )}
       </Stack>
     </Dialog>
-  )
+  );
 }
 
 /** Every version that was live, the newest first. */
@@ -281,20 +289,20 @@ export function VersionsDialog({
   onPeople,
   onClose,
 }: {
-  id: string
-  isPaused: boolean
-  onOpen: (version: Version) => void
+  id: string;
+  isPaused: boolean;
+  onOpen: (version: Version) => void;
   /** Shows who they are, or only who is in it now. */
-  onPeople?: (version: Version, now: boolean) => void
-  onClose: () => void
+  onPeople?: (version: Version, now: boolean) => void;
+  onClose: () => void;
 }) {
-  const text = useWords(campaignWords)
-  const own = useWords(words)
-  const { someone } = text
-  const { number, date } = useLanguage()
-  const say = useSayCounts()
-  const planned = usePlanMoment()
-  const versions = useVersions(id)
+  const text = useWords(campaignWords);
+  const own = useWords(words);
+  const { someone } = text;
+  const { number, date } = useLanguage();
+  const say = useSayCounts();
+  const planned = usePlanMoment();
+  const versions = useVersions(id);
   return (
     <Dialog
       open
@@ -312,9 +320,9 @@ export function VersionsDialog({
         {(all) => (
           <List>
             {all.map((version) => {
-              const { number: count, liveAt, liveBy, isLive, plannedFor } = version
-              const title = text.version(number(count))
-              const who = `\u2068${liveBy ?? someone}\u2069`
+              const { number: count, liveAt, liveBy, isLive, plannedFor } = version;
+              const title = text.version(number(count));
+              const who = `\u2068${liveBy ?? someone}\u2069`;
               return (
                 <ListItem
                   key={count}
@@ -357,23 +365,23 @@ export function VersionsDialog({
                     </span>
                   }
                 />
-              )
+              );
             })}
           </List>
         )}
       </Content>
     </Dialog>
-  )
+  );
 }
 
 /** Says how many went through it, such as "12 runs by 10 people, 3 in progress". */
 function useSayCounts() {
-  const text = useWords(campaignWords)
-  const { number } = useLanguage()
+  const text = useWords(campaignWords);
+  const { number } = useLanguage();
   return ({ runs, people, runsNow, spamNow }: RunCounts) => [
     [text.runs(runs, number(runs)), text.byPeople(people, number(people))].join(' '),
     text.inProgress(number(runsNow - spamNow)),
-  ]
+  ];
 }
 
 /** Below the canvas of a version: how many are in it. */
@@ -382,19 +390,19 @@ export function LiveNumbers({
   onFailed,
   children,
 }: {
-  counts: Omit<RunCounts, 'peopleNow'>
-  onFailed?: () => void
-  children?: ReactNode
+  counts: Omit<RunCounts, 'peopleNow'>;
+  onFailed?: () => void;
+  children?: ReactNode;
 }) {
-  const text = useWords(campaignWords)
-  const { number } = useLanguage()
-  const { runs, people, runsNow, failed, spam, spamNow } = counts
+  const text = useWords(campaignWords);
+  const { number } = useLanguage();
+  const { runs, people, runsNow, failed, spam, spamNow } = counts;
   const items = [
     { count: runs, said: text.runsBy(runs, text.byPeople(people, number(people))) },
     { count: runsNow - spamNow, said: text.now },
     ...(spam ? [{ count: spam, said: text.spamRuns }] : []),
     ...(failed ? [{ count: failed, said: text.failedNow(failed) }] : []),
-  ]
+  ];
   return (
     <div className="flex flex-wrap items-center gap-x-10 gap-y-3">
       <dl className="flex flex-wrap gap-x-10 gap-y-3">
@@ -412,5 +420,5 @@ export function LiveNumbers({
       )}
       {children}
     </div>
-  )
+  );
 }

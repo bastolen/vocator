@@ -1,4 +1,6 @@
-import { plural } from '@vocator/ui-kit'
+import { plural } from '@vocator/ui-kit';
+
+import { sure } from './sure.ts';
 
 const en = {
   noPage: 'This page does not exist',
@@ -38,7 +40,8 @@ const en = {
   connectAs: 'You are signed in as',
   connectOther: 'Use another account',
   connectFailed: 'This app cannot be connected',
-  connectFailedText: 'Go back to the app and try again. Does it stay like this? Ask an administrator.',
+  connectFailedText:
+    'Go back to the app and try again. Does it stay like this? Ask an administrator.',
   toVocator: 'Go to Vocator',
   connectedApps: 'Connected apps',
   connectedAppsText: 'These apps work in Vocator for you. They can never do more than you.',
@@ -59,7 +62,8 @@ const en = {
   commands: 'Commands',
   commandsIntro: 'What you can run on the server, and when that happened last.',
   onSchedule: 'On a schedule',
-  onScheduleText: 'Vocator does not start these itself. Put them on a schedule on the server, for example with cron.',
+  onScheduleText:
+    'Vocator does not start these itself. Put them on a schedule on the server, for example with cron.',
   byHand: 'By hand',
   byHandText: 'For when you need them.',
   command: 'Command',
@@ -184,7 +188,8 @@ const en = {
     'import-changed': 'This import is at another step by now. Reload the page to see it.',
     'import-not-csv': 'This is not a CSV file. Save it as CSV in your spreadsheet first.',
     'import-empty': 'There is nothing in this file.',
-    'import-quote': 'A quote in this file never ends, so Vocator cannot read it. Save it as CSV again.',
+    'import-quote':
+      'A quote in this file never ends, so Vocator cannot read it. Save it as CSV again.',
     'import-too-large':
       'This is too much for one import. A file can have 10 GB and 500 columns. Split it in parts.',
     'import-same-field': 'Two columns go to the same field. Leave one out.',
@@ -246,8 +251,7 @@ const en = {
     'picture-too-large': 'This file is larger than 10 MB. Choose a smaller one.',
     'picture-too-heavy': 'This picture stays larger than 10 MB. Make it smaller first.',
     'too-many-pictures': 'Wait until your other pictures are uploaded.',
-    'picture-in-version':
-      'Something that is published has this picture, so it has to stay.',
+    'picture-in-version': 'Something that is published has this picture, so it has to stay.',
     'picture-gone': 'One of the images was deleted. Choose another one.',
     'start-again': 'Another code was made in the meantime. Close this and start again.',
     'last-step': 'Administrators need an app or a passkey. Add another one first.',
@@ -809,14 +813,13 @@ const en = {
   didNotStart: (plugin: string) => `${plugin} did not start.`,
   noPlugins: 'No plugins yet',
   noPluginsText: 'A plugin is ready to use as soon as you add it and restart Vocator.',
-  websitesOf: (websites: string): string =>
-    `Blocks on landing pages can load from ${websites}`,
+  websitesOf: (websites: string): string => `Blocks on landing pages can load from ${websites}`,
   adds: 'Adds',
   oneMenuItem: '1 menu item',
   permissions: (count: number, shown: string) =>
     plural('en', count, { one: `${shown} permission`, other: `${shown} permissions` }),
   stateBroken: 'Did not start',
-}
+};
 
 const nl: typeof en = {
   noPage: 'Deze pagina bestaat niet',
@@ -845,8 +848,7 @@ const nl: typeof en = {
   connectMay: 'De app kan dit',
   connectMayNot: 'De app vraagt ook dit, maar je rol staat het niet toe',
   connectNothing: 'De app kan nu niets voor je doen, omdat je rol het niet toestaat.',
-  connectLimits:
-    'De app kan nooit meer dan jij. Je kunt de app altijd ontkoppelen in je account.',
+  connectLimits: 'De app kan nooit meer dan jij. Je kunt de app altijd ontkoppelen in je account.',
   connectAllow: 'Toestaan',
   connectRefuse: 'Niet toestaan',
   connectBack: 'Je gaat daarna terug naar',
@@ -999,14 +1001,15 @@ const nl: typeof en = {
     'contact-email-taken':
       'Een ander contact heeft dit e-mailadres. Twee contacten kunnen er alleen een delen als ze elk een eigen extern ID hebben.',
     'external-id-taken': 'Een ander contact heeft dit externe ID.',
-    'merge-changed':
-      'Iemand heeft een van deze contacten intussen gewijzigd. Bekijk ze opnieuw.',
+    'merge-changed': 'Iemand heeft een van deze contacten intussen gewijzigd. Bekijk ze opnieuw.',
     'merge-choice': 'Iemand heeft een van deze contacten intussen gewijzigd. Bekijk ze opnieuw.',
     'merge-sensitive':
       'Beide contacten hebben een andere waarde in een gevoelig veld, dat je niet kunt zien. Vraag een collega die het wel ziet om ze samen te voegen.',
     'no-import': 'Deze import bestaat niet meer.',
-    'import-changed': 'Deze import is al bij een andere stap. Laad de pagina opnieuw om die te zien.',
-    'import-not-csv': 'Dit is geen CSV-bestand. Sla het eerst op als CSV in je spreadsheetprogramma.',
+    'import-changed':
+      'Deze import is al bij een andere stap. Laad de pagina opnieuw om die te zien.',
+    'import-not-csv':
+      'Dit is geen CSV-bestand. Sla het eerst op als CSV in je spreadsheetprogramma.',
     'import-empty': 'Er staat niets in dit bestand.',
     'import-quote':
       'Een aanhalingsteken in dit bestand sluit nergens, dus Vocator kan het niet lezen. Sla het opnieuw op als CSV.',
@@ -1014,7 +1017,8 @@ const nl: typeof en = {
       'Dit is te veel voor één import. Een bestand kan 10 GB en 500 kolommen hebben. Verdeel het in delen.',
     'import-same-field': 'Twee kolommen gaan naar hetzelfde veld. Laat er een weg.',
     'import-columns': 'Dit bestand heeft andere kolommen. Laad de pagina opnieuw.',
-    'import-field-gone': 'Iemand heeft een veld verwijderd waar een kolom naartoe gaat. Kies een ander veld.',
+    'import-field-gone':
+      'Iemand heeft een veld verwijderd waar een kolom naartoe gaat. Kies een ander veld.',
     'import-no-person': 'Kies de kolom met het e-mailadres of externe ID.',
     'import-no-access': 'Wie de import startte, mag geen contacten meer wijzigen.',
     'import-failed': 'Er ging iets mis. Probeer het opnieuw.',
@@ -1077,8 +1081,7 @@ const nl: typeof en = {
     'picture-too-heavy':
       'Deze afbeelding blijft groter dan 10 MB. Maak de afbeelding eerst kleiner.',
     'too-many-pictures': 'Wacht tot je andere afbeeldingen zijn geüpload.',
-    'picture-in-version':
-      'Deze afbeelding zit in iets wat is gepubliceerd, en moet dus blijven.',
+    'picture-in-version': 'Deze afbeelding zit in iets wat is gepubliceerd, en moet dus blijven.',
     'picture-gone': 'Een van de afbeeldingen is verwijderd. Kies een andere.',
     'start-again': 'Er is intussen een andere code gemaakt. Sluit dit en begin opnieuw.',
     'last-step': 'Beheerders hebben een app of passkey nodig. Voeg eerst een andere toe.',
@@ -1291,7 +1294,7 @@ const nl: typeof en = {
   requestOpen: 'Je hebt een ander e-mailadres aangevraagd',
   requestedFor: 'Nieuw adres:',
   requestWaits: (day) =>
-    `${day[0]!.toUpperCase()}${day.slice(1)} aangevraagd. Een beheerder moet dit goedkeuren.`,
+    `${sure(day[0]).toUpperCase()}${day.slice(1)} aangevraagd. Een beheerder moet dit goedkeuren.`,
   withdraw: 'Intrekken',
   withdrawRequest: 'Je aanvraag intrekken',
   requestWithdrawn: 'Je aanvraag is ingetrokken',
@@ -1348,7 +1351,7 @@ const nl: typeof en = {
   passkeyAdded: 'Je passkey is toegevoegd',
   removePasskeyText: 'Je kunt er dan niet meer mee inloggen. Verwijder hem ook op je apparaat.',
   noPasskeysHere: 'Deze browser kan op dit adres geen passkeys gebruiken.',
-  addedOn: (day) => `${day[0]!.toUpperCase()}${day.slice(1)} toegevoegd`,
+  addedOn: (day) => `${sure(day[0]).toUpperCase()}${day.slice(1)} toegevoegd`,
   isOn: 'Aan',
   remove: 'Verwijderen',
   removed: 'Verwijderd',
@@ -1357,7 +1360,7 @@ const nl: typeof en = {
   devicesIntro: 'Staat er iets bij dat je niet kent? Log het uit en wijzig je wachtwoord.',
   deviceName: ({ browser, system }) =>
     browser && system ? `${browser} op ${system}` : (browser ?? system ?? 'Onbekend apparaat'),
-  signedInOn: (day) => `${day[0]!.toUpperCase()}${day.slice(1)} ingelogd`,
+  signedInOn: (day) => `${sure(day[0]).toUpperCase()}${day.slice(1)} ingelogd`,
   thisDevice: 'Dit apparaat',
   signOutDevice: (name, since) => `Uitloggen: ${name}, ${since}`,
   deviceSignedOut: 'Dat apparaat is uitgelogd',
@@ -1409,7 +1412,7 @@ const nl: typeof en = {
   canLogIn: 'Kan inloggen',
   switchedOff: 'Uitgeschakeld',
   invited: 'Uitgenodigd',
-  invitedOn: (day) => `${day[0]!.toUpperCase()}${day.slice(1)} uitgenodigd`,
+  invitedOn: (day) => `${sure(day[0]).toUpperCase()}${day.slice(1)} uitgenodigd`,
   switchingOff: 'Als je iemand uitschakelt, is die meteen uitgelogd. Het werk blijft bewaard.',
   changeTheRole: 'Rol wijzigen',
   roleChanged: (name, role) => `${name} heeft nu de rol ${role}`,
@@ -1430,7 +1433,7 @@ const nl: typeof en = {
   emailRequests: 'Aanvragen voor een ander e-mailadres',
   emailRequestsIntro:
     'Na je goedkeuring logt iemand in met het nieuwe adres. Beide adressen krijgen hier een e-mail over.',
-  requestedOn: (day) => `${day[0]!.toUpperCase()}${day.slice(1)} aangevraagd`,
+  requestedOn: (day) => `${sure(day[0]).toUpperCase()}${day.slice(1)} aangevraagd`,
   currentEmail: 'Huidig e-mailadres',
   requestTaken: 'Iemand anders heeft dit e-mailadres al. Je kunt dit daarom alleen afwijzen.',
   approve: 'Goedkeuren',
@@ -1440,7 +1443,8 @@ const nl: typeof en = {
   requestApproved: (name) => `Het e-mailadres van ${name} is gewijzigd`,
   requestDeclined: (name) => `De aanvraag van ${name} is afgewezen`,
   requestGone: 'Deze aanvraag staat niet meer open',
-  requestGoneText: 'De aanvraag is goedgekeurd, afgewezen of ingetrokken, of het account is gewijzigd.',
+  requestGoneText:
+    'De aanvraag is goedgekeurd, afgewezen of ingetrokken, of het account is gewijzigd.',
 
   inviteSomeone: 'Iemand uitnodigen',
   inviteNote:
@@ -1551,7 +1555,8 @@ const nl: typeof en = {
   mailPace: 'Verzendsnelheid',
   mailPaceText: 'Voor e-mails naar contacten. Alle broadcasts delen hem.',
   perSecond: 'Maximaal aantal e-mails per seconde',
-  perSecondHint: 'Je maildienst geeft aan hoeveel hij er aankan. Begin laag als je het niet zeker weet.',
+  perSecondHint:
+    'Je maildienst geeft aan hoeveel hij er aankan. Begin laag als je het niet zeker weet.',
   mailLimit: 'Frequentielimiet',
   mailLimitText:
     'Zo krijgt niemand te veel marketingmails. Een broadcast slaat over wie de limiet heeft bereikt, en zegt hoeveel dat er zijn. Servicemails tellen niet mee.',
@@ -1642,7 +1647,7 @@ const nl: typeof en = {
   permissions: (count, shown) =>
     plural('nl', count, { one: `${shown} recht`, other: `${shown} rechten` }),
   stateBroken: 'Niet gestart',
-}
+};
 
 /** The words of Vocator's own screens. */
-export const words = { en, nl }
+export const words = { en, nl };

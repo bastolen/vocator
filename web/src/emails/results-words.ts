@@ -1,4 +1,4 @@
-import { plural } from '@vocator/ui-kit'
+import { plural } from '@vocator/ui-kit';
 
 const en = {
   results: 'Results',
@@ -40,7 +40,7 @@ const en = {
   contact: 'Contact',
   noPeople: 'There is nobody here.',
   more: 'Show more',
-}
+};
 
 const nl: typeof en = {
   results: 'Resultaten',
@@ -64,7 +64,8 @@ const nl: typeof en = {
   spam: 'Als spam gemarkeerd',
   notSent: 'Niet verstuurd',
   automatic: 'Automatische klikken',
-  automaticHint: 'Programma’s die links controleren, zoals virusscanners. Ze tellen niet mee in de resultaten.',
+  automaticHint:
+    'Programma’s die links controleren, zoals virusscanners. Ze tellen niet mee in de resultaten.',
   graph: 'Hoeveel mensen voor het eerst openden en klikten',
   sentMark: (shown) => `${shown} verstuurd`,
   nothing: 'Er is nog niets verstuurd',
@@ -82,6 +83,6 @@ const nl: typeof en = {
   contact: 'Contact',
   noPeople: 'Hier is niemand.',
   more: 'Meer tonen',
-}
+};
 
-export const resultWords = { en, nl }
+export const resultWords = { en, nl };

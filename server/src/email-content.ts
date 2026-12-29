@@ -1,7 +1,9 @@
-import { openCover } from './email-blocks/old-cover.ts'
-import { z } from 'zod'
-import { mostSelectors, scopeCss } from './email-css.ts'
-import { Colour, EmailStyle, Style } from './email-style.ts'
+import { z } from 'zod';
+
+import { openCover } from './email-blocks/old-cover.ts';
+import { mostSelectors, scopeCss } from './email-css.ts';
+import { Colour, EmailStyle, Style } from './email-style.ts';
+import { sure } from './sure.ts';
 
 /**
  * What an email is made of: a subject, a line for the inbox and a list of blocks. It is stored as
@@ -13,15 +15,15 @@ import { Colour, EmailStyle, Style } from './email-style.ts'
  * Where the data comes from, a colon and the field. After an option, `.value` is its value. Another
  * system chooses its own names for an event, such as `event:products.1.name`.
  */
-export const fieldId = '(?:event:[\\w.-]+|[a-z][a-z0-9-]*:[a-z][a-z0-9_]*(?:\\.value)?)'
+export const fieldId = '(?:event:[\\w.-]+|[a-z][a-z0-9-]*:[a-z][a-z0-9_]*(?:\\.value)?)';
 /** What is known about someone who gets the email, such as their `contact:first_name`. */
-export type Person = Record<string, string | undefined>
+export type Person = Record<string, string | undefined>;
 
 /** What a merge tag can be now. Without any, there is no place for merge tags at all. */
 export interface KnownFields {
-  ids: ReadonlySet<string>
+  ids: ReadonlySet<string>;
   /** Whether nothing else can come with a campaign or a plugin, as on a landing page. */
-  complete?: true
+  complete?: true;
 }
 
 /**
@@ -30,14 +32,14 @@ export interface KnownFields {
  * from a plugin, and without that people read the words for an empty field.
  */
 const isMissing = (id: string, { ids, complete }: KnownFields) =>
-  !ids.has(id) && (complete || /^(contact|email|data):/.test(id) || !ids.size)
+  !ids.has(id) && (complete || /^(contact|email|data):/.test(id) || !ids.size);
 
 /** PostgreSQL cannot keep these in JSON: a zero, and half of a character that takes two. */
 export const Words = (most: number) =>
   z
     .string()
     .max(most)
-    .transform((text) => text.toWellFormed().replaceAll('\0', ''))
+    .transform((text) => text.toWellFormed().replaceAll('\0', ''));
 
 const look = {
   bold: z.literal(true).optional(),
@@ -46,20 +48,23 @@ const look = {
   strike: z.literal(true).optional(),
   color: Colour.optional(),
   link: Words(2000).optional(),
-}
+};
 // `fallback` is for people of whom Vocator does not know this.
 const field = {
   type: z.literal('field'),
-  field: z.string().max(200).regex(new RegExp(`^${fieldId}$`)),
+  field: z
+    .string()
+    .max(200)
+    .regex(new RegExp(`^${fieldId}$`)),
   fallback: Words(200),
-}
+};
 
 /** A piece of text, or a place where something about the person comes. */
 const Part = z.discriminatedUnion('type', [
   z.object({ type: z.literal('text'), text: Words(50_000), ...look }),
   z.object({ ...field, ...look }),
-])
-export const Parts = z.array(Part).max(500)
+]);
+export const Parts = z.array(Part).max(500);
 /** The same without formatting and links, for where an email program shows only letters. */
 export const PlainParts = z
   .array(
@@ -68,56 +73,62 @@ export const PlainParts = z
       z.object(field),
     ]),
   )
-  .max(500)
+  .max(500);
 
-export { emailWidth, headingSizes, type HeadingLevel, type Style } from './email-style.ts'
+export { emailWidth, headingSizes, type HeadingLevel, type Style } from './email-style.ts';
 
-const id = z.string().regex(/^[\w-]{1,40}$/)
-const align = z.enum(['start', 'center', 'end']).optional()
-const style = Style.optional()
-const Line = z.object({ text: Parts })
+const id = z.string().regex(/^[\w-]{1,40}$/);
+const align = z.enum(['start', 'center', 'end']).optional();
+const style = Style.optional();
+const Line = z.object({ text: Parts });
 /** How far in an item can be. 0 is the list itself. */
-export const deepest = 4
-const Item = z.object({ text: Parts, level: z.int().min(1).max(deepest).optional() })
+export const deepest = 4;
+const Item = z.object({ text: Parts, level: z.int().min(1).max(deepest).optional() });
 /** The first number of a list. */
-export const firstNumber = { least: 0, most: 9999 }
+export const firstNumber = { least: 0, most: 9999 };
 /** The height of a spacer in pixels. */
-export const spacerHeight = { least: 4, most: 200, standard: 20 }
+export const spacerHeight = { least: 4, most: 200, standard: 20 };
 /** A picture from the library, by its id. */
-const picture = z.uuid().toLowerCase()
+const picture = z.uuid().toLowerCase();
 /** Without it, nobody said yet what is in the picture. Empty when it is only decoration. */
-const alt = Words(500).optional()
+const alt = Words(500).optional();
 /** How many pictures of a gallery are next to each other. */
-export const perRow = [2, 3, 4] as const
+export const perRow = [2, 3, 4] as const;
 /** How much the colour of a cover hides its picture, in percent. */
-export const standardOverlay = 60
+export const standardOverlay = 60;
 /** How large a table can be. */
-export const tableLimits = { rows: 100, columns: 10 }
+export const tableLimits = { rows: 100, columns: 10 };
 /** The networks with an icon in `social-icons/`. */
 export const networks = [
   ...['facebook', 'instagram', 'linkedin', 'x', 'youtube', 'tiktok', 'threads', 'whatsapp'],
   ...['pinterest', 'snapchat', 'telegram', 'mastodon', 'discord', 'reddit', 'github'],
   ...['website', 'email'],
-] as const
+] as const;
 /** In pixels. */
-export const socialLimits = { size: { least: 24, most: 64 }, gap: { least: 0, most: 40 } }
+export const socialLimits = { size: { least: 24, most: 64 }, gap: { least: 0, most: 40 } };
 /** How large a menu can be. */
-export const menuLimits = { links: 50, text: 100 }
+export const menuLimits = { links: 50, text: 100 };
 /** What a menu is called without a title. Many languages have this word. */
-export const standardMenu = 'Menu'
-const PluginName = z.string().regex(/^[a-z][\w-]{0,99}$/i)
+export const standardMenu = 'Menu';
+const PluginName = z.string().regex(/^[a-z][\w-]{0,99}$/i);
 /** How long the settings of a block from a plugin can be, as JSON. */
-const mostSettings = 50_000
+const mostSettings = 50_000;
 
 /** The same as `Words`, for everything in a value. */
 export const storable = (value: unknown): unknown => {
-  if (typeof value === 'string') return value.toWellFormed().replaceAll('\0', '')
-  if (Array.isArray(value)) return value.map(storable)
-  if (typeof value !== 'object' || value === null) return value
+  if (typeof value === 'string') {
+    return value.toWellFormed().replaceAll('\0', '');
+  }
+  if (Array.isArray(value)) {
+    return value.map(storable);
+  }
+  if (typeof value !== 'object' || value === null) {
+    return value;
+  }
   return Object.fromEntries(
     Object.entries(value).map(([key, one]) => [storable(key), storable(one)]),
-  )
-}
+  );
+};
 
 /** Blocks that can be anywhere. */
 const simple = [
@@ -184,7 +195,7 @@ const simple = [
       .array(z.array(Parts).min(1).max(tableLimits.columns))
       .min(1)
       .max(tableLimits.rows)
-      .refine((rows) => rows.every(({ length }) => length === rows[0]!.length)),
+      .refine((rows) => rows.every(({ length }) => length === sure(rows[0]).length)),
     /** The text align of each column. */
     aligns: z.array(align.unwrap()).max(tableLimits.columns).optional(),
     headerRow: z.literal(true).optional(),
@@ -245,7 +256,7 @@ const simple = [
       .refine((settings) => JSON.stringify(settings).length <= mostSettings)
       .transform((settings) => storable(settings) as typeof settings),
   }),
-] as const
+] as const;
 
 /** The widths that a row can have: all the same, or in quarters. */
 export const layouts: Record<number, number[][]> = {
@@ -261,7 +272,7 @@ export const layouts: Record<number, number[][]> = {
     [1, 1, 2],
   ],
   4: [[1, 1, 1, 1]],
-}
+};
 const columnsOf = <Inside extends z.ZodType>(block: Inside) =>
   z.object({
     id,
@@ -271,15 +282,15 @@ const columnsOf = <Inside extends z.ZodType>(block: Inside) =>
       .array(z.object({ width: z.number(), style, blocks: z.array(block).max(500) }))
       .refine((columns) =>
         layouts[columns.length]?.some((widths) =>
-          widths.every((width, index) => width === columns[index]!.width),
+          widths.every((width, index) => width === sure(columns[index]).width),
         ),
       ),
-  })
+  });
 
 const InCover = z.discriminatedUnion('type', [
   ...simple,
   columnsOf(z.discriminatedUnion('type', simple)),
-])
+]);
 /** Blocks on a picture. Everything can be in it, except a group, a synced pattern or another cover. */
 const Cover = z
   .object({
@@ -293,24 +304,30 @@ const Cover = z
     ...{ heading: PlainParts.optional(), text: PlainParts.optional() },
     ...{ button: PlainParts.optional(), link: Words(2000).optional() },
   })
-  .refine(({ blocks, level }) => blocks ?? level, { path: ['blocks'], message: 'Needs blocks', abort: true })
-  .transform(({ level, heading, text, button, link, ...cover }) => {
-    const { blocks, ...rest } = cover
-    if (blocks) return { ...rest, blocks }
-    const opened = openCover({ ...rest, level, heading, text, button, link })
-    return opened as typeof rest & { blocks: z.infer<typeof InCover>[] }
+  .refine(({ blocks, level }) => blocks ?? level, {
+    path: ['blocks'],
+    message: 'Needs blocks',
+    abort: true,
   })
+  .transform(({ level, heading, text, button, link, ...cover }) => {
+    const { blocks, ...rest } = cover;
+    if (blocks) {
+      return { ...rest, blocks };
+    }
+    const opened = openCover({ ...rest, level, heading, text, button, link });
+    return opened as typeof rest & { blocks: z.infer<typeof InCover>[] };
+  });
 
-const leaves = [...simple, Cover] as const
-const Leaf = z.discriminatedUnion('type', leaves)
-const Columns = columnsOf(Leaf)
+const leaves = [...simple, Cover] as const;
+const Leaf = z.discriminatedUnion('type', leaves);
+const Columns = columnsOf(Leaf);
 /** A box around blocks. People see it as a group. */
 const Section = z.object({
   id,
   type: z.literal('section'),
   style,
   blocks: z.array(z.discriminatedUnion('type', [...leaves, Columns])).max(500),
-})
+});
 /**
  * A synced pattern, by its id. What is in it is in patterns.ts, see `expand`. It is only in the
  * email itself: in a column, someone could later publish a pattern that does not fit there.
@@ -321,38 +338,38 @@ const PatternBlock = z.object({
   pattern: z.uuid().toLowerCase(),
   /** Never there. Its look comes from what is in it, and from the email. */
   style: z.undefined().optional(),
-})
-export const Block = z.discriminatedUnion('type', [...leaves, Columns, Section, PatternBlock])
+});
+export const Block = z.discriminatedUnion('type', [...leaves, Columns, Section, PatternBlock]);
 /** How many blocks a pattern can have, and how many synced patterns an email. */
-export const patternLimits = { blocks: 200, inEmail: 20 }
+export const patternLimits = { blocks: 200, inEmail: 20 };
 
 /** What comes behind the web links of an email, so a website can count where visitors come from. */
-export const utmTags = ['source', 'medium', 'campaign', 'term', 'content'] as const
-const Utm = z.partialRecord(z.enum(utmTags), Words(200))
+export const utmTags = ['source', 'medium', 'campaign', 'term', 'content'] as const;
+const Utm = z.partialRecord(z.enum(utmTags), Words(200));
 
 export const fewSelectors = ({ style, blocks }: { style?: EmailStyle; blocks: Block[] }) =>
   stylesOf(blocks, style).reduce(
     (sum, style) => sum + (style?.css ? scopeCss(style.css, 'v').selectors : 0),
     0,
-  ) <= mostSelectors
+  ) <= mostSelectors;
 export const manySelectors = {
   path: ['blocks'],
   message: `More than ${mostSelectors} selectors`,
   params: { problem: 'size' },
-}
+};
 
 /** What an app can send along with an email, such as an order number. */
 const ExtraData = z.object({
   name: z.string().regex(/^[a-z][a-z0-9_]{0,59}$/),
   /** What a preview and a test show. */
   example: Words(200),
-})
-export type ExtraData = z.infer<typeof ExtraData>
-export const mostExtraData = 50
+});
+export type ExtraData = z.infer<typeof ExtraData>;
+export const mostExtraData = 50;
 /** In front of the name in a merge tag. */
-export const dataPrefix = 'data:'
+export const dataPrefix = 'data:';
 export const dataFields = ({ data = [] }: { data?: ExtraData[] }): Person =>
-  Object.fromEntries(data.map(({ name, example }) => [`${dataPrefix}${name}`, example]))
+  Object.fromEntries(data.map(({ name, example }) => [`${dataPrefix}${name}`, example]));
 
 export const Content = z
   .object({
@@ -390,7 +407,7 @@ export const Content = z
     path: ['blocks'],
     message: 'A menu or a form can only be on a landing page',
   })
-  .refine(fewSelectors, manySelectors)
+  .refine(fewSelectors, manySelectors);
 
 /** The blocks of a pattern, normal or synced. */
 export const PatternContent = z
@@ -399,23 +416,23 @@ export const PatternContent = z
     path: ['blocks'],
     message: `More than ${patternLimits.blocks} blocks`,
   })
-  .refine(fewSelectors, manySelectors)
+  .refine(fewSelectors, manySelectors);
 
-export type Part = z.infer<typeof Part>
-export type FieldPart = Extract<Part, { type: 'field' }>
-export type Line = z.infer<typeof Line>
-export type Item = z.infer<typeof Item>
+export type Part = z.infer<typeof Part>;
+export type FieldPart = Extract<Part, { type: 'field' }>;
+export type Line = z.infer<typeof Line>;
+export type Item = z.infer<typeof Item>;
 /** A block that can be in a column. */
-export type Leaf = z.infer<typeof Leaf>
-export type Columns = z.infer<typeof Columns>
-export type Section = z.infer<typeof Section>
-export type PatternBlock = z.infer<typeof PatternBlock>
-export type PluginBlock = Extract<Leaf, { type: 'plugin' }>
-export type Block = Leaf | Columns | Section | PatternBlock
-export type PatternContent = z.infer<typeof PatternContent>
-export type Content = z.infer<typeof Content>
-export type Utm = z.infer<typeof Utm>
-export type { EmailStyle }
+export type Leaf = z.infer<typeof Leaf>;
+export type Columns = z.infer<typeof Columns>;
+export type Section = z.infer<typeof Section>;
+export type PatternBlock = z.infer<typeof PatternBlock>;
+export type PluginBlock = Extract<Leaf, { type: 'plugin' }>;
+export type Block = Leaf | Columns | Section | PatternBlock;
+export type PatternContent = z.infer<typeof PatternContent>;
+export type Content = z.infer<typeof Content>;
+export type Utm = z.infer<typeof Utm>;
+export type { EmailStyle };
 
 export const newContent = (): Content => ({
   format: 3,
@@ -425,7 +442,7 @@ export const newContent = (): Content => ({
     { id: crypto.randomUUID(), type: 'heading', level: 1, text: [] },
     { id: crypto.randomUUID(), type: 'text', lines: [{ text: [] }] },
   ],
-})
+});
 
 /**
  * A merge tag in code and in the address of a link: `{{contact:first_name|there}}`, with the id
@@ -434,13 +451,13 @@ export const newContent = (): Content => ({
 export const fieldInText = new RegExp(
   `\\{\\{\\s*(${fieldId})\\s*(?:\\|([^{}]{0,200}))?\\}\\}`,
   'g',
-)
+);
 
 /** A field that is a whole address by itself. Vocator makes those, so they are always safe. */
-export const wholeLink = /^\{\{\s*(email:[a-z0-9_]+_link)\s*\}\}$/
+export const wholeLink = /^\{\{\s*(email:[a-z0-9_]+_link)\s*\}\}$/;
 
 /** The address as it looks for someone, to check it. */
-export const withoutFields = (link: string) => link.replace(fieldInText, 'x')
+export const withoutFields = (link: string) => link.replace(fieldInText, 'x');
 
 /**
  * What is wrong with an address. Only those that are safe to open from an email are good, so never
@@ -450,25 +467,33 @@ export function linkProblem(
   link: string,
   known?: KnownFields,
 ): 'link' | 'link-field' | 'tag' | undefined {
-  const [, whole] = link.match(wholeLink) ?? []
-  if (whole) return known && !known.ids.has(whole) ? 'tag' : undefined
-  const [start] = link.split(fieldInText, 1)
-  if (start !== link && !/^https?:\/\/[^\s/?#\\]+[/?#]/i.test(start!)) return 'link-field'
-  const bare = withoutFields(link)
-  if (bare.includes('{{')) return 'tag'
-  if (known && [...link.matchAll(fieldInText)].some(([, id]) => isMissing(id!, known))) return 'tag'
-  const isGood = /^(https?:\/\/[^\s/]\S*|mailto:[^\s@]+@\S+|tel:\+?\d[\d().-]*)$/i.test(bare)
-  return isGood && URL.canParse(bare) ? undefined : 'link'
+  const [, whole] = link.match(wholeLink) ?? [];
+  if (whole) {
+    return known && !known.ids.has(whole) ? 'tag' : undefined;
+  }
+  const [start] = link.split(fieldInText, 1);
+  if (start !== link && !/^https?:\/\/[^\s/?#\\]+[/?#]/i.test(sure(start))) {
+    return 'link-field';
+  }
+  const bare = withoutFields(link);
+  if (bare.includes('{{')) {
+    return 'tag';
+  }
+  if (known && [...link.matchAll(fieldInText)].some(([, id]) => isMissing(sure(id), known))) {
+    return 'tag';
+  }
+  const isGood = /^(https?:\/\/[^\s/]\S*|mailto:[^\s@]+@\S+|tel:\+?\d[\d().-]*)$/i.test(bare);
+  return isGood && URL.canParse(bare) ? undefined : 'link';
 }
-export const isGoodLink = (link: string) => !linkProblem(link)
+export const isGoodLink = (link: string) => !linkProblem(link);
 
 /** One email address, without a name. */
 export const isGoodAddress = (address: string) =>
-  /^[^\s@<>()[\],;:"\\]+@[^\s@<>()[\],;:"\\]+\.[^\s@<>()[\],;:"\\]+$/.test(address)
+  /^[^\s@<>()[\],;:"\\]+@[^\s@<>()[\],;:"\\]+\.[^\s@<>()[\],;:"\\]+$/.test(address);
 
 export interface Problem {
   /** `subject`, `replyTo`, `blocks`, `mjml`, the id of a block, or that id with `-link`. */
-  at: string
+  at: string;
   problem:
     | 'empty'
     | 'link'
@@ -499,56 +524,62 @@ export interface Problem {
     /** The plugin is not there, something in its block is wrong, or it says so itself. */
     | 'plugin'
     | 'broken'
-    | 'own'
+    | 'own';
   /** Which picture of a gallery, from 1. */
-  place?: number
+  place?: number;
   /** What MJML or a plugin says about it, in English. */
-  detail?: string
+  detail?: string;
   /** The same in other languages. */
-  details?: Record<string, string>
+  details?: Record<string, string>;
 }
 
 /** What is wrong with the first link that is not good. */
 const firstWrong = (parts: { link?: string }[], known?: KnownFields) =>
   parts
     .flatMap(({ link }) => (link === undefined ? [] : (linkProblem(link.trim(), known) ?? [])))
-    .at(0)
+    .at(0);
 
-type WrongTag = Pick<Problem, 'problem' | 'detail'>
+type WrongTag = Pick<Problem, 'problem' | 'detail'>;
 
 /** What is wrong with a field that nothing can fill in. */
 const wrongField = (id: string, known?: KnownFields): WrongTag | undefined =>
-  known && isMissing(id, known) ? { problem: 'tag', detail: `{{${id}}}` } : undefined
+  known && isMissing(id, known) ? { problem: 'tag', detail: `{{${id}}}` } : undefined;
 
 /** The first tag in a text that is not a merge tag. The editor makes fields of the others. */
 const wrongTag = (parts: Part[], known?: KnownFields): WrongTag | undefined =>
   parts
     .map((part): WrongTag | undefined => {
-      if (part.type === 'field') return wrongField(part.field, known)
-      const detail = /\{\{(?:[^{}\n]*\}\}|[^\s{}]*)/.exec(part.text)?.[0]
-      return detail ? { problem: 'tag', detail } : undefined
+      if (part.type === 'field') {
+        return wrongField(part.field, known);
+      }
+      const detail = /\{\{(?:[^{}\n]*\}\}|[^\s{}]*)/.exec(part.text)?.[0];
+      return detail ? { problem: 'tag', detail } : undefined;
     })
-    .find(Boolean)
+    .find(Boolean);
 
 /** The same for code. Only what looks like the name of a field is a tag there. */
 const wrongTagInCode = (code: string, known?: KnownFields): WrongTag | undefined =>
   [...code.matchAll(/\{\{\s*([a-z][\w:.-]*)\s*(?:\|[^{}]*)?\}\}/gi)]
     .map(([detail, id]): WrongTag | undefined =>
-      id!.includes(':') ? wrongField(id!, known) : { problem: 'tag', detail },
+      sure(id).includes(':') ? wrongField(sure(id), known) : { problem: 'tag', detail },
     )
-    .find(Boolean)
+    .find(Boolean);
 
 /** The merge tags in the settings of a block of a plugin, wherever they are. */
 function fieldsInside(value: unknown): string[] {
-  if (typeof value !== 'object' || value === null) return []
-  const { type, field } = value as Record<string, unknown>
-  if (type === 'field' && typeof field === 'string') return [field]
-  return Object.values(value).flatMap(fieldsInside)
+  if (typeof value !== 'object' || value === null) {
+    return [];
+  }
+  const { type, field } = value as Record<string, unknown>;
+  if (type === 'field' && typeof field === 'string') {
+    return [field];
+  }
+  return Object.values(value).flatMap(fieldsInside);
 }
 
-const isField = ({ type }: Part) => type === 'field'
+const isField = ({ type }: Part) => type === 'field';
 const isEmpty = (parts: Part[]) =>
-  parts.every((part) => part.type === 'text' && part.text.trim() === '')
+  parts.every((part) => part.type === 'text' && part.text.trim() === '');
 
 /** The lists of blocks that are in a block. */
 const listsIn = (block: Block): Block[][] =>
@@ -556,56 +587,64 @@ const listsIn = (block: Block): Block[][] =>
     ? block.columns.map(({ blocks }) => blocks)
     : block.type === 'section' || block.type === 'cover'
       ? [block.blocks]
-      : []
+      : [];
 
 /** Every block from top to bottom, also those in columns, groups and covers. */
 export const everyBlock = (blocks: Block[]): Block[] =>
-  blocks.flatMap((block) => [block, ...listsIn(block).flatMap(everyBlock)])
+  blocks.flatMap((block) => [block, ...listsIn(block).flatMap(everyBlock)]);
 
 /** Every block with something to show. A cover is one too, for its picture. */
 export const leavesOf = (blocks: Block[]): Leaf[] =>
   everyBlock(blocks).filter(
     (block): block is Leaf =>
       block.type !== 'columns' && block.type !== 'section' && block.type !== 'pattern',
-  )
+  );
 
 /** The blocks that only a landing page can have. No email program can fold a menu or send a form. */
-export const pageKinds = ['menu', 'form'] as const
-export const isPageKind = (kind: string) => (pageKinds as readonly string[]).includes(kind)
+export const pageKinds = ['menu', 'form'] as const;
+export const isPageKind = (kind: string) => (pageKinds as readonly string[]).includes(kind);
 export const hasPageBlocks = (blocks: Block[]) =>
-  leavesOf(blocks).some(({ type }) => isPageKind(type))
+  leavesOf(blocks).some(({ type }) => isPageKind(type));
 
 /** Whether there is a merge tag in the text or in a link that is not in `known`. */
 export const hasOtherFields = (blocks: Block[], known: KnownFields) =>
-  tagsInside(blocks).some((id) => isMissing(id, known))
+  tagsInside(blocks).some((id) => isMissing(id, known));
 
 function tagsInside(value: unknown): string[] {
-  if (typeof value !== 'object' || value === null) return []
-  const { type, field, link } = value as Record<string, unknown>
+  if (typeof value !== 'object' || value === null) {
+    return [];
+  }
+  const { type, field, link } = value as Record<string, unknown>;
   return [
     ...(type === 'field' && typeof field === 'string' ? [field] : []),
-    ...(typeof link === 'string' ? [...link.matchAll(fieldInText)].map(([, id]) => id!) : []),
+    ...(typeof link === 'string' ? [...link.matchAll(fieldInText)].map(([, id]) => sure(id)) : []),
     ...Object.values(value).flatMap(tagsInside),
-  ]
+  ];
 }
 
 /** The ids of the synced patterns, one for every place. */
 export const patternsIn = (blocks: Block[]) =>
-  blocks.flatMap((block) => (block.type === 'pattern' ? [block.pattern] : []))
+  blocks.flatMap((block) => (block.type === 'pattern' ? [block.pattern] : []));
 
 /** The same block, with ids of its own. */
-export function duplicate<Any extends Block>(block: Any, newId: () => string): Any
+export function duplicate<Any extends Block>(block: Any, newId: () => string): Any;
 export function duplicate(block: Block, newId: () => string): Block {
-  const id = newId()
-  const copy = <Any extends Block>(blocks: Any[]) => blocks.map((one) => duplicate(one, newId))
-  if (block.type === 'section') return { ...block, id, blocks: copy(block.blocks) }
-  if (block.type === 'cover') return { ...block, id, blocks: copy(block.blocks) }
-  if (block.type !== 'columns') return { ...block, id }
+  const id = newId();
+  const copy = <Any extends Block>(blocks: Any[]) => blocks.map((one) => duplicate(one, newId));
+  if (block.type === 'section') {
+    return { ...block, id, blocks: copy(block.blocks) };
+  }
+  if (block.type === 'cover') {
+    return { ...block, id, blocks: copy(block.blocks) };
+  }
+  if (block.type !== 'columns') {
+    return { ...block, id };
+  }
   return {
     ...block,
     id,
     columns: block.columns.map((column) => ({ ...column, blocks: copy(column.blocks) })),
-  }
+  };
 }
 
 /**
@@ -614,13 +653,15 @@ export function duplicate(block: Block, newId: () => string): Block {
  */
 export const expand = (blocks: Block[], known: ReadonlyMap<string, Block[]>): Block[] =>
   blocks.flatMap((block) => {
-    const inside = block.type === 'pattern' && known.get(block.pattern)
-    if (!inside) return [block]
-    let count = 0
-    return inside.map((one) => duplicate<Block>(one, () => `${block.id.slice(0, 32)}-${++count}`))
-  })
+    const inside = block.type === 'pattern' && known.get(block.pattern);
+    if (!inside) {
+      return [block];
+    }
+    let count = 0;
+    return inside.map((one) => duplicate<Block>(one, () => `${block.id.slice(0, 32)}-${++count}`));
+  });
 
-const countBlocks = (blocks: Block[]) => everyBlock(blocks).length
+const countBlocks = (blocks: Block[]) => everyBlock(blocks).length;
 
 /** The styles of the email, its groups and its blocks. */
 export const stylesOf = (
@@ -633,24 +674,28 @@ export const stylesOf = (
       ? [block.style, ...block.columns.map(({ style }) => style)]
       : [block.style],
   ),
-]
+];
 
-export type Image = Extract<Leaf, { type: 'image' }>
-export type Gallery = Extract<Leaf, { type: 'gallery' }>
-export type Cover = Extract<Leaf, { type: 'cover' }>
-export type Video = Extract<Leaf, { type: 'video' }>
+export type Image = Extract<Leaf, { type: 'image' }>;
+export type Gallery = Extract<Leaf, { type: 'gallery' }>;
+export type Cover = Extract<Leaf, { type: 'cover' }>;
+export type Video = Extract<Leaf, { type: 'video' }>;
 
 /** Blocks with pictures and no text in the email itself. */
 const isPicture = (block: Leaf) =>
-  block.type === 'image' || block.type === 'gallery' || block.type === 'video'
+  block.type === 'image' || block.type === 'gallery' || block.type === 'video';
 
 /** The pictures that a block shows, with what someone says about each. */
 export const picturesIn = (block: Leaf): { picture: string; alt?: string; link?: string }[] => {
-  if (block.type === 'gallery') return block.pictures
-  if (block.type !== 'cover' && !isPicture(block)) return []
-  const { picture } = block
-  return picture ? [{ ...block, picture }] : []
-}
+  if (block.type === 'gallery') {
+    return block.pictures;
+  }
+  if (block.type !== 'cover' && !isPicture(block)) {
+    return [];
+  }
+  const { picture } = block;
+  return picture ? [{ ...block, picture }] : [];
+};
 
 /** What someone wrote in a block. */
 export const textOf = (block: Leaf): Part[] =>
@@ -671,58 +716,57 @@ export const textOf = (block: Leaf): Part[] =>
           ? [...(block.caption ?? []), ...block.rows.flat(2)]
           : block.type === 'details'
             ? [...block.summary, ...block.lines.flatMap(({ text }) => text)]
-            : block.text
+            : block.text;
 
-export type List = Extract<Leaf, { type: 'list' }>
-export type Quote = Extract<Leaf, { type: 'quote' }>
-export type Table = Extract<Leaf, { type: 'table' }>
-export type Details = Extract<Leaf, { type: 'details' }>
-export type Social = Extract<Leaf, { type: 'social' }>
-export type Menu = Extract<Leaf, { type: 'menu' }>
-export type FormPlace = Extract<Leaf, { type: 'form' }>
-export type Network = (typeof networks)[number]
+export type List = Extract<Leaf, { type: 'list' }>;
+export type Quote = Extract<Leaf, { type: 'quote' }>;
+export type Table = Extract<Leaf, { type: 'table' }>;
+export type Details = Extract<Leaf, { type: 'details' }>;
+export type Social = Extract<Leaf, { type: 'social' }>;
+export type Menu = Extract<Leaf, { type: 'menu' }>;
+export type FormPlace = Extract<Leaf, { type: 'form' }>;
+export type Network = (typeof networks)[number];
 
 /** An item with the items below it. */
 export interface Branch {
-  text: Part[]
-  items: Branch[]
+  text: Part[];
+  items: Branch[];
 }
 
 /** The items as a tree. An item is at most one step further in than the one before it. */
 export function nest(items: Item[]): Branch[] {
-  const open: Branch[][] = [[]]
+  const open: Branch[][] = [[]];
   for (const { text, level = 0 } of items) {
-    open.length = Math.min(level + 1, open.length)
-    const branch: Branch = { text, items: [] }
-    open.at(-1)!.push(branch)
-    open.push(branch.items)
+    open.length = Math.min(level + 1, open.length);
+    const branch: Branch = { text, items: [] };
+    sure(open.at(-1)).push(branch);
+    open.push(branch.items);
   }
-  return open[0]!
+  return sure(open[0]);
 }
 
 /** The number of the first item. A list that counts down ends with 1, unless someone chose a start. */
 export const startOf = ({ items, start, reversed }: List) =>
-  start ?? (reversed ? nest(items).length : 1)
+  start ?? (reversed ? nest(items).length : 1);
 
-function pictureProblems(
-  block: Image | Gallery | Video,
-  knownFields?: KnownFields,
-): Problem[] {
-  const { id: at, type } = block
-  const pictures = picturesIn(block)
-  if (!pictures.length) return [{ at, problem: 'picture' }]
+function pictureProblems(block: Image | Gallery | Video, knownFields?: KnownFields): Problem[] {
+  const { id: at, type } = block;
+  const pictures = picturesIn(block);
+  if (!pictures.length) {
+    return [{ at, problem: 'picture' }];
+  }
   return pictures.flatMap(({ alt, link }, index): Problem[] => {
-    const place = type === 'gallery' ? { place: index + 1 } : {}
-    const isLink = type === 'video' || Boolean(link?.trim())
-    const wrong = isLink && linkProblem((link ?? '').trim(), knownFields)
+    const place = type === 'gallery' ? { place: index + 1 } : {};
+    const isLink = type === 'video' || Boolean(link?.trim());
+    const wrong = isLink && linkProblem((link ?? '').trim(), knownFields);
     return [
       // A link has to say where it goes, so its picture is never only decoration.
       ...(alt === undefined || (isLink && !alt.trim())
         ? [{ at, problem: 'alt' as const, ...place }]
         : []),
       ...(wrong ? [{ at: `${at}-link`, problem: wrong, ...place }] : []),
-    ]
-  })
+    ];
+  });
 }
 
 /**
@@ -733,84 +777,121 @@ export function findProblems(
   { subject, preview, replyTo, blocks, mjml, data }: Content,
   always?: KnownFields,
 ): Problem[] {
-  const known = always && { ids: new Set([...always.ids, ...Object.keys(dataFields({ data }))]) }
-  const problems: Problem[] = []
-  if (isEmpty(subject)) problems.push({ at: 'subject', problem: 'empty' })
+  const known = always && { ids: new Set([...always.ids, ...Object.keys(dataFields({ data }))]) };
+  const problems: Problem[] = [];
+  if (isEmpty(subject)) {
+    problems.push({ at: 'subject', problem: 'empty' });
+  }
   for (const [at, parts] of Object.entries({ subject, preview })) {
-    const wrong = wrongTag(parts, known)
-    if (wrong) problems.push({ at, ...wrong })
+    const wrong = wrongTag(parts, known);
+    if (wrong) {
+      problems.push({ at, ...wrong });
+    }
   }
-  if (replyTo?.trim() && !isGoodAddress(replyTo.trim()))
-    problems.push({ at: 'replyTo', problem: 'address' })
+  if (replyTo?.trim() && !isGoodAddress(replyTo.trim())) {
+    problems.push({ at: 'replyTo', problem: 'address' });
+  }
   if (mjml !== undefined) {
-    if (!mjml.trim()) problems.push({ at: 'mjml', problem: 'empty' })
-    const wrong = wrongTagInCode(mjml, known)
-    if (wrong) problems.push({ at: 'mjml', ...wrong })
-    return problems
+    if (!mjml.trim()) {
+      problems.push({ at: 'mjml', problem: 'empty' });
+    }
+    const wrong = wrongTagInCode(mjml, known);
+    if (wrong) {
+      problems.push({ at: 'mjml', ...wrong });
+    }
+    return problems;
   }
-  return [...problems, ...findBlockProblems(blocks, known)]
+  return [...problems, ...findBlockProblems(blocks, known)];
 }
 
 /** The same for blocks alone, also those of a pattern. */
 export function findBlockProblems(blocks: Block[], known?: KnownFields): Problem[] {
-  const problems: Problem[] = []
-  if (!blocks.length) problems.push({ at: 'blocks', problem: 'empty' })
+  const problems: Problem[] = [];
+  if (!blocks.length) {
+    problems.push({ at: 'blocks', problem: 'empty' });
+  }
   for (const block of everyBlock(blocks)) {
-    const lists = listsIn(block)
-    if (block.type === 'cover' && !block.picture)
-      problems.push({ at: block.id, problem: 'picture' })
-    else if (lists.length && lists.every((list) => !list.length))
-      problems.push({ at: block.id, problem: 'empty' })
-    if (lists.length || block.type === 'pattern') continue
+    const lists = listsIn(block);
+    if (block.type === 'cover' && !block.picture) {
+      problems.push({ at: block.id, problem: 'picture' });
+    } else if (lists.length && lists.every((list) => !list.length)) {
+      problems.push({ at: block.id, problem: 'empty' });
+    }
+    if (lists.length || block.type === 'pattern') {
+      continue;
+    }
     for (const leaf of leavesOf([block])) {
-      if (leaf.type === 'line' || leaf.type === 'spacer') continue
+      if (leaf.type === 'line' || leaf.type === 'spacer') {
+        continue;
+      }
       if (leaf.type === 'plugin') {
         // What else can be wrong with it is in plugin-blocks.ts.
-        const [wrong] = fieldsInside(leaf.settings).flatMap((id) => wrongField(id, known) ?? [])
-        if (wrong) problems.push({ at: leaf.id, ...wrong })
-        continue
+        const [wrong] = fieldsInside(leaf.settings).flatMap((id) => wrongField(id, known) ?? []);
+        if (wrong) {
+          problems.push({ at: leaf.id, ...wrong });
+        }
+        continue;
       }
       if (isPicture(leaf)) {
-        problems.push(...pictureProblems(leaf, known))
-        continue
+        problems.push(...pictureProblems(leaf, known));
+        continue;
       }
       if (leaf.type === 'social') {
-        if (!leaf.links.length) problems.push({ at: leaf.id, problem: 'network' })
-        if (leaf.links.some(({ name }) => !name.trim()))
-          problems.push({ at: leaf.id, problem: 'name' })
-        const problem = firstWrong(leaf.links, known)
-        if (problem) problems.push({ at: `${leaf.id}-link`, problem })
-        continue
+        if (!leaf.links.length) {
+          problems.push({ at: leaf.id, problem: 'network' });
+        }
+        if (leaf.links.some(({ name }) => !name.trim())) {
+          problems.push({ at: leaf.id, problem: 'name' });
+        }
+        const problem = firstWrong(leaf.links, known);
+        if (problem) {
+          problems.push({ at: `${leaf.id}-link`, problem });
+        }
+        continue;
       }
       if (leaf.type === 'form') {
         // Whether visitors can get the form is in page-forms.ts.
-        if (!leaf.form) problems.push({ at: leaf.id, problem: 'form' })
-        continue
+        if (!leaf.form) {
+          problems.push({ at: leaf.id, problem: 'form' });
+        }
+        continue;
       }
       if (leaf.type === 'menu') {
-        if (!leaf.links.length) problems.push({ at: leaf.id, problem: 'menu' })
-        if (leaf.links.some(({ text }) => !text.trim()))
-          problems.push({ at: leaf.id, problem: 'menu-text' })
-        const problem = firstWrong(leaf.links, known)
-        if (problem) problems.push({ at: `${leaf.id}-link`, problem })
-        continue
+        if (!leaf.links.length) {
+          problems.push({ at: leaf.id, problem: 'menu' });
+        }
+        if (leaf.links.some(({ text }) => !text.trim())) {
+          problems.push({ at: leaf.id, problem: 'menu-text' });
+        }
+        const problem = firstWrong(leaf.links, known);
+        if (problem) {
+          problems.push({ at: `${leaf.id}-link`, problem });
+        }
+        continue;
       }
-      const text = textOf(leaf)
-      const inText = firstWrong(text, known)
-      if (isEmpty(text)) problems.push({ at: leaf.id, problem: 'empty' })
-      else if (
+      const text = textOf(leaf);
+      const inText = firstWrong(text, known);
+      if (isEmpty(text)) {
+        problems.push({ at: leaf.id, problem: 'empty' });
+      } else if (
         leaf.type === 'details' &&
         (isEmpty(leaf.summary) || isEmpty(leaf.lines.flatMap(({ text }) => text)))
-      )
-        problems.push({ at: leaf.id, problem: 'summary' })
-      else if (inText) problems.push({ at: leaf.id, problem: inText })
+      ) {
+        problems.push({ at: leaf.id, problem: 'summary' });
+      } else if (inText) {
+        problems.push({ at: leaf.id, problem: inText });
+      }
       // A preformatted text can be about code.
-      const parts = leaf.type === 'preformatted' ? text.filter(isField) : text
-      const wrong = wrongTag(parts, known)
-      if (wrong) problems.push({ at: leaf.id, ...wrong })
-      const ofButton = leaf.type === 'button' && firstWrong([leaf], known)
-      if (ofButton) problems.push({ at: `${leaf.id}-link`, problem: ofButton })
+      const parts = leaf.type === 'preformatted' ? text.filter(isField) : text;
+      const wrong = wrongTag(parts, known);
+      if (wrong) {
+        problems.push({ at: leaf.id, ...wrong });
+      }
+      const ofButton = leaf.type === 'button' && firstWrong([leaf], known);
+      if (ofButton) {
+        problems.push({ at: `${leaf.id}-link`, problem: ofButton });
+      }
     }
   }
-  return problems
+  return problems;
 }

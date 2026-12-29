@@ -1,5 +1,8 @@
-import { ArrowRightIcon, ChartLineIcon } from '@phosphor-icons/react'
-import { useApi, useUser } from '@vocator/plugin-kit/screen'
+import { ArrowRightIcon, ChartLineIcon } from '@phosphor-icons/react';
+import type { ReactNode } from 'react';
+import { useSearchParams } from 'react-router';
+
+import { useApi, useUser } from '@vocator/plugin-kit/screen';
 import {
   Button,
   type Column,
@@ -16,77 +19,74 @@ import {
   TextLink,
   useLanguage,
   useWords,
-} from '@vocator/ui-kit'
-import { useRef, type ReactNode } from 'react'
-import { useSearchParams } from 'react-router'
+} from '@vocator/ui-kit';
+
 import type {
   EmailLink,
   EmailNumbers,
   EmailPerson,
   EmailResults,
-} from '../../../server/src/email-results.ts'
-import { sentWords } from '../contacts/sent-words.ts'
-import type { Email } from './draft.ts'
-import { resultWords } from './results-words.ts'
-import { useTitle } from './send.tsx'
-import type { Broadcast } from './use-broadcasts.ts'
+} from '../../../server/src/email-results.ts';
+import { sentWords } from '../contacts/sent-words.ts';
+import { sure } from '../sure.ts';
+import { useSteady } from '../use-steady.ts';
+import type { Email } from './draft.ts';
+import { resultWords } from './results-words.ts';
+import { useTitle } from './send.tsx';
+import type { Broadcast } from './use-broadcasts.ts';
 
-const periods = ['7', '30', 'all'] as const
-type Days = (typeof periods)[number]
-type Only = '' | 'opened' | 'clicked' | 'unsubscribed' | 'bounced' | 'spam' | 'failed'
+const periods = ['7', '30', 'all'] as const;
+type Days = (typeof periods)[number];
+type Only = '' | 'opened' | 'clicked' | 'unsubscribed' | 'bounced' | 'spam' | 'failed';
 type Person = Omit<EmailPerson, 'at' | `${string}At`> &
   Record<'at', string> &
-  Record<'openedAt' | 'clickedAt' | 'unsubscribedAt' | 'bouncedAt' | 'spamAt', string | null>
+  Record<'openedAt' | 'clickedAt' | 'unsubscribedAt' | 'bouncedAt' | 'spamAt', string | null>;
 
-const pageSize = 25
+const pageSize = 25;
 
 /** What someone chose is in the address, so Back and a reload keep it. */
 function useChoices() {
-  const [search, setSearch] = useSearchParams()
+  const [search, setSearch] = useSearchParams();
   const set = (change: Record<string, string>) =>
     setSearch(
       (before) => {
-        const after = new URLSearchParams(before)
+        const after = new URLSearchParams(before);
         for (const [key, value] of Object.entries(change)) {
-          if (value) after.set(key, value)
-          else after.delete(key)
+          if (value) {
+            after.set(key, value);
+          } else {
+            after.delete(key);
+          }
         }
-        return after
+        return after;
       },
       { replace: true },
-    )
-  const days = search.get('days')
+    );
+  const days = search.get('days');
   return {
     set,
     broadcast: search.get('broadcast') ?? '',
     days: periods.find((one) => one === days) ?? '30',
     only: (search.get('only') ?? '') as Only,
     limit: Number(search.get('limit')) || pageSize,
-  }
-}
-
-/** Keeps what is there while other numbers load, so the page does not jump. */
-function useSteady<T>(path: string) {
-  const answer = useApi<T>(path)
-  const before = useRef<T>(undefined)
-  if (answer.data) before.current = answer.data
-  const data = answer.data ?? (answer.error ? undefined : before.current)
-  return { ...answer, data, ...(data && { state: 'ready' as const }) }
+  };
 }
 
 /** The start of the details, once something was sent. */
-export const ResultsSummary = ({ email }: { email: Email }) => <Numbers email={email} brief />
+export function ResultsSummary({ email }: { email: Email }) {
+  return <Numbers email={email} brief />;
+}
 
 /** Everything that people did with an email. */
 export function Results({ email }: { email: Email }) {
-  const text = useWords(resultWords)
-  const { may } = useUser()
+  const text = useWords(resultWords);
+  const { may } = useUser();
   if (!email.wasSent) {
     return (
       <Empty icon={ChartLineIcon} title={text.nothing}>
         {text.nothingText}
       </Empty>
-    )
+    );
   }
   return (
     <Numbers email={email}>
@@ -99,7 +99,7 @@ export function Results({ email }: { email: Email }) {
         </>
       )}
     </Numbers>
-  )
+  );
 }
 
 function Numbers({
@@ -107,20 +107,20 @@ function Numbers({
   brief,
   children,
 }: {
-  email: Email
+  email: Email;
   /** Leads to the other results, which are not here. */
-  brief?: boolean
-  children?: (results: EmailResults) => ReactNode
+  brief?: boolean;
+  children?: (results: EmailResults) => ReactNode;
 }) {
-  const text = useWords(resultWords)
-  const titleOf = useTitle()
-  const { date } = useLanguage()
-  const { broadcast, days, set } = useChoices()
+  const text = useWords(resultWords);
+  const titleOf = useTitle();
+  const { date } = useLanguage();
+  const { broadcast, days, set } = useChoices();
   const answer = useSteady<EmailResults>(
     `/emails/${email.id}/results?days=${days}${broadcast && `&broadcast=${broadcast}`}`,
-  )
-  const all = useApi<Broadcast[]>(`/broadcasts?email=${email.id}`).data ?? []
-  const started = all.filter(({ startedAt }) => startedAt)
+  );
+  const all = useApi<Broadcast[]>(`/broadcasts?email=${email.id}`).data ?? [];
+  const started = all.filter(({ startedAt }) => startedAt);
   return (
     <Stack gap="large">
       <Section
@@ -137,7 +137,10 @@ function Numbers({
                     ...started.map((one) => ({
                       value: one.id,
                       label: titleOf(one),
-                      detail: date(one.startedAt!, { dateStyle: 'medium', timeStyle: 'short' }),
+                      detail: date(sure(one.startedAt), {
+                        dateStyle: 'medium',
+                        timeStyle: 'short',
+                      }),
                     })),
                   ]}
                   value={broadcast}
@@ -179,23 +182,25 @@ function Numbers({
       </Section>
       {answer.data && children?.(answer.data)}
     </Stack>
-  )
+  );
 }
 
 function Totals({ numbers, broadcasts }: { numbers: EmailNumbers; broadcasts: number }) {
-  const text = useWords(resultWords)
-  const { number } = useLanguage()
-  const { sent, single, opened, clicked, followsOpens, followsClicks } = numbers
+  const text = useWords(resultWords);
+  const { number } = useLanguage();
+  const { sent, single, opened, clicked, followsOpens, followsClicks } = numbers;
   /** Emails that do not count it, are not in the part either. */
   function partOf(count: number, counted: number) {
-    if (!counted) return
-    const part = number(count / counted, { style: 'percent', maximumFractionDigits: 1 })
-    return counted === sent ? text.ofSent(part) : text.ofFollowed(part, number(counted))
+    if (!counted) {
+      return;
+    }
+    const part = number(count / counted, { style: 'percent', maximumFractionDigits: 1 });
+    return counted === sent ? text.ofSent(part) : text.ofFollowed(part, number(counted));
   }
   const from = [
     broadcasts > 0 && text.broadcasts(broadcasts, number(broadcasts)),
     single > 0 && text.single(number(single)),
-  ]
+  ];
   const large: { title: string; line?: number; count?: number; detail?: string }[] = [
     { title: text.sent, count: sent, detail: from.filter(Boolean).join(', ') },
     {
@@ -206,13 +211,13 @@ function Totals({ numbers, broadcasts }: { numbers: EmailNumbers; broadcasts: nu
       ...{ title: text.clicked, line: 1, count: followsClicks ? clicked : undefined },
       detail: partOf(clicked, followsClicks),
     },
-  ]
+  ];
   return (
     <dl className="grid grid-cols-2 gap-y-6 sm:grid-cols-3">
       {large.map(({ title, line, count, detail }) => (
         <div
           key={title}
-          className="border-line px-7 first:ps-0 max-sm:px-4 max-sm:nth-[odd]:ps-0 sm:not-first:border-s max-sm:nth-[even]:border-s"
+          className="border-line px-7 first:ps-0 max-sm:px-4 max-sm:nth-[even]:border-s max-sm:nth-[odd]:ps-0 sm:not-first:border-s"
         >
           <dt className="flex items-center gap-2.5 font-semibold">
             {line !== undefined && count !== undefined && <LineSample line={line} />}
@@ -231,13 +236,13 @@ function Totals({ numbers, broadcasts }: { numbers: EmailNumbers; broadcasts: nu
         </div>
       ))}
     </dl>
-  )
+  );
 }
 
 /** What matters less, but is still good to know. */
 function Others({ numbers, brief }: { numbers: EmailNumbers; brief?: boolean }) {
-  const text = useWords(resultWords)
-  const { number } = useLanguage()
+  const text = useWords(resultWords);
+  const { number } = useLanguage();
   const small = [
     ...(numbers.arrived === null ? [] : [{ title: text.arrived, count: numbers.arrived }]),
     { title: text.unsubscribed, count: numbers.unsubscribed },
@@ -247,7 +252,7 @@ function Others({ numbers, brief }: { numbers: EmailNumbers; brief?: boolean }) 
     ...(numbers.automatic && !brief
       ? [{ title: text.automatic, count: numbers.automatic, hint: text.automaticHint }]
       : []),
-  ]
+  ];
   return (
     <dl className="flex flex-wrap gap-x-8 gap-y-2">
       {small.map(({ title, count, ...more }) => (
@@ -260,24 +265,28 @@ function Others({ numbers, brief }: { numbers: EmailNumbers; brief?: boolean }) 
         </div>
       ))}
     </dl>
-  )
+  );
 }
 
 function Graph({ results, broadcasts }: { results: EmailResults; broadcasts: Broadcast[] }) {
-  const text = useWords(resultWords)
-  const titleOf = useTitle()
-  const { number, date } = useLanguage()
-  const { points, unit, timeZone, numbers } = results
-  const { followsOpens, followsClicks } = numbers
-  if (!points.length || !(followsOpens || followsClicks)) return null
-  const starts = points.map(({ at }) => Date.parse(at))
+  const text = useWords(resultWords);
+  const titleOf = useTitle();
+  const { number, date } = useLanguage();
+  const { points, unit, timeZone, numbers } = results;
+  const { followsOpens, followsClicks } = numbers;
+  if (!points.length || !(followsOpens || followsClicks)) {
+    return null;
+  }
+  const starts = points.map(({ at }) => Date.parse(at));
   // The newest first, so of two at the same moment the newest one has the words.
   const marks = broadcasts.flatMap((one) => {
-    const at = starts.findLastIndex((start) => start <= Date.parse(one.startedAt!))
-    if (at < 0) return []
-    const { sent = 0, unclear = 0 } = one.count
-    return { at, title: titleOf(one), detail: text.sentMark(number(sent + unclear)) }
-  })
+    const at = starts.findLastIndex((start) => start <= Date.parse(one.startedAt ?? ''));
+    if (at < 0) {
+      return [];
+    }
+    const { sent = 0, unclear = 0 } = one.count;
+    return { at, title: titleOf(one), detail: text.sentMark(number(sent + unclear)) };
+  });
   return (
     <Line
       area
@@ -297,13 +306,15 @@ function Graph({ results, broadcasts }: { results: EmailResults; broadcasts: Bro
       ]}
       marks={marks.filter(({ at }, index) => marks.findIndex((one) => one.at === at) === index)}
     />
-  )
+  );
 }
 
 function Links({ links }: { links: EmailLink[] }) {
-  const text = useWords(resultWords)
-  const { number } = useLanguage()
-  if (!links.length) return <p className="text-text-muted">{text.noLinks}</p>
+  const text = useWords(resultWords);
+  const { number } = useLanguage();
+  if (!links.length) {
+    return <p className="text-text-muted">{text.noLinks}</p>;
+  }
   return (
     <Table
       label={text.links}
@@ -328,28 +339,28 @@ function Links({ links }: { links: EmailLink[] }) {
         },
       ]}
     />
-  )
+  );
 }
 
 function People({ email, numbers }: { email: Email; numbers: EmailNumbers }) {
-  const text = useWords(resultWords)
-  const sent = useWords(sentWords)
-  const { date } = useLanguage()
-  const { broadcast, only, limit, set } = useChoices()
+  const text = useWords(resultWords);
+  const sent = useWords(sentWords);
+  const { date } = useLanguage();
+  const { broadcast, only, limit, set } = useChoices();
   const query = new URLSearchParams({
     ...(broadcast && { broadcast }),
     ...(only && { only }),
     limit: String(limit),
-  })
+  });
   const answer = useSteady<{ people: Person[]; more: boolean }>(
     `/emails/${email.id}/results/people?${query}`,
-  )
+  );
   const moment = (at: string | null) =>
-    at && date(at, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+    at && date(at, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const column = (id: 'openedAt' | 'clickedAt' | 'unsubscribedAt', title: string) => ({
     ...{ id, title, hideOnPhone: id === 'unsubscribedAt' },
     cell: (person: Person) => moment(person[id]) ?? <span aria-hidden>–</span>,
-  })
+  });
   const columns: Column<Person>[] = [
     {
       ...{ id: 'contact', title: text.contact, width: '34%' },
@@ -376,7 +387,7 @@ function People({ email, numbers }: { email: Email; numbers: EmailNumbers }) {
     ...(numbers.opensOfPeople ? [column('openedAt', text.opened)] : []),
     column('clickedAt', text.clicked),
     column('unsubscribedAt', text.unsubscribed),
-  ]
+  ];
   const choices: [Only, string][] = [
     ['', text.everyone],
     ...(numbers.opensOfPeople ? [['opened', text.opened] as [Only, string]] : []),
@@ -385,7 +396,7 @@ function People({ email, numbers }: { email: Email; numbers: EmailNumbers }) {
     ['bounced', text.bounced],
     ['spam', text.spam],
     ['failed', text.notSent],
-  ]
+  ];
   return (
     <Section
       title={text.whoTitle}
@@ -428,5 +439,5 @@ function People({ email, numbers }: { email: Email; numbers: EmailNumbers }) {
         )}
       </Content>
     </Section>
-  )
+  );
 }

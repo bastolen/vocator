@@ -1,6 +1,8 @@
-import { existsSync } from 'node:fs'
-import { defineConfig, esmExternalRequirePlugin } from 'vite'
-import { sharedModules } from './shared.ts'
+import { existsSync } from 'node:fs';
+
+import { defineConfig, esmExternalRequirePlugin } from 'vite';
+
+import { sharedModules } from './shared.ts';
 
 /**
  * Builds a plugin: `src/server.ts` becomes `dist/server.js` and `src/screen.tsx` becomes
@@ -49,4 +51,4 @@ export default defineConfig({
       },
     },
   },
-})
+});

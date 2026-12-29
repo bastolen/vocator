@@ -1,23 +1,24 @@
-import { useApi } from '@vocator/plugin-kit/screen'
-import { Field, SelectField, Stack, TextArea, useLanguage, useWords } from '@vocator/ui-kit'
+import { useApi } from '@vocator/plugin-kit/screen';
+import { Field, SelectField, Stack, TextArea, useLanguage, useWords } from '@vocator/ui-kit';
+
+import type { Theme } from '../../../server/src/email-style.ts';
 import {
   formTextKeys,
   type FormAction,
   stepTextKeys,
   type FormAfter,
   type FormTexts,
-} from '../../../server/src/form-content.ts'
-import type { FormProblem } from '../../../server/src/form-problems.ts'
-import type { Theme } from '../../../server/src/email-style.ts'
-import { styleWords } from '../emails/style-words.ts'
-import { actionWords } from './action-words.ts'
-import { ActionsButton } from './form-actions.tsx'
-import { MoreDialog } from './more-dialog.tsx'
-import { formWords } from './words.ts'
+} from '../../../server/src/form-content.ts';
+import type { FormProblem } from '../../../server/src/form-problems.ts';
+import { styleWords } from '../emails/style-words.ts';
+import { actionWords } from './action-words.ts';
+import { ActionsButton } from './form-actions.tsx';
+import { MoreDialog } from './more-dialog.tsx';
+import { formWords } from './words.ts';
 
 interface Look {
-  theme?: string
-  look?: 'website'
+  theme?: string;
+  look?: 'website';
 }
 
 /** How the form looks on a website. */
@@ -28,15 +29,15 @@ function LookChoice({
   isThemeDeleted,
   onLook,
 }: Look & { themeName: string; isThemeDeleted: boolean; onLook: (change: Look) => void }) {
-  const text = useWords(formWords)
-  const own = useWords(styleWords)
-  const { language } = useLanguage()
-  const { data } = useApi<{ themes: { id: string | null; theme: Theme }[] }>('/themes')
+  const text = useWords(formWords);
+  const own = useWords(styleWords);
+  const { language } = useLanguage();
+  const { data } = useApi<{ themes: { id: string | null; theme: Theme }[] }>('/themes');
   const themes = (data?.themes ?? []).map(({ id, theme }) => ({
     value: id ?? '',
     label: id ? (theme.names?.[language] ?? theme.name) : own.noTheme,
-  }))
-  const isKnown = themes.some(({ value }) => value === (theme ?? ''))
+  }));
+  const isKnown = themes.some(({ value }) => value === (theme ?? ''));
   return (
     <>
       <SelectField
@@ -61,13 +62,13 @@ function LookChoice({
         />
       )}
     </>
-  )
+  );
 }
 
 /** What visitors read while they fill in the form. */
 export const messages = formTextKeys.filter(
   (key) => key !== 'submit' && !(stepTextKeys as readonly string[]).includes(key),
-)
+);
 
 /** The look, the text of the button, what happens after sending, and what visitors read in between. */
 export function FormSettings({
@@ -82,26 +83,26 @@ export function FormSettings({
   onActions,
   ...look
 }: {
-  texts: FormTexts
-  after: FormAfter
-  actions?: FormAction[]
+  texts: FormTexts;
+  after: FormAfter;
+  actions?: FormAction[];
   /** Without steps, nobody sees the texts for those. */
-  hasSteps: boolean
-  problems: FormProblem[]
-  say: (problem: FormProblem) => string
-  onChange: (change: Partial<FormTexts>) => void
-  onAfter: (change: Partial<FormAfter>) => void
-  onActions: (actions: FormAction[]) => void
+  hasSteps: boolean;
+  problems: FormProblem[];
+  say: (problem: FormProblem) => string;
+  onChange: (change: Partial<FormTexts>) => void;
+  onAfter: (change: Partial<FormAfter>) => void;
+  onActions: (actions: FormAction[]) => void;
 } & Parameters<typeof LookChoice>[0]) {
-  const text = useWords(formWords)
-  const own = useWords(actionWords)
-  const buttons = ['submit', ...(hasSteps ? stepTextKeys : [])] as const
+  const text = useWords(formWords);
+  const own = useWords(actionWords);
+  const buttons = ['submit', ...(hasSteps ? stepTextKeys : [])] as const;
   const errorAt = (place: string) => {
-    const problem = problems.find(({ at }) => at === place)
-    return problem && say(problem)
-  }
+    const problem = problems.find(({ at }) => at === place);
+    return problem && say(problem);
+  };
   const fieldOf = (key: (typeof formTextKeys)[number]) => {
-    const places = texts[key].match(/\{(least|most|steps?)\}/g) ?? []
+    const places = texts[key].match(/\{(least|most|steps?)\}/g) ?? [];
     return {
       name: `texts-${key}`,
       label: text.texts[key],
@@ -110,8 +111,8 @@ export function FormSettings({
       maxLength: 500,
       value: texts[key],
       onChange: ({ target }: { target: { value: string } }) => onChange({ [key]: target.value }),
-    }
-  }
+    };
+  };
   return (
     <Stack>
       <LookChoice {...look} />
@@ -172,5 +173,5 @@ export function FormSettings({
         ))}
       </MoreDialog>
     </Stack>
-  )
+  );
 }

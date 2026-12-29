@@ -1,5 +1,8 @@
-import { CopyIcon, DotsThreeIcon, PencilSimpleIcon, TrashIcon } from '@phosphor-icons/react'
-import { api, useApi, useUser } from '@vocator/plugin-kit/screen'
+import { CopyIcon, DotsThreeIcon, PencilSimpleIcon, TrashIcon } from '@phosphor-icons/react';
+import { useState } from 'react';
+import { useNavigate } from 'react-router';
+
+import { api, useApi, useUser } from '@vocator/plugin-kit/screen';
 import {
   Button,
   Content,
@@ -12,44 +15,47 @@ import {
   toast,
   useWords,
   type MenuItem,
-} from '@vocator/ui-kit'
-import { useState } from 'react'
-import { useNavigate } from 'react-router'
-import { CampaignUses } from '../campaigns/uses.tsx'
-import { useTask } from '../use-task.ts'
-import { words } from '../words.ts'
-import { SegmentFields } from './new-segment.tsx'
-import type { SegmentRow } from './use-segments.ts'
-import { segmentWords } from './words.ts'
+} from '@vocator/ui-kit';
+
+import { CampaignUses } from '../campaigns/uses.tsx';
+import { useTask } from '../use-task.ts';
+import { words } from '../words.ts';
+import { SegmentFields } from './new-segment.tsx';
+import type { SegmentRow } from './use-segments.ts';
+import { segmentWords } from './words.ts';
 
 interface Props {
-  segment: Pick<SegmentRow, 'id' | 'name' | 'description' | 'closed'>
-  onChanged: () => void
-  onDeleted: () => void
+  segment: Pick<SegmentRow, 'id' | 'name' | 'description' | 'closed'>;
+  onChanged: () => void;
+  onDeleted: () => void;
 }
 
-const isolate = (name: string) => `\u2068${name}\u2069`
+const isolate = (name: string) => `\u2068${name}\u2069`;
 
 /** The name, a copy and deleting, for whoever may do that. */
 export function SegmentMenu({ segment, onChanged, onDeleted }: Props) {
-  const text = useWords(segmentWords)
-  const own = useWords(words)
-  const { may } = useUser()
-  const [open, setOpen] = useState<'edit' | 'copy' | 'delete'>()
-  const onClose = () => setOpen(undefined)
-  const items: MenuItem[] = []
+  const text = useWords(segmentWords);
+  const own = useWords(words);
+  const { may } = useUser();
+  const [open, setOpen] = useState<'edit' | 'copy' | 'delete'>();
+  const onClose = () => setOpen(undefined);
+  const items: MenuItem[] = [];
   if (may('segments.edit') && !segment.closed) {
     items.push(
       { label: text.edit, icon: PencilSimpleIcon, onSelect: () => setOpen('edit') },
       { label: text.copy, icon: CopyIcon, onSelect: () => setOpen('copy') },
-    )
+    );
   }
   if (may('segments.delete')) {
-    if (items.length) items.push('divider')
-    const onSelect = () => setOpen('delete')
-    items.push({ label: own.delete, icon: TrashIcon, danger: true, onSelect })
+    if (items.length) {
+      items.push('divider');
+    }
+    const onSelect = () => setOpen('delete');
+    items.push({ label: own.delete, icon: TrashIcon, danger: true, onSelect });
   }
-  if (!items.length) return null
+  if (!items.length) {
+    return null;
+  }
   return (
     <>
       <Menu
@@ -64,7 +70,7 @@ export function SegmentMenu({ segment, onChanged, onDeleted }: Props) {
       )}
       {open === 'delete' && <Delete {...{ segment, onClose, onDeleted }} />}
     </>
-  )
+  );
 }
 
 function Named({
@@ -73,27 +79,27 @@ function Named({
   onClose,
   onChanged,
 }: Omit<Props, 'onDeleted'> & { asCopy: boolean; onClose: () => void }) {
-  const text = useWords(segmentWords)
-  const own = useWords(words)
-  const navigate = useNavigate()
-  const [name, setName] = useState(asCopy ? text.copyOf(segment.name).slice(0, 100) : segment.name)
-  const [description, setDescription] = useState(segment.description)
-  const { busy, run, problem } = useTask()
+  const text = useWords(segmentWords);
+  const own = useWords(words);
+  const navigate = useNavigate();
+  const [name, setName] = useState(asCopy ? text.copyOf(segment.name).slice(0, 100) : segment.name);
+  const [description, setDescription] = useState(segment.description);
+  const { busy, run, problem } = useTask();
   const save = () =>
     run(async () => {
       if (!asCopy) {
-        await api(`/segments/${segment.id}`, { method: 'PATCH', json: { name, description } })
-        toast({ title: own.saved })
-        onClose()
-        return onChanged()
+        await api(`/segments/${segment.id}`, { method: 'PATCH', json: { name, description } });
+        toast({ title: own.saved });
+        onClose();
+        return onChanged();
       }
       const { id } = await api<{ id: string }>(`/segments/${segment.id}/copy`, {
         json: { name, description },
-      })
-      toast({ title: text.copied(isolate(segment.name)) })
-      onClose()
-      navigate(`/segments/${id}`)
-    })
+      });
+      toast({ title: text.copied(isolate(segment.name)) });
+      onClose();
+      void navigate(`/segments/${id}`);
+    });
   return (
     <Dialog
       large
@@ -116,7 +122,7 @@ function Named({
         onDescription={setDescription}
       />
     </Dialog>
-  )
+  );
 }
 
 /** Shows which segments have a rule about it. While there is one, it cannot be deleted. */
@@ -125,12 +131,12 @@ function Delete({
   onClose,
   onDeleted,
 }: Omit<Props, 'onChanged'> & { onClose: () => void }) {
-  const text = useWords(segmentWords)
-  const own = useWords(words)
-  const use = useApi<{ segments: { id: string; name: string }[] }>(`/segments/${segment.id}/use`)
-  const { busy, run, problem } = useTask()
-  const name = isolate(segment.name)
-  const close = <Button onClick={onClose}>{text.close}</Button>
+  const text = useWords(segmentWords);
+  const own = useWords(words);
+  const use = useApi<{ segments: { id: string; name: string }[] }>(`/segments/${segment.id}/use`);
+  const { busy, run, problem } = useTask();
+  const name = isolate(segment.name);
+  const close = <Button onClick={onClose}>{text.close}</Button>;
   if (!use.data) {
     return (
       <Dialog open onClose={onClose} title={own.deleteQuestion(name)} actions={close}>
@@ -138,9 +144,9 @@ function Delete({
           {() => null}
         </Content>
       </Dialog>
-    )
+    );
   }
-  const { segments } = use.data
+  const { segments } = use.data;
   if (segments.length) {
     return (
       <Dialog
@@ -156,7 +162,7 @@ function Delete({
           ))}
         </List>
       </Dialog>
-    )
+    );
   }
   return (
     <DeleteDialog
@@ -167,13 +173,15 @@ function Delete({
       deleteLabel={text.delete}
       keepLabel={own.cancel}
       onDelete={async () => {
-        if (!(await run(() => api(`/segments/${segment.id}`, { method: 'DELETE' })))) return
-        toast({ title: own.deleted(name) })
-        onDeleted()
+        if (!(await run(() => api(`/segments/${segment.id}`, { method: 'DELETE' })))) {
+          return;
+        }
+        toast({ title: own.deleted(name) });
+        onDeleted();
       }}
     >
       {problem ? <span className="text-danger">{problem}</span> : text.deleteText}
       <CampaignUses type="segment" id={segment.id} />
     </DeleteDialog>
-  )
+  );
 }

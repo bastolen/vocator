@@ -6,9 +6,11 @@ import {
   NoteIcon,
   PencilSimpleIcon,
   TagIcon,
-} from '@phosphor-icons/react'
-import { Changes, IconButton, Menu, Page, Row, Tag, Timeline } from '@vocator/ui-kit'
-import preview from '../.storybook/preview.tsx'
+} from '@phosphor-icons/react';
+
+import { Changes, IconButton, Menu, Page, Row, Tag, Timeline } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * What happened, newest first, with a heading per day.
@@ -26,7 +28,7 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Data/Timeline',
   component: Timeline,
-})
+});
 
 export const Examples = meta.story(function Example() {
   return (
@@ -59,8 +61,8 @@ export const Examples = meta.story(function Example() {
         },
       ]}
     />
-  )
-})
+  );
+});
 
 /** With who did it or what caused it, and with things to open. */
 export const WithReasons = meta.story(function Example() {
@@ -132,8 +134,8 @@ export const WithReasons = meta.story(function Example() {
         },
       ]}
     />
-  )
-})
+  );
+});
 
 /** Everything on a screen, with more than one line about what changed. */
 export const OnAScreen = meta.story(function Example() {
@@ -162,8 +164,8 @@ export const OnAScreen = meta.story(function Example() {
         ]}
       />
     </Page>
-  )
-})
+  );
+});
 
 /** A line that people can change. The label of the button says which line it is for. */
 export const WithActions = meta.story(function Example() {
@@ -198,5 +200,5 @@ export const WithActions = meta.story(function Example() {
         },
       ]}
     />
-  )
-})
+  );
+});

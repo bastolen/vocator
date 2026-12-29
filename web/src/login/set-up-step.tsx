@@ -4,25 +4,28 @@ import {
   KeyIcon,
   ShieldCheckIcon,
   SignOutIcon,
-} from '@phosphor-icons/react'
-import { Button, Notice, useWords } from '@vocator/ui-kit'
-import { useState } from 'react'
-import { BackupCodes, useNewApp } from '../add-step.tsx'
-import { readDevice } from '../device.ts'
-import { addPasskey, canUsePasskeys } from '../passkeys.ts'
-import { useLogOut } from '../use-log-out.ts'
-import { useTask } from '../use-task.ts'
-import { words } from '../words.ts'
-import { loginButton, loginForm, LoginLayout } from './layout.tsx'
+} from '@phosphor-icons/react';
+import { useState } from 'react';
+
+import { Button, Notice, useWords } from '@vocator/ui-kit';
+
+import { BackupCodes, useNewApp } from '../add-step.tsx';
+import { readDevice } from '../device.ts';
+import { addPasskey, canUsePasskeys } from '../passkeys.ts';
+import { sure } from '../sure.ts';
+import { useLogOut } from '../use-log-out.ts';
+import { useTask } from '../use-task.ts';
+import { words } from '../words.ts';
+import { loginButton, loginForm, LoginLayout } from './layout.tsx';
 
 /** For an administrator without a second step, who can do nothing else before this. */
 export function SetUpStep({ onDone }: { onDone: () => void }) {
-  const text = useWords(words)
-  const [codes, setCodes] = useState<string[]>()
-  const logOut = useLogOut()
-  const { busy, run, problem } = useTask()
-  const added = (codes?: string[]) => (codes ? setCodes(codes) : onDone())
-  const newApp = useNewApp(added)
+  const text = useWords(words);
+  const [codes, setCodes] = useState<string[]>();
+  const logOut = useLogOut();
+  const { busy, run, problem } = useTask();
+  const added = (codes?: string[]) => (codes ? setCodes(codes) : onDone());
+  const newApp = useNewApp(added);
 
   if (codes) {
     return (
@@ -34,7 +37,7 @@ export function SetUpStep({ onDone }: { onDone: () => void }) {
           </Button>
         </div>
       </LoginLayout>
-    )
+    );
   }
 
   if (newApp.app) {
@@ -43,8 +46,8 @@ export function SetUpStep({ onDone }: { onDone: () => void }) {
         <form
           className={loginForm}
           onSubmit={(event) => {
-            event.preventDefault()
-            void newApp.confirm()
+            event.preventDefault();
+            void newApp.confirm();
           }}
         >
           {newApp.fields}
@@ -56,15 +59,17 @@ export function SetUpStep({ onDone }: { onDone: () => void }) {
           </Button>
         </form>
       </LoginLayout>
-    )
+    );
   }
 
-  const reason = { text: text.reasonPasskey, action: text.goOn }
-  const name = text.deviceName(readDevice(navigator.userAgent))
+  const reason = { text: text.reasonPasskey, action: text.goOn };
+  const name = text.deviceName(readDevice(navigator.userAgent));
   return (
     <LoginLayout icon={ShieldCheckIcon} title={text.protectAccount} intro={text.protectAccountText}>
       <div className={loginForm}>
-        {(problem ?? newApp.problem) && <Notice tone="bad" title={(problem ?? newApp.problem)!} />}
+        {(problem ?? newApp.problem) && (
+          <Notice tone="bad" title={sure(problem ?? newApp.problem)} />
+        )}
         {canUsePasskeys() && (
           <Choice text={text.passkeyText}>
             <Button
@@ -95,7 +100,7 @@ export function SetUpStep({ onDone }: { onDone: () => void }) {
         {text.logOut}
       </Button>
     </LoginLayout>
-  )
+  );
 }
 
 function Choice({ text, children }: { text: string; children: React.ReactNode }) {
@@ -104,5 +109,5 @@ function Choice({ text, children }: { text: string; children: React.ReactNode })
       {children}
       <p className="text-text-muted">{text}</p>
     </div>
-  )
+  );
 }

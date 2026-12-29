@@ -1,5 +1,8 @@
-import { FileCsvIcon } from '@phosphor-icons/react'
-import { api, useApi, useUser } from '@vocator/plugin-kit/screen'
+import { FileCsvIcon } from '@phosphor-icons/react';
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router';
+
+import { api, useApi, useUser } from '@vocator/plugin-kit/screen';
 import {
   Button,
   Content,
@@ -16,64 +19,68 @@ import {
   TextLink,
   useLanguage,
   useWords,
-} from '@vocator/ui-kit'
-import { useEffect, useRef, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router'
-import { useImportSources } from '../plugin-parts.tsx'
-import { useTask } from '../use-task.ts'
-import { useWhen } from '../when.ts'
-import { sendFile } from './send-file.ts'
-import { isWorking, useImportResult, type ImportInList } from './use-imports.ts'
-import { importWords } from './words.ts'
+} from '@vocator/ui-kit';
+
+import { useImportSources } from '../plugin-parts.tsx';
+import { useTask } from '../use-task.ts';
+import { useWhen } from '../when.ts';
+import { sendFile } from './send-file.ts';
+import { isWorking, useImportResult, type ImportInList } from './use-imports.ts';
+import { importWords } from './words.ts';
 
 /** The first step of an import, and the ones from before. */
 export function ImportsPage() {
-  const text = useWords(importWords)
-  const { number } = useLanguage()
-  const when = useWhen()
-  const navigate = useNavigate()
-  const { may } = useUser()
-  const [params, setParams] = useSearchParams()
-  const page = Math.max(1, Number(params.get('page')) || 1)
+  const text = useWords(importWords);
+  const { number } = useLanguage();
+  const when = useWhen();
+  const navigate = useNavigate();
+  const { may } = useUser();
+  const [params, setParams] = useSearchParams();
+  const page = Math.max(1, Number(params.get('page')) || 1);
   const answer = useApi<{ imports: ImportInList[]; total: number; pageSize: number }>(
     `/imports?page=${page}`,
-  )
-  const sources = useImportSources().filter(({ permission }) => !permission || may(permission))
-  const [source, setSource] = useState<string>()
-  const [progress, setProgress] = useState<number>()
-  const { busy, run, problem } = useTask()
-  const resultOf = useImportResult()
+  );
+  const sources = useImportSources().filter(({ permission }) => !permission || may(permission));
+  const [source, setSource] = useState<string>();
+  const [progress, setProgress] = useState<number>();
+  const { busy, run, problem } = useTask();
+  const resultOf = useImportResult();
 
   // Someone who leaves this page does not want the file any more.
-  const sending = useRef<AbortController>(undefined)
-  useEffect(() => () => sending.current?.abort(), [])
+  const sending = useRef<AbortController>(undefined);
+  useEffect(() => () => sending.current?.abort(), []);
+  const isSending = progress !== undefined;
   useEffect(() => {
-    if (progress === undefined) return
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault()
-    addEventListener('beforeunload', warn)
-    return () => removeEventListener('beforeunload', warn)
-  }, [progress === undefined])
+    if (!isSending) {
+      return;
+    }
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    addEventListener('beforeunload', warn);
+    return () => removeEventListener('beforeunload', warn);
+  }, [isSending]);
 
-  const { data, reload } = answer
-  const isBusy = data?.imports.some(isWorking)
+  const { data, reload } = answer;
+  const isBusy = data?.imports.some(isWorking);
   useEffect(() => {
-    if (!isBusy) return
-    const timer = setTimeout(reload, 3000)
-    return () => clearTimeout(timer)
-  }, [data, reload])
+    if (!isBusy) {
+      return;
+    }
+    const timer = setTimeout(reload, 3000);
+    return () => clearTimeout(timer);
+  }, [data, isBusy, reload]);
 
   const begin = (send: () => Promise<{ id: string }>) =>
     run(async () => {
-      const { id } = await send()
-      navigate(`/contacts/import/${id}`)
-    })
+      const { id } = await send();
+      void navigate(`/contacts/import/${id}`);
+    });
   async function choose(file: File) {
-    setSource(undefined)
-    setProgress(0)
-    sending.current = new AbortController()
-    const { signal } = sending.current
-    await begin(() => sendFile(file, { signal, onProgress: setProgress }))
-    setProgress(undefined)
+    setSource(undefined);
+    setProgress(0);
+    sending.current = new AbortController();
+    const { signal } = sending.current;
+    await begin(() => sendFile(file, { signal, onProgress: setProgress }));
+    setProgress(undefined);
   }
 
   return (
@@ -99,8 +106,8 @@ export function ImportsPage() {
                   kind="second"
                   busy={busy && source === id}
                   onClick={() => {
-                    setSource(id)
-                    void begin(() => api('/imports/source', { json: { source: id } }))
+                    setSource(id);
+                    void begin(() => api('/imports/source', { json: { source: id } }));
                   }}
                 >
                   {text.fromPlugin(title, pluginName)}
@@ -156,5 +163,5 @@ export function ImportsPage() {
         </Section>
       </Stack>
     </Page>
-  )
+  );
 }

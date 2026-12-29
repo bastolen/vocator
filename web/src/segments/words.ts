@@ -1,12 +1,13 @@
-import { plural } from '@vocator/ui-kit'
-import type { Kind, Operator } from '../../../server/src/rules.ts'
+import { plural } from '@vocator/ui-kit';
 
-type Says = Partial<Record<Operator, string>>
+import type { Kind, Operator } from '../../../server/src/rules.ts';
+
+type Says = Partial<Record<Operator, string>>;
 
 /** What a rule says after the thing it is about. Some kinds say it in another way. */
 export interface OperatorWords {
-  usual: Record<Operator, string>
-  of: Partial<Record<Kind, Says>>
+  usual: Record<Operator, string>;
+  of: Partial<Record<Kind, Says>>;
 }
 
 const operators: OperatorWords = {
@@ -30,7 +31,7 @@ const operators: OperatorWords = {
     owner: { filled: 'is someone', empty: 'is nobody' },
     campaign: { any: 'one of', none: 'none of' },
   },
-}
+};
 
 const en = {
   // The list
@@ -83,7 +84,10 @@ const en = {
 
   // Next to the rules
   inIt: (count: number) =>
-    plural('en', count, { one: 'person is in this segment.', other: 'people are in this segment.' }),
+    plural('en', count, {
+      one: 'person is in this segment.',
+      other: 'people are in this segment.',
+    }),
   oneDot: (count: string) => `One dot is ${count} contacts.`,
   withEmail: 'With email address',
   withPhone: 'With phone number',
@@ -95,9 +99,9 @@ const en = {
   neverTitle: 'Nobody is added by the rules yet',
   neverText: 'That happens when this command runs on the server:',
   lastUpdate: (when: string) => `Last updated: ${when}`,
-  lastMoves: (joined: string, left: string) => `${joined} joined and ${left} left with that update.`,
-  changedSince:
-    'The rules changed after that. Who is in the segment follows with the next update.',
+  lastMoves: (joined: string, left: string) =>
+    `${joined} joined and ${left} left with that update.`,
+  changedSince: 'The rules changed after that. Who is in the segment follows with the next update.',
   newest: 'Newest in this segment',
 
   // Rules
@@ -203,7 +207,7 @@ const en = {
   showAll: (count: string) => `Show all ${count}`,
   showFewer: 'Show fewer',
   addTo: 'Add to a segment',
-}
+};
 
 const nl: typeof en = {
   newSegment: 'Nieuw segment',
@@ -390,6 +394,6 @@ const nl: typeof en = {
   showAll: (count) => `Toon alle ${count}`,
   showFewer: 'Toon minder',
   addTo: 'Aan een segment toevoegen',
-}
+};
 
-export const segmentWords = { en, nl }
+export const segmentWords = { en, nl };

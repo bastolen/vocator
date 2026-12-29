@@ -11,4 +11,4 @@ export const slugOf = (name: string) =>
     .replace(/['’]/g, '')
     .replace(/[^a-z0-9]+/g, '-')
     .slice(0, 80)
-    .replace(/^-+|-+$/g, '')
+    .replace(/^-+|-+$/g, '');

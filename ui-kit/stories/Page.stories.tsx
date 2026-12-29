@@ -1,6 +1,8 @@
-import { PencilSimpleIcon, PlusIcon } from '@phosphor-icons/react'
-import { Avatar, Button, IconButton, Page } from '@vocator/ui-kit'
-import preview from '../.storybook/preview.tsx'
+import { PencilSimpleIcon, PlusIcon } from '@phosphor-icons/react';
+
+import { Avatar, Button, IconButton, Page } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * Every screen starts with this: the title, one sentence of explanation and the buttons.
@@ -21,7 +23,7 @@ const meta = preview.meta({
   title: 'Layout/Page',
   component: Page,
   parameters: { wide: true },
-})
+});
 
 export const Playground = meta.story({
   args: {
@@ -29,7 +31,7 @@ export const Playground = meta.story({
     intro: '12 courses are open for booking.',
     children: 'What is on the screen goes here.',
   },
-})
+});
 
 export const Examples = meta.story(function Example() {
   return (
@@ -46,8 +48,8 @@ export const Examples = meta.story(function Example() {
     >
       <p>What is on the screen goes here.</p>
     </Page>
-  )
-})
+  );
+});
 
 export const ChangeTheName = meta.story({
   args: {
@@ -57,7 +59,7 @@ export const ChangeTheName = meta.story({
     titleAction: <IconButton icon={PencilSimpleIcon} label="Rename" />,
     children: 'What is on the screen goes here.',
   },
-})
+});
 
 export const OnePerson = meta.story({
   args: {
@@ -67,8 +69,8 @@ export const OnePerson = meta.story({
     before: <Avatar name="Sanne de Wit" size={64} />,
     children: 'What is on the screen goes here.',
   },
-})
+});
 
 export const HowMany = meta.story({
   args: { title: 'Contacts', count: '18,402 contacts', children: 'The list goes here.' },
-})
+});

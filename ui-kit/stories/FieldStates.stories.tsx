@@ -1,5 +1,6 @@
-import { Columns, Field, TextArea } from '@vocator/ui-kit'
-import preview from '../.storybook/preview.tsx'
+import { Columns, Field, TextArea } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * Every field looks the same in every state, so people learn it once.
@@ -14,7 +15,7 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Fields/FieldStates',
   component: Field,
-})
+});
 
 export const Examples = meta.story(function Example() {
   return (
@@ -44,5 +45,5 @@ export const Examples = meta.story(function Example() {
         hint="Shown in the inbox."
       />
     </Columns>
-  )
-})
+  );
+});

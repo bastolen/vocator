@@ -1,0 +1,2 @@
+# Checks that the commit message follows Conventional Commits, see commitlint.config.mjs.
+pnpm exec commitlint --edit "$1"

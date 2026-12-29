@@ -1,4 +1,4 @@
-import { sql, type Kysely } from 'kysely'
+import { sql, type Kysely } from 'kysely';
 
 export async function forms(db: Kysely<unknown>) {
   await sql`
@@ -18,9 +18,9 @@ export async function forms(db: Kysely<unknown>) {
       changed_at timestamptz not null default now(),
       check ((published is null) = (published_revision is null)),
       check ((published is null) = (published_at is null))
-    )`.execute(db)
-  await sql`create index on forms (created_by)`.execute(db)
-  await sql`create index on forms (changed_by)`.execute(db)
+    )`.execute(db);
+  await sql`create index on forms (created_by)`.execute(db);
+  await sql`create index on forms (changed_by)`.execute(db);
 
   // Which pictures a published form needs. PostgreSQL refuses to delete those.
   await sql`
@@ -28,6 +28,6 @@ export async function forms(db: Kysely<unknown>) {
       form_id uuid not null references forms on delete cascade,
       picture_id uuid not null references pictures on delete restrict,
       primary key (form_id, picture_id)
-    )`.execute(db)
-  await sql`create index on form_pictures (picture_id)`.execute(db)
+    )`.execute(db);
+  await sql`create index on form_pictures (picture_id)`.execute(db);
 }

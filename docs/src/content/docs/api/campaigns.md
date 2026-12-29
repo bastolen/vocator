@@ -16,12 +16,12 @@ Make a campaign that starts with **Another system starts it**. Select the start 
 
 [Make an app](start.md) with these permissions. An app that you already have does not get them by itself:
 
-| Permission | For |
-| --- | --- |
-| **Start through the API** for campaigns | Starting campaigns |
-| **Edit** for contacts | Adding or updating the contact |
-| **View** for campaigns | Only to read campaigns and their results |
-| **Run** for campaigns | Only to pause and continue campaigns, and to end the runs of a contact |
+| Permission                              | For                                                                    |
+| --------------------------------------- | ---------------------------------------------------------------------- |
+| **Start through the API** for campaigns | Starting campaigns                                                     |
+| **Edit** for contacts                   | Adding or updating the contact                                         |
+| **View** for campaigns                  | Only to read campaigns and their results                               |
+| **Run** for campaigns                   | Only to pause and continue campaigns, and to end the runs of a contact |
 
 ## 3. Start it for a contact
 
@@ -50,13 +50,13 @@ is free, and you can leave it out.
 }
 ```
 
-| `status` | What happened |
-| --- | --- |
-| `started` | A run started. The first step happens when the command [`campaign:run`](../install/commands.md) runs |
-| `kept` | The campaign is paused. The run starts when someone continues it, unless they choose to skip those |
-| `before` | This contact went through the campaign already, and it does not allow that again |
-| `busy` | This contact is still in it, and it does not allow several runs at once |
-| `not-live` | The campaign is not live |
+| `status`   | What happened                                                                                        |
+| ---------- | ---------------------------------------------------------------------------------------------------- |
+| `started`  | A run started. The first step happens when the command [`campaign:run`](../install/commands.md) runs |
+| `kept`     | The campaign is paused. The run starts when someone continues it, unless they choose to skip those   |
+| `before`   | This contact went through the campaign already, and it does not allow that again                     |
+| `busy`     | This contact is still in it, and it does not allow several runs at once                              |
+| `not-live` | The campaign is not live                                                                             |
 
 The contact is saved in all of these cases. With an [`Idempotency-Key`](limits.md#send-a-change-again), sending the same request again
 within 24 hours starts no second run.
@@ -69,11 +69,11 @@ You can also start a campaign that begins with a form, a segment or a plugin. Th
 Vocator learns from each request which values there are, also before the campaign is live. So send a first request while someone
 makes the steps. A dot goes one level deeper, and a number takes one item of a list:
 
-| Merge tag | In the example |
-| --- | --- |
-| `{{event:order.number}}` | 7001 |
-| `{{event:products.1.name}}` | Clay, 10 kg |
-| `{{event:products.count}}` | 2 |
+| Merge tag                   | In the example |
+| --------------------------- | -------------- |
+| `{{event:order.number}}`    | 7001           |
+| `{{event:products.1.name}}` | Clay, 10 kg    |
+| `{{event:products.count}}`  | 2              |
 
 - **Types:** Vocator sees by itself whether a value is a text, a number, a date or yes or no. Send a date as `2027-03-04`, and a
   moment as `2027-03-04T09:30:00Z`. In Vocator, someone can choose another type.

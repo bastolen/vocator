@@ -1,5 +1,6 @@
-import { Columns, Figure, Status } from '@vocator/ui-kit'
-import preview from '../.storybook/preview.tsx'
+import { Columns, Figure, Status } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * One number that matters, with the word that says what it is.
@@ -11,11 +12,11 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Data/Figure',
   component: Figure,
-})
+});
 
 export const Playground = meta.story({
   args: { value: '1,204', label: 'people in this campaign', detail: '96 are waiting now' },
-})
+});
 
 export const Examples = meta.story(function Example() {
   return (
@@ -28,5 +29,5 @@ export const Examples = meta.story(function Example() {
       />
       <Figure value="212" label="booked a course" to="/courses" />
     </Columns>
-  )
-})
+  );
+});

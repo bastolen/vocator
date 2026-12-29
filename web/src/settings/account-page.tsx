@@ -1,5 +1,7 @@
-import { SignOutIcon } from '@phosphor-icons/react'
-import { api, useUser } from '@vocator/plugin-kit/screen'
+import { SignOutIcon } from '@phosphor-icons/react';
+import { useState } from 'react';
+
+import { api, useUser } from '@vocator/plugin-kit/screen';
 import {
   Avatar,
   Button,
@@ -12,20 +14,20 @@ import {
   Section,
   toast,
   useWords,
-} from '@vocator/ui-kit'
-import { useState } from 'react'
-import { useLogOut } from '../use-log-out.ts'
-import { useRoleName } from '../use-role-name.ts'
-import { useTask } from '../use-task.ts'
-import { words } from '../words.ts'
-import { ConnectedApps } from './connected-apps.tsx'
-import { EmailRequest, RequestDialog, useOwnRequest } from './email-request.tsx'
+} from '@vocator/ui-kit';
+
+import { useLogOut } from '../use-log-out.ts';
+import { useRoleName } from '../use-role-name.ts';
+import { useTask } from '../use-task.ts';
+import { words } from '../words.ts';
+import { ConnectedApps } from './connected-apps.tsx';
+import { EmailRequest, RequestDialog, useOwnRequest } from './email-request.tsx';
 
 export function AccountPage({ reload }: { reload: () => void }) {
-  const text = useWords(words)
-  const user = useUser()
-  const roleName = useRoleName()
-  const logOut = useLogOut()
+  const text = useWords(words);
+  const user = useUser();
+  const roleName = useRoleName();
+  const logOut = useLogOut();
   return (
     <Page title={text.yourAccount}>
       <div className="grid gap-x-24 gap-y-8 xl:grid-cols-[minmax(0,560px)_300px]">
@@ -50,27 +52,29 @@ export function AccountPage({ reload }: { reload: () => void }) {
         </aside>
       </div>
     </Page>
-  )
+  );
 }
 
 function DetailsForm({ reload }: { reload: () => void }) {
-  const text = useWords(words)
-  const user = useUser()
-  const [name, setName] = useState(user.name)
-  const [email, setEmail] = useState(user.email)
-  const { busy, run, error, problem } = useTask()
+  const text = useWords(words);
+  const user = useUser();
+  const [name, setName] = useState(user.name);
+  const [email, setEmail] = useState(user.email);
+  const { busy, run, error, problem } = useTask();
   // Others ask for a new address, see `EmailRequest`.
-  const mayChangeEmail = user.may('users.edit')
-  const ownRequest = useOwnRequest()
-  const [asking, setAsking] = useState(false)
+  const mayChangeEmail = user.may('users.edit');
+  const ownRequest = useOwnRequest();
+  const [asking, setAsking] = useState(false);
 
   async function save() {
-    const reason = { text: text.reasonEmail, action: text.save }
-    const json = mayChangeEmail ? { name, email } : { name }
-    const change = () => api('/account', { method: 'PUT', json, reason })
-    if (!(await run(change))) return
-    reload()
-    toast({ title: text.saved })
+    const reason = { text: text.reasonEmail, action: text.save };
+    const json = mayChangeEmail ? { name, email } : { name };
+    const change = () => api('/account', { method: 'PUT', json, reason });
+    if (!(await run(change))) {
+      return;
+    }
+    reload();
+    toast({ title: text.saved });
   }
 
   return (
@@ -78,8 +82,8 @@ function DetailsForm({ reload }: { reload: () => void }) {
       <Form
         className="max-w-none"
         onSubmit={(event) => {
-          event.preventDefault()
-          void save()
+          event.preventDefault();
+          void save();
         }}
       >
         <Field
@@ -111,29 +115,31 @@ function DetailsForm({ reload }: { reload: () => void }) {
         <RequestDialog
           onClose={() => setAsking(false)}
           onSent={() => {
-            setAsking(false)
-            ownRequest.reload()
+            setAsking(false);
+            ownRequest.reload();
           }}
         />
       )}
     </div>
-  )
+  );
 }
 
 function PasswordForm() {
-  const text = useWords(words)
-  const user = useUser()
-  const [current, setCurrent] = useState('')
-  const [next, setNext] = useState('')
-  const { busy, run, error, problem } = useTask()
-  const aboutNew = error?.code?.startsWith('PASSWORD_TOO')
+  const text = useWords(words);
+  const user = useUser();
+  const [current, setCurrent] = useState('');
+  const [next, setNext] = useState('');
+  const { busy, run, error, problem } = useTask();
+  const aboutNew = error?.code?.startsWith('PASSWORD_TOO');
 
   async function save() {
-    const json = { currentPassword: current, newPassword: next, revokeOtherSessions: true }
-    if (!(await run(() => api('/auth/change-password', { json })))) return
-    setCurrent('')
-    setNext('')
-    toast({ title: text.passwordChanged })
+    const json = { currentPassword: current, newPassword: next, revokeOtherSessions: true };
+    if (!(await run(() => api('/auth/change-password', { json })))) {
+      return;
+    }
+    setCurrent('');
+    setNext('');
+    toast({ title: text.passwordChanged });
   }
 
   return (
@@ -141,8 +147,8 @@ function PasswordForm() {
       <Form
         className="max-w-none"
         onSubmit={(event) => {
-          event.preventDefault()
-          void save()
+          event.preventDefault();
+          void save();
         }}
       >
         <input type="hidden" autoComplete="username" value={user.email} />
@@ -171,5 +177,5 @@ function PasswordForm() {
         </Button>
       </Form>
     </Section>
-  )
+  );
 }

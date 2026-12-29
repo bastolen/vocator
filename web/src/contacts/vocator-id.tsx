@@ -1,17 +1,19 @@
-import { CopyIcon } from '@phosphor-icons/react'
-import { IconButton, toast, useWords } from '@vocator/ui-kit'
-import { contactWords } from './words.ts'
+import { CopyIcon } from '@phosphor-icons/react';
+
+import { IconButton, toast, useWords } from '@vocator/ui-kit';
+
+import { contactWords } from './words.ts';
 
 /** The ID of a contact in Vocator, to find it again in an import, another system or the address. */
 export function VocatorId({ id }: { id: string }) {
-  const text = useWords(contactWords)
+  const text = useWords(contactWords);
   async function copy() {
     try {
-      await navigator.clipboard.writeText(id)
-      toast({ title: text.idCopied })
+      await navigator.clipboard.writeText(id);
+      toast({ title: text.idCopied });
     } catch {
       // Not every browser allows it. Selecting the ID by hand always works.
-      toast({ title: text.idNotCopied, kind: 'info' })
+      toast({ title: text.idNotCopied, kind: 'info' });
     }
   }
   return (
@@ -24,5 +26,5 @@ export function VocatorId({ id }: { id: string }) {
       </span>
       <IconButton icon={CopyIcon} label={text.copyId} onClick={copy} />
     </span>
-  )
+  );
 }

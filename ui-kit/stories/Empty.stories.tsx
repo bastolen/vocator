@@ -1,6 +1,8 @@
-import { PlusIcon, UsersThreeIcon } from '@phosphor-icons/react'
-import { Button, Empty } from '@vocator/ui-kit'
-import preview from '../.storybook/preview.tsx'
+import { PlusIcon, UsersThreeIcon } from '@phosphor-icons/react';
+
+import { Button, Empty } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * What a list shows when there is nothing in it yet.
@@ -12,11 +14,11 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Feedback/Empty',
   component: Empty,
-})
+});
 
 export const Playground = meta.story({
   args: { title: 'No campaigns yet', children: 'Your first one appears here.' },
-})
+});
 
 export const Examples = meta.story(function Example() {
   return (
@@ -27,5 +29,5 @@ export const Examples = meta.story(function Example() {
     >
       A segment is a group of people that fills itself, such as everyone from Utrecht.
     </Empty>
-  )
-})
+  );
+});

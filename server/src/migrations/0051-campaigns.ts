@@ -1,4 +1,4 @@
-import { sql, type Kysely } from 'kysely'
+import { sql, type Kysely } from 'kysely';
 
 export async function campaigns(db: Kysely<unknown>) {
   await sql`
@@ -12,7 +12,7 @@ export async function campaigns(db: Kysely<unknown>) {
       created_at timestamptz not null default now(),
       changed_by uuid references users on delete set null,
       changed_at timestamptz not null default now()
-    )`.execute(db)
-  await sql`create index on campaigns (created_by)`.execute(db)
-  await sql`create index on campaigns (changed_by)`.execute(db)
+    )`.execute(db);
+  await sql`create index on campaigns (created_by)`.execute(db);
+  await sql`create index on campaigns (changed_by)`.execute(db);
 }

@@ -1,4 +1,4 @@
-import { sql, type Kysely } from 'kysely'
+import { sql, type Kysely } from 'kysely';
 
 export async function broadcasts(db: Kysely<unknown>) {
   await sql`
@@ -29,17 +29,21 @@ export async function broadcasts(db: Kysely<unknown>) {
       user_id uuid references users on delete set null,
       user_name text not null,
       created_at timestamptz not null default now()
-    )`.execute(db)
-  await sql`create index on broadcasts (email_id)`.execute(db)
-  await sql`create index on broadcasts (status) where status in ('planned', 'sending', 'paused')`.execute(db)
+    )`.execute(db);
+  await sql`create index on broadcasts (email_id)`.execute(db);
+  await sql`create index on broadcasts (status) where status in ('planned', 'sending', 'paused')`.execute(
+    db,
+  );
   await sql`
-    alter table sent_emails add broadcast_id uuid references broadcasts on delete set null`.execute(db)
-  await sql`create index on sent_emails (broadcast_id, status)`.execute(db)
+    alter table sent_emails add broadcast_id uuid references broadcasts on delete set null`.execute(
+    db,
+  );
+  await sql`create index on sent_emails (broadcast_id, status)`.execute(db);
   // When the next email may go out, for all servers and commands together.
   await sql`
     create table email_pace (
       one boolean primary key default true check (one),
       next_at timestamptz not null default now()
-    )`.execute(db)
-  await sql`insert into email_pace default values`.execute(db)
+    )`.execute(db);
+  await sql`insert into email_pace default values`.execute(db);
 }

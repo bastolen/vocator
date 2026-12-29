@@ -1,5 +1,6 @@
-import { FormErrors } from '@vocator/ui-kit'
-import preview from '../.storybook/preview.tsx'
+import { FormErrors } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * Shows above a form what still has to change, after someone tried to save it.
@@ -16,7 +17,7 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Forms/FormErrors',
   component: FormErrors,
-})
+});
 
 export const Examples = meta.story(function Example() {
   return (
@@ -26,5 +27,5 @@ export const Examples = meta.story(function Example() {
         { field: 'reply', text: 'Finish the reply address' },
       ]}
     />
-  )
-})
+  );
+});

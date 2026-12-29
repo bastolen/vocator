@@ -1,18 +1,19 @@
-import { useWords } from '@vocator/ui-kit'
-import type { Image } from '../../../server/src/email-content.ts'
-import { PictureField } from '../pictures/picture-field.tsx'
-import { finalOf, Frame, type Tools } from './block.tsx'
-import { mediaWords } from './media-words.ts'
-import { LinkField } from './link-field.tsx'
-import { PictureLook, enter, NoPicture, Uploading } from './media.tsx'
-import { emailWords } from './words.ts'
+import { useWords } from '@vocator/ui-kit';
+
+import type { Image } from '../../../server/src/email-content.ts';
+import { PictureField } from '../pictures/picture-field.tsx';
+import { finalOf, Frame, type Tools } from './block-parts.tsx';
+import { LinkField } from './link-field.tsx';
+import { mediaWords } from './media-words.ts';
+import { PictureLook, enter, NoPicture, Uploading } from './media.tsx';
+import { emailWords } from './words.ts';
 
 export function ImageBlock({ block, label, tools }: { block: Image; label: string; tools: Tools }) {
-  const text = useWords(mediaWords)
-  const own = useWords(emailWords)
-  const { picture, alt, link } = block
-  const progress = picture ? undefined : tools.uploads.get(block.id)
-  const isUploading = progress !== undefined
+  const text = useWords(mediaWords);
+  const own = useWords(emailWords);
+  const { picture, alt, link } = block;
+  const progress = picture ? undefined : tools.uploads.get(block.id);
+  const isUploading = progress !== undefined;
   return (
     <Frame
       block={block}
@@ -56,5 +57,5 @@ export function ImageBlock({ block, label, tools }: { block: Image; label: strin
         )}
       </PictureLook>
     </Frame>
-  )
+  );
 }

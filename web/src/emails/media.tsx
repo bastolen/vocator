@@ -1,16 +1,18 @@
-import { ImageBrokenIcon, ImageIcon } from '@phosphor-icons/react'
-import { useApi } from '@vocator/plugin-kit/screen'
-import { cx, Glyph, NumberField, useWords } from '@vocator/ui-kit'
-import { useState, type CSSProperties, type ReactNode, type SyntheticEvent } from 'react'
-import { createPortal } from 'react-dom'
-import type { Image, Video } from '../../../server/src/email-content.ts'
-import type { Final } from '../../../server/src/email-style.ts'
-import { playPath } from '../../../server/src/picture-limits.ts'
-import { PictureDialog } from '../pictures/picture-dialog.tsx'
-import type { Picture } from '../pictures/use-upload.ts'
-import { pictureWords } from '../pictures/words.ts'
-import { boxCss, classesOf } from './look.ts'
-import { mediaWords } from './media-words.ts'
+import { ImageBrokenIcon, ImageIcon } from '@phosphor-icons/react';
+import { useState, type CSSProperties, type ReactNode, type SyntheticEvent } from 'react';
+import { createPortal } from 'react-dom';
+
+import { useApi } from '@vocator/plugin-kit/screen';
+import { cx, Glyph, NumberField, useWords } from '@vocator/ui-kit';
+
+import type { Image, Video } from '../../../server/src/email-content.ts';
+import type { Final } from '../../../server/src/email-style.ts';
+import { playPath } from '../../../server/src/picture-limits.ts';
+import { PictureDialog } from '../pictures/picture-dialog.tsx';
+import type { Picture } from '../pictures/use-upload.ts';
+import { pictureWords } from '../pictures/words.ts';
+import { boxCss, classesOf } from './look.ts';
+import { mediaWords } from './media-words.ts';
 
 /** What the blocks with pictures share. */
 
@@ -22,18 +24,18 @@ export function EmailPicture({
   width,
   style,
 }: {
-  id: string
-  alt?: string
+  id: string;
+  alt?: string;
   /** With the play button of a video. */
-  play?: boolean
+  play?: boolean;
   /** In pixels. Without it, that is the width of the picture itself. */
-  width?: number | 'full'
-  style?: CSSProperties
+  width?: number | 'full';
+  style?: CSSProperties;
 }) {
-  const text = useWords(pictureWords)
-  const { state, data } = useApi<Picture>(`/pictures/${id}`)
+  const text = useWords(pictureWords);
+  const { state, data } = useApi<Picture>(`/pictures/${id}`);
   if (!data) {
-    const failed = state === 'failed'
+    const failed = state === 'failed';
     return (
       <span
         role="img"
@@ -43,7 +45,7 @@ export function EmailPicture({
       >
         <Glyph icon={failed ? ImageBrokenIcon : ImageIcon} size={28} />
       </span>
-    )
+    );
   }
   return (
     <img
@@ -55,31 +57,37 @@ export function EmailPicture({
       className="block h-auto max-w-full"
       style={{ width: width === 'full' ? '100%' : (width ?? data.width), ...style }}
     />
-  )
+  );
 }
 
-const stop = (event: SyntheticEvent) => event.stopPropagation()
+const stop = (event: SyntheticEvent) => event.stopPropagation();
 
 /** Chooses a picture from a block. What happens in the dialog is not for the block behind it. */
 export function ChoosePicture({
   onClose,
   onChoose,
 }: {
-  onClose: () => void
-  onChoose: (picture: Picture) => void
+  onClose: () => void;
+  onChoose: (picture: Picture) => void;
 }) {
   return createPortal(
-    <div onPointerDown={stop} onMouseDown={stop} onKeyDown={stop} onFocus={stop}>
+    <div
+      role="presentation"
+      onPointerDown={stop}
+      onMouseDown={stop}
+      onKeyDown={stop}
+      onFocus={stop}
+    >
       <PictureDialog
         onClose={onClose}
         onChoose={(picture) => {
-          onClose()
-          onChoose(picture)
+          onClose();
+          onChoose(picture);
         }}
       />
     </div>,
     document.body,
-  )
+  );
 }
 
 /** In the place of a picture that is not there yet. */
@@ -88,11 +96,11 @@ export function NoPicture({
   onChoose,
 }: {
   /** Without a box around it, for on a background. */
-  bare?: boolean
-  onChoose: (picture: Picture) => void
+  bare?: boolean;
+  onChoose: (picture: Picture) => void;
 }) {
-  const text = useWords(mediaWords)
-  const [open, setOpen] = useState(false)
+  const text = useWords(mediaWords);
+  const [open, setOpen] = useState(false);
   return (
     <div
       dir={document.documentElement.dir}
@@ -114,12 +122,12 @@ export function NoPicture({
       </button>
       {open && <ChoosePicture onClose={() => setOpen(false)} onChoose={onChoose} />}
     </div>
-  )
+  );
 }
 
 /** In the place of a picture that someone pasted or dropped, until it is there. */
 export function Uploading({ progress }: { progress: number }) {
-  const text = useWords(mediaWords)
+  const text = useWords(mediaWords);
   return (
     <div
       dir={document.documentElement.dir}
@@ -140,16 +148,14 @@ export function Uploading({ progress }: { progress: number }) {
         </span>
       </span>
     </div>
-  )
+  );
 }
 
 /** Goes from the block to what someone can do in it. */
 export const enter = (id: string) =>
   document
-    .querySelector<HTMLElement>(
-      `[data-block="${id}"] :is([data-last], [data-choose])`,
-    )
-    ?.focus()
+    .querySelector<HTMLElement>(`[data-block="${id}"] :is([data-last], [data-choose])`)
+    ?.focus();
 
 /** A whole number. What someone types only counts when it fits. */
 export function Amount({
@@ -162,20 +168,20 @@ export function Amount({
   value,
   onChange,
 }: {
-  label: string
-  hint?: string
+  label: string;
+  hint?: string;
   /** What to say when it does not fit. */
-  bad: string
-  unit: string
-  least: number
-  most: number
-  value?: number
+  bad: string;
+  unit: string;
+  least: number;
+  most: number;
+  value?: number;
   /** Gives nothing when someone makes it empty. */
-  onChange: (value?: number) => void
+  onChange: (value?: number) => void;
 }) {
-  const [typed, setTyped] = useState<string>()
+  const [typed, setTyped] = useState<string>();
   const fits = (typed: string) =>
-    /^\d+$/.test(typed) && Number(typed) >= least && Number(typed) <= most
+    /^\d+$/.test(typed) && Number(typed) >= least && Number(typed) <= most;
   return (
     <div onBlur={() => setTyped(undefined)}>
       <NumberField
@@ -185,16 +191,19 @@ export function Amount({
         value={typed ?? value ?? ''}
         error={typed && !fits(typed) ? bad : undefined}
         onChange={({ target }) => {
-          setTyped(target.value)
-          if (!target.value) onChange(undefined)
-          else if (fits(target.value)) onChange(Number(target.value))
+          setTyped(target.value);
+          if (!target.value) {
+            onChange(undefined);
+          } else if (fits(target.value)) {
+            onChange(Number(target.value));
+          }
         }}
       />
     </div>
-  )
+  );
 }
 
-const sides = { start: 'justify-start', center: 'justify-center', end: 'justify-end' }
+const sides = { start: 'justify-start', center: 'justify-center', end: 'justify-end' };
 
 /** An image or the still of a video. The values are those of server/src/email-blocks/image.ts. */
 export function PictureLook({
@@ -203,11 +212,11 @@ export function PictureLook({
   play,
   children,
 }: {
-  block: Image | Video
-  final: Final
-  play?: boolean
+  block: Image | Video;
+  final: Final;
+  play?: boolean;
   /** In the place of a picture that is not there yet. */
-  children: ReactNode
+  children: ReactNode;
 }) {
   return (
     <div className={classesOf(type, id, style)} style={boxCss({ background, padding })}>
@@ -222,5 +231,5 @@ export function PictureLook({
         children
       )}
     </div>
-  )
+  );
 }

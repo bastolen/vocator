@@ -1,5 +1,6 @@
-import { Button, Field, Form, toast } from '@vocator/ui-kit'
-import preview from '../.storybook/preview.tsx'
+import { Button, Field, Form, toast } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * Puts fields under each other at a width that reads well.
@@ -11,7 +12,7 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Layout/Form',
   component: Form,
-})
+});
 
 export const Examples = meta.story(function Example() {
   return (
@@ -25,5 +26,5 @@ export const Examples = meta.story(function Example() {
       <Field label="Key" hint="You find it in your calendar, under Settings." />
       <Button>Save address</Button>
     </Form>
-  )
-})
+  );
+});

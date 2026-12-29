@@ -1,8 +1,9 @@
-import { plural } from '@vocator/ui-kit'
+import { plural } from '@vocator/ui-kit';
 
 const en = {
   title: 'API',
-  intro: 'Apps that work with the data in Vocator, such as your webshop. Each has its own key or secret.',
+  intro:
+    'Apps that work with the data in Vocator, such as your webshop. Each has its own key or secret.',
   newApp: 'New app',
   makeApp: 'Make app',
   none: 'No apps yet',
@@ -82,7 +83,8 @@ const en = {
   wayKey: 'API key',
   wayKeyDetail: 'The other system sends the same key each time. This is the simplest.',
   wayOauth: 'OAuth',
-  wayOauthDetail: 'The other system gets a token, which works for one hour. Choose this when it asks for it.',
+  wayOauthDetail:
+    'The other system gets a token, which works for one hour. Choose this when it asks for it.',
   worksFor: 'Who the app works for',
   forUser: 'For a user',
   forUserDetail:
@@ -125,7 +127,8 @@ const en = {
   /** What is different for an app with OAuth, which has a secret instead of a key. */
   oauth: {
     about: 'Secret',
-    lastDayHint: 'After this day, the app stops working. Leave it empty for an app that keeps going.',
+    lastDayHint:
+      'After this day, the app stops working. Leave it empty for an app that keeps going.',
     onlyFromHint: 'The app then does not work from anywhere else. Only administrators see this.',
     expiredText: (day: string) =>
       `Its last day was ${day}. Choose a later one to let it go on with the same secret.`,
@@ -134,7 +137,8 @@ const en = {
     oldKey: 'Old secret',
     newKey: 'New secret',
     newKeyTitle: (app: string) => `Make a new secret for ${app}?`,
-    newKeyText: 'The client ID, the permissions and the users of the app stay. Nobody has to connect again.',
+    newKeyText:
+      'The client ID, the permissions and the users of the app stay. Nobody has to connect again.',
     oldKeyLabel: 'What happens with the secret it has now',
     oldKeyStop: 'It stops right away, with the tokens of the app',
     oldKeyStopDetail: 'For a secret that someone else may have seen.',
@@ -162,7 +166,8 @@ const en = {
   makeKey: 'Make new key',
   keyTitle: (app: string) => `The key of ${app}`,
   keyText: 'Copy it now, because Vocator does not show it again.',
-  keySafe: 'Whoever has this key can do everything the app may do. Do not put it in an email or in a website.',
+  keySafe:
+    'Whoever has this key can do everything the app may do. Do not put it in an email or in a website.',
   copyKey: 'Copy key',
   keyDone: 'I have copied the key',
 
@@ -277,7 +282,7 @@ const en = {
       one: `The app ${apps}, which ${name} made, keeps working.`,
       other: `These apps, which ${name} made, keep working: ${apps}.`,
     }),
-}
+};
 
 const nl: typeof en = {
   title: 'API',
@@ -331,7 +336,8 @@ const nl: typeof en = {
   notYours: 'Je hebt dit recht zelf niet voor de items van iedereen.',
   limits: 'Limieten',
   lastDay: 'Laatste dag',
-  lastDayHint: 'Na deze dag werkt de sleutel niet meer. Laat leeg voor een app die door blijft gaan.',
+  lastDayHint:
+    'Na deze dag werkt de sleutel niet meer. Laat leeg voor een app die door blijft gaan.',
   perMinute: 'Verzoeken per minuut',
   perMinuteUnit: 'per minuut',
   perMinuteHint: 'Daarboven moet de app wachten tot de volgende minuut.',
@@ -355,15 +361,21 @@ const nl: typeof en = {
   connection: 'Koppeling',
   connectionText: 'Dit kun je later niet wijzigen. Maak voor een andere manier een nieuwe app.',
   access: 'Koppelt met',
-  accessNames: { key: 'API-sleutel', user: 'OAuth, voor een gebruiker', system: 'OAuth, zonder gebruiker' },
+  accessNames: {
+    key: 'API-sleutel',
+    user: 'OAuth, voor een gebruiker',
+    system: 'OAuth, zonder gebruiker',
+  },
   way: 'Hoe de app koppelt',
   wayKey: 'API-sleutel',
   wayKeyDetail: 'Het andere systeem stuurt elke keer dezelfde sleutel. Dit is het eenvoudigst.',
   wayOauth: 'OAuth',
-  wayOauthDetail: 'Het andere systeem krijgt een token dat een uur werkt. Kies dit als het erom vraagt.',
+  wayOauthDetail:
+    'Het andere systeem krijgt een token dat een uur werkt. Kies dit als het erom vraagt.',
   worksFor: 'Voor wie de app werkt',
   forUser: 'Voor een gebruiker',
-  forUserDetail: 'Iemand koppelt de app aan het eigen account, en de app kan nooit meer dan die persoon.',
+  forUserDetail:
+    'Iemand koppelt de app aan het eigen account, en de app kan nooit meer dan die persoon.',
   forSystem: 'Zonder gebruiker',
   forSystemDetail: 'Het systeem doet zijn werk zelf, bijvoorbeeld elke nacht.',
   returnAddresses: 'Redirect-URL’s',
@@ -410,7 +422,8 @@ const nl: typeof en = {
     oldKey: 'Oud geheim',
     newKey: 'Nieuw geheim',
     newKeyTitle: (app) => `Nieuw geheim maken voor ${app}?`,
-    newKeyText: 'De client-ID, de rechten en de gebruikers van de app blijven. Niemand hoeft opnieuw te koppelen.',
+    newKeyText:
+      'De client-ID, de rechten en de gebruikers van de app blijven. Niemand hoeft opnieuw te koppelen.',
     oldKeyLabel: 'Wat er gebeurt met het huidige geheim',
     oldKeyStop: 'Dat stopt meteen, met de tokens van de app',
     oldKeyStopDetail: 'Voor een geheim dat iemand anders misschien heeft gezien.',
@@ -549,6 +562,6 @@ const nl: typeof en = {
       one: `De app ${apps}, die ${name} heeft gemaakt, blijft werken.`,
       other: `Deze apps, die ${name} heeft gemaakt, blijven werken: ${apps}.`,
     }),
-}
+};
 
-export const appWords = { en, nl }
+export const appWords = { en, nl };

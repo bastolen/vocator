@@ -61,11 +61,11 @@ Gmail, Yahoo and Outlook.com look at three things before they trust an email. Th
 Outlook.com refuses emails without them from 5,000 a day. Vocator checks them for the domain of each sender, without
 sending an email. You see the result when you open the sender:
 
-| Part | What it does |
-| --- | --- |
-| SPF | Says which servers may send for your domain |
-| DKIM | Signs each email, so nobody can change it on the way |
-| DMARC | Says what inboxes do with fakes of your domain |
+| Part  | What it does                                         |
+| ----- | ---------------------------------------------------- |
+| SPF   | Says which servers may send for your domain          |
+| DKIM  | Signs each email, so nobody can change it on the way |
+| DMARC | Says what inboxes do with fakes of your domain       |
 
 When something is not right, Vocator shows which record to add at the company that manages your domain. It looks again
 when you open the page and the last check is more than ten minutes old, when you choose **Check again**, and with the
@@ -147,9 +147,9 @@ need permission before you count what a person opens or clicks. Look at the rule
 Fill in what your email provider gives you: the server, port, username and password. If you have one
 line that starts with `smtp://` or `smtps://`, choose **SMTP URL** and paste it.
 
-| Security | When to choose it |
-| --- | --- |
-| TLS | Encrypted from the start, usually on port 465 |
+| Security | When to choose it                                 |
+| -------- | ------------------------------------------------- |
+| TLS      | Encrypted from the start, usually on port 465     |
 | STARTTLS | Switches to encryption first, usually on port 587 |
 
 Vocator does not send anything without encryption, except to a mail server on the same computer. For a
@@ -206,12 +206,12 @@ Some emails come back later, for example because the address does not exist. Oth
 service can tell Vocator, which then [stops sending](contacts.md#addresses-that-do-not-work) to those people. That
 matters: inboxes and mail services block senders who go on.
 
-| Service | Refused right away | Comes back later, or marked as spam |
-| --- | --- | --- |
-| SMTP | Yes | Comes back later: yes, with [a mailbox](#with-smtp-a-mailbox-for-bounces). Marked as spam: no |
-| Amazon SES | Yes | Yes, after the steps below |
-| Mailjet | Yes | Yes, with one button |
-| A [plugin](../plugins/email.md#tell-what-came-back) | Yes | When the plugin supports it |
+| Service                                             | Refused right away | Comes back later, or marked as spam                                                           |
+| --------------------------------------------------- | ------------------ | --------------------------------------------------------------------------------------------- |
+| SMTP                                                | Yes                | Comes back later: yes, with [a mailbox](#with-smtp-a-mailbox-for-bounces). Marked as spam: no |
+| Amazon SES                                          | Yes                | Yes, after the steps below                                                                    |
+| Mailjet                                             | Yes                | Yes, with one button                                                                          |
+| A [plugin](../plugins/email.md#tell-what-came-back) | Yes                | When the plugin supports it                                                                   |
 
 Amazon SES, Mailjet and plugins have their own address for reports, which you find when you open it. The service has to reach Vocator from
 the internet, at an address with `https://`. Reports come in under `/webhooks`.
@@ -234,9 +234,9 @@ address at the domain of the sender.
 Vocator reads the emails that came in since the last time, and the first time those of the last 7 days. It only opens
 messages of mail servers, and never changes or deletes anything. Empty the mailbox yourself now and then.
 
-| Provider | What to know |
-| --- | --- |
-| Google | Needs 2-step verification and an app password. An administrator can have turned those off |
+| Provider      | What to know                                                                                                     |
+| ------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Google        | Needs 2-step verification and an app password. An administrator can have turned those off                        |
 | Microsoft 365 | Does not work, because Microsoft does not allow IMAP with a password any more. Use a mailbox at another provider |
 
 A mail server never tells who marked an email as spam. Bounces that do not follow the standard for these messages
@@ -282,23 +282,23 @@ the permission to change it to people you would also trust as an administrator.
 
 ## When Vocator could not save
 
-| Vocator says | What to check |
-| --- | --- |
-| It cannot be reached, or does not answer | The name and the port. Some hosting companies block these ports |
-| There is no safe connection | The security and the port that belongs to it, and the certificate of the server |
-| It refuses the username or password | Some providers want a separate password for apps |
-| It refuses the sender or your own address | Whether your provider lets you send from this sender |
+| Vocator says                              | What to check                                                                   |
+| ----------------------------------------- | ------------------------------------------------------------------------------- |
+| It cannot be reached, or does not answer  | The name and the port. Some hosting companies block these ports                 |
+| There is no safe connection               | The security and the port that belongs to it, and the certificate of the server |
+| It refuses the username or password       | Some providers want a separate password for apps                                |
+| It refuses the sender or your own address | Whether your provider lets you send from this sender                            |
 
 With another service than SMTP:
 
-| Vocator says | What to check |
-| --- | --- |
-| It cannot be reached | What you filled in, such as the region, and whether your server may connect to `https://` addresses |
-| It refuses the key | Both parts of the key, and whether it is still active. Also the clock of your server, which has to be right |
-| The key may not send from this sender | The rights of the key. For Amazon SES, the policy with exactly this address |
-| It does not send from this sender yet | Whether the address or domain is verified there. For Amazon SES, in this region |
-| It does not send to your own address yet | Whether your account is still in the [sandbox](#amazon-ses) |
-| It takes no more emails for now | The limits of your account |
+| Vocator says                             | What to check                                                                                               |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| It cannot be reached                     | What you filled in, such as the region, and whether your server may connect to `https://` addresses         |
+| It refuses the key                       | Both parts of the key, and whether it is still active. Also the clock of your server, which has to be right |
+| The key may not send from this sender    | The rights of the key. For Amazon SES, the policy with exactly this address                                 |
+| It does not send from this sender yet    | Whether the address or domain is verified there. For Amazon SES, in this region                             |
+| It does not send to your own address yet | Whether your account is still in the [sandbox](#amazon-ses)                                                 |
+| It takes no more emails for now          | The limits of your account                                                                                  |
 
 ## You cannot change it
 

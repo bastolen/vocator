@@ -19,11 +19,11 @@ Vocator does not save a change that would keep yourself out.
 
 An entry is one address, or a range that begins with its first address:
 
-| Entry | What it lets in |
-| --- | --- |
-| `192.0.2.7` | One address |
-| `192.0.2.0/24` | The 256 addresses that begin with `192.0.2.` |
-| `2001:db8:1:2::/64` | A whole network with IPv6 |
+| Entry               | What it lets in                              |
+| ------------------- | -------------------------------------------- |
+| `192.0.2.7`         | One address                                  |
+| `192.0.2.0/24`      | The 256 addresses that begin with `192.0.2.` |
+| `2001:db8:1:2::/64` | A whole network with IPv6                    |
 
 Devices often change the second half of their IPv6 address, so use a range that ends in `/64` for
 those. If your provider gives you another address now and then, the list does not suit you.
@@ -50,12 +50,12 @@ that way.
 A web server in front of Vocator makes the connection to it, and passes on the address of the visitor
 in a header. The page shows for each choice which address Vocator would see for you now.
 
-| Choice | When |
-| --- | --- |
-| The connection itself | Nothing is in front of Vocator |
-| `X-Forwarded-For` | A web server such as Caddy is in front of it. This is the choice after installing |
-| `CF-Connecting-IP` | Cloudflare is in front of your web server |
-| Another header | Your service uses another name |
+| Choice                | When                                                                              |
+| --------------------- | --------------------------------------------------------------------------------- |
+| The connection itself | Nothing is in front of Vocator                                                    |
+| `X-Forwarded-For`     | A web server such as Caddy is in front of it. This is the choice after installing |
+| `CF-Connecting-IP`    | Cloudflare is in front of your web server                                         |
+| Another header        | Your service uses another name                                                    |
 
 The limits on signing in, the activity log and the list of devices use the same address.
 

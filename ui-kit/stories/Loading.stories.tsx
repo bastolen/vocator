@@ -1,5 +1,6 @@
-import { Columns, Loading } from '@vocator/ui-kit'
-import preview from '../.storybook/preview.tsx'
+import { Columns, Loading } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * Holds the place of something that is on its way. `Content` shows it by itself.
@@ -14,11 +15,11 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Feedback/Loading',
   component: Loading,
-})
+});
 
 export const Playground = meta.story({
   args: { lines: 3 },
-})
+});
 
 export const Examples = meta.story(function Example() {
   return (
@@ -27,5 +28,5 @@ export const Examples = meta.story(function Example() {
       <Loading kind="list" />
       <Loading kind="form" />
     </Columns>
-  )
-})
+  );
+});

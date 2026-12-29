@@ -1,5 +1,7 @@
-import { PencilSimpleIcon } from '@phosphor-icons/react'
-import { api, useApi, useUser } from '@vocator/plugin-kit/screen'
+import { PencilSimpleIcon } from '@phosphor-icons/react';
+import { useState } from 'react';
+
+import { api, useApi, useUser } from '@vocator/plugin-kit/screen';
 import {
   Bars,
   Button,
@@ -14,36 +16,37 @@ import {
   toast,
   useLanguage,
   useWords,
-} from '@vocator/ui-kit'
-import { useState } from 'react'
-import { mostActions, type FormAction } from '../../../server/src/form-content.ts'
-import type { FormResultDays } from '../../../server/src/form-counts.ts'
-import type { FormUse } from '../../../server/src/page-forms.ts'
-import { useTask } from '../use-task.ts'
-import { useWide } from '../use-phone.ts'
-import { words } from '../words.ts'
-import { actionWords } from './action-words.ts'
-import { FormActions, ReadActions } from './form-actions.tsx'
-import { formWords } from './words.ts'
+} from '@vocator/ui-kit';
+
+import { mostActions, type FormAction } from '../../../server/src/form-content.ts';
+import type { FormResultDays } from '../../../server/src/form-counts.ts';
+import type { FormUse } from '../../../server/src/page-forms.ts';
+import { sure } from '../sure.ts';
+import { useWide } from '../use-phone.ts';
+import { useTask } from '../use-task.ts';
+import { words } from '../words.ts';
+import { actionWords } from './action-words.ts';
+import { FormActions, ReadActions } from './form-actions.tsx';
+import { formWords } from './words.ts';
 
 interface Props {
-  form: { id: string; description: string }
-  published: boolean
-  reload: () => void
+  form: { id: string; description: string };
+  published: boolean;
+  reload: () => void;
   /** Those of the draft for who may change them, and otherwise those that run now. */
-  actions?: FormAction[]
+  actions?: FormAction[];
   /** Whether the actions are other ones than those that run now. */
-  notLive?: boolean
-  errorOf?: (at: string) => string | undefined
+  notLive?: boolean;
+  errorOf?: (at: string) => string | undefined;
   /** Gets the newest actions, because Undo can come after another change. */
-  onActions?: (change: (actions: FormAction[]) => FormAction[]) => void
+  onActions?: (change: (actions: FormAction[]) => FormAction[]) => void;
 }
 
 /** What a form is for, how it does, what happens after sending, and where it is. */
 export function FormDetails({ form, published, reload, ...actions }: Props) {
   // Under each other, what it is for comes first.
-  const wide = useWide()
-  const about = <Description form={form} reload={reload} />
+  const wide = useWide();
+  const about = <Description form={form} reload={reload} />;
   return (
     <div className="grid items-start gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)]">
       {!wide && about}
@@ -54,7 +57,7 @@ export function FormDetails({ form, published, reload, ...actions }: Props) {
         <Uses id={form.id} />
       </Stack>
     </div>
-  )
+  );
 }
 
 /** They are in the draft, so the editor and this page show the same. */
@@ -64,26 +67,28 @@ function Actions({
   errorOf = () => undefined,
   onActions,
 }: Pick<Props, 'actions' | 'notLive' | 'errorOf' | 'onActions'>) {
-  const text = useWords(actionWords)
+  const text = useWords(actionWords);
   function change(next: FormAction[]) {
-    const at = actions.findIndex(({ id }) => !next.some((other) => other.id === id))
-    const removed = actions[at]
-    onActions!(() => next)
-    if (!removed) return
+    const at = actions.findIndex(({ id }) => !next.some((other) => other.id === id));
+    const removed = actions[at];
+    sure(onActions)(() => next);
+    if (!removed) {
+      return;
+    }
     const undone = toast({
       title: text.removed,
       action: {
         label: text.undo,
         onClick: () => {
-          undone.close()
-          onActions!((now) =>
+          undone.close();
+          sure(onActions)((now) =>
             now.length < mostActions && !now.some(({ id }) => id === removed.id)
               ? now.toSpliced(at, 0, removed)
               : now,
-          )
+          );
         },
       },
-    })
+    });
   }
   return (
     <Section title={text.title}>
@@ -98,13 +103,13 @@ function Actions({
       )}
       {notLive && <p className="text-small text-text-muted">{text.notLive}</p>}
     </Section>
-  )
+  );
 }
 
 function Description({ form: { id, description }, reload }: Pick<Props, 'form' | 'reload'>) {
-  const text = useWords(formWords)
-  const mayEdit = useUser().may('forms.edit')
-  const [open, setOpen] = useState(false)
+  const text = useWords(formWords);
+  const mayEdit = useUser().may('forms.edit');
+  const [open, setOpen] = useState(false);
   return (
     <Section
       title={text.description}
@@ -123,7 +128,7 @@ function Description({ form: { id, description }, reload }: Pick<Props, 'form' |
       }
     >
       {description ? (
-        <p dir="auto" className="whitespace-pre-line wrap-anywhere">
+        <p dir="auto" className="wrap-anywhere whitespace-pre-line">
           {description}
         </p>
       ) : (
@@ -139,13 +144,13 @@ function Description({ form: { id, description }, reload }: Pick<Props, 'form' |
           {...{ id, description }}
           onClose={() => setOpen(false)}
           onDone={() => {
-            setOpen(false)
-            reload()
+            setOpen(false);
+            reload();
           }}
         />
       )}
     </Section>
-  )
+  );
 }
 
 function EditDescription({
@@ -154,22 +159,22 @@ function EditDescription({
   onClose,
   onDone,
 }: {
-  id: string
-  description: string
-  onClose: () => void
-  onDone: () => void
+  id: string;
+  description: string;
+  onClose: () => void;
+  onDone: () => void;
 }) {
-  const text = useWords(formWords)
-  const own = useWords(words)
-  const { busy, run, problem } = useTask()
-  const [value, setValue] = useState(description)
+  const text = useWords(formWords);
+  const own = useWords(words);
+  const { busy, run, problem } = useTask();
+  const [value, setValue] = useState(description);
   const save = () =>
     run(async () => {
-      const json = { description: value }
-      await api(`/forms/${id}/description`, { method: 'PUT', json })
-      toast({ title: text.described })
-      onDone()
-    })
+      const json = { description: value };
+      await api(`/forms/${id}/description`, { method: 'PUT', json });
+      toast({ title: text.described });
+      onDone();
+    });
   return (
     <Dialog
       large
@@ -197,26 +202,26 @@ function EditDescription({
         onChange={({ target }) => setValue(target.value)}
       />
     </Dialog>
-  )
+  );
 }
 
-const periods = ['7', '30', '90'] as const
+const periods = ['7', '30', '90'] as const;
 
 function Results({ id, published }: { id: string; published: boolean }) {
-  const text = useWords(actionWords)
-  const { may } = useUser()
-  const { number, date, locale } = useLanguage()
-  const [period, setPeriod] = useState<(typeof periods)[number]>('30')
-  const results = useApi<FormResultDays>(`/forms/${id}/results?days=${period}`)
+  const text = useWords(actionWords);
+  const { may } = useUser();
+  const { number, date, locale } = useLanguage();
+  const [period, setPeriod] = useState<(typeof periods)[number]>('30');
+  const results = useApi<FormResultDays>(`/forms/${id}/results?days=${period}`);
   // At noon, so no time zone makes it the day before.
   const dayOf = (day: string) =>
-    date(new Date(`${day}T12:00:00`), { day: 'numeric', month: 'long' })
+    date(new Date(`${day}T12:00:00`), { day: 'numeric', month: 'long' });
   if (!published) {
     return (
       <Section title={text.resultsTitle}>
         <p className="text-text-muted">{text.noResults}</p>
       </Section>
-    )
+    );
   }
   return (
     <Section title={text.resultsTitle}>
@@ -235,19 +240,19 @@ function Results({ id, published }: { id: string; published: boolean }) {
             const part = (count: number) =>
               seen
                 ? text.ofSeen((count / seen).toLocaleString(locale, { style: 'percent' }))
-                : undefined
+                : undefined;
             const numbers: [string, number, string?][] = [
               [text.seen, seen],
               [text.started, started, part(started)],
               [text.sent, sent, part(sent)],
-            ]
+            ];
             return (
               <Stack>
                 <dl className="flex flex-wrap gap-x-12 gap-y-4">
                   {numbers.map(([title, count, detail]) => (
                     <div key={title} className="flex flex-col">
                       <dt className="order-2 text-small text-text-muted">{title}</dt>
-                      <dd className="m-0 font-heading text-[32px] leading-tight">
+                      <dd className="m-0 font-display text-[32px] leading-tight">
                         {number(count)}
                       </dd>
                       {detail && (
@@ -272,18 +277,18 @@ function Results({ id, published }: { id: string; published: boolean }) {
                   </p>
                 )}
               </Stack>
-            )
+            );
           }}
         </Content>
       </Stack>
     </Section>
-  )
+  );
 }
 
 /** Where people see it, as far as Vocator knows. */
 function Uses({ id }: { id: string }) {
-  const text = useWords(formWords)
-  const uses = useApi<{ uses: FormUse[]; hidden: number }>(`/forms/${id}/uses`)
+  const text = useWords(formWords);
+  const uses = useApi<{ uses: FormUse[]; hidden: number }>(`/forms/${id}/uses`);
   return (
     <Section title={text.where}>
       <Content {...uses} kind="text">
@@ -312,5 +317,5 @@ function Uses({ id }: { id: string }) {
         )}
       </Content>
     </Section>
-  )
+  );
 }

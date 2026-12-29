@@ -1,21 +1,27 @@
 ---
 /** Every error of the API, from the list that Vocator itself uses. Its answers link to these. */
-import { apiErrors } from '../../../server/src/api-errors.ts'
+import { apiErrors } from '../../../server/src/api-errors.ts';
 ---
 
 <table>
   <thead>
-    <tr><th>Status</th><th>Code</th><th>What it means</th></tr>
+    <tr>
+      <th>Status</th>
+      <th>Code</th>
+      <th>What it means</th>
+    </tr>
   </thead>
   <tbody>
-    {
-      Object.entries(apiErrors).map(([code, { status, title, detail }]) => (
-        <tr id={code}>
-          <td>{status}</td>
-          <td><code style="white-space: nowrap">{code}</code></td>
-          <td><strong>{title}.</strong> {detail}</td>
-        </tr>
-      ))
-    }
+    {Object.entries(apiErrors).map(([code, { status, title, detail }]) => (
+      <tr id={code}>
+        <td>{status}</td>
+        <td>
+          <code style="white-space: nowrap">{code}</code>
+        </td>
+        <td>
+          <strong>{title}.</strong> {detail}
+        </td>
+      </tr>
+    ))}
   </tbody>
 </table>

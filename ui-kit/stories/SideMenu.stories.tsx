@@ -1,6 +1,8 @@
-import { EnvelopeSimpleIcon, PlugsIcon, UsersIcon } from '@phosphor-icons/react'
-import { Avatar, SideMenu } from '@vocator/ui-kit'
-import preview from '../.storybook/preview.tsx'
+import { EnvelopeSimpleIcon, PlugsIcon, UsersIcon } from '@phosphor-icons/react';
+
+import { Avatar, SideMenu } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * The list of screens inside one part of Vocator, such as Settings.
@@ -11,7 +13,7 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Navigation/SideMenu',
   component: SideMenu,
-})
+});
 
 export const Examples = meta.story(function Example() {
   return (
@@ -33,5 +35,5 @@ export const Examples = meta.story(function Example() {
         },
       ]}
     />
-  )
-})
+  );
+});

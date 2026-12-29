@@ -1,4 +1,4 @@
-import { sql, type Kysely } from 'kysely'
+import { sql, type Kysely } from 'kysely';
 
 export async function domainChecks(db: Kysely<unknown>) {
   await sql`
@@ -11,5 +11,5 @@ export async function domainChecks(db: Kysely<unknown>) {
       -- By part, such as dmarc: what the result was when someone dismissed the warning.
       dismissed jsonb not null default '{}',
       primary key (domain, service)
-    )`.execute(db)
+    )`.execute(db);
 }

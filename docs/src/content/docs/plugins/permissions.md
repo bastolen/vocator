@@ -25,14 +25,14 @@ Vocator has one list of permissions, with its own and those of plugins. Add your
 }
 ```
 
-| Setting | What it is for |
-| --- | --- |
-| `key` | The name in the code. People do not see it |
-| `title` and `titles` | The name on the screen, and in other languages |
-| `description` and `descriptions` | One short line on what someone can do with it |
-| `category` | The part of the screen it is in. Without it, the part with the title of your plugin |
-| `owned` | For [items that belong to someone](#items-that-belong-to-someone) |
-| `api` | `true` when [apps for the API](api.md) can have it too |
+| Setting                          | What it is for                                                                      |
+| -------------------------------- | ----------------------------------------------------------------------------------- |
+| `key`                            | The name in the code. People do not see it                                          |
+| `title` and `titles`             | The name on the screen, and in other languages                                      |
+| `description` and `descriptions` | One short line on what someone can do with it                                       |
+| `category`                       | The part of the screen it is in. Without it, the part with the title of your plugin |
+| `owned`                          | For [items that belong to someone](#items-that-belong-to-someone)                   |
+| `api`                            | `true` when [apps for the API](api.md) can have it too                              |
 
 In the code, the id of your plugin comes first:
 
@@ -79,7 +79,7 @@ all items, for those of people with the same role, or only for someone's own. `r
 right ones:
 
 ```ts title="src/server.ts"
-db.selectFrom('helloGreetings').selectAll().where(request.user.reach('hello.view', 'userId'))
+db.selectFrom('helloGreetings').selectAll().where(request.user.reach('hello.view', 'userId'));
 ```
 
 Use `reach` for changing and deleting too, not only for lists. If a route with such a permission

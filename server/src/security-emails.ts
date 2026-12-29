@@ -1,16 +1,18 @@
-import { emails, type SecurityEvent } from '@vocator/emails'
-import type { Mail } from './mail.ts'
+import { emails, type SecurityEvent } from '@vocator/emails';
+
+import type { Mail } from './mail.ts';
+import { sure } from './sure.ts';
 
 interface Options {
-  publicUrl: string
-  mail?: Mail
+  publicUrl: string;
+  mail?: Mail;
 }
 
 interface About {
-  to: { name: string; email: string }
+  to: { name: string; email: string };
   /** What the browser asks for in its `Accept-Language` header. */
-  language?: string | null
-  address?: string
+  language?: string | null;
+  address?: string;
 }
 
 /**
@@ -19,14 +21,16 @@ interface About {
  */
 export function createNotify({ publicUrl, mail }: Options) {
   return ({ to, language, address }: About, event: SecurityEvent) => {
-    const link = `${publicUrl}/auth/settings/security`
+    const link = `${publicUrl}/auth/settings/security`;
     async function tell() {
-      if (!(await mail?.canSend())) return
-      const email = await emails(language).security({ name: to.name, event, address, link })
-      await mail!.send({ to: to.email, ...email })
+      if (!(await mail?.canSend())) {
+        return;
+      }
+      const email = await emails(language).security({ name: to.name, event, address, link });
+      await sure(mail).send({ to: to.email, ...email });
     }
-    return tell().catch((error) => console.error('Could not send a security email.', error))
-  }
+    return tell().catch((error) => console.error('Could not send a security email.', error));
+  };
 }
 
-export type Notify = ReturnType<typeof createNotify>
+export type Notify = ReturnType<typeof createNotify>;

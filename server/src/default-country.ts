@@ -1,12 +1,16 @@
-import { z } from 'zod'
-import { isCountry } from './fuzzy.ts'
-import type { Settings } from './settings.ts'
+import { z } from 'zod';
+
+import { isCountry } from './fuzzy.ts';
+import type { Settings } from './settings.ts';
 
 export const Country = z
   .string()
   .trim()
   .toUpperCase()
-  .refine((country) => !country || isCountry(country), 'has to be the code of a country, such as NL')
+  .refine(
+    (country) => !country || isCountry(country),
+    'has to be the code of a country, such as NL',
+  );
 
 /**
  * The country for phone numbers without a country code, of contacts without a country. An empty text is
@@ -16,6 +20,6 @@ export function openCountry(settings: Settings) {
   const group = settings({
     name: 'default-country',
     settings: { country: { env: 'DEFAULT_COUNTRY', rule: Country } },
-  })
-  return { ...group, current: async () => (await group.read())?.country || undefined }
+  });
+  return { ...group, current: async () => (await group.read())?.country || undefined };
 }

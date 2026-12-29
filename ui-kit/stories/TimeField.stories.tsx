@@ -1,5 +1,6 @@
-import { TimeField } from '@vocator/ui-kit'
-import preview from '../.storybook/preview.tsx'
+import { TimeField } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * Picks a time of day.
@@ -10,8 +11,8 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Fields/TimeField',
   component: TimeField,
-})
+});
 
 export const Examples = meta.story(function Example() {
-  return <TimeField label="Send at" defaultValue="09:00" />
-})
+  return <TimeField label="Send at" defaultValue="09:00" />;
+});

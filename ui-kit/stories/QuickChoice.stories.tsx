@@ -1,7 +1,9 @@
-import { QuickChoice, Row } from '@vocator/ui-kit'
-import { useState } from 'react'
-import { expect, screen, waitFor } from 'storybook/test'
-import preview from '../.storybook/preview.tsx'
+import { useState } from 'react';
+import { expect, screen, waitFor } from 'storybook/test';
+
+import { QuickChoice, Row } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * One out of a few, that you change right in a table.
@@ -19,11 +21,11 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Fields/QuickChoice',
   component: QuickChoice,
-})
+});
 
 export const Examples = meta.story(function Example() {
-  const [role, setRole] = useState('marketer')
-  const [may, setMay] = useState('no')
+  const [role, setRole] = useState('marketer');
+  const [may, setMay] = useState('no');
   return (
     <Row gap="large">
       <QuickChoice
@@ -48,19 +50,19 @@ export const Examples = meta.story(function Example() {
         ]}
       />
     </Row>
-  )
-})
+  );
+});
 
 export const WithTheKeyboard = Examples.extend({
   tags: ['!autodocs'],
   play: async ({ canvas, userEvent }) => {
-    const button = canvas.getByRole('button', { name: 'Role of Lotte Smit: Marketer' })
-    button.focus()
-    await userEvent.keyboard('{Enter}')
-    const chosen = await screen.findByRole('menuitemradio', { name: 'Marketer', checked: true })
-    await waitFor(() => expect(chosen).toHaveFocus())
-    await userEvent.keyboard('{ArrowDown}{Enter}')
-    await expect(button).toHaveAccessibleName('Role of Lotte Smit: Editor')
-    await waitFor(() => expect(button).toHaveFocus())
+    const button = canvas.getByRole('button', { name: 'Role of Lotte Smit: Marketer' });
+    button.focus();
+    await userEvent.keyboard('{Enter}');
+    const chosen = await screen.findByRole('menuitemradio', { name: 'Marketer', checked: true });
+    await waitFor(() => expect(chosen).toHaveFocus());
+    await userEvent.keyboard('{ArrowDown}{Enter}');
+    await expect(button).toHaveAccessibleName('Role of Lotte Smit: Editor');
+    await waitFor(() => expect(button).toHaveFocus());
   },
-})
+});

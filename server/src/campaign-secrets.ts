@@ -1,13 +1,15 @@
-import type { Database, PluginContext } from '@vocator/plugin-kit/server'
-import type { Router } from 'express'
-import { sql, type Generated, type Kysely } from 'kysely'
-import { z } from 'zod'
-import { SystemSettings } from './campaign-content.ts'
-import type { Vault } from './secrets.ts'
+import type { Router } from 'express';
+import { sql, type Generated, type Kysely } from 'kysely';
+import { z } from 'zod';
+
+import type { Database, PluginContext } from '@vocator/plugin-kit/server';
+
+import { SystemSettings } from './campaign-content.ts';
+import type { Vault } from './secrets.ts';
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
-    campaignSecrets: { id: string; value: string; address: string; createdAt: Generated<Date> }
+    campaignSecrets: { id: string; value: string; address: string; createdAt: Generated<Date> };
   }
 }
 
@@ -26,29 +28,29 @@ const NewSecret = z.object({
     // Only what can be in a header.
     .regex(/^[\t\x20-\x7e\xa0-\xff]+$/),
   address: SystemSettings.shape.address,
-})
+});
 
 /** The address as someone typed it, with the merge tags in it. */
 export const keyOfAddress = (address: SystemSettings['address']) =>
   address
     .map((part) => (part.type === 'text' ? part.text : `{{${part.field}|${part.fallback}}}`))
     .join('')
-    .trim()
+    .trim();
 
 export function addSecretRoutes(
   router: Router,
   { db, allow, vault }: { db: Kysely<Database>; allow: PluginContext['allow']; vault: Vault },
 ) {
   router.post('/secrets', allow('campaigns.edit'), async ({ body }, response) => {
-    const { value, address } = NewSecret.parse(body)
-    const id = crypto.randomUUID()
-    await forgetUnused(db)
+    const { value, address } = NewSecret.parse(body);
+    const id = crypto.randomUUID();
+    await forgetUnused(db);
     await db
       .insertInto('campaignSecrets')
       .values({ id, value: await vault.encrypt(value), address: keyOfAddress(address) })
-      .execute()
-    response.status(201).json({ id })
-  })
+      .execute();
+    response.status(201).json({ id });
+  });
 }
 
 /** The key with this id, when it belongs to this address. */
@@ -61,8 +63,8 @@ export async function findSecret(
     .selectFrom('campaignSecrets')
     .select(['value', 'address'])
     .where('id', '=', id)
-    .executeTakeFirst()
-  return secret?.address === keyOfAddress(address) ? secret.value : undefined
+    .executeTakeFirst();
+  return secret?.address === keyOfAddress(address) ? secret.value : undefined;
 }
 
 /** Deletes the keys that no campaign has any more. A new one can still be on its way into a draft. */
@@ -76,4 +78,4 @@ export const forgetUnused = (db: Kysely<Database>) =>
     .where(
       sql<boolean>`not exists (select from campaign_versions where position(campaign_secrets.id::text in content::text) > 0)`,
     )
-    .execute()
+    .execute();

@@ -1,5 +1,6 @@
-import { sql, type Kysely } from 'kysely'
-import { readyFields } from '../ready-fields.ts'
+import { sql, type Kysely } from 'kysely';
+
+import { readyFields } from '../ready-fields.ts';
 
 export async function contactFields(db: Kysely<unknown>) {
   await sql`
@@ -32,30 +33,30 @@ export async function contactFields(db: Kysely<unknown>) {
       created_at timestamptz not null default now(),
       -- For 30 days someone can bring it back. The name stays taken until the values are erased.
       deleted_at timestamptz
-    )`.execute(db)
+    )`.execute(db);
   await sql`
     create function keep_field_name_and_type() returns trigger language plpgsql as $$
     begin
       raise exception 'The name and the type of a contact field never change.';
-    end $$`.execute(db)
+    end $$`.execute(db);
   await sql`
     create trigger keep_field_name_and_type before update on contact_fields
     for each row when (
       old.name <> new.name or old.type <> new.type
       or old.plugin_type is distinct from new.plugin_type
     )
-    execute function keep_field_name_and_type()`.execute(db)
+    execute function keep_field_name_and_type()`.execute(db);
 
   // Every field that a plugin ever added, so one that people erased does not come back.
-  await sql`create table plugin_contact_fields (name text primary key)`.execute(db)
+  await sql`create table plugin_contact_fields (name text primary key)`.execute(db);
 
   // The values by the name of the field. An empty field is not in it.
   await sql`
     alter table contacts
       add column fields jsonb not null default '{}' check (jsonb_typeof(fields) = 'object'),
-      add column fields_search text not null default ''`.execute(db)
-  await sql`create index on contacts using gin (fields jsonb_path_ops)`.execute(db)
-  await sql`create index on contacts using gin (fields_search gin_trgm_ops)`.execute(db)
+      add column fields_search text not null default ''`.execute(db);
+  await sql`create index on contacts using gin (fields jsonb_path_ops)`.execute(db);
+  await sql`create index on contacts using gin (fields_search gin_trgm_ops)`.execute(db);
 
   // What the search box finds. A sensitive field is never in it, because finding someone by its value
   // gives the value away. Of an option, both the label and the value are in it.
@@ -75,22 +76,22 @@ export async function contactFields(db: Kysely<unknown>) {
       ) found
       where given ? field.name
         and field.searchable and not field.sensitive and field.deleted_at is null
-    $$`.execute(db)
+    $$`.execute(db);
   await sql`
     create function fill_fields_search() returns trigger language plpgsql as $$
     begin
       new.fields_search := search_of_fields(new.fields);
       return new;
-    end $$`.execute(db)
+    end $$`.execute(db);
   await sql`
     create trigger contacts_fields_search before insert or update of fields on contacts
-    for each row execute function fill_fields_search()`.execute(db)
+    for each row execute function fill_fields_search()`.execute(db);
 
   for (const [index, { name, title, type, options }] of readyFields.entries()) {
     await sql`
       insert into contact_fields (name, title, type, options, position)
       values (${name}, ${title}, ${type}, ${JSON.stringify(options)}::jsonb, ${index + 1})`.execute(
       db,
-    )
+    );
   }
 }

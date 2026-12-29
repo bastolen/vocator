@@ -1,4 +1,6 @@
-import { useApi, useUser } from '@vocator/plugin-kit/screen'
+import { useId, useRef, useState } from 'react';
+
+import { useApi, useUser } from '@vocator/plugin-kit/screen';
 import {
   Button,
   ChoiceField,
@@ -9,68 +11,69 @@ import {
   TipText,
   useLanguage,
   useWords,
-} from '@vocator/ui-kit'
-import { useId, useRef, useState } from 'react'
-import { useNameOf } from '../contacts/use-contacts.ts'
-import { useWhen } from '../when.ts'
-import { useByHand } from './by-hand.tsx'
-import type { SegmentRow, Someone } from './use-segments.ts'
-import { segmentWords } from './words.ts'
+} from '@vocator/ui-kit';
+
+import { useNameOf } from '../contacts/use-contacts.ts';
+import { sure } from '../sure.ts';
+import { useWhen } from '../when.ts';
+import { useByHand } from './by-hand.tsx';
+import type { SegmentRow, Someone } from './use-segments.ts';
+import { segmentWords } from './words.ts';
 
 interface Membership {
-  id: string
-  name: string
-  joinedAt: string | null
+  id: string;
+  name: string;
+  joinedAt: string | null;
   /** What someone chose by hand, if anything. */
-  included: boolean | null
-  chosenAt: string | null
+  included: boolean | null;
+  chosenAt: string | null;
   /** Nobody when that person is gone. */
-  chosenBy: string | null
+  chosenBy: string | null;
   /** The app that did it with the API. */
-  chosenByApp: string | null
+  chosenByApp: string | null;
 }
 
 /** How many segments show before someone asks for all of them. */
-const atFirst = 12
+const atFirst = 12;
 
 /** On the page of a contact: the segments with this person, and those that someone took them out of. */
 export function ContactSegments({
   contact,
   onChanged,
 }: {
-  contact: Someone
+  contact: Someone;
   /** The timeline of the contact says it too. */
-  onChanged: () => void
+  onChanged: () => void;
 }) {
-  const text = useWords(segmentWords)
-  const { number } = useLanguage()
-  const name = useNameOf()(contact)
-  const mayEdit = useUser().may('segments.edit')
-  const its = useApi<Membership[]>(`/segments/of/${contact.id}`)
-  const all = useApi<SegmentRow[]>('/segments').data ?? []
-  const list = useRef<HTMLDivElement>(null)
+  const text = useWords(segmentWords);
+  const { number } = useLanguage();
+  const name = useNameOf()(contact);
+  const mayEdit = useUser().may('segments.edit');
+  const its = useApi<Membership[]>(`/segments/of/${contact.id}`);
+  const all = useApi<SegmentRow[]>('/segments').data ?? [];
+  const list = useRef<HTMLDivElement>(null);
   function changed() {
-    its.reload()
-    onChanged()
+    its.reload();
+    onChanged();
   }
   function reload() {
     // The button that someone pressed goes away with its segment.
-    list.current?.focus()
-    changed()
+    list.current?.focus();
+    changed();
   }
-  const choose = useByHand(changed)
-  const person = { id: contact.id, name }
-  const others = all.filter(({ id, closed }) => !closed && !its.data?.some((one) => one.id === id))
-  const [showsAll, setShowsAll] = useState(false)
+  const choose = useByHand(changed);
+  const person = { id: contact.id, name };
+  const others = all.filter(({ id, closed }) => !closed && !its.data?.some((one) => one.id === id));
+  const [showsAll, setShowsAll] = useState(false);
   const parts = {
     in: its.data?.filter(({ joinedAt }) => joinedAt) ?? [],
     out: its.data?.filter(({ joinedAt }) => !joinedAt) ?? [],
-  }
+  };
   const tag = (segment: Membership) => (
     <li key={segment.id} className="flex max-w-full">
       <SegmentTag {...{ segment, person, mayEdit }} onDone={reload} />
     </li>
-  )
+  );
   return (
     <Stack>
       <Content {...its} kind="text" empty={<p className="text-text-muted">{text.noSegments}</p>}>
@@ -106,13 +109,15 @@ export function ContactSegments({
           value=""
           options={others.map(({ id, name }) => ({ value: id, label: name }))}
           onChange={(id) => {
-            const segment = others.find((one) => one.id === id)
-            if (segment) void choose({ segment, contact: person }, 'in')
+            const segment = others.find((one) => one.id === id);
+            if (segment) {
+              void choose({ segment, contact: person }, 'in');
+            }
           }}
         />
       )}
     </Stack>
-  )
+  );
 }
 
 /**
@@ -125,24 +130,24 @@ function SegmentTag({
   mayEdit,
   onDone,
 }: {
-  segment: Membership
-  person: { id: string; name: string }
-  mayEdit: boolean
-  onDone: () => void
+  segment: Membership;
+  person: { id: string; name: string };
+  mayEdit: boolean;
+  onDone: () => void;
 }) {
-  const text = useWords(segmentWords)
-  const when = useWhen()
-  const choose = useByHand(onDone)
-  const why = useId()
-  const { name, joinedAt, included, chosenAt, chosenByApp } = segment
-  const chosenBy = chosenByApp ? text.byApp(chosenByApp) : segment.chosenBy
-  const moment = when.moment((included === null ? joinedAt : chosenAt)!)
+  const text = useWords(segmentWords);
+  const when = useWhen();
+  const choose = useByHand(onDone);
+  const why = useId();
+  const { name, joinedAt, included, chosenAt, chosenByApp } = segment;
+  const chosenBy = chosenByApp ? text.byApp(chosenByApp) : segment.chosenBy;
+  const moment = when.moment(sure(included === null ? joinedAt : chosenAt));
   const reason =
     included === null
       ? text.rulesAdded(moment)
-      : (included ? text.handAdded : text.handRemoved)(chosenBy, moment)
+      : (included ? text.handAdded : text.handRemoved)(chosenBy, moment);
   const act = (choice: 'in' | 'out' | null) => () =>
-    void choose({ segment, contact: person }, choice)
+    void choose({ segment, contact: person }, choice);
   return (
     <Popover
       label={name}
@@ -182,5 +187,5 @@ function SegmentTag({
         )}
       </Stack>
     </Popover>
-  )
+  );
 }

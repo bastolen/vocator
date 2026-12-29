@@ -1,21 +1,24 @@
-import type { Database } from '@vocator/plugin-kit/server'
-import type { Kysely } from 'kysely'
-import { findOrAddGroup } from '../contact-field-groups.ts'
-import { atTheEnd, readFields } from '../contact-fields.ts'
-import { suggestName, type FieldType, type FieldValue } from '../field-types.ts'
-import { readValue } from '../field-values.ts'
-import { maybe, pick, random } from './tool.ts'
+import type { Kysely } from 'kysely';
+
+import type { Database } from '@vocator/plugin-kit/server';
+
+import { findOrAddGroup } from '../contact-field-groups.ts';
+import { atTheEnd, readFields } from '../contact-fields.ts';
+import { suggestName, type FieldType, type FieldValue } from '../field-types.ts';
+import { readValue } from '../field-values.ts';
+import { sure } from '../sure.ts';
+import { maybe, pick, random } from './tool.ts';
 
 interface Field {
-  name: string
-  title: string
-  type: FieldType
-  description?: string
-  searchable?: boolean
-  sensitive?: boolean
-  least?: number
-  most?: number
-  options?: string[]
+  name: string;
+  title: string;
+  type: FieldType;
+  description?: string;
+  searchable?: boolean;
+  sensitive?: boolean;
+  least?: number;
+  most?: number;
+  options?: string[];
 }
 
 /** Each with the interest that belongs to it. */
@@ -23,9 +26,9 @@ const courses: Record<string, string> = {
   ...{ 'Ceramics for beginners': 'Ceramics', 'Wheel throwing': 'Ceramics' },
   ...{ 'Life drawing': 'Drawing', Watercolour: 'Painting', 'Screen printing': 'Printing' },
   'Jewellery making': 'Jewellery',
-}
-const evenings = ['Monday', 'Tuesday', 'Wednesday', 'Thursday']
-const interests = [...new Set(Object.values(courses)), 'Workshops for children', 'Open days']
+};
+const evenings = ['Monday', 'Tuesday', 'Wednesday', 'Thursday'];
+const interests = [...new Set(Object.values(courses)), 'Workshops for children', 'Open days'];
 
 /** What a studio with evening courses could want to know, in three groups. */
 const groups: Record<string, Field[]> = {
@@ -79,9 +82,9 @@ const groups: Record<string, Field[]> = {
       description: 'In euros.',
     },
   ],
-}
-const all = Object.values(groups).flat()
-const names = all.map(({ name }) => name)
+};
+const all = Object.values(groups).flat();
+const names = all.map(({ name }) => name);
 
 /** Adds the groups and fields that were never there. One that someone changed or deleted stays so. */
 export async function addExampleFields(db: Kysely<Database>) {
@@ -89,11 +92,13 @@ export async function addExampleFields(db: Kysely<Database>) {
     .selectFrom('contactFields')
     .select('name')
     .where('name', 'in', names)
-    .execute()
+    .execute();
   for (const [title, fields] of Object.entries(groups)) {
-    const missing = fields.filter(({ name }) => !there.some((field) => field.name === name))
-    if (!missing.length) continue
-    const groupId = await findOrAddGroup(db, title)
+    const missing = fields.filter(({ name }) => !there.some((field) => field.name === name));
+    if (!missing.length) {
+      continue;
+    }
+    const groupId = await findOrAddGroup(db, title);
     for (const { options = [], ...field } of missing) {
       await db
         .insertInto('contactFields')
@@ -101,21 +106,21 @@ export async function addExampleFields(db: Kysely<Database>) {
           ...{ ...field, groupId, position: atTheEnd },
           options: JSON.stringify(options.map((label) => ({ label, value: suggestName(label) }))),
         })
-        .execute()
+        .execute();
     }
   }
 }
 
 /** The example fields that are here now, also when someone made one with the same name. */
 export const findExampleFields = async (db: Kysely<Database>) =>
-  (await readFields(db)).filter(({ name }) => names.includes(name))
+  (await readFields(db)).filter(({ name }) => names.includes(name));
 
 interface Person {
-  createdAt: Date
-  phone: string | null
+  createdAt: Date;
+  phone: string | null;
   /** These decide whether there is a Dutch address, and where. */
-  city?: unknown
-  country?: unknown
+  city?: unknown;
+  country?: unknown;
 }
 
 /** Values that belong together, only for these fields. Nobody has all of them. */
@@ -123,39 +128,43 @@ export function makeValues(
   fields: Awaited<ReturnType<typeof findExampleFields>>,
   person: Person,
 ): Record<string, FieldValue> {
-  const course = makeCourse(person.createdAt)
+  const course = makeCourse(person.createdAt);
   const made: Record<string, unknown> = {
     ...course,
     ...makePreferences(person, course.course),
     ...makeBilling(person),
-  }
+  };
   const fitting = fields.flatMap((field) => {
     try {
-      const value = readValue(field, made[field.name] ?? null)
-      return value === null ? [] : [[field.name, value] as const]
+      const value = readValue(field, made[field.name] ?? null);
+      return value === null ? [] : [[field.name, value] as const];
     } catch {
       // Someone has another type or other options.
-      return []
+      return [];
     }
-  })
-  return Object.fromEntries(fitting)
+  });
+  return Object.fromEntries(fitting);
 }
 
-const day = 86_400_000
-const dateOf = (time: number) => new Date(time).toISOString().slice(0, 10)
+const day = 86_400_000;
+const dateOf = (time: number) => new Date(time).toISOString().slice(0, 10);
 
 /** A course starts after someone was added, at the latest in ten weeks. */
 function makeCourse(createdAt: Date) {
-  if (Math.random() < 0.25) return { course: null }
-  const earliest = createdAt.getTime() + 5 * day
-  let start = earliest + Math.random() * (Date.now() + 70 * day - earliest)
-  while (![1, 2, 3, 4].includes(new Date(start).getUTCDay())) start += day
-  const end = start + 7 * day * pick([7, 9, 11])
-  const finished = end < Date.now()
-  const trial = createdAt.getTime() + day + Math.random() * (start - createdAt.getTime() - 2 * day)
-  const course = pick(Object.keys(courses))
-  const before = course.endsWith('beginners') ? 0 : random(5)
-  const level = before === 0 ? 'Beginner' : before < 3 ? 'Some experience' : 'Advanced'
+  if (Math.random() < 0.25) {
+    return { course: null };
+  }
+  const earliest = createdAt.getTime() + 5 * day;
+  let start = earliest + Math.random() * (Date.now() + 70 * day - earliest);
+  while (![1, 2, 3, 4].includes(new Date(start).getUTCDay())) {
+    start += day;
+  }
+  const end = start + 7 * day * pick([7, 9, 11]);
+  const finished = end < Date.now();
+  const trial = createdAt.getTime() + day + Math.random() * (start - createdAt.getTime() - 2 * day);
+  const course = pick(Object.keys(courses));
+  const before = course.endsWith('beginners') ? 0 : random(5);
+  const level = before === 0 ? 'Beginner' : before < 3 ? 'Some experience' : 'Advanced';
   return {
     course,
     course_level: maybe(0.8, () => level),
@@ -164,11 +173,11 @@ function makeCourse(createdAt: Date) {
     ...{ course_start: dateOf(start), course_end: dateOf(end) },
     courses_finished: before + (finished ? 1 : 0),
     course_rating: finished ? maybe(0.6, () => pick([6, 7, 7.5, 8, 8, 8.5, 9, 9, 10])) : null,
-  }
+  };
 }
 
 function makePreferences({ phone }: Person, course: string | null) {
-  const main = course ? courses[course]! : pick(interests)
+  const main = course ? sure(courses[course]) : pick(interests);
   return {
     interests: interests.filter((interest) => interest === main || Math.random() < 0.25),
     reach_by: maybe(0.8, () => pick(phone ? ['Email', 'Phone', 'Text message'] : ['Email'])),
@@ -178,26 +187,33 @@ function makePreferences({ phone }: Person, course: string | null) {
     allergies: maybe(0.1, () =>
       pick(['Latex gloves', 'Turpentine and strong solvents', 'Nickel, so no jewellery wire']),
     ),
-  }
+  };
 }
 
 const companies = [
   ...['Studio Kleur', 'De Vries Interieur', 'Basisschool De Linde', 'Café Zon', 'Van Dam Bouw'],
   ...['Bloemen aan de Gracht', 'Praktijk Noorderlicht', 'Drukkerij Van Loon'],
-]
-const streets = ['Molenstraat', 'Kerkweg', 'Lindelaan', 'Havenkade', 'Stationsplein', 'Dorpsstraat']
+];
+const streets = [
+  'Molenstraat',
+  'Kerkweg',
+  'Lindelaan',
+  'Havenkade',
+  'Stationsplein',
+  'Dorpsstraat',
+];
 const postcodes: Record<string, number> = {
   ...{ Utrecht: 35, Amsterdam: 10, Rotterdam: 30, "'s-Hertogenbosch": 52 },
-}
+};
 
 function makeBilling({ city, country }: Person) {
-  const company = maybe(0.15, () => pick(companies))
-  const town = String(city ?? 'Utrecht')
-  const start = (country ?? 'NL') === 'NL' ? postcodes[town] : undefined
+  const company = maybe(0.15, () => pick(companies));
+  const town = String(city ?? 'Utrecht');
+  const start = (country ?? 'NL') === 'NL' ? postcodes[town] : undefined;
   const address = () => {
-    const postcode = `${start}${10 + random(90)} ${pick(['AB', 'CK', 'GT', 'XR'])}`
-    return `${pick(streets)} ${1 + random(180)}\n${postcode} ${town}`
-  }
+    const postcode = `${start}${10 + random(90)} ${pick(['AB', 'CK', 'GT', 'XR'])}`;
+    return `${pick(streets)} ${1 + random(180)}\n${postcode} ${town}`;
+  };
   return {
     company,
     billing_email: company && `invoices@${suggestName(company).replaceAll('_', '-')}.example`,
@@ -207,5 +223,5 @@ function makeBilling({ city, country }: Person) {
       ? 'Invoice'
       : maybe(0.65, () => pick(['iDEAL', 'iDEAL', 'Direct debit', 'Gift card'])),
     open_amount: maybe(0.2, () => pick([45, 62.5, 89, 120, 185, 240])),
-  }
+  };
 }

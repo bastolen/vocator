@@ -7,4 +7,4 @@ export const themeColors = [
   { key: 'background', name: 'Background', value: '#f3efe6' },
   { key: 'content', name: 'Content', value: '#fffdf8' },
   { key: 'line', name: 'Line', value: '#d8d2c4' },
-]
+];

@@ -9,39 +9,42 @@ import {
   PuzzlePieceIcon,
   SquaresFourIcon,
   UsersIcon,
-} from '@phosphor-icons/react'
-import { useUser } from '@vocator/plugin-kit/screen'
-import { useLanguage, useWords, type Icon } from '@vocator/ui-kit'
-import { useLocation } from 'react-router'
-import type { Plugin } from './app.tsx'
-import { duplicateWords } from './duplicates/words.ts'
-import { words } from './words.ts'
+} from '@phosphor-icons/react';
+import { useLocation } from 'react-router';
+
+import { useUser } from '@vocator/plugin-kit/screen';
+import { useLanguage, useWords, type Icon } from '@vocator/ui-kit';
+
+import type { Plugin } from './app.tsx';
+import { duplicateWords } from './duplicates/words.ts';
+import { sure } from './sure.ts';
+import { words } from './words.ts';
 
 export interface MenuScreen {
-  to: string
-  title: string
-  icon: Icon
+  to: string;
+  title: string;
+  icon: Icon;
   /** Whether someone is there, or on a screen below it. */
-  on: boolean
+  on: boolean;
 }
 
 export interface MenuCategory {
-  title: string
-  items: MenuScreen[]
+  title: string;
+  items: MenuScreen[];
 }
 
 export const isOneScreen = ({ title, items }: MenuCategory) =>
-  items.length === 1 && items[0]!.title === title
+  items.length === 1 && sure(items[0]).title === title;
 
 /** The categories of the menu, with the screens that this person may open. */
 export function useMenu(plugins: Plugin[]): MenuCategory[] {
-  const text = useWords(words)
-  const duplicates = useWords(duplicateWords)
-  const { may } = useUser()
-  const { language } = useLanguage()
-  const { pathname } = useLocation()
+  const text = useWords(words);
+  const duplicates = useWords(duplicateWords);
+  const { may } = useUser();
+  const { language } = useLanguage();
+  const { pathname } = useLocation();
   const inLanguage = ({ title, titles }: { title: string; titles: Record<string, string> }) =>
-    titles[language] ?? title
+    titles[language] ?? title;
 
   const added = plugins.map(({ id, menu }) => ({
     category: menu.category,
@@ -52,18 +55,23 @@ export function useMenu(plugins: Plugin[]): MenuCategory[] {
         title: inLanguage(item),
         icon: PuzzlePieceIcon,
       })),
-  }))
+  }));
   const addedTo = (category: string) =>
-    added.flatMap((plugin) => (plugin.category === category ? plugin.items : []))
+    added.flatMap((plugin) => (plugin.category === category ? plugin.items : []));
 
   // Plugins that bring the same category share it.
-  const own: { title: string; items: (typeof added)[number]['items'] }[] = []
+  const own: { title: string; items: (typeof added)[number]['items'] }[] = [];
   for (const { category, items } of added) {
-    if (typeof category === 'string') continue
-    const title = inLanguage(category)
-    const same = own.find((other) => other.title === title)
-    if (same) same.items.push(...items)
-    else own.push({ title, items: [...items] })
+    if (typeof category === 'string') {
+      continue;
+    }
+    const title = inLanguage(category);
+    const same = own.find((other) => other.title === title);
+    if (same) {
+      same.items.push(...items);
+    } else {
+      own.push({ title, items: [...items] });
+    }
   }
 
   const categories = [
@@ -106,15 +114,15 @@ export function useMenu(plugins: Plugin[]): MenuCategory[] {
     },
     ...own,
     { title: text.plugins, items: addedTo('plugins') },
-  ].filter(({ items }) => items.length)
+  ].filter(({ items }) => items.length);
 
   // A plugin can have an item for its first screen and for one below that.
   const [here] = categories
     .flatMap(({ items }) => items.map(({ to }) => to))
     .filter((to) => pathname === to || pathname.startsWith(`${to}/`))
-    .toSorted((one, other) => other.length - one.length)
+    .toSorted((one, other) => other.length - one.length);
   return categories.map(({ title, items }) => ({
     title,
     items: items.map((item) => ({ ...item, on: item.to === here })),
-  }))
+  }));
 }

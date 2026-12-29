@@ -7,8 +7,10 @@ import {
   PlusIcon,
   UsersIcon,
   XIcon,
-} from '@phosphor-icons/react'
-import { api, useUser, type Contact } from '@vocator/plugin-kit/screen'
+} from '@phosphor-icons/react';
+import { useEffect, useId, useRef, useState } from 'react';
+
+import { api, useUser, type Contact } from '@vocator/plugin-kit/screen';
 import {
   Avatar,
   Button,
@@ -31,27 +33,29 @@ import {
   TextLink,
   useLanguage,
   useWords,
-} from '@vocator/ui-kit'
-import { useEffect, useId, useRef, useState } from 'react'
-import { allRules } from '../../../server/src/rules.ts'
-import { ErrorBoundary } from '../error-boundary.tsx'
-import { readNames, readPage, useListAddress, writeNames } from '../list-address.ts'
-import { importWords } from '../imports/words.ts'
-import { useOpenOver } from '../over.ts'
-import { noRules } from '../segments/rule-editor.tsx'
-import { segmentWords } from '../segments/words.ts'
-import { usePhone } from '../use-phone.ts'
-import { useQuickTask } from '../use-task.ts'
-import { useWhen } from '../when.ts'
-import { words } from '../words.ts'
-import type { ContactField } from '../fields/use-fields.ts'
-import { BulkActions, BulkProgress, useMaySelect } from './bulk.tsx'
-import { bulkWords } from './bulk-words.ts'
-import { useColumns, useColumnValues, type ContactColumn } from './columns.tsx'
-import { ExportDialog } from './export.tsx'
-import { exportWords } from './export-words.ts'
-import { Filter } from './filter.tsx'
-import { useBulkChanges, useSelection } from './use-bulk.ts'
+} from '@vocator/ui-kit';
+
+import { allRules } from '../../../server/src/rules.ts';
+import { ErrorBoundary } from '../error-boundary.tsx';
+import type { ContactField } from '../fields/use-fields.ts';
+import { importWords } from '../imports/words.ts';
+import { readNames, readPage, useListAddress, writeNames } from '../list-address.ts';
+import { useOpenOver } from '../over.ts';
+import { noRules } from '../segments/rule-editor.tsx';
+import { segmentWords } from '../segments/words.ts';
+import { sure } from '../sure.ts';
+import { useNewest } from '../use-newest.ts';
+import { usePhone } from '../use-phone.ts';
+import { useQuickTask } from '../use-task.ts';
+import { useWhen } from '../when.ts';
+import { words } from '../words.ts';
+import { bulkWords } from './bulk-words.ts';
+import { BulkActions, BulkProgress, useMaySelect } from './bulk.tsx';
+import { useColumns, useColumnValues, type ContactColumn } from './columns.tsx';
+import { exportWords } from './export-words.ts';
+import { ExportDialog } from './export.tsx';
+import { Filter } from './filter.tsx';
+import { useBulkChanges, useSelection } from './use-bulk.ts';
 import {
   forPlugins,
   hasName,
@@ -59,8 +63,8 @@ import {
   useNameOf,
   useSearch,
   type Search,
-} from './use-contacts.ts'
-import { contactWords } from './words.ts'
+} from './use-contacts.ts';
+import { contactWords } from './words.ts';
 
 /** The order in the address. Without one, who did something last is first. */
 const orders: Record<string, Pick<Search, 'sort' | 'down'>> = {
@@ -69,36 +73,39 @@ const orders: Record<string, Pick<Search, 'sort' | 'down'>> = {
   'added-asc': { sort: 'added', down: false },
   name: { sort: 'name', down: false },
   'name-desc': { sort: 'name', down: true },
-}
-const usual: Pick<Search, 'sort' | 'down'> = { sort: 'activity', down: true }
+};
+const usual: Pick<Search, 'sort' | 'down'> = { sort: 'activity', down: true };
 const nameOfOrder = ({ sort, down }: Pick<Search, 'sort' | 'down'>) =>
-  Object.keys(orders).find((name) => orders[name]!.sort === sort && orders[name]!.down === down)
+  Object.keys(orders).find(
+    (name) => sure(orders[name]).sort === sort && sure(orders[name]).down === down,
+  );
 
+/** The list of contacts, with search, filters, and what someone can do with several at once. */
 export function ContactsPage() {
-  const text = useWords(contactWords)
-  const own = useWords(words)
-  const segment = useWords(segmentWords)
-  const many = useWords(bulkWords)
-  const imports = useWords(importWords)
-  const file = useWords(exportWords)
-  const { number } = useLanguage()
-  const phone = usePhone()
-  const openOver = useOpenOver()
-  const { may } = useUser()
-  const mayEdit = may('contacts.edit')
-  const [exports, setExports] = useState(false)
-  const { values, words: query, typed, type, change, filter, changeFilter } = useListAddress()
-  const filterId = useId()
-  const [showsFilter, setShowsFilter] = useState(false)
+  const text = useWords(contactWords);
+  const own = useWords(words);
+  const segment = useWords(segmentWords);
+  const many = useWords(bulkWords);
+  const imports = useWords(importWords);
+  const file = useWords(exportWords);
+  const { number } = useLanguage();
+  const phone = usePhone();
+  const openOver = useOpenOver();
+  const { may } = useUser();
+  const mayEdit = may('contacts.edit');
+  const [exports, setExports] = useState(false);
+  const { values, words: query, typed, type, change, filter, changeFilter } = useListAddress();
+  const filterId = useId();
+  const [showsFilter, setShowsFilter] = useState(false);
   /** The button for it goes away, so the keyboard goes to the one that is always there. */
   function clearFilter() {
-    changeFilter(noRules)
-    document.getElementById(`${filterId}-button`)?.focus()
+    changeFilter(noRules);
+    document.getElementById(`${filterId}-button`)?.focus();
   }
-  const sort = values.get('sort') ?? ''
-  const order = Object.hasOwn(orders, sort) ? orders[sort]! : usual
-  const only = values.get('changes')
-  const importId = values.get('import')
+  const sort = values.get('sort') ?? '';
+  const order = Object.hasOwn(orders, sort) ? sure(orders[sort]) : usual;
+  const only = values.get('changes');
+  const importId = values.get('import');
   const search: Search = {
     ...order,
     ...{ query, page: readPage(values), anonymous: values.get('anonymous') === 'yes' },
@@ -106,64 +113,64 @@ export function ContactsPage() {
     ...(importId && {
       import: { id: importId, ...((only === 'added' || only === 'changed') && { only }) },
     }),
-  }
-  const about = useAboutContacts()
-  const found = useSearch(search)
-  const total = found.data?.total
+  };
+  const about = useAboutContacts();
+  const found = useSearch(search);
+  const total = found.data?.total;
   const columns = useColumns(
-    about.data?.fields.filter(({ sensitive }) => !sensitive || about.data!.maySeeSensitive),
-  )
+    about.data?.fields.filter(({ sensitive }) => !sensitive || sure(about.data).maySeeSensitive),
+  );
   // Of the address, then what this person chose, and else what everyone starts with.
-  const [justChosen, setJustChosen] = useState<string[]>()
-  const atFirst = columns.filter((column) => column.atFirst).map(({ id }) => id)
-  const shown = readNames(values, 'columns') ?? justChosen ?? about.data?.columns ?? atFirst
-  const quickly = useQuickTask()
+  const [justChosen, setJustChosen] = useState<string[]>();
+  const atFirst = columns.filter((column) => column.atFirst).map(({ id }) => id);
+  const shown = readNames(values, 'columns') ?? justChosen ?? about.data?.columns ?? atFirst;
+  const quickly = useQuickTask();
   function toggle(id: string) {
-    const next = shown.includes(id) ? shown.filter((other) => other !== id) : [...shown, id]
-    setJustChosen(next)
+    const next = shown.includes(id) ? shown.filter((other) => other !== id) : [...shown, id];
+    setJustChosen(next);
     // Only a change here goes in the address, never what was saved before. It is no step to go back
     // to, because it is also saved.
-    const known = columns.map(({ id }) => id).filter((id) => next.includes(id))
-    change({ columns: writeNames(known, atFirst) }, { replace: true })
-    void quickly(() => api('/contacts/columns', { method: 'PUT', json: { columns: next } }))
+    const known = columns.map(({ id }) => id).filter((id) => next.includes(id));
+    change({ columns: writeNames(known, atFirst) }, { replace: true });
+    void quickly(() => api('/contacts/columns', { method: 'PUT', json: { columns: next } }));
   }
 
-  const onPage = found.data?.contacts.map(({ id }) => id) ?? []
-  const selection = useSelection(search, onPage)
-  const maySelect = useMaySelect()
+  const onPage = found.data?.contacts.map(({ id }) => id) ?? [];
+  const selection = useSelection(search, onPage);
+  const maySelect = useMaySelect();
   // A phone has no room for a box in front of every contact, so there they come after a button.
-  const [selects, setSelects] = useState(false)
-  const list = useRef<HTMLDivElement>(null)
+  const [selects, setSelects] = useState(false);
+  const list = useRef<HTMLDivElement>(null);
   const changes = useBulkChanges(() => {
-    found.reload()
-    about.reload()
-  })
+    found.reload();
+    about.reload();
+  });
   /** The bar goes away with it, so the keyboard goes back to the list. */
   function clearSelection() {
-    selection.clear()
-    setSelects(false)
-    setTimeout(() => list.current?.focus({ preventScroll: true }))
+    selection.clear();
+    setSelects(false);
+    setTimeout(() => list.current?.focus({ preventScroll: true }));
   }
-  const chosen = selection.all ? (total ?? 0) : selection.ids.length
-  const pageTicked = onPage.length > 0 && onPage.every((id) => selection.ids.includes(id))
+  const chosen = selection.all ? (total ?? 0) : selection.ids.length;
+  const pageTicked = onPage.length > 0 && onPage.every((id) => selection.ids.includes(id));
 
   // A page that is not there any more, such as in an old link.
-  const lastPage = found.data && Math.max(1, Math.ceil(found.data.total / found.data.pageSize))
+  const lastPage = found.data && Math.max(1, Math.ceil(found.data.total / found.data.pageSize));
+  const goTo = useNewest(change);
+  const { current: isCurrent } = found;
   useEffect(() => {
-    if (found.current && lastPage && search.page > lastPage) {
-      change({ page: lastPage > 1 ? String(lastPage) : undefined }, { replace: true })
+    if (isCurrent && lastPage && search.page > lastPage) {
+      goTo.current({ page: lastPage > 1 ? String(lastPage) : undefined }, { replace: true });
     }
-  }, [found.current, lastPage, search.page])
+  }, [isCurrent, lastPage, search.page, goTo]);
 
-  const add = () => openOver('/contacts/new')
+  const add = () => openOver('/contacts/new');
   const nothingYet =
-    total === 0 && !search.query.trim() && !search.anonymous && !filter && !importId
+    total === 0 && !search.query.trim() && !search.anonymous && !filter && !importId;
   return (
     <Page
       title={own.contacts}
-      count={
-        total === undefined || nothingYet ? undefined : text.count(total, number(total))
-      }
+      count={total === undefined || nothingYet ? undefined : text.count(total, number(total))}
       actions={
         !nothingYet && (
           <>
@@ -358,8 +365,8 @@ export function ContactsPage() {
                       <Button
                         kind="quiet"
                         onClick={() => {
-                          selection.selectAll()
-                          list.current?.focus({ preventScroll: true })
+                          selection.selectAll();
+                          list.current?.focus({ preventScroll: true });
                         }}
                       >
                         {many.selectAll(total, number(total))}
@@ -395,16 +402,21 @@ export function ContactsPage() {
                     <BulkActions
                       target={selection.target}
                       selected={chosen}
-                      label={many[selection.all ? 'allSelected' : 'selected'](chosen, number(chosen))}
+                      label={many[selection.all ? 'allSelected' : 'selected'](
+                        chosen,
+                        number(chosen),
+                      )}
                       about={about.data}
                       order={order}
                       shown={shown}
                       onClear={clearSelection}
                       onStarted={(change) => {
-                        clearSelection()
-                        changes.take(change)
+                        clearSelection();
+                        changes.take(change);
                         // How far it is stands above the list.
-                        if (!change.ended) scrollTo({ top: 0 })
+                        if (!change.ended) {
+                          scrollTo({ top: 0 });
+                        }
                       }}
                     />
                   )}
@@ -425,11 +437,11 @@ export function ContactsPage() {
         />
       )}
     </Page>
-  )
+  );
 }
 
 /** What stands under the name. Without a name, the email address is there already. */
-const detailOf = (contact: Contact) => (hasName(contact) ? contact.email : null)
+const detailOf = (contact: Contact) => (hasName(contact) ? contact.email : null);
 
 function ContactTable({
   contacts,
@@ -440,17 +452,17 @@ function ContactTable({
   onSelect,
   onSort,
 }: {
-  contacts: Contact[]
-  fields?: ContactField[]
-  columns: ContactColumn[]
-  search: Search
-  selected: string[]
-  onSelect?: (ids: string[]) => void
-  onSort: (change: Pick<Search, 'sort' | 'down'>) => void
+  contacts: Contact[];
+  fields?: ContactField[];
+  columns: ContactColumn[];
+  search: Search;
+  selected: string[];
+  onSelect?: (ids: string[]) => void;
+  onSort: (change: Pick<Search, 'sort' | 'down'>) => void;
 }) {
-  const own = useWords(words)
-  const nameOf = useNameOf()
-  const values = useColumnValues(columns, contacts)
+  const own = useWords(words);
+  const nameOf = useNameOf();
+  const values = useColumnValues(columns, contacts);
   return (
     <Table
       roomy
@@ -478,13 +490,13 @@ function ContactTable({
                 <TextLink
                   alone
                   to={`/contacts/${contact.id}`}
-                  className="text-[15px] text-text wrap-anywhere"
+                  className="text-[15px] wrap-anywhere text-text"
                 >
                   <bdi>{nameOf(contact)}</bdi>
                 </TextLink>
                 {/* It is in a column of its own already. */}
                 {!columns.some(({ id }) => id === 'email') && (
-                  <span className="block text-small text-text-muted wrap-anywhere">
+                  <span className="block text-small wrap-anywhere text-text-muted">
                     <bdi>{detailOf(contact)}</bdi>
                   </span>
                 )}
@@ -495,10 +507,14 @@ function ContactTable({
         ...columns.map(({ id, title, Cell, load, part }) => ({
           ...{ id, title, sortable: id === 'activity' || id === 'added' },
           cell: (contact: Contact) => {
-            const known = values[id]
-            const problem = <span className="text-text-muted">{own.partFailed}</span>
-            if (part?.failed || known === 'failed') return problem
-            if (!Cell || (load && !known)) return null
+            const known = values[id];
+            const problem = <span className="text-text-muted">{own.partFailed}</span>;
+            if (part?.failed || known === 'failed') {
+              return problem;
+            }
+            if (!Cell || (load && !known)) {
+              return null;
+            }
             return (
               <ErrorBoundary instead={problem} retryOn={contact}>
                 <Cell
@@ -506,12 +522,12 @@ function ContactTable({
                   value={known?.[contact.id]}
                 />
               </ErrorBoundary>
-            )
+            );
           },
         })),
       ]}
     />
-  )
+  );
 }
 
 function PhoneList({
@@ -519,17 +535,17 @@ function PhoneList({
   selected,
   onSelect,
 }: {
-  contacts: Contact[]
+  contacts: Contact[];
   /** Without this, a contact opens its own page. */
-  selected?: string[]
-  onSelect: (ids: string[]) => void
+  selected?: string[];
+  onSelect: (ids: string[]) => void;
 }) {
-  const own = useWords(words)
-  const many = useWords(bulkWords)
-  const nameOf = useNameOf()
-  const when = useWhen()
+  const own = useWords(words);
+  const many = useWords(bulkWords);
+  const nameOf = useNameOf();
+  const when = useWhen();
   if (selected) {
-    const all = contacts.every(({ id }) => selected.includes(id))
+    const all = contacts.every(({ id }) => selected.includes(id));
     return (
       <div role="group" aria-label={own.contacts}>
         <Checkbox
@@ -539,8 +555,8 @@ function PhoneList({
         />
         <List>
           {contacts.map((contact) => {
-            const { id } = contact
-            const on = selected.includes(id)
+            const { id } = contact;
+            const on = selected.includes(id);
             return (
               <li key={id} className="flex min-h-[62px] items-center">
                 <Checkbox
@@ -552,11 +568,11 @@ function PhoneList({
                   }
                 />
               </li>
-            )
+            );
           })}
         </List>
       </div>
-    )
+    );
   }
   return (
     <List>
@@ -571,5 +587,5 @@ function PhoneList({
         />
       ))}
     </List>
-  )
+  );
 }

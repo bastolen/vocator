@@ -1,6 +1,8 @@
-import { Button, Row, Stack, Toast, toast } from '@vocator/ui-kit'
-import { expect, fn, screen, waitFor } from 'storybook/test'
-import preview from '../.storybook/preview.tsx'
+import { expect, fn, screen, waitFor } from 'storybook/test';
+
+import { Button, Row, Stack, Toast, toast } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * Short news about something that just happened, at the bottom left. Call `toast()` from anywhere.
@@ -23,14 +25,14 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Feedback/Toast',
   component: Toast,
-})
+});
 
 export const Playground = meta.story({
   args: { title: 'Segment saved', onClose: fn() },
-})
+});
 
 export const Examples = meta.story(function Example() {
-  const nothing = () => {}
+  const nothing = () => {};
   return (
     <Stack gap="small">
       <Toast title="Segment saved" onClose={nothing} />
@@ -59,18 +61,18 @@ export const Examples = meta.story(function Example() {
         </Button>
       </Row>
     </Stack>
-  )
-})
+  );
+});
 
 export const UpdatesTheNews = Examples.extend({
   tags: ['!autodocs'],
   play: async () => {
-    const news = toast({ kind: 'busy', title: 'Copying 12 contacts' })
-    await waitFor(() => expect(screen.getByText('Copying 12 contacts')).toBeVisible())
-    news.update({ kind: 'done', title: '12 contacts copied' })
-    await waitFor(() => expect(screen.getByText('12 contacts copied')).toBeVisible())
-    await expect(screen.queryByText('Copying 12 contacts')).toBeNull()
-    news.close()
-    await waitFor(() => expect(screen.queryByText('12 contacts copied')).toBeNull())
+    const news = toast({ kind: 'busy', title: 'Copying 12 contacts' });
+    await waitFor(() => expect(screen.getByText('Copying 12 contacts')).toBeVisible());
+    news.update({ kind: 'done', title: '12 contacts copied' });
+    await waitFor(() => expect(screen.getByText('12 contacts copied')).toBeVisible());
+    await expect(screen.queryByText('Copying 12 contacts')).toBeNull();
+    news.close();
+    await waitFor(() => expect(screen.queryByText('12 contacts copied')).toBeNull());
   },
-})
+});

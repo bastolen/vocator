@@ -9,7 +9,7 @@ export function plural(
   count: number,
   forms: { other: string } & Partial<Record<Intl.LDMLPluralRule, string>>,
 ) {
-  return forms[new Intl.PluralRules(language).select(count)] ?? forms.other
+  return forms[new Intl.PluralRules(language).select(count)] ?? forms.other;
 }
 
 const en = {
@@ -154,9 +154,9 @@ const en = {
   light: 'Light',
   dark: 'Dark',
   language: 'Language',
-}
+};
 
-export type Words = typeof en
+export type Words = typeof en;
 
 const nl: Words = {
   back: 'Terug',
@@ -215,8 +215,7 @@ const nl: Words = {
   backFrom: (part) => `Terug uit ${part}`,
   mergeFields: 'Merge tags',
   typeBar: 'Kies er een, en typ dan wat er komt als het leeg is.',
-  unknownTag: (tag) =>
-    `Er is geen merge tag ${tag}. Kies er een uit de lijst, of verwijder het.`,
+  unknownTag: (tag) => `Er is geen merge tag ${tag}. Kies er een uit de lijst, of verwijder het.`,
   onLine: (line, problem) => `Regel ${line}: ${problem}`,
   goToLine: (line) => `Naar regel ${line}`,
 
@@ -286,12 +285,12 @@ const nl: Words = {
   light: 'Licht',
   dark: 'Donker',
   language: 'Taal',
-}
+};
 
-export const words: { en: Words; [language: string]: Words } = { en, nl }
+export const words: { en: Words; [language: string]: Words } = { en, nl };
 
 /** What people can choose from, each in its own language. */
 export const languages = [
   { id: 'en', name: 'English' },
   { id: 'nl', name: 'Nederlands' },
-]
+];

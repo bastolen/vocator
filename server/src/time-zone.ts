@@ -1,16 +1,17 @@
-import { z } from 'zod'
-import type { Settings } from './settings.ts'
+import { z } from 'zod';
+
+import type { Settings } from './settings.ts';
 
 export const TimeZone = z
   .string()
   .trim()
-  .refine(isTimeZone, 'has to be a time zone, such as Europe/Amsterdam')
+  .refine(isTimeZone, 'has to be a time zone, such as Europe/Amsterdam');
 
 function isTimeZone(timeZone: string) {
   try {
-    return Boolean(new Intl.DateTimeFormat('en', { timeZone }))
+    return Boolean(new Intl.DateTimeFormat('en', { timeZone }));
   } catch {
-    return false
+    return false;
   }
 }
 
@@ -19,8 +20,8 @@ export function openTimeZone(settings: Settings) {
   const group = settings({
     name: 'time-zone',
     settings: { timeZone: { env: 'TIME_ZONE', rule: TimeZone } },
-  })
-  return { ...group, current: async () => (await group.read())?.timeZone ?? 'UTC' }
+  });
+  return { ...group, current: async () => (await group.read())?.timeZone ?? 'UTC' };
 }
 
 /** The day that it is there. */
@@ -28,8 +29,8 @@ export const dayIn = (timeZone: string, moment: Date) =>
   Temporal.Instant.fromEpochMilliseconds(moment.getTime())
     .toZonedDateTimeISO(timeZone)
     .toPlainDate()
-    .toString()
+    .toString();
 
 /** The moment that a day starts there. */
 export const startOfDay = (timeZone: string, day: string) =>
-  new Date(Temporal.PlainDate.from(day).toZonedDateTime(timeZone).epochMilliseconds)
+  new Date(Temporal.PlainDate.from(day).toZonedDateTime(timeZone).epochMilliseconds);

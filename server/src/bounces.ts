@@ -1,33 +1,38 @@
-import type { Bounce, BouncedEmail, Database, MailReport } from '@vocator/plugin-kit/server'
-import { sql, type Kysely } from 'kysely'
-import { addEvent, type ContactChanges } from './contact-events.ts'
-import { setContactable } from './unsubscribing.ts'
+import { sql, type Kysely } from 'kysely';
+
+import type { Bounce, BouncedEmail, Database, MailReport } from '@vocator/plugin-kit/server';
+
+import { addEvent, type ContactChanges } from './contact-events.ts';
+import { sure } from './sure.ts';
+import { setContactable } from './unsubscribing.ts';
 
 /** After so many temporary bounces in a row, over at least so many days, an address is wrong. */
-const mostTemporary = 5
-const leastDays = 14
+const mostTemporary = 5;
+const leastDays = 14;
 /** Longer answers have nothing more to say. */
-const longestAnswer = 1000
+const longestAnswer = 1000;
 
 /** How many emails of a broadcast have to be gone before Vocator looks at the reports. */
-export const firstEmails = 500
+export const firstEmails = 500;
 /** From this part of them on, a broadcast pauses. Mail services block senders who go over it. */
-export const mostSpam = 0.003
-export const mostBounces = 0.05
+export const mostSpam = 0.003;
+export const mostBounces = 0.05;
 
-type Told = (bounce: BouncedEmail) => Promise<unknown>
-type Paused = (broadcastId: string) => Promise<unknown>
+type Told = (bounce: BouncedEmail) => Promise<unknown>;
+type Paused = (broadcastId: string) => Promise<unknown>;
 
-export type Bounces = ReturnType<typeof createBounces>
+export type Bounces = ReturnType<typeof createBounces>;
 
 /** What happens after an email did not arrive, or after someone marked it as spam. */
 export function createBounces(db: Kysely<Database>) {
-  const listeners: Told[] = []
-  const pauseListeners: Paused[] = []
+  const listeners: Told[] = [];
+  const pauseListeners: Paused[] = [];
 
   /** Saves a report. The same one can come in more than once, and then changes nothing. */
   async function save(report: MailReport, serviceId: string) {
-    if (report.kind === 'arrived') return
+    if (report.kind === 'arrived') {
+      return;
+    }
     const told = await db.transaction().execute(async (transaction) => {
       const row = await transaction
         .selectFrom('sentEmails')
@@ -35,28 +40,34 @@ export function createBounces(db: Kysely<Database>) {
         .where('serviceId', '=', serviceId)
         .where(report.kind === 'spam' ? 'spamAt' : 'bouncedAt', 'is', null)
         .forUpdate()
-        .executeTakeFirst()
-      if (!row) return
+        .executeTakeFirst();
+      if (!row) {
+        return;
+      }
       return report.kind === 'bounced'
         ? markBounced(transaction, row.id, report, report.at)
-        : markSpam(transaction, row.id, report.at)
-    })
-    if (told) await tell(told)
+        : markSpam(transaction, row.id, report.at);
+    });
+    if (told) {
+      await tell(told);
+    }
   }
 
   /** For a mail server that refuses an address right away. */
   async function refused(sentId: string, bounce: Bounce) {
     await tell(
       await db.transaction().execute((transaction) => markBounced(transaction, sentId, bounce)),
-    )
+    );
   }
 
   async function tell(told: BouncedEmail) {
-    if (told.broadcastId) await pauseWhenBad(told.broadcastId)
+    if (told.broadcastId) {
+      await pauseWhenBad(told.broadcastId);
+    }
     for (const listener of listeners) {
       await listener(told).catch((error) =>
         console.error('Something after a bounce failed.', error),
-      )
+      );
     }
   }
 
@@ -66,14 +77,18 @@ export function createBounces(db: Kysely<Database>) {
       update sent_emails set arrived_at = least(coalesce(report.at, now()), now())
       from jsonb_to_recordset(${JSON.stringify(reports)}::jsonb)
         as report("serviceId" text, at timestamptz)
-      where service_id = report."serviceId" and arrived_at is null`.execute(db)
+      where service_id = report."serviceId" and arrived_at is null`.execute(db);
 
   async function pauseWhenBad(id: string) {
-    const { sent, bounced, spam } = await countReports(db, id)
-    if (sent < firstEmails) return
+    const { sent, bounced, spam } = await countReports(db, id);
+    if (sent < firstEmails) {
+      return;
+    }
     const problem =
-      spam / sent >= mostSpam ? 'spam' : bounced / sent >= mostBounces ? 'bounces' : undefined
-    if (!problem) return
+      spam / sent >= mostSpam ? 'spam' : bounced / sent >= mostBounces ? 'bounces' : undefined;
+    if (!problem) {
+      return;
+    }
     const paused = await db
       .updateTable('broadcasts')
       .set({ status: 'paused', problem })
@@ -81,10 +96,14 @@ export function createBounces(db: Kysely<Database>) {
       .where('status', '=', 'sending')
       .where('ignoresReports', '=', false)
       .returning('id')
-      .executeTakeFirst()
-    if (!paused) return
+      .executeTakeFirst();
+    if (!paused) {
+      return;
+    }
     for (const listener of pauseListeners) {
-      await listener(id).catch((error) => console.error('Could not tell about a broadcast.', error))
+      await listener(id).catch((error) =>
+        console.error('Could not tell about a broadcast.', error),
+      );
     }
   }
 
@@ -92,13 +111,13 @@ export function createBounces(db: Kysely<Database>) {
     ...{ save, refused, arrived },
     whenBounced: (listener: Told) => void listeners.push(listener),
     whenPaused: (listener: Paused) => void pauseListeners.push(listener),
-  }
+  };
 }
 
 export interface ReportCount {
-  sent: number
-  bounced: number
-  spam: number
+  sent: number;
+  bounced: number;
+  spam: number;
 }
 
 /** What came back of a broadcast. What the mail service held back says nothing about the list. */
@@ -115,13 +134,13 @@ export async function countReports(
         where bounced_at is not null and bounce ->> 'reason' <> 'suppressed'
       ))::int as bounced,
       (count(*) filter (where spam_at is not null))::int as spam
-    from sent_emails where broadcast_id = ${broadcastId}`.execute(db)
-  return rows[0]!
+    from sent_emails where broadcast_id = ${broadcastId}`.execute(db);
+  return sure(rows[0]);
 }
 
 const columns = [
   ...(['contactId', 'emailId', 'name', 'version', 'broadcastId', 'address'] as const),
-] as const
+] as const;
 
 async function markBounced(
   db: Kysely<Database>,
@@ -132,22 +151,22 @@ async function markBounced(
   const bounce: Bounce = {
     ...{ reason, permanent },
     ...(answer?.trim() && { answer: answer.trim().slice(0, longestAnswer) }),
-  }
+  };
   const { address, ...sent } = await db
     .updateTable('sentEmails')
     .set({ bouncedAt: past(at), bounce: JSON.stringify(bounce) })
     .where('id', '=', id)
     .returning(columns)
-    .executeTakeFirstOrThrow()
-  const details = aboutEmail(id, sent)
+    .executeTakeFirstOrThrow();
+  const details = aboutEmail(id, sent);
   await addEvent(db, {
     ...{ contactId: sent.contactId, kind: 'email.bounced', at },
     details: { ...details, bounce },
-  })
+  });
   if (address && (permanent || (await keepsBouncing(db, sent.contactId, address)))) {
-    await stopAddress(db, sent.contactId, address, bounce, details)
+    await stopAddress(db, sent.contactId, address, bounce, details);
   }
-  return { id, ...told(sent), bounce }
+  return { id, ...told(sent), bounce };
 }
 
 async function markSpam(db: Kysely<Database>, id: string, at?: Date): Promise<BouncedEmail> {
@@ -156,14 +175,14 @@ async function markSpam(db: Kysely<Database>, id: string, at?: Date): Promise<Bo
     .set({ spamAt: past(at) })
     .where('id', '=', id)
     .returning(columns)
-    .executeTakeFirstOrThrow()
-  const details = aboutEmail(id, sent)
-  await addEvent(db, { contactId: sent.contactId, kind: 'email.spam', at, details })
+    .executeTakeFirstOrThrow();
+  const details = aboutEmail(id, sent);
+  await addEvent(db, { contactId: sent.contactId, kind: 'email.spam', at, details });
   await setContactable(db, sent.contactId, 'unsubscribed', {
     cause: 'spam',
     details: { email: details.email },
-  })
-  return { id, ...told(sent) }
+  });
+  return { id, ...told(sent) };
 }
 
 /** Whether the last emails all came back for a while. One that arrived starts the count again. */
@@ -176,8 +195,8 @@ async function keepsBouncing(db: Kysely<Database>, contactId: string, address: s
       where contact_id = ${contactId} and lower(address) = lower(${address})
         and (status in ('sent', 'unclear') or bounced_at is not null)
       order by ended_at desc limit ${mostTemporary}
-    ) last`.execute(db)
-  return rows[0]!.isLong
+    ) last`.execute(db);
+  return sure(rows[0]).isLong;
 }
 
 /** Nothing arrives there, so nothing goes there any more. Only when it is still their address. */
@@ -195,12 +214,14 @@ async function stopAddress(
     .where(sql<boolean>`lower(email) = lower(${address})`)
     .where('bouncedAddress', 'is', null)
     .returning('id')
-    .executeTakeFirst()
-  if (!stopped) return
+    .executeTakeFirst();
+  if (!stopped) {
+    return;
+  }
   await setContactable(db, contactId, 'unsubscribed', {
     ...{ cause: 'bounce', bounce: reason },
     details: { email },
-  })
+  });
 }
 
 /**
@@ -214,32 +235,31 @@ export async function startAddress(db: Kysely<Database>, contactId: string) {
     .where('id', '=', contactId)
     .where('bouncedAddress', 'is not', null)
     .where(sql<boolean>`lower(email) is distinct from lower(bounced_address)`)
-    .executeTakeFirst()
-  if (!old) return
+    .executeTakeFirst();
+  if (!old) {
+    return;
+  }
   await db
     .updateTable('contacts')
     .set({ bouncedAddress: null, bouncedAt: null, bouncedReason: null })
     .where('id', '=', contactId)
-    .execute()
+    .execute();
   if (old.unsubscribedCause === 'bounce') {
-    await setContactable(db, contactId, 'subscribed', { details: { reason: 'new-address' } })
+    await setContactable(db, contactId, 'subscribed', { details: { reason: 'new-address' } });
   }
 }
 
-type Sent = Omit<BouncedEmail, 'id' | 'broadcastId' | 'bounce'> & { broadcastId: string | null }
+type Sent = Omit<BouncedEmail, 'id' | 'broadcastId' | 'bounce'> & { broadcastId: string | null };
 
-const told = ({ broadcastId, ...sent }: Sent) => ({ ...sent, ...(broadcastId && { broadcastId }) })
+const told = ({ broadcastId, ...sent }: Sent) => ({ ...sent, ...(broadcastId && { broadcastId }) });
 
-const aboutEmail = (
-  id: string,
-  { emailId, name, version, broadcastId }: Sent,
-): ContactChanges => ({
+const aboutEmail = (id: string, { emailId, name, version, broadcastId }: Sent): ContactChanges => ({
   email: {
     ...{ name, sent: id },
     ...(emailId && { id: emailId }),
     ...(version !== null && { version }),
   },
   ...(broadcastId && { broadcast: { id: broadcastId } }),
-})
+});
 
-const past = (at?: Date) => sql<Date>`least(${at ?? null}::timestamptz, clock_timestamp())`
+const past = (at?: Date) => sql<Date>`least(${at ?? null}::timestamptz, clock_timestamp())`;

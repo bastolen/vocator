@@ -1,4 +1,14 @@
 import {
+  AlignBottomIcon,
+  AlignCenterVerticalIcon,
+  AlignTopIcon,
+  TextAlignCenterIcon,
+  TextAlignLeftIcon,
+  TextAlignRightIcon,
+} from '@phosphor-icons/react';
+import { useState, type ReactNode } from 'react';
+
+import {
   BorderField,
   CodeField,
   ColorField,
@@ -15,18 +25,10 @@ import {
   useLanguage,
   useWords,
   type GroupOption,
-} from '@vocator/ui-kit'
-import {
-  AlignBottomIcon,
-  AlignCenterVerticalIcon,
-  AlignTopIcon,
-  TextAlignCenterIcon,
-  TextAlignLeftIcon,
-  TextAlignRightIcon,
-} from '@phosphor-icons/react'
-import { useState, type ReactNode } from 'react'
-import type { Block, EmailStyle, HeadingLevel } from '../../../server/src/email-content.ts'
-import { findCssMistake } from '../../../server/src/email-css.ts'
+} from '@vocator/ui-kit';
+
+import type { Block, EmailStyle, HeadingLevel } from '../../../server/src/email-content.ts';
+import { findCssMistake } from '../../../server/src/email-css.ts';
 import {
   backgroundIn,
   contrast,
@@ -38,18 +40,19 @@ import {
   type Group,
   type Style,
   type Styled,
-} from '../../../server/src/email-style.ts'
-import { useEditorWords, useInPage } from './in-page.ts'
-import { mergeStyle, type Look } from './look.ts'
-import { styleWords } from './style-words.ts'
+} from '../../../server/src/email-style.ts';
+import { sure } from '../sure.ts';
+import { useEditorWords, useInPage } from './in-page.ts';
+import { mergeStyle, type Look } from './look.ts';
+import { styleWords } from './style-words.ts';
 
-type Key = Exclude<keyof Style, 'classes' | 'css'>
-type Title = 'color' | 'typography' | 'spacing' | 'border' | 'layout'
+type Key = Exclude<keyof Style, 'classes' | 'css'>;
+type Title = 'color' | 'typography' | 'spacing' | 'border' | 'layout';
 /** Where an option is: always there, in the menu with three dots, or under Advanced. */
-type Where = 'first' | 'menu' | 'advanced'
-type Options = Partial<Record<Title, Partial<Record<Key, Where>>>>
+type Where = 'first' | 'menu' | 'advanced';
+type Options = Partial<Record<Title, Partial<Record<Key, Where>>>>;
 
-const rare = { underline: 'advanced', letterSpacing: 'advanced', uppercase: 'advanced' } as const
+const rare = { underline: 'advanced', letterSpacing: 'advanced', uppercase: 'advanced' } as const;
 const words: Options = {
   color: { color: 'first', background: 'first', linkColor: 'menu' },
   typography: {
@@ -57,19 +60,19 @@ const words: Options = {
     ...{ lineHeight: 'menu', ...rare },
   },
   spacing: { padding: 'menu' },
-}
+};
 /** What everything inside a group takes over. */
 const passes: Options = {
   color: { background: 'first', color: 'first', linkColor: 'menu' },
   typography: { font: 'menu', fontSize: 'menu', lineHeight: 'menu', align: 'menu' },
-}
+};
 
 const pictureOptions: Options = {
   layout: { align: 'first', width: 'first' },
   border: { borderRadius: 'first', border: 'menu' },
   spacing: { padding: 'menu' },
   color: { background: 'menu' },
-}
+};
 
 /** The options of each kind of block. A kind that is not in here has none. */
 const optionsOf: Record<string, Options> = {
@@ -153,32 +156,32 @@ const optionsOf: Record<string, Options> = {
     spacing: { padding: 'first' },
     border: { border: 'menu', borderRadius: 'menu' },
   },
-}
+};
 
 /** A group on a page can have a background that is as wide as the screen. */
-const groupInPage: Options = { ...optionsOf.section, layout: { width: 'first' } }
+const groupInPage: Options = { ...optionsOf.section, layout: { width: 'first' } };
 
-const titles: Title[] = ['color', 'layout', 'typography', 'spacing', 'border']
+const titles: Title[] = ['color', 'layout', 'typography', 'spacing', 'border'];
 
 /** The colours of a theme, in the language of the screen. */
 export function useThemeColors(look: Look) {
-  const { language } = useLanguage()
+  const { language } = useLanguage();
   return look.colors.map(({ key, name, names, value }) => ({
     ...{ key, value },
     name: names?.[language] ?? name,
-  }))
+  }));
 }
 
 /** A value as a colour of the theme, when it is one, so people see its name. */
 function named(look: Look, value: string | undefined, use: 'words' | 'behind' | 'line') {
-  const same = look.colors.filter((color) => color.value === value).map(({ key }) => key)
+  const same = look.colors.filter((color) => color.value === value).map(({ key }) => key);
   // Two colours of a theme can be the same, so take the one that is meant for this.
-  const usual = { words: ['text'], behind: ['content', 'background'], line: ['line'] }[use]
-  return usual.find((key) => same.includes(key)) ?? same[0] ?? value
+  const usual = { words: ['text'], behind: ['content', 'background'], line: ['line'] }[use];
+  return usual.find((key) => same.includes(key)) ?? same[0] ?? value;
 }
 const namedBorder = (look: Look, border: Final['border']) =>
-  border && { ...border, color: named(look, border.color, 'line')! }
-const useOf = (key: string) => (/background/i.test(key) ? 'behind' : 'words')
+  border && { ...border, color: sure(named(look, border.color, 'line')) };
+const purposeOf = (key: string) => (/background/i.test(key) ? 'behind' : 'words');
 
 /** The style of a block, a column or a group: what someone can choose, and what applies now. */
 export function StylePanel({
@@ -191,38 +194,43 @@ export function StylePanel({
   onChange,
 }: {
   /** Of what this is about. The options that someone opened are of this one only. */
-  id: string
-  styled: Styled
-  look: Look
-  email?: EmailStyle
-  groups: Group[]
-  direction: 'ltr' | 'rtl'
+  id: string;
+  styled: Styled;
+  look: Look;
+  email?: EmailStyle;
+  groups: Group[];
+  direction: 'ltr' | 'rtl';
   /** `what` is what changed, so typing in one field is one step for Undo. */
-  onChange: (change: Partial<Style>, what: string) => void
+  onChange: (change: Partial<Style>, what: string) => void;
 }) {
-  const text = useEditorWords(styleWords)
-  const colors = useThemeColors(look)
-  const isGroup = useInPage() && styled.type === 'section'
-  const all = isGroup ? groupInPage : optionsOf[styled.type]
-  if (!all) return null
-  const style = styled.style ?? {}
+  const text = useEditorWords(styleWords);
+  const colors = useThemeColors(look);
+  const isGroup = useInPage() && styled.type === 'section';
+  const all = isGroup ? groupInPage : optionsOf[styled.type];
+  if (!all) {
+    return null;
+  }
+  const style = styled.style ?? {};
   // From one side of the screen to the other, there is nothing to put a border around.
-  const options = isGroup && style.width === 'full' ? { ...all, border: undefined } : all
+  const options = isGroup && style.width === 'full' ? { ...all, border: undefined } : all;
   // Text align is next to the style, for the blocks that had it before there was a style.
-  const chosen: Style = { ...style, ...(styled.align && { align: styled.align }) }
-  const now = resolve(look, email, groups, styled)
-  const behind = behindOf(look, email, groups, styled, now)
+  const chosen: Style = { ...style, ...(styled.align && { align: styled.align }) };
+  const now = resolve(look, email, groups, styled);
+  const behind = behindOf(look, email, groups, styled, now);
 
   const from = (key: Key) => {
-    if (chosen[key] !== undefined) return undefined
-    const origin = originOf(look, email, groups, styled, key)
-    return origin === 'theme' || origin === 'block' ? undefined : text.from[origin]
-  }
-  const sizes = look.sizes
+    if (chosen[key] !== undefined) {
+      return undefined;
+    }
+    const origin = originOf(look, email, groups, styled, key);
+    return origin === 'theme' || origin === 'block' ? undefined : text.from[origin];
+  };
+  const { sizes } = look;
+  /** The field for one option of the style, with the value that counts when nobody chose one. */
   const field = (key: Key): ReactNode => {
-    const label = labelOf(key)
-    const hint = from(key)
-    const set = (value: unknown) => onChange({ [key]: value } as Partial<Style>, key)
+    const label = labelOf(key);
+    const hint = from(key);
+    const set = (value: unknown) => onChange({ [key]: value } as Partial<Style>, key);
     switch (key) {
       case 'color':
       case 'linkColor':
@@ -232,17 +240,19 @@ export function StylePanel({
           <ColorField
             {...{ label, hint, colors }}
             value={chosen[key]}
-            inherited={named(look, now[key], useOf(key))}
+            inherited={named(look, now[key], purposeOf(key))}
             warning={
               key === 'color' || (key === 'linkColor' && now.linkColor)
-                ? warn(now[key]!, behind, now)
+                ? warn(sure(now[key]), behind, now)
                 : undefined
             }
             onChange={set}
           />
-        )
+        );
       case 'font':
-        return <Font {...{ label, hint, look }} value={chosen.font} now={now.font} onChange={set} />
+        return (
+          <Font {...{ label, hint, look }} value={chosen.font} now={now.font} onChange={set} />
+        );
       case 'fontSize':
         return (
           <SizeField
@@ -251,9 +261,9 @@ export function StylePanel({
             inherited={now.fontSize}
             onChange={set}
           />
-        )
+        );
       case 'align':
-        return <Align {...{ label, hint, direction }} value={now.align} onChange={set} />
+        return <Align {...{ label, hint, direction }} value={now.align} onChange={set} />;
       case 'verticalAlign':
         return (
           <Segmented
@@ -267,7 +277,7 @@ export function StylePanel({
             ]}
             iconsOnly
           />
-        )
+        );
       case 'bold':
       case 'italic':
       case 'underline':
@@ -280,7 +290,7 @@ export function StylePanel({
             on={Boolean(now[key])}
             onChange={set}
           />
-        )
+        );
       case 'padding':
       case 'innerPadding':
         return (
@@ -290,7 +300,7 @@ export function StylePanel({
             inherited={now[key]}
             onChange={set}
           />
-        )
+        );
       case 'border':
         return (
           <BorderField
@@ -299,7 +309,7 @@ export function StylePanel({
             inherited={namedBorder(look, now.border)}
             onChange={set}
           />
-        )
+        );
       case 'lineHeight':
         return (
           <Amount
@@ -309,7 +319,7 @@ export function StylePanel({
             {...{ min: 1, max: 3, step: 0.1 }}
             onChange={set}
           />
-        )
+        );
       case 'letterSpacing':
         return (
           <Amount
@@ -320,9 +330,9 @@ export function StylePanel({
             {...{ min: -2, max: 20, step: 0.5 }}
             onChange={set}
           />
-        )
+        );
       case 'width':
-        if (isGroup)
+        if (isGroup) {
           return (
             <Switch
               label={label}
@@ -330,7 +340,8 @@ export function StylePanel({
               on={now.width === 'full'}
               onChange={(on) => set(on ? 'full' : undefined)}
             />
-          )
+          );
+        }
         return (
           <Stack>
             <Switch
@@ -349,11 +360,11 @@ export function StylePanel({
               />
             )}
           </Stack>
-        )
+        );
       case 'inner':
-        return null
+        return null;
       default: {
-        const most = { borderRadius: 100, height: 900, gap: 100 }[key]
+        const most = { borderRadius: 100, height: 900, gap: 100 }[key];
         return (
           <Amount
             {...{ label, hint }}
@@ -363,40 +374,69 @@ export function StylePanel({
             {...{ min: key === 'height' ? 1 : 0, max: most }}
             onChange={set}
           />
-        )
+        );
       }
     }
-  }
+  };
 
-  const isButton = styled.type === 'button'
-  const isPicture = styled.type === 'image' || styled.type === 'video'
+  const isButton = styled.type === 'button';
+  const isPicture = styled.type === 'image' || styled.type === 'video';
+  /**
+   * What an option is called here. The same option can be about something else in another block.
+   */
   const labelOf = (key: Key): string => {
-    if (key === 'background' && isButton) return text.buttonColor
-    if (key === 'width' && isGroup) return text.fullGroup
+    if (key === 'background' && isButton) {
+      return text.buttonColor;
+    }
+    if (key === 'width' && isGroup) {
+      return text.fullGroup;
+    }
     if (styled.type === 'social') {
-      if (key === 'background') return text.iconColor
-      if (key === 'containerBackground') return text.options.background
+      if (key === 'background') {
+        return text.iconColor;
+      }
+      if (key === 'containerBackground') {
+        return text.options.background;
+      }
     }
     if (styled.type === 'table') {
-      if (key === 'border') return text.cellBorder
-      if (key === 'innerPadding') return text.cellPadding
+      if (key === 'border') {
+        return text.cellBorder;
+      }
+      if (key === 'innerPadding') {
+        return text.cellPadding;
+      }
     }
-    if (key === 'align' && !['button', 'line', 'image', 'video', 'social', 'menu'].includes(styled.type))
-      return text.options.align
-    if (key === 'align') return text.alignSelf
-    if (key === 'border' && styled.type === 'line') return text.line
-    if (key === 'height' && styled.type === 'cover') return text.minHeight
-    if (key === 'gap' && styled.type === 'gallery') return text.gapOfPictures
-    return text.options[key]
-  }
+    if (
+      key === 'align' &&
+      !['button', 'line', 'image', 'video', 'social', 'menu'].includes(styled.type)
+    ) {
+      return text.options.align;
+    }
+    if (key === 'align') {
+      return text.alignSelf;
+    }
+    if (key === 'border' && styled.type === 'line') {
+      return text.line;
+    }
+    if (key === 'height' && styled.type === 'cover') {
+      return text.minHeight;
+    }
+    if (key === 'gap' && styled.type === 'gallery') {
+      return text.gapOfPictures;
+    }
+    return text.options[key];
+  };
   const warn = (color: string, on: string | undefined, final: Final) =>
-    hardToRead(color, on, final) ? text.hardToRead : undefined
+    hardToRead(color, on, final) ? text.hardToRead : undefined;
 
   const groupOf = (title: Title, advanced: boolean) => {
     const all = Object.entries(options[title] ?? {}).filter(
       ([, where]) => where && (where === 'advanced') === advanced,
-    ) as [Key, Where][]
-    if (!all.length) return null
+    ) as [Key, Where][];
+    if (!all.length) {
+      return null;
+    }
     return (
       <OptionGroup
         key={`${id} ${title}`}
@@ -414,15 +454,15 @@ export function StylePanel({
           onChange(Object.fromEntries(all.map(([key]) => [key, undefined])), `reset ${title}`)
         }
       />
-    )
-  }
+    );
+  };
   const usesAdvanced =
     Boolean(style.classes?.length || style.css) ||
     titles.some((title) =>
       Object.entries(options[title] ?? {}).some(
         ([key, where]) => where === 'advanced' && chosen[key as Key] !== undefined,
       ),
-    )
+    );
   return (
     <Stack>
       {titles.map((title) => groupOf(title, false))}
@@ -434,13 +474,13 @@ export function StylePanel({
         <Css {...{ look, style }} onChange={onChange} />
       </Advanced>
     </Stack>
-  )
+  );
 }
 
 /** Whether a text has too little contrast. Large text needs less. */
 export function hardToRead(color: string, on: string | undefined, { fontSize, bold }: Final) {
-  const large = fontSize >= 24 || (bold && fontSize >= 18.66)
-  return on !== undefined && contrast(color, on) < (large ? 3 : 4.5)
+  const large = fontSize >= 24 || (bold && fontSize >= 18.66);
+  return on !== undefined && contrast(color, on) < (large ? 3 : 4.5);
 }
 
 /** What the text is on. Nothing when that is not a colour. */
@@ -451,21 +491,25 @@ export function behindOf(
   { type }: Styled,
   now: Final,
 ) {
-  if (type === 'social' && now.containerBackground) return now.containerBackground
-  if (now.background && type !== 'social') return now.background
-  return backgroundIn(look, email, groups) ?? resolveEmail(look, email).contentBackground
+  if (type === 'social' && now.containerBackground) {
+    return now.containerBackground;
+  }
+  if (now.background && type !== 'social') {
+    return now.background;
+  }
+  return backgroundIn(look, email, groups) ?? resolveEmail(look, email).contentBackground;
 }
 
 /** Closed until someone opens it, or when something in it was used already. */
 function Advanced({ open, children }: { open: boolean; children: ReactNode }) {
-  const text = useWords(styleWords)
+  const text = useWords(styleWords);
   // It does not close or open by itself while someone is busy in it.
-  const [first] = useState(open)
+  const [first] = useState(open);
   return (
     <More title={text.advanced} open={first} flush>
       <Stack>{children}</Stack>
     </More>
-  )
+  );
 }
 
 /** Left and right are what people see. An email keeps the start and the end, for any language. */
@@ -476,16 +520,16 @@ export function Align({
   value,
   onChange,
 }: {
-  label: string
-  hint?: string
-  direction: 'ltr' | 'rtl'
-  value: Final['align']
-  onChange: (value: Final['align']) => void
+  label: string;
+  hint?: string;
+  direction: 'ltr' | 'rtl';
+  value: Final['align'];
+  onChange: (value: Final['align']) => void;
 }) {
-  const { aligns } = useWords(styleWords)
+  const { aligns } = useWords(styleWords);
   const [left, right] = (
     direction === 'rtl' ? ['end', 'start'] : ['start', 'end']
-  ) as Final['align'][]
+  ) as Final['align'][];
   return (
     <div className="flex flex-col gap-1.5">
       <span aria-hidden className="text-[13.5px] leading-[18px] font-semibold">
@@ -498,9 +542,9 @@ export function Align({
           value={value}
           onChange={onChange}
           options={[
-            { value: left!, label: aligns.left, icon: TextAlignLeftIcon },
+            { value: sure(left), label: aligns.left, icon: TextAlignLeftIcon },
             { value: 'center', label: aligns.center, icon: TextAlignCenterIcon },
-            { value: right!, label: aligns.right, icon: TextAlignRightIcon },
+            { value: sure(right), label: aligns.right, icon: TextAlignRightIcon },
           ]}
         />
       </div>
@@ -510,7 +554,7 @@ export function Align({
         </span>
       )}
     </div>
-  )
+  );
 }
 
 function Font({
@@ -521,19 +565,19 @@ function Font({
   now,
   onChange,
 }: {
-  label: string
-  hint?: string
-  look: Look
-  value?: string
+  label: string;
+  hint?: string;
+  look: Look;
+  value?: string;
   /** As in `font-family`. */
-  now: string
-  onChange: (value: string) => void
+  now: string;
+  onChange: (value: string) => void;
 }) {
   const all = [
     ...look.fonts.map(({ key, name }) => ({ value: key, label: name })),
     ...Object.entries(standardFonts).map(([value, { name }]) => ({ value, label: name })),
-  ]
-  const first = now.split(',')[0]!.replaceAll("'", '')
+  ];
+  const first = sure(now.split(',')[0]).replaceAll("'", '');
   return (
     <SelectField
       label={label}
@@ -543,7 +587,7 @@ function Font({
       placeholder={first}
       onChange={onChange}
     />
-  )
+  );
 }
 
 /** A number that can have a part behind the comma. Empty means nothing chosen. */
@@ -558,25 +602,25 @@ function Amount({
   step = 1,
   onChange,
 }: {
-  label: string
-  hint?: string
-  unit?: string
-  value?: number
+  label: string;
+  hint?: string;
+  unit?: string;
+  value?: number;
   /** What applies while it is empty. */
-  now?: number
-  min: number
-  max: number
-  step?: number
-  onChange: (value?: number) => void
+  now?: number;
+  min: number;
+  max: number;
+  step?: number;
+  onChange: (value?: number) => void;
 }) {
-  const text = useWords(styleWords)
-  const { number } = useLanguage()
-  const [typed, setTyped] = useState<string>()
+  const text = useWords(styleWords);
+  const { number } = useLanguage();
+  const [typed, setTyped] = useState<string>();
   const fits = (typed: string) => {
-    const amount = Number(typed)
-    return typed !== '' && amount >= min && amount <= max && (step < 1 || Number.isInteger(amount))
-  }
-  const round = (amount: number) => Math.round(amount * 100) / 100
+    const amount = Number(typed);
+    return typed !== '' && amount >= min && amount <= max && (step < 1 || Number.isInteger(amount));
+  };
+  const round = (amount: number) => Math.round(amount * 100) / 100;
   return (
     <div onBlur={() => setTyped(undefined)}>
       <NumberField
@@ -586,22 +630,27 @@ function Amount({
         value={typed ?? value ?? ''}
         error={typed && !fits(typed) ? text.between(number(min), number(max)) : undefined}
         onChange={({ target }) => {
-          setTyped(target.value)
-          if (!target.value && !target.validity.badInput) onChange(undefined)
-          else if (fits(target.value)) onChange(Number(target.value))
+          setTyped(target.value);
+          if (!target.value && !target.validity.badInput) {
+            onChange(undefined);
+          } else if (fits(target.value)) {
+            onChange(Number(target.value));
+          }
         }}
         onKeyDown={(event) => {
-          const by = { ArrowUp: step, ArrowDown: -step }[event.key]
-          if (!by) return
+          const by = { ArrowUp: step, ArrowDown: -step }[event.key];
+          if (!by) {
+            return;
+          }
           // Goes on from the value that applies, not from the lowest one.
-          event.preventDefault()
-          const from = Number(event.currentTarget.value || (now ?? min))
-          setTyped(undefined)
-          onChange(round(Math.min(max, Math.max(min, from + by))))
+          event.preventDefault();
+          const from = Number(event.currentTarget.value || (now ?? min));
+          setTyped(undefined);
+          onChange(round(Math.min(max, Math.max(min, from + by))));
         }}
       />
     </div>
-  )
+  );
 }
 
 /** The second box in a column, inside its padding. */
@@ -610,17 +659,17 @@ function Inner({
   colors,
   onChange,
 }: {
-  style: Style
-  colors: ReturnType<typeof useThemeColors>
-  onChange: (inner: Style['inner']) => void
+  style: Style;
+  colors: ReturnType<typeof useThemeColors>;
+  onChange: (inner: Style['inner']) => void;
 }) {
-  const text = useWords(styleWords)
-  const inner = style.inner ?? {}
-  const set = (change: NonNullable<Style['inner']>) => onChange(mergeStyle(inner, change))
+  const text = useWords(styleWords);
+  const inner = style.inner ?? {};
+  const set = (change: NonNullable<Style['inner']>) => onChange(mergeStyle(inner, change));
   const option = (key: keyof typeof inner, children: ReactNode): GroupOption => ({
     ...{ key, first: true, label: text.options[key], used: inner[key] !== undefined, children },
     onReset: () => set({ [key]: undefined }),
-  })
+  });
   return (
     <OptionGroup
       title={text.inner}
@@ -658,10 +707,10 @@ function Inner({
         ),
       ]}
     />
-  )
+  );
 }
 
-const goodClass = (name: string) => /^[a-z][\w-]{0,40}$/i.test(name) && !/^(v|mj|mso)-/i.test(name)
+const goodClass = (name: string) => /^[a-z][\w-]{0,40}$/i.test(name) && !/^(v|mj|mso)-/i.test(name);
 
 /** CSS classes and custom CSS. */
 function Css({
@@ -669,26 +718,28 @@ function Css({
   style,
   onChange,
 }: {
-  look: Look
-  style: Pick<Style, 'classes' | 'css'>
-  onChange: (change: Pick<Style, 'classes' | 'css'>, what: string) => void
+  look: Look;
+  style: Pick<Style, 'classes' | 'css'>;
+  onChange: (change: Pick<Style, 'classes' | 'css'>, what: string) => void;
 }) {
-  const text = useWords(styleWords)
-  const { language } = useLanguage()
-  const { classes = [] } = style
-  const [wrong, setWrong] = useState<string>()
+  const text = useWords(styleWords);
+  const { language } = useLanguage();
+  const { classes = [] } = style;
+  const [wrong, setWrong] = useState<string>();
   /** CSS with a mistake is not in the email yet. */
-  const [typed, setTyped] = useState<string>()
-  const mistake = typed === undefined ? undefined : findCssMistake(typed)
-  const offered = look.classes ?? []
+  const [typed, setTyped] = useState<string>();
+  const mistake = typed === undefined ? undefined : findCssMistake(typed);
+  const offered = look.classes ?? [];
   const unknown = classes.filter(
     (name) => !offered.some(({ key }) => key === name) && !look.css?.includes(`.${name}`),
-  )
+  );
   const setClasses = (next: string[]) => {
-    const bad = next.find((name) => !goodClass(name))
-    setWrong(bad)
-    if (!bad) onChange({ classes: next.length ? next.slice(0, 10) : undefined }, 'classes')
-  }
+    const bad = next.find((name) => !goodClass(name));
+    setWrong(bad);
+    if (!bad) {
+      onChange({ classes: next.length ? next.slice(0, 10) : undefined }, 'classes');
+    }
+  };
   return (
     <>
       <div className="flex flex-col gap-2">
@@ -702,7 +753,7 @@ function Css({
         {offered.length > 0 && (
           <div role="group" aria-label={text.classesOfTheme} className="flex flex-wrap gap-1.5">
             {offered.map(({ key, name, names }) => {
-              const on = classes.includes(key)
+              const on = classes.includes(key);
               return (
                 <button
                   key={key}
@@ -715,7 +766,7 @@ function Css({
                 >
                   {names?.[language] ?? name}
                 </button>
-              )
+              );
             })}
           </div>
         )}
@@ -729,15 +780,17 @@ function Css({
         line={mistake?.line}
         error={mistake && text.cssWrong[mistake.problem](mistake.detail)}
         onChange={({ target }) => {
-          setTyped(target.value)
-          if (!findCssMistake(target.value)) onChange({ css: target.value || undefined }, 'css')
+          setTyped(target.value);
+          if (!findCssMistake(target.value)) {
+            onChange({ css: target.value || undefined }, 'css');
+          }
         }}
       />
     </>
-  )
+  );
 }
 
-const levels = [1, 2, 3, 4, 5, 6] as const
+const levels = [1, 2, 3, 4, 5, 6] as const;
 
 /** The look of the whole email, below its theme. */
 export function EmailStylePanel({
@@ -747,32 +800,32 @@ export function EmailStylePanel({
   width,
   onChange,
 }: {
-  look: Look
-  style?: EmailStyle
-  direction: 'ltr' | 'rtl'
+  look: Look;
+  style?: EmailStyle;
+  direction: 'ltr' | 'rtl';
   /** The field for the width, which is not a style of a block. */
-  width: ReactNode
-  onChange: (change: EmailStyle) => void
+  width: ReactNode;
+  onChange: (change: EmailStyle) => void;
 }) {
-  const text = useWords(styleWords)
-  const colors = useThemeColors(look)
-  const [level, setLevel] = useState<HeadingLevel>(1)
-  const around = resolveEmail(look, style)
-  const words = resolve(look, style, [], { type: 'text' })
-  const heading = resolve(look, style, [], { type: 'heading', level })
-  const button = resolve(look, style, [], { type: 'button' })
-  const { headings = {}, buttons = {} } = style
-  const own = headings[level] ?? {}
+  const text = useWords(styleWords);
+  const colors = useThemeColors(look);
+  const [level, setLevel] = useState<HeadingLevel>(1);
+  const around = resolveEmail(look, style);
+  const words = resolve(look, style, [], { type: 'text' });
+  const heading = resolve(look, style, [], { type: 'heading', level });
+  const button = resolve(look, style, [], { type: 'button' });
+  const { headings = {}, buttons = {} } = style;
+  const own = headings[level] ?? {};
   const setHeadings = (change: Partial<typeof headings>) =>
-    onChange({ headings: mergeStyle(headings, change) })
+    onChange({ headings: mergeStyle(headings, change) });
   const setHeading = (change: Partial<typeof own>) =>
-    setHeadings({ [level]: mergeStyle(own, change) })
+    setHeadings({ [level]: mergeStyle(own, change) });
   const setButtons = (change: Partial<typeof buttons>) =>
-    onChange({ buttons: mergeStyle(buttons, change) })
+    onChange({ buttons: mergeStyle(buttons, change) });
   const hard = (final: Final, on: string) => {
-    const large = final.fontSize >= 24 || (final.bold && final.fontSize >= 18.66)
-    return contrast(final.color, on) < (large ? 3 : 4.5) ? text.hardToRead : undefined
-  }
+    const large = final.fontSize >= 24 || (final.bold && final.fontSize >= 18.66);
+    return contrast(final.color, on) < (large ? 3 : 4.5) ? text.hardToRead : undefined;
+  };
   /** One option of a part of the style. `part` is what someone chose in it. */
   const option = <Part extends object>(
     { part, set }: { part: Part; set: (change: Partial<Part>) => void },
@@ -782,7 +835,7 @@ export function EmailStylePanel({
   ): GroupOption => ({
     ...{ key, label, first, children: field, used: part[key] !== undefined },
     onReset: () => set({ [key]: undefined } as Partial<Part>),
-  })
+  });
   const color = (
     label: string,
     value: string | undefined,
@@ -790,24 +843,24 @@ export function EmailStylePanel({
     onPick: (value: string) => void,
     warning?: string,
   ) => {
-    const use = [options.background, text.contentBackground, text.buttonColor].includes(label)
+    const use = [options.background, text.contentBackground, text.buttonColor].includes(label);
     return (
       <ColorField
         {...{ label, colors, value, warning }}
         inherited={named(look, inherited, use ? 'behind' : 'words')}
         onChange={onPick}
       />
-    )
-  }
-  const { options } = text
-  const { sizes } = look
-  const all = { part: style, set: onChange }
-  const ofHeadings = { part: headings, set: setHeadings }
-  const ofButtons = { part: buttons, set: setButtons }
+    );
+  };
+  const { options } = text;
+  const { sizes } = look;
+  const all = { part: style, set: onChange };
+  const ofHeadings = { part: headings, set: setHeadings };
+  const ofButtons = { part: buttons, set: setButtons };
   const clear = (keys: (keyof EmailStyle)[]) => () =>
-    onChange(Object.fromEntries(keys.map((key) => [key, undefined])))
-  const rare = { first: false }
-  const on = around.contentBackground
+    onChange(Object.fromEntries(keys.map((key) => [key, undefined])));
+  const rare = { first: false };
+  const on = around.contentBackground;
 
   return (
     <Stack>
@@ -1018,8 +1071,8 @@ export function EmailStylePanel({
         <Css {...{ look, style }} onChange={onChange} />
       </Advanced>
     </Stack>
-  )
+  );
 }
 
 /** Whether a block has options for its look. */
-export const hasStyle = ({ type }: Block) => type in optionsOf
+export const hasStyle = ({ type }: Block) => type in optionsOf;

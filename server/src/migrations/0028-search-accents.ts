@@ -1,4 +1,4 @@
-import { sql, type Kysely } from 'kysely'
+import { sql, type Kysely } from 'kysely';
 
 export async function searchAccents(db: Kysely<unknown>) {
   // Small letters without accents, so "jose" and "José" find each other. It does the same as
@@ -18,7 +18,7 @@ export async function searchAccents(db: Kysely<unknown>) {
           'ß', 'ss'), 'æ', 'ae'), 'œ', 'oe'), 'þ', 'th'),
         NFC
       )
-    $$`.execute(db)
+    $$`.execute(db);
   await sql`
     alter table contacts alter column search set expression as (
       search_text(
@@ -26,7 +26,7 @@ export async function searchAccents(db: Kysely<unknown>) {
         coalesce(email, '') || ' ' || coalesce(external_id, '') || ' ' ||
         coalesce(phone, '') || ' ' || regexp_replace(coalesce(phone, ''), '[^0-9]', '', 'g')
       )
-    )`.execute(db)
+    )`.execute(db);
 
   await sql`
     create or replace function search_of_fields(given jsonb) returns text language sql stable as $$
@@ -44,6 +44,6 @@ export async function searchAccents(db: Kysely<unknown>) {
       ) found
       where given ? field.name
         and field.searchable and not field.sensitive and field.deleted_at is null
-    $$`.execute(db)
-  await sql`update contacts set fields = fields where fields_search <> ''`.execute(db)
+    $$`.execute(db);
+  await sql`update contacts set fields = fields where fields_search <> ''`.execute(db);
 }

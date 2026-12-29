@@ -1,13 +1,15 @@
-import { z } from 'zod'
-import { layouts, storable, Words } from './email-content.ts'
+import { z } from 'zod';
+
+import { layouts, storable, Words } from './email-content.ts';
 import {
   findOption,
   suggestName,
   type FieldRules,
   type FieldType,
   type Option,
-} from './field-types.ts'
-import { allRules, mostRules, Rules } from './rules.ts'
+} from './field-types.ts';
+import { allRules, mostRules, Rules } from './rules.ts';
+import { sure } from './sure.ts';
 
 /**
  * What a form is made of: a list of blocks, and the texts that people get to see around them. A block
@@ -16,14 +18,14 @@ import { allRules, mostRules, Rules } from './rules.ts'
  * fit in, raise `format`.
  */
 
-const id = z.string().regex(/^[\w-]{1,40}$/)
-const PluginName = z.string().regex(/^[a-z][\w-]{0,99}$/i)
-const mostSettings = 50_000
+const id = z.string().regex(/^[\w-]{1,40}$/);
+const PluginName = z.string().regex(/^[a-z][\w-]{0,99}$/i);
+const mostSettings = 50_000;
 
 /** How much there can be in a form. */
-export const formLimits = { blocks: 200, options: 500, length: 10_000 }
+export const formLimits = { blocks: 200, options: 500, length: 10_000 };
 /** How many stars a rating can have. */
-export const ratingStars = { least: 3, most: 10, standard: 5 }
+export const ratingStars = { least: 3, most: 10, standard: 5 };
 
 const Line = z.object({
   text: z
@@ -39,15 +41,15 @@ const Line = z.object({
       }),
     )
     .max(500),
-})
-const Options = z.array(z.object({ label: Words(200), value: Words(200) })).max(formLimits.options)
-const length = z.int().min(1).max(formLimits.length).optional()
+});
+const Options = z.array(z.object({ label: Words(200), value: Words(200) })).max(formLimits.options);
+const length = z.int().min(1).max(formLimits.length).optional();
 
 /**
  * When a block is there, as rules about the answers to earlier questions. A rule has the id of the
  * question in `on`. Without it, the block is always there. See form-conditions.ts.
  */
-const showIf = Rules.refine((rules) => allRules(rules).length <= mostRules).optional()
+const showIf = Rules.refine((rules) => allRules(rules).length <= mostRules).optional();
 
 /** What every question has. A draft may be unfinished, so a title or a name can still be wrong. */
 const question = {
@@ -62,8 +64,12 @@ const question = {
   error: Words(500).optional(),
   /** The name of the contact field that the answer goes to. */
   field: Words(60).optional(),
-}
-const typed = { ...question, placeholder: Words(200).optional(), default: Words(10_000).optional() }
+};
+const typed = {
+  ...question,
+  placeholder: Words(200).optional(),
+  default: Words(10_000).optional(),
+};
 
 const leaves = [
   z.object({ ...typed, type: z.literal('text'), maxLength: length }),
@@ -134,8 +140,8 @@ const leaves = [
     /** Without it, nobody said yet what is in the picture. Empty when it is only decoration. */
     alt: Words(500).optional(),
   }),
-] as const
-const Leaf = z.discriminatedUnion('type', leaves)
+] as const;
+const Leaf = z.discriminatedUnion('type', leaves);
 
 const Columns = z.object({
   ...{ id, showIf },
@@ -144,18 +150,18 @@ const Columns = z.object({
     .array(z.object({ width: z.number(), blocks: z.array(Leaf).max(formLimits.blocks) }))
     .refine((columns) =>
       layouts[columns.length]?.some((widths) =>
-        widths.every((width, index) => width === columns[index]!.width),
+        widths.every((width, index) => width === sure(columns[index]).width),
       ),
     ),
-})
+});
 /** Blocks that belong together, so one condition can show all of them. */
 const Section = z.object({
   ...{ id, showIf, type: z.literal('section') },
   blocks: z.array(z.discriminatedUnion('type', [...leaves, Columns])).max(formLimits.blocks),
-})
+});
 /** What comes after it is another step, up to the next one. Its condition is for that whole step. */
-const StepBreak = z.object({ id, showIf, type: z.literal('step') })
-const Block = z.discriminatedUnion('type', [...leaves, Columns, Section, StepBreak])
+const StepBreak = z.object({ id, showIf, type: z.literal('step') });
+const Block = z.discriminatedUnion('type', [...leaves, Columns, Section, StepBreak]);
 
 /** What happens after sending. The other one stays too, for who changes their mind. */
 const After = z.object({
@@ -163,12 +169,12 @@ const After = z.object({
   text: Words(2000),
   /** The address of the page. */
   link: Words(2000),
-})
-export type FormAfter = z.infer<typeof After>
+});
+export type FormAfter = z.infer<typeof After>;
 
 /** How many actions a form can have. */
-export const mostActions = 20
-const TagList = z.array(Words(100)).max(50)
+export const mostActions = 20;
+const TagList = z.array(Words(100)).max(50);
 /**
  * What Vocator does after someone sent the form. A draft may be unfinished, so what it is about can
  * still be missing. What each one does is in form-actions.ts.
@@ -195,26 +201,32 @@ const Action = z.discriminatedUnion('type', [
     /** What someone filled in, by the key of the field. */
     settings: z.record(z.string().max(100), Words(2000)),
   }),
-])
-export type FormAction = z.infer<typeof Action>
+]);
+export type FormAction = z.infer<typeof Action>;
 
 /** The id of the segment, the colleague or the email that an action is about. */
 export function aboutOf(action: FormAction) {
-  if (action.type === 'segment') return action.segment
-  if (action.type === 'colleague') return action.user
-  if (action.type === 'person') return action.email
+  if (action.type === 'segment') {
+    return action.segment;
+  }
+  if (action.type === 'colleague') {
+    return action.user;
+  }
+  if (action.type === 'person') {
+    return action.email;
+  }
 }
 
 /** The texts that only a form with steps shows. */
-export const stepTextKeys = ['next', 'back', 'step'] as const
+export const stepTextKeys = ['next', 'back', 'step'] as const;
 /** The texts of the buttons and of the messages. A word such as `{most}` is a place for a number. */
 export const formTextKeys = [
   ...(['submit', ...stepTextKeys] as const),
   ...(['required', 'email', 'phone', 'number', 'url', 'date'] as const),
   ...(['tooLong', 'tooLow', 'tooHigh', 'wrong', 'failed', 'choose'] as const),
-] as const
-export type FormTextKey = (typeof formTextKeys)[number]
-export type FormTexts = Record<FormTextKey, string>
+] as const;
+export type FormTextKey = (typeof formTextKeys)[number];
+export type FormTexts = Record<FormTextKey, string>;
 
 export const FormContent = z
   .object({
@@ -237,22 +249,23 @@ export const FormContent = z
     message: `More than ${formLimits.blocks} blocks`,
   })
   .refine(
-    ({ blocks }) => new Set(allBlocks(blocks).map(({ id }) => id)).size === allBlocks(blocks).length,
+    ({ blocks }) =>
+      new Set(allBlocks(blocks).map(({ id }) => id)).size === allBlocks(blocks).length,
     { path: ['blocks'], message: 'Two blocks have the same id' },
-  )
+  );
 
-export type FormContent = z.infer<typeof FormContent>
-export type FormLeaf = z.infer<typeof Leaf>
-export type FormColumns = z.infer<typeof Columns>
-export type FormSection = z.infer<typeof Section>
-export type FormStep = z.infer<typeof StepBreak>
-export type FormBlock = FormLeaf | FormColumns | FormSection | FormStep
-export type FormLine = z.infer<typeof Line>
-export type LayoutType = 'heading' | 'paragraph' | 'image'
-export type Question = Exclude<FormLeaf, { type: LayoutType }>
-export type QuestionType = Question['type']
-export type PluginQuestion = Extract<FormLeaf, { type: 'plugin' }>
-export type WithOptions = Extract<FormLeaf, { options: Option[] }>
+export type FormContent = z.infer<typeof FormContent>;
+export type FormLeaf = z.infer<typeof Leaf>;
+export type FormColumns = z.infer<typeof Columns>;
+export type FormSection = z.infer<typeof Section>;
+export type FormStep = z.infer<typeof StepBreak>;
+export type FormBlock = FormLeaf | FormColumns | FormSection | FormStep;
+export type FormLine = z.infer<typeof Line>;
+export type LayoutType = 'heading' | 'paragraph' | 'image';
+export type Question = Exclude<FormLeaf, { type: LayoutType }>;
+export type QuestionType = Question['type'];
+export type PluginQuestion = Extract<FormLeaf, { type: 'plugin' }>;
+export type WithOptions = Extract<FormLeaf, { options: Option[] }>;
 
 /** What a new form starts with, for the language of the person who makes it. */
 export const formTexts: Record<'en' | 'nl', FormTexts> = {
@@ -286,13 +299,13 @@ export const formTexts: Record<'en' | 'nl', FormTexts> = {
     failed: 'Versturen is niet gelukt. Je antwoorden staan er nog. Probeer het opnieuw.',
     choose: 'Kies',
   },
-}
+};
 
 /** What visitors read after sending a new form. */
 export const formAfter: Record<'en' | 'nl', FormAfter> = {
   en: { type: 'message', text: 'Thank you. We received your answers.', link: '' },
   nl: { type: 'message', text: 'Bedankt. We hebben je antwoorden ontvangen.', link: '' },
-}
+};
 
 /**
  * The language that most texts still have, because a form has no setting for it. Nothing when someone
@@ -300,9 +313,9 @@ export const formAfter: Record<'en' | 'nl', FormAfter> = {
  */
 export function languageOf({ texts }: Pick<FormContent, 'texts'>): 'en' | 'nl' | undefined {
   const same = (language: 'en' | 'nl') =>
-    formTextKeys.filter((key) => texts[key] === formTexts[language][key]).length
-  const [en, nl] = [same('en'), same('nl')]
-  return en === nl ? undefined : nl > en ? 'nl' : 'en'
+    formTextKeys.filter((key) => texts[key] === formTexts[language][key]).length;
+  const [en, nl] = [same('en'), same('nl')];
+  return en === nl ? undefined : nl > en ? 'nl' : 'en';
 }
 
 /** What is directly in a group or in columns. */
@@ -311,68 +324,76 @@ export const blocksInside = (block: FormBlock): FormBlock[] =>
     ? block.columns.flatMap(({ blocks }) => blocks)
     : block.type === 'section'
       ? block.blocks
-      : []
+      : [];
 
 /** Every block from top to bottom, also those in columns and groups. */
 export const allBlocks = (blocks: FormBlock[]): FormBlock[] =>
-  blocks.flatMap((block) => [block, ...allBlocks(blocksInside(block))])
+  blocks.flatMap((block) => [block, ...allBlocks(blocksInside(block))]);
 
 export const formLeaves = (blocks: FormBlock[]): FormLeaf[] =>
   allBlocks(blocks).filter(
     (block): block is FormLeaf => !['columns', 'section', 'step'].includes(block.type),
-  )
+  );
 
 export const isQuestion = (block: FormBlock): block is Question =>
-  !['heading', 'paragraph', 'image', 'columns', 'section', 'step'].includes(block.type)
+  !['heading', 'paragraph', 'image', 'columns', 'section', 'step'].includes(block.type);
 
-export const hasSteps = (blocks: FormBlock[]) => blocks.some(({ type }) => type === 'step')
+export const hasSteps = (blocks: FormBlock[]) => blocks.some(({ type }) => type === 'step');
 
-export const questionsIn = (blocks: FormBlock[]) => formLeaves(blocks).filter(isQuestion)
+export const questionsIn = (blocks: FormBlock[]) => formLeaves(blocks).filter(isQuestion);
 
 /** The words of someone in a form, to find out in which direction it reads. */
 const wordsIn = (blocks: FormBlock[]) =>
   formLeaves(blocks)
     .flatMap((block) => {
-      if (block.type === 'heading') return [block.text]
-      if (block.type === 'paragraph') {
-        return block.lines.flatMap(({ text }) => text.map(({ text }) => text))
+      if (block.type === 'heading') {
+        return [block.text];
       }
-      if (block.type === 'image') return []
-      return [block.title, ...(hasOptions(block) ? block.options.map(({ label }) => label) : [])]
+      if (block.type === 'paragraph') {
+        return block.lines.flatMap(({ text }) => text.map(({ text }) => text));
+      }
+      if (block.type === 'image') {
+        return [];
+      }
+      return [block.title, ...(hasOptions(block) ? block.options.map(({ label }) => label) : [])];
     })
-    .join('')
+    .join('');
 
-const rightToLeft = /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}]/u
+const rightToLeft = /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}]/u;
 
 /** A form reads in the direction of the first letter in it, whatever the language of Vocator is. */
 export const directionOf = (blocks: FormBlock[]) =>
-  rightToLeft.test(wordsIn(blocks).match(/\p{L}/u)?.[0] ?? '') ? 'rtl' : 'ltr'
+  rightToLeft.test(wordsIn(blocks).match(/\p{L}/u)?.[0] ?? '') ? 'rtl' : 'ltr';
 
 /** What visitors know the form as. Its name is only for the people who work with it. */
 export function headingOf({ blocks, texts }: Pick<FormContent, 'blocks' | 'texts'>) {
-  const heading = formLeaves(blocks).find((block) => block.type === 'heading')
-  return heading?.text.trim() || texts.submit
+  const heading = formLeaves(blocks).find((block) => block.type === 'heading');
+  return heading?.text.trim() || texts.submit;
 }
 
-export const hasOptions = (block: FormBlock): block is WithOptions => 'options' in block
+export const hasOptions = (block: FormBlock): block is WithOptions => 'options' in block;
 
 /** A name for a question that no other question has, such as `course_2`. */
 export function freeName(title: string, taken: ReadonlySet<string>) {
-  const name = suggestName(title)
-  if (!taken.has(name)) return name
+  const name = suggestName(title);
+  if (!taken.has(name)) {
+    return name;
+  }
   for (let number = 2; ; number++) {
-    const end = `_${number}`
-    const next = name.slice(0, 60 - end.length) + end
-    if (!taken.has(next)) return next
+    const end = `_${number}`;
+    const next = name.slice(0, 60 - end.length) + end;
+    if (!taken.has(next)) {
+      return next;
+    }
   }
 }
 
 /** A contact field as a form sees it. The title of a field of Vocator itself is up to the screen. */
 export interface FormField extends Omit<FieldRules, 'options'> {
-  name: string
-  title: string | null
-  options: Option[]
-  sensitive: boolean
+  name: string;
+  title: string | null;
+  options: Option[];
+  sensitive: boolean;
 }
 
 export const standardFields: FormField[] = (
@@ -383,7 +404,7 @@ export const standardFields: FormField[] = (
     ['last_name', 'text'],
     ['phone', 'phone'],
   ] as const
-).map(([name, type]) => ({ name, type, title: null, options: [], sensitive: false }))
+).map(([name, type]) => ({ name, type, title: null, options: [], sensitive: false }));
 
 /** What holds the answer of each kind of question. A plugin says it with the `base` of its question. */
 const answers: Record<Exclude<QuestionType, 'plugin'>, FieldType> = {
@@ -391,33 +412,37 @@ const answers: Record<Exclude<QuestionType, 'plugin'>, FieldType> = {
   ...{ url: 'url', date: 'date', country: 'text', dropdown: 'choice', radio: 'choice' },
   ...{ checkboxes: 'choices', checkbox: 'yes-no', consent: 'yes-no', rating: 'number' },
   ...{ slider: 'number', hidden: 'text' },
-}
+};
 
 /** What the answer of a question is. Of a question of a plugin, only the plugin knows. */
 export const answerType = (block: Question): FieldType | undefined =>
-  block.type === 'plugin' ? undefined : answers[block.type]
+  block.type === 'plugin' ? undefined : answers[block.type];
 
-const texts: FieldType[] = ['text', 'long-text']
+const texts: FieldType[] = ['text', 'long-text'];
 /** The types of contact fields that can hold each type of answer. */
 const holders: Record<FieldType, FieldType[]> = {
   ...{ text: texts, 'long-text': texts, email: ['email', ...texts], phone: ['phone', ...texts] },
   ...{ url: ['url', ...texts], number: ['number', ...texts], date: ['date', ...texts] },
   ...{ 'date-time': ['date-time', ...texts], 'yes-no': ['yes-no'], choice: ['choice', ...texts] },
   choices: ['choices'],
-}
+};
 
 /**
  * The types of contact fields that a question can fill. `base` is what the plugin of its question says,
  * and without it the plugin is gone.
  */
 export function fillable(block: Question, base?: FieldType): FieldType[] {
-  if (block.type === 'plugin') return base ? holders[base] : []
-  if (block.type === 'country') return ['choice', ...texts]
+  if (block.type === 'plugin') {
+    return base ? holders[base] : [];
+  }
+  if (block.type === 'country') {
+    return ['choice', ...texts];
+  }
   // It is always a text, and that can be in every field that reads one.
   if (block.type === 'hidden') {
-    return [...texts, 'number', 'date', 'date-time', 'choice', 'email', 'phone', 'url']
+    return [...texts, 'number', 'date', 'date-time', 'choice', 'email', 'phone', 'url'];
   }
-  return holders[answers[block.type]]
+  return holders[answers[block.type]];
 }
 
 /**
@@ -427,12 +452,12 @@ export function fillable(block: Question, base?: FieldType): FieldType[] {
 export const unknownOptions = (block: WithOptions, field: FormField) =>
   field.type === 'choice' || field.type === 'choices'
     ? block.options.filter(({ value }) => !findOption(field.options, value))
-    : []
+    : [];
 
 /** What someone starts with: a question for the name and one for the email address. */
 export function newForm(language: 'en' | 'nl'): FormContent {
-  const nl = language === 'nl'
-  const own = () => ({ id: crypto.randomUUID() })
+  const nl = language === 'nl';
+  const own = () => ({ id: crypto.randomUUID() });
   return {
     format: 1,
     blocks: [
@@ -447,5 +472,5 @@ export function newForm(language: 'en' | 'nl'): FormContent {
     ],
     texts: { ...formTexts[language] },
     after: { ...formAfter[language] },
-  }
+  };
 }

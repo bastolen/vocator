@@ -1,4 +1,6 @@
-import { CalendarPlusIcon, PlusIcon } from '@phosphor-icons/react'
+import { CalendarPlusIcon, PlusIcon } from '@phosphor-icons/react';
+import { useState } from 'react';
+
 import {
   Bars,
   Button,
@@ -15,16 +17,16 @@ import {
   Table,
   TextLink,
   toast,
-} from '@vocator/ui-kit'
-import { useState } from 'react'
-import preview from '../.storybook/preview.tsx'
+} from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 const courses = [
   { id: '1', name: 'Ceramics for beginners', starts: '14 January', taken: 12, seats: 12 },
   { id: '2', name: 'Screen printing', starts: '20 January', taken: 9, seats: 14 },
   { id: '3', name: 'Bookbinding', starts: '3 February', taken: 2, seats: 10 },
-]
-const bookings = [4, 6, 3, 9, 12, 5, 2, 7, 9, 11, 6, 14, 16, 13]
+];
+const bookings = [4, 6, 3, 9, 12, 5, 2, 7, 9, 11, 6, 14, 16, 13];
 
 /**
  * A whole plugin screen, made only of the default components and without any CSS of its own.
@@ -34,16 +36,16 @@ const bookings = [4, 6, 3, 9, 12, 5, 2, 7, 9, 11, 6, 14, 16, 13]
 const meta = preview.meta({
   title: 'In use/PluginScreen',
   parameters: { wide: true },
-})
+});
 
 export const Examples = meta.story(function Example() {
-  const [adding, setAdding] = useState(false)
-  const [query, setQuery] = useState('')
-  const found = courses.filter((course) => course.name.toLowerCase().includes(query.toLowerCase()))
+  const [adding, setAdding] = useState(false);
+  const [query, setQuery] = useState('');
+  const found = courses.filter((course) => course.name.toLowerCase().includes(query.toLowerCase()));
 
   function add() {
-    setAdding(false)
-    toast({ title: 'Course added', action: { label: 'Undo', onClick() {} } })
+    setAdding(false);
+    toast({ title: 'Course added', action: { label: 'Undo', onClick() {} } });
   }
 
   return (
@@ -134,5 +136,5 @@ export const Examples = meta.story(function Example() {
         <Field label="Seats" type="number" min={1} defaultValue={12} />
       </Dialog>
     </Page>
-  )
-})
+  );
+});

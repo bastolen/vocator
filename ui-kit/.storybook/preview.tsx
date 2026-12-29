@@ -1,24 +1,27 @@
-import addonA11y from '@storybook/addon-a11y'
-import addonDocs from '@storybook/addon-docs'
-import { definePreview } from '@storybook/react-vite'
-import { LanguageProvider, languages, Toasts, type Direction } from '@vocator/ui-kit'
-import { MemoryRouter } from 'react-router'
-import { DocsPage } from './docs-page.tsx'
-import { DocsShell } from './docs-shell.tsx'
-import { showMode } from './mode.ts'
-import './preview.css'
+import addonA11y from '@storybook/addon-a11y';
+import addonDocs from '@storybook/addon-docs';
+import { definePreview } from '@storybook/react-vite';
+import { MemoryRouter } from 'react-router';
+
+import { LanguageProvider, languages, Toasts, type Direction } from '@vocator/ui-kit';
+
+import { DocsPage } from './docs-page.tsx';
+import { DocsShell } from './docs-shell.tsx';
+import { showMode } from './mode.ts';
+import './preview.css';
 
 /** What the toolbar changes. */
 export interface Look {
-  mode: 'device' | 'light' | 'dark'
-  surface: 'white' | 'wine'
-  language: string
-  direction: Direction
+  mode: 'device' | 'light' | 'dark';
+  surface: 'white' | 'wine';
+  language: string;
+  direction: Direction;
 }
 
 declare global {
   /** Set by the tests. */
-  var testLook: Partial<Look> | undefined
+  // eslint-disable-next-line vars-on-top -- Only `var` adds something to `globalThis`.
+  var testLook: Partial<Look> | undefined;
 }
 
 export default definePreview({
@@ -83,8 +86,8 @@ export default definePreview({
   },
   decorators: [
     (Story, { globals, parameters, viewMode }) => {
-      const { mode, surface, language, direction } = { ...globals, ...globalThis.testLook } as Look
-      showMode(mode)
+      const { mode, surface, language, direction } = { ...globals, ...globalThis.testLook } as Look;
+      showMode(mode);
       return (
         <LanguageProvider language={language} direction={direction}>
           <MemoryRouter>
@@ -101,7 +104,7 @@ export default definePreview({
             {viewMode !== 'docs' && <Toasts />}
           </MemoryRouter>
         </LanguageProvider>
-      )
+      );
     },
   ],
-})
+});

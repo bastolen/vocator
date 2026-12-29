@@ -1,5 +1,7 @@
-import { Accordion, Checkbox, Stack } from '@vocator/ui-kit'
-import preview from '../.storybook/preview.tsx'
+import { Accordion, Checkbox, Stack } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
+import { sure } from '../src/components/sure.ts';
 
 /**
  * Parts of a screen under each other, which you open one by one.
@@ -11,14 +13,14 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Navigation/Accordion',
   component: Accordion,
-})
+});
 
 const choices = (
   <Stack gap="small">
     <Checkbox label="View" hint="See everyone who can sign in." defaultChecked />
     <Checkbox label="Edit" hint="Change people, and invite new ones." />
   </Stack>
-)
+);
 
 export const Examples = meta.story(function Example() {
   return (
@@ -30,14 +32,16 @@ export const Examples = meta.story(function Example() {
         { id: 'plugins', title: 'Plugins', children: 'Without a summary.' },
       ]}
     />
-  )
-})
+  );
+});
 
 /** With a part open. */
 export const Open = Examples.extend({
   play: async ({ canvasElement, userEvent }) => {
-    const part = canvasElement.querySelector('summary')!
-    await userEvent.click(part)
-    if (!part.parentElement!.hasAttribute('open')) throw new Error('It did not open.')
+    const part = sure(canvasElement.querySelector('summary'));
+    await userEvent.click(part);
+    if (!sure(part.parentElement).hasAttribute('open')) {
+      throw new Error('It did not open.');
+    }
   },
-})
+});

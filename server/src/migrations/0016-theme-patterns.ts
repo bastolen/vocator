@@ -1,4 +1,4 @@
-import { sql, type Kysely } from 'kysely'
+import { sql, type Kysely } from 'kysely';
 
 /** The patterns that a theme brings. People insert them, and never change them. */
 export async function themePatterns(db: Kysely<unknown>) {
@@ -10,6 +10,6 @@ export async function themePatterns(db: Kysely<unknown>) {
       about jsonb not null,
       -- The same as the content of a normal pattern.
       content jsonb not null
-    )`.execute(db)
-  await sql`create index on theme_patterns (theme_id)`.execute(db)
+    )`.execute(db);
+  await sql`create index on theme_patterns (theme_id)`.execute(db);
 }

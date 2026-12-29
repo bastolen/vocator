@@ -1,4 +1,4 @@
-import { sql, type Kysely } from 'kysely'
+import { sql, type Kysely } from 'kysely';
 
 export async function campaignPauses(db: Kysely<unknown>) {
   await sql`
@@ -13,25 +13,25 @@ export async function campaignPauses(db: Kysely<unknown>) {
       -- A version that goes live by itself, and whether the runs of older ones end then.
       add planned_version uuid references campaign_versions on delete set null,
       add planned_for timestamptz,
-      add planned_end_older boolean not null default false`.execute(db)
-  await sql`create index on campaigns (paused_by)`.execute(db)
-  await sql`create index on campaigns (planned_version)`.execute(db)
+      add planned_end_older boolean not null default false`.execute(db);
+  await sql`create index on campaigns (paused_by)`.execute(db);
+  await sql`create index on campaigns (planned_version)`.execute(db);
   await sql`
     alter table campaign_versions
       -- After this, nobody new starts.
       add ends_at timestamptz,
       -- Of the browser of whoever put it live, for an email.
-      add language text`.execute(db)
+      add language text`.execute(db);
   await sql`
     alter table campaign_runs
       -- The last time that the step where it is now did not work.
       add failed_at timestamptz,
       -- Someone said that it has to go on without this step.
-      add skip boolean not null default false`.execute(db)
+      add skip boolean not null default false`.execute(db);
   await sql`
     create index on campaign_runs (version_id, step, failed_at)
-    where failed_at is not null and ended_at is null`.execute(db)
-  await sql`create index on campaign_run_steps (step, at)`.execute(db)
+    where failed_at is not null and ended_at is null`.execute(db);
+  await sql`create index on campaign_run_steps (step, at)`.execute(db);
   // What would have started a run during a pause.
   await sql`
     create table campaign_kept_starts (
@@ -42,6 +42,6 @@ export async function campaignPauses(db: Kysely<unknown>) {
       once text not null,
       at timestamptz not null default clock_timestamp(),
       unique (campaign_id, once)
-    )`.execute(db)
-  await sql`create index on campaign_kept_starts (contact_id)`.execute(db)
+    )`.execute(db);
+  await sql`create index on campaign_kept_starts (contact_id)`.execute(db);
 }

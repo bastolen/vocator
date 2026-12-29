@@ -1,11 +1,13 @@
-import { DesktopIcon, DeviceMobileIcon } from '@phosphor-icons/react'
-import { cx, Segmented, Stack, useWords } from '@vocator/ui-kit'
-import { useEffect, useRef, useState } from 'react'
-import { directionOf, questionsIn, type FormContent } from '../../../server/src/form-content.ts'
-import { Which, type Version } from '../editor/versions.tsx'
-import { emailWords } from '../emails/words.ts'
-import { usePhone } from '../use-phone.ts'
-import { formWords } from './words.ts'
+import { DesktopIcon, DeviceMobileIcon } from '@phosphor-icons/react';
+import { useEffect, useRef, useState } from 'react';
+
+import { cx, Segmented, Stack, useWords } from '@vocator/ui-kit';
+
+import { directionOf, questionsIn, type FormContent } from '../../../server/src/form-content.ts';
+import { Which, type Version } from '../editor/versions.tsx';
+import { emailWords } from '../emails/words.ts';
+import { usePhone } from '../use-phone.ts';
+import { formWords } from './words.ts';
 
 /**
  * The form on an example of a landing page, on a computer or a phone. It is the page that visitors get,
@@ -20,22 +22,22 @@ export function FormPreview({
   onWhich,
   children,
 }: {
-  id: string
+  id: string;
   /** Another one is another form, so it loads again. */
-  revision: string
-  content: FormContent
+  revision: string;
+  content: FormContent;
   /** Whether there is a published version to choose. */
-  published: boolean
-  which: Version
-  onWhich: (which: Version) => void
+  published: boolean;
+  which: Version;
+  onWhich: (which: Version) => void;
   /** What this version means for visitors. */
-  children: string
+  children: string;
 }) {
-  const text = useWords(formWords)
-  const { width: widthLabel, computer, phone } = useWords(emailWords)
-  const onPhone = usePhone()
-  const [width, setWidth] = useState<'computer' | 'phone'>(onPhone ? 'phone' : 'computer')
-  const hidden = questionsIn(content.blocks).filter(({ type }) => type === 'hidden')
+  const text = useWords(formWords);
+  const { width: widthLabel, computer, phone } = useWords(emailWords);
+  const onPhone = usePhone();
+  const [width, setWidth] = useState<'computer' | 'phone'>(onPhone ? 'phone' : 'computer');
+  const hidden = questionsIn(content.blocks).filter(({ type }) => type === 'hidden');
   return (
     <Stack>
       <Which
@@ -79,15 +81,15 @@ export function FormPreview({
         </div>
       </div>
     </Stack>
-  )
+  );
 }
 
 /** The form itself, always as high as it is at that moment. */
 function TryForm({ address }: { address: string }) {
-  const text = useWords(formWords)
-  const [height, setHeight] = useState(400)
-  const sizes = useRef<ResizeObserver>(undefined)
-  useEffect(() => () => sizes.current?.disconnect(), [])
+  const text = useWords(formWords);
+  const [height, setHeight] = useState(400);
+  const sizes = useRef<ResizeObserver>(undefined);
+  useEffect(() => () => sizes.current?.disconnect(), []);
   return (
     <iframe
       title={text.form}
@@ -95,27 +97,29 @@ function TryForm({ address }: { address: string }) {
       className="w-full"
       style={{ height }}
       onLoad={({ currentTarget }) => {
-        const main = currentTarget.contentDocument?.querySelector('main')
-        sizes.current?.disconnect()
-        if (!main) return
-        sizes.current = new ResizeObserver(() => setHeight(Math.ceil(main.offsetHeight)))
-        sizes.current.observe(main)
+        const main = currentTarget.contentDocument?.querySelector('main');
+        sizes.current?.disconnect();
+        if (!main) {
+          return;
+        }
+        sizes.current = new ResizeObserver(() => setHeight(Math.ceil(main.offsetHeight)));
+        sizes.current.observe(main);
       }}
     />
-  )
+  );
 }
 
 /** A line of text that is only there to show its place. */
-const Line = ({ className }: { className: string }) => (
-  <span className={cx('block h-3 rounded-full bg-[#e4e4e4]', className)} />
-)
+function Line({ className }: { className: string }) {
+  return <span className={cx('block h-3 rounded-full bg-[#e4e4e4]', className)} />;
+}
 
 /**
  * An example in gray, so it is clear what is the form and what is the page. It looks at its own width
  * and not at that of the window, because the example of a phone is also on a computer.
  */
 function LandingPage({ content, address }: { content: FormContent; address: string }) {
-  const text = useWords(formWords)
+  const text = useWords(formWords);
   return (
     <div
       dir={directionOf(content.blocks)}
@@ -166,5 +170,5 @@ function LandingPage({ content, address }: { content: FormContent; address: stri
         ))}
       </div>
     </div>
-  )
+  );
 }

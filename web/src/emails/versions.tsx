@@ -4,8 +4,11 @@ import {
   DotsThreeIcon,
   EnvelopeSimpleIcon,
   EyeIcon,
-} from '@phosphor-icons/react'
-import { useUser } from '@vocator/plugin-kit/screen'
+} from '@phosphor-icons/react';
+import { useState } from 'react';
+import { useNavigate } from 'react-router';
+
+import { useUser } from '@vocator/plugin-kit/screen';
 import {
   Button,
   Dialog,
@@ -19,14 +22,13 @@ import {
   useLanguage,
   useWords,
   type MenuItem,
-} from '@vocator/ui-kit'
-import { useState } from 'react'
-import { useNavigate } from 'react-router'
-import { useTask } from '../use-task.ts'
-import { useWhen } from '../when.ts'
-import { words } from '../words.ts'
-import type { Email, Version } from './draft.ts'
-import { emailWords } from './words.ts'
+} from '@vocator/ui-kit';
+
+import { useTask } from '../use-task.ts';
+import { useWhen } from '../when.ts';
+import { words } from '../words.ts';
+import type { Email, Version } from './draft.ts';
+import { emailWords } from './words.ts';
 
 /** Everything that was published, the newest first. */
 export function Versions({
@@ -34,25 +36,25 @@ export function Versions({
   onOpen,
   onPutBack,
 }: {
-  email: Email
-  onOpen: (version: string) => void
-  onPutBack: (version: Version) => Promise<unknown>
+  email: Email;
+  onOpen: (version: string) => void;
+  onPutBack: (version: Version) => Promise<unknown>;
 }) {
-  const text = useWords(emailWords)
-  const own = useWords(words)
-  const when = useWhen()
-  const { number } = useLanguage()
-  const navigate = useNavigate()
-  const me = useUser()
-  const [old, setOld] = useState<Version>()
-  const { versions } = email
+  const text = useWords(emailWords);
+  const own = useWords(words);
+  const when = useWhen();
+  const { number } = useLanguage();
+  const navigate = useNavigate();
+  const me = useUser();
+  const [old, setOld] = useState<Version>();
+  const { versions } = email;
 
   if (!versions.length) {
     return (
       <Empty icon={EnvelopeSimpleIcon} title={text.noVersions}>
         {me.may('emails.edit') && text.noVersionsText}
       </Empty>
-    )
+    );
   }
 
   const actions = (version: Version): MenuItem[] => [
@@ -71,7 +73,7 @@ export function Versions({
           },
         ]
       : []),
-  ]
+  ];
   return (
     <Stack className="max-w-3xl">
       <Button
@@ -84,7 +86,7 @@ export function Versions({
       </Button>
       <List>
         {versions.map((version) => {
-          const title = text.version(number(version.number))
+          const title = text.version(number(version.number));
           return (
             <ListItem
               key={version.id}
@@ -109,14 +111,14 @@ export function Versions({
                 />
               }
             />
-          )
+          );
         })}
       </List>
       {old && (
         <PutBack version={old} onClose={() => setOld(undefined)} onPutBack={() => onPutBack(old)} />
       )}
     </Stack>
-  )
+  );
 }
 
 function PutBack({
@@ -124,15 +126,15 @@ function PutBack({
   onClose,
   onPutBack,
 }: {
-  version: Version
-  onClose: () => void
-  onPutBack: () => Promise<unknown>
+  version: Version;
+  onClose: () => void;
+  onPutBack: () => Promise<unknown>;
 }) {
-  const text = useWords(emailWords)
-  const own = useWords(words)
-  const { number } = useLanguage()
-  const { busy, run, problem } = useTask()
-  const shown = number(version.number)
+  const text = useWords(emailWords);
+  const own = useWords(words);
+  const { number } = useLanguage();
+  const { busy, run, problem } = useTask();
+  const shown = number(version.number);
   return (
     <Dialog
       open
@@ -151,5 +153,5 @@ function PutBack({
     >
       {problem && <Notice tone="bad" title={problem} />}
     </Dialog>
-  )
+  );
 }

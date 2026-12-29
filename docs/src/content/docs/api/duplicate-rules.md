@@ -23,11 +23,11 @@ curl https://vocator.example.com/api/v1/duplicate-rules \
 
 All fields of a rule have to match. `match` says how to compare one:
 
-| Match | For | What is the same |
-| --- | --- | --- |
-| `exact` | Every field | Only what is completely the same |
-| `text` | Texts, email addresses and links | Capitals, accents, spaces and punctuation do not count |
-| `phone` | Phone numbers | The same number, with or without a country code |
+| Match   | For                              | What is the same                                       |
+| ------- | -------------------------------- | ------------------------------------------------------ |
+| `exact` | Every field                      | Only what is completely the same                       |
+| `text`  | Texts, email addresses and links | Capitals, accents, spaces and punctuation do not count |
+| `phone` | Phone numbers                    | The same number, with or without a country code        |
 
 A [plugin](../plugins/contacts.md) can add more ways.
 

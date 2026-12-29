@@ -1,10 +1,12 @@
-import { ArrowLeftIcon } from '@phosphor-icons/react'
-import { Glyph, IconTile, ModeButton, TextLink, useWords, type Icon } from '@vocator/ui-kit'
-import { useEffect, useRef, type ReactNode } from 'react'
-import { LargeMark } from '../mark.tsx'
-import { words } from '../words.ts'
+import { ArrowLeftIcon } from '@phosphor-icons/react';
+import { useEffect, useRef, type ReactNode } from 'react';
 
-let shown: string | undefined
+import { Glyph, IconTile, ModeButton, TextLink, useWords, type Icon } from '@vocator/ui-kit';
+
+import { LargeMark } from '../mark.tsx';
+import { words } from '../words.ts';
+
+let shown: string | undefined;
 
 /** What every screen looks like for someone who is not logged in yet. */
 export function LoginLayout({
@@ -15,20 +17,22 @@ export function LoginLayout({
   above,
   children,
 }: {
-  title: string
-  intro?: ReactNode
-  icon?: Icon
-  tone?: 'wine' | 'quiet'
-  above?: ReactNode
-  children?: ReactNode
+  title: string;
+  intro?: ReactNode;
+  icon?: Icon;
+  tone?: 'wine' | 'quiet';
+  above?: ReactNode;
+  children?: ReactNode;
 }) {
-  const heading = useRef<HTMLHeadingElement>(null)
+  const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    document.title = `${title} | Vocator`
+    document.title = `${title} | Vocator`;
     // On the next screen, start reading at its title instead of at a button that is gone.
-    if (shown && shown !== title) heading.current?.focus()
-    shown = title
-  }, [title])
+    if (shown && shown !== title) {
+      heading.current?.focus();
+    }
+    shown = title;
+  }, [title]);
   return (
     <div className="flex min-h-screen max-lg:flex-col">
       <header
@@ -65,14 +69,14 @@ export function LoginLayout({
         <ModeButton />
       </main>
     </div>
-  )
+  );
 }
 
-export const loginForm = 'mt-[22px] flex flex-col gap-4 lg:mt-[34px] lg:gap-5'
-export const loginButton = 'mt-1.5 h-[50px]! w-full'
+export const loginForm = 'mt-[22px] flex flex-col gap-4 lg:mt-[34px] lg:gap-5';
+export const loginButton = 'mt-1.5 h-[50px]! w-full';
 
 export function BackToLogin() {
-  const text = useWords(words)
+  const text = useWords(words);
   return (
     <TextLink
       alone
@@ -82,5 +86,5 @@ export function BackToLogin() {
       <Glyph mirror icon={ArrowLeftIcon} size={16} />
       {text.backToLogin}
     </TextLink>
-  )
+  );
 }

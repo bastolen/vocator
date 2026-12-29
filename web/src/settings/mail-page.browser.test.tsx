@@ -1,52 +1,57 @@
-import { UserContext, type CurrentUser } from '@vocator/plugin-kit/screen'
-import { LanguageProvider, Toasts } from '@vocator/ui-kit'
-import { createRoot } from 'react-dom/client'
-import { MemoryRouter, Route, Routes } from 'react-router'
-import { afterEach, expect, test, vi } from 'vitest'
-import { page, userEvent } from 'vitest/browser'
-import '../style.css'
-import { MailPage } from './mail-page.tsx'
-import { NewSenderPage, SenderPage } from './mail-sender-page.tsx'
-import { NewServicePage, ServicePage } from './mail-service-page.tsx'
+import { createRoot } from 'react-dom/client';
+import { MemoryRouter, Route, Routes } from 'react-router';
+import { afterEach, expect, test, vi } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
 
-let stop = () => {}
-afterEach(() => stop())
+import { UserContext, type CurrentUser } from '@vocator/plugin-kit/screen';
+import { LanguageProvider, Toasts } from '@vocator/ui-kit';
 
-const address = 'https://vocator.example/webhooks/mail/example/secret'
-const reports = { canTurnOn: false, address, turnedOnAt: null, heardAt: null }
+import '../style.css';
+import type { Json } from '../../../server/src/testing-json.ts';
+import { MailPage } from './mail-page.tsx';
+import { NewSenderPage, SenderPage } from './mail-sender-page.tsx';
+import { NewServicePage, ServicePage } from './mail-service-page.tsx';
+
+let stop = () => {};
+afterEach(() => stop());
+
+const address = 'https://vocator.example/webhooks/mail/example/secret';
+const reports = { canTurnOn: false, address, turnedOnAt: null, heardAt: null };
 const kinds = [
   {
     ...{ id: 'example', title: 'Example', description: 'With a key' },
     fields: [{ key: 'key', title: 'Key' }],
   },
   { id: 'smtp', title: 'SMTP', description: 'Any mail server' },
-]
+];
 const example = {
   ...{ id: 'example', kind: 'example', name: '', version: 1, inEnv: false },
   ...{ broken: false, gone: false, saved: { key: 'abc' }, env: [] },
-}
+};
 const news = {
   ...{ id: 'news', name: 'News', address: 'news@a.example', service: 'example' },
   ...{ version: 1, inEnv: false, emails: 0, domain: null },
-}
-const shop = { ...news, id: 'shop', name: 'Shop', address: 'shop@a.example' }
+};
+const shop = { ...news, id: 'shop', name: 'Shop', address: 'shop@a.example' };
 
 function open(
   path = '',
   { change = {}, may = true, answer = () => Response.json({}) } = {} as {
-    change?: object
-    may?: boolean
-    answer?: () => Response
+    change?: object;
+    may?: boolean;
+    answer?: () => Response;
   },
 ) {
-  const asked: [string, string, any][] = []
+  const asked: [string, string, Json][] = [];
   vi.spyOn(window, 'fetch').mockImplementation(async (url, init) => {
-    const place = String(url).replace('/auth/api/mail', '')
+    const place = String(url).replace('/auth/api/mail', '');
     if (init?.method && init.method !== 'GET') {
-      asked.push([init.method, place, init.body ? JSON.parse(String(init.body)) : undefined])
-      return answer()
+      asked.push([init.method, place, init.body ? JSON.parse(String(init.body)) : undefined]);
+      return answer();
     }
-    if (place.startsWith('/domain')) return Response.json({ check: null })
+    if (place.startsWith('/domain')) {
+      return Response.json({ check: null });
+    }
     return Response.json({
       ...{ kinds, services: [example], senders: [news], canMoveEnvSender: false },
       defaults: { marketing: 'news', service: 'news', version: 0 },
@@ -58,12 +63,12 @@ function open(
         inEnv: { opens: false, clicks: false },
       },
       ...change,
-    })
-  })
-  const place = document.body.appendChild(document.createElement('div'))
-  const root = createRoot(place)
-  const reloadSession = () => {}
-  const base = '/settings/email'
+    });
+  });
+  const place = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(place);
+  const reloadSession = () => {};
+  const base = '/settings/email';
   root.render(
     <LanguageProvider>
       <UserContext value={{ id: 'u', may: () => may } as unknown as CurrentUser}>
@@ -75,200 +80,216 @@ function open(
               element={<NewServicePage {...{ reloadSession }} />}
             />
             <Route path={`${base}/services/:id`} element={<ServicePage {...{ reloadSession }} />} />
-            <Route path={`${base}/senders/new`} element={<NewSenderPage {...{ reloadSession }} />} />
+            <Route
+              path={`${base}/senders/new`}
+              element={<NewSenderPage {...{ reloadSession }} />}
+            />
             <Route path={`${base}/senders/:id`} element={<SenderPage {...{ reloadSession }} />} />
           </Routes>
           <Toasts />
         </MemoryRouter>
       </UserContext>
     </LanguageProvider>,
-  )
+  );
   stop = () => {
-    root.unmount()
-    place.remove()
-    vi.restoreAllMocks()
-  }
-  return asked
+    root.unmount();
+    place.remove();
+    vi.restoreAllMocks();
+  };
+  return asked;
 }
 const openService = (change: object, answer?: () => Response) =>
-  open('/services/example', { change: { services: [{ ...example, ...change }] }, answer })
-const button = (name: string) => page.getByRole('button', { name, exact: true })
-const link = (name: string | RegExp) => page.getByRole('link', { name })
-const turnOn = () => button('Turn on reports')
+  open('/services/example', { change: { services: [{ ...example, ...change }] }, answer });
+const button = (name: string) => page.getByRole('button', { name, exact: true });
+const link = (name: string | RegExp) => page.getByRole('link', { name });
+const turnOn = () => button('Turn on reports');
 
 test('says what to set up at the service, and when it told something', async () => {
-  openService({ reports: { ...reports, steps: ['Make a topic', 'Subscribe the address'] } })
-  await expect.element(page.getByText('No report came in yet.')).toBeVisible()
-  await expect.element(page.getByText('Subscribe the address')).toBeVisible()
-  await expect.element(page.getByText(address)).toBeVisible()
-  expect(turnOn().elements()).toHaveLength(0)
-  stop()
-  openService({ reports: { ...reports, address: null, heardAt: '2027-01-12T10:00:00.000Z' } })
-  await expect.element(page.getByText(/^The last report came in on January 12, 2027/)).toBeVisible()
-  expect(page.getByText('Address for reports').elements()).toHaveLength(0)
-})
+  openService({ reports: { ...reports, steps: ['Make a topic', 'Subscribe the address'] } });
+  await expect.element(page.getByText('No report came in yet.')).toBeVisible();
+  await expect.element(page.getByText('Subscribe the address')).toBeVisible();
+  await expect.element(page.getByText(address)).toBeVisible();
+  expect(turnOn().elements()).toHaveLength(0);
+  stop();
+  openService({ reports: { ...reports, address: null, heardAt: '2027-01-12T10:00:00.000Z' } });
+  await expect
+    .element(page.getByText(/^The last report came in on January 12, 2027/))
+    .toBeVisible();
+  expect(page.getByText('Address for reports').elements()).toHaveLength(0);
+});
 
 test('turns the reports on with one button, and says why that does not work', async () => {
-  const taken = () => Response.json({ error: 'Taken', code: 'reports-taken' }, { status: 409 })
-  const asked = openService({ reports: { ...reports, canTurnOn: true } }, taken)
-  await turnOn().click()
-  await expect.element(page.getByText(/already sends its reports to another address/)).toBeVisible()
-  expect(asked.map(([, path]) => path)).toEqual(['/services/example/reports'])
-  stop()
-  openService({ reports: { ...reports, canTurnOn: true } })
-  await turnOn().click()
-  await expect.element(page.getByText('Reports are turned on')).toBeVisible()
-})
+  const taken = () => Response.json({ error: 'Taken', code: 'reports-taken' }, { status: 409 });
+  const asked = openService({ reports: { ...reports, canTurnOn: true } }, taken);
+  await turnOn().click();
+  await expect
+    .element(page.getByText(/already sends its reports to another address/))
+    .toBeVisible();
+  expect(asked.map(([, path]) => path)).toEqual(['/services/example/reports']);
+  stop();
+  openService({ reports: { ...reports, canTurnOn: true } });
+  await turnOn().click();
+  await expect.element(page.getByText('Reports are turned on')).toBeVisible();
+});
 
 test('says it when the service cannot reach Vocator, or never tells anything', async () => {
-  openService({ reports: { ...reports, canTurnOn: true, address: 'http://localhost:4000/web' } })
-  await expect.element(page.getByText(/cannot reach this Vocator/)).toBeVisible()
-  expect(turnOn().elements()).toHaveLength(0)
-  stop()
-  openService({})
-  await expect.element(page.getByText(/^With this service, Vocator only knows/)).toBeVisible()
-})
+  openService({ reports: { ...reports, canTurnOn: true, address: 'http://localhost:4000/web' } });
+  await expect.element(page.getByText(/cannot reach this Vocator/)).toBeVisible();
+  expect(turnOn().elements()).toHaveLength(0);
+  stop();
+  openService({});
+  await expect.element(page.getByText(/^With this service, Vocator only knows/)).toBeVisible();
+});
 
 test('the first time, one form sets up a mail service and its sender', async () => {
-  const answer = () => Response.json({ id: 'new', to: 'a@example.com' })
-  const asked = open('', { change: { services: [], senders: [], defaults: { version: 0 } }, answer })
-  await expect.element(page.getByText('Vocator cannot send email yet.')).toBeVisible()
-  await page.getByLabelText('Key').fill('abc')
-  await page.getByLabelText('Email address').fill('news@a.example')
-  await button('Save').first().click()
-  await expect.poll(() => asked).toEqual([
-    [
-      ...['POST', '/services'],
-      {
-        ...{ kind: 'example', name: '', typed: { key: 'abc' } },
-        sender: { name: '', address: 'news@a.example' },
-      },
-    ],
-  ])
-})
+  const answer = () => Response.json({ id: 'new', to: 'a@example.com' });
+  const asked = open('', {
+    change: { services: [], senders: [], defaults: { version: 0 } },
+    answer,
+  });
+  await expect.element(page.getByText('Vocator cannot send email yet.')).toBeVisible();
+  await page.getByLabelText('Key').fill('abc');
+  await page.getByLabelText('Email address').fill('news@a.example');
+  await button('Save').first().click();
+  await expect
+    .poll(() => asked)
+    .toEqual([
+      [
+        ...['POST', '/services'],
+        {
+          ...{ kind: 'example', name: '', typed: { key: 'abc' } },
+          sender: { name: '', address: 'news@a.example' },
+        },
+      ],
+    ]);
+});
 
 test('shows the senders and services, what is wrong, and who is the default', async () => {
-  const broken = { ...example, id: 'second', name: 'Second', broken: true, saved: undefined }
+  const broken = { ...example, id: 'second', name: 'Second', broken: true, saved: undefined };
   const change = {
     services: [example, broken],
     senders: [
       { ...news, domain: 'wrong' },
       { ...shop, service: 'second' },
     ],
-  }
-  const asked = open('', { change })
-  await expect.element(page.getByText('Some senders cannot send email.')).toBeVisible()
-  await expect.element(link(/^News.*through Example.*Default for all emails.*Domain not right/)).toBeVisible()
-  await expect.element(link(/^Shop.*through Second.*Does not work/)).toBeVisible()
-  await expect.element(link(/^Second.*1 sender.*Does not work/)).toBeVisible()
-  await page.getByRole('combobox', { name: 'For marketing emails' }).click()
-  await page.getByRole('option', { name: /Shop/ }).click()
-  await button('Save').first().click()
-  await expect.poll(() => asked).toEqual([
-    ['PUT', '/defaults', { marketing: 'shop', service: 'news', version: 0 }],
-  ])
-  stop()
+  };
+  const asked = open('', { change });
+  await expect.element(page.getByText('Some senders cannot send email.')).toBeVisible();
+  await expect
+    .element(link(/^News.*through Example.*Default for all emails.*Domain not right/))
+    .toBeVisible();
+  await expect.element(link(/^Shop.*through Second.*Does not work/)).toBeVisible();
+  await expect.element(link(/^Second.*1 sender.*Does not work/)).toBeVisible();
+  await page.getByRole('combobox', { name: 'For marketing emails' }).click();
+  await page.getByRole('option', { name: /Shop/ }).click();
+  await button('Save').first().click();
+  await expect
+    .poll(() => asked)
+    .toEqual([['PUT', '/defaults', { marketing: 'shop', service: 'news', version: 0 }]]);
+  stop();
   // With one sender there is nothing to choose.
-  open()
-  await expect.element(link(/^News/)).toBeVisible()
-  expect(page.getByText('Default senders').elements()).toHaveLength(0)
-})
+  open();
+  await expect.element(link(/^News/)).toBeVisible();
+  expect(page.getByText('Default senders').elements()).toHaveLength(0);
+});
 
 test('changes a sender after a test email, and says when nothing changed', async () => {
-  const answer = () => Response.json({ to: 'a@example.com' })
-  const asked = open('/senders/news', { answer })
-  await button('Save').click()
-  await expect.element(page.getByText('Nothing has changed.')).toBeVisible()
-  await page.getByLabelText('Email address').fill('other@a.example')
-  await button('Save').click()
-  await expect.element(page.getByText(/We sent a test email to/)).toBeVisible()
-  const json = { name: 'News', address: 'other@a.example', service: 'example', version: 1 }
-  expect(asked).toEqual([['PUT', '/senders/news', json]])
-})
+  const answer = () => Response.json({ to: 'a@example.com' });
+  const asked = open('/senders/news', { answer });
+  await button('Save').click();
+  await expect.element(page.getByText('Nothing has changed.')).toBeVisible();
+  await page.getByLabelText('Email address').fill('other@a.example');
+  await button('Save').click();
+  await expect.element(page.getByText(/We sent a test email to/)).toBeVisible();
+  const json = { name: 'News', address: 'other@a.example', service: 'example', version: 1 };
+  expect(asked).toEqual([['PUT', '/senders/news', json]]);
+});
 
 test('says what happens to emails before a sender goes, and keeps a default', async () => {
-  const change = { senders: [news, { ...shop, emails: 2 }] }
-  const asked = open('/senders/shop', { change })
-  await button('More for Shop').click()
-  await page.getByRole('menuitem', { name: 'Delete sender' }).click()
-  await expect.element(page.getByText(/^2 emails choose this sender/)).toBeVisible()
-  await button('Delete').click()
-  await expect.element(page.getByText('The sender is deleted')).toBeVisible()
-  expect(asked.map(([method, path]) => [method, path])).toEqual([['DELETE', '/senders/shop']])
-  stop()
-  open('/senders/news', { change })
-  await button('More for News').click()
-  await page.getByRole('menuitem', { name: 'Delete sender' }).click()
-  await expect.element(page.getByText(/^This is a default sender/)).toBeVisible()
-  expect(button('Delete').elements()).toHaveLength(0)
-})
+  const change = { senders: [news, { ...shop, emails: 2 }] };
+  const asked = open('/senders/shop', { change });
+  await button('More for Shop').click();
+  await page.getByRole('menuitem', { name: 'Delete sender' }).click();
+  await expect.element(page.getByText(/^2 emails choose this sender/)).toBeVisible();
+  await button('Delete').click();
+  await expect.element(page.getByText('The sender is deleted')).toBeVisible();
+  expect(asked.map(([method, path]) => [method, path])).toEqual([['DELETE', '/senders/shop']]);
+  stop();
+  open('/senders/news', { change });
+  await button('More for News').click();
+  await page.getByRole('menuitem', { name: 'Delete sender' }).click();
+  await expect.element(page.getByText(/^This is a default sender/)).toBeVisible();
+  expect(button('Delete').elements()).toHaveLength(0);
+});
 
 test('what is in .env can only be read, and who may only look changes nothing', async () => {
   const change = {
     services: [{ ...example, id: 'env', inEnv: true, env: ['EXAMPLE_KEY'] }],
     senders: [{ ...news, id: 'env', service: 'env', inEnv: true }],
-  }
-  open('/services/env', { change })
-  await expect.element(page.getByText(/^This comes from EXAMPLE_KEY in the \.env file/)).toBeVisible()
-  expect(button('Save').elements()).toHaveLength(0)
-  stop()
-  open('/senders/env', { change })
-  await expect.element(page.getByText(/^This comes from MAIL_FROM/)).toBeVisible()
-  expect(button('More for News').elements()).toHaveLength(0)
-  stop()
-  open('/senders/news', { may: false })
-  await expect.element(page.getByText('news@a.example')).toBeVisible()
-  expect(button('Save').elements()).toHaveLength(0)
-})
+  };
+  open('/services/env', { change });
+  await expect
+    .element(page.getByText(/^This comes from EXAMPLE_KEY in the \.env file/))
+    .toBeVisible();
+  expect(button('Save').elements()).toHaveLength(0);
+  stop();
+  open('/senders/env', { change });
+  await expect.element(page.getByText(/^This comes from MAIL_FROM/)).toBeVisible();
+  expect(button('More for News').elements()).toHaveLength(0);
+  stop();
+  open('/senders/news', { may: false });
+  await expect.element(page.getByText('news@a.example')).toBeVisible();
+  expect(button('Save').elements()).toHaveLength(0);
+});
 
 test('the frequency limit asks for numbers only when it is on', async () => {
-  let wrong = true
+  let wrong = true;
   const answer = () =>
-    wrong ? Response.json({ code: 'bad-limit-days' }, { status: 400 }) : Response.json({})
-  const asked = open('', { answer })
-  const limit = page.getByRole('checkbox', { name: 'Limit marketing emails per person' })
-  await expect.element(limit).not.toBeChecked()
-  expect(page.getByLabelText('Most emails per person').elements()).toHaveLength(0)
-  await limit.click()
-  await expect.element(page.getByLabelText('Most emails per person')).toHaveValue('2')
-  const days = page.getByLabelText('In how many days')
-  await days.fill('0')
-  await userEvent.keyboard('{Enter}')
-  await expect.element(page.getByText('Fill in a whole number from 1 to 365.')).toBeVisible()
-  wrong = false
-  await days.fill('14')
-  await userEvent.keyboard('{Enter}')
-  await expect.element(page.getByText('Saved')).toBeVisible()
-  expect(asked.at(-1)).toEqual(['PUT', '/limit', { emails: '2', days: '14', version: 0 }])
-})
+    wrong ? Response.json({ code: 'bad-limit-days' }, { status: 400 }) : Response.json({});
+  const asked = open('', { answer });
+  const limit = page.getByRole('checkbox', { name: 'Limit marketing emails per person' });
+  await expect.element(limit).not.toBeChecked();
+  expect(page.getByLabelText('Most emails per person').elements()).toHaveLength(0);
+  await limit.click();
+  await expect.element(page.getByLabelText('Most emails per person')).toHaveValue('2');
+  const days = page.getByLabelText('In how many days');
+  await days.fill('0');
+  await userEvent.keyboard('{Enter}');
+  await expect.element(page.getByText('Fill in a whole number from 1 to 365.')).toBeVisible();
+  wrong = false;
+  await days.fill('14');
+  await userEvent.keyboard('{Enter}');
+  await expect.element(page.getByText('Saved')).toBeVisible();
+  expect(asked.at(-1)).toEqual(['PUT', '/limit', { emails: '2', days: '14', version: 0 }]);
+});
 
 test('a frequency limit from .env can only be read', async () => {
-  open('', { change: { limit: { emails: 3, days: 7, version: 0, inEnv: true } } })
-  await expect.element(page.getByText(/^This comes from MAIL_LIMIT_EMAILS/)).toBeVisible()
-  await expect.element(page.getByText('In how many days')).toBeVisible()
-  expect(page.getByRole('checkbox', { name: /^Limit/ }).elements()).toHaveLength(0)
-})
+  open('', { change: { limit: { emails: 3, days: 7, version: 0, inEnv: true } } });
+  await expect.element(page.getByText(/^This comes from MAIL_LIMIT_EMAILS/)).toBeVisible();
+  await expect.element(page.getByText('In how many days')).toBeVisible();
+  expect(page.getByRole('checkbox', { name: /^Limit/ }).elements()).toHaveLength(0);
+});
 
 const server = {
   ...{ host: 'smtp.a.example', port: 465, security: 'tls', user: 'news' },
   ...{ hasPassword: true, local: false },
-}
+};
 const mailbox = {
   ...{ version: 0, broken: false, inEnv: false, env: [] },
   ...{ checkedAt: null, problem: null, heardAt: null },
-}
-const smtp = { ...example, id: 'own', kind: 'smtp', saved: server, mailbox }
+};
+const smtp = { ...example, id: 'own', kind: 'smtp', saved: server, mailbox };
 
 test('a mail server gets a mailbox for bounces in a dialog', async () => {
-  const asked = open('/services/own', { change: { services: [smtp] } })
-  await page.getByRole('button', { name: 'Set up mailbox' }).click()
-  const dialog = page.getByRole('dialog')
-  await dialog.getByLabelText('Address for bounces').fill('bounces@a.example')
-  await dialog.getByLabelText('Server').fill('imap.a.example')
-  await dialog.getByLabelText('Username').fill('bounces')
-  await dialog.getByLabelText('Password', { exact: true }).fill('secret')
-  await dialog.getByRole('button', { name: 'Save' }).click()
-  await expect.element(dialog).not.toBeInTheDocument()
+  const asked = open('/services/own', { change: { services: [smtp] } });
+  await page.getByRole('button', { name: 'Set up mailbox' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabelText('Address for bounces').fill('bounces@a.example');
+  await dialog.getByLabelText('Server').fill('imap.a.example');
+  await dialog.getByLabelText('Username').fill('bounces');
+  await dialog.getByLabelText('Password', { exact: true }).fill('secret');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect.element(dialog).not.toBeInTheDocument();
   expect(asked).toEqual([
     [
       ...['PUT', '/services/own/mailbox'],
@@ -280,15 +301,17 @@ test('a mail server gets a mailbox for bounces in a dialog', async () => {
         },
       },
     ],
-  ])
-})
+  ]);
+});
 
 test('says why a mailbox cannot be read, and who may only look has no buttons', async () => {
-  const saved = { ...server, host: 'imap.a.example', address: 'bounces@a.example' }
-  const at = '2026-12-28T10:00:00Z'
-  const broken = { ...mailbox, version: 1, saved, checkedAt: at, problem: 'login' }
-  open('/services/own', { change: { services: [{ ...smtp, mailbox: broken }] }, may: false })
-  await expect.element(page.getByText(/could not read it on/)).toBeVisible()
-  await expect.element(page.getByText(/refuses the username or password/)).toBeVisible()
-  await expect.element(page.getByRole('button', { name: 'Change mailbox' })).not.toBeInTheDocument()
-})
+  const saved = { ...server, host: 'imap.a.example', address: 'bounces@a.example' };
+  const at = '2026-12-28T10:00:00Z';
+  const broken = { ...mailbox, version: 1, saved, checkedAt: at, problem: 'login' };
+  open('/services/own', { change: { services: [{ ...smtp, mailbox: broken }] }, may: false });
+  await expect.element(page.getByText(/could not read it on/)).toBeVisible();
+  await expect.element(page.getByText(/refuses the username or password/)).toBeVisible();
+  await expect
+    .element(page.getByRole('button', { name: 'Change mailbox' }))
+    .not.toBeInTheDocument();
+});

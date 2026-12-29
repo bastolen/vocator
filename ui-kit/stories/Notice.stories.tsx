@@ -1,5 +1,6 @@
-import { Button, Notice, Stack } from '@vocator/ui-kit'
-import preview from '../.storybook/preview.tsx'
+import { Button, Notice, Stack } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * Tells something that stays true until someone does something about it.
@@ -12,11 +13,11 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Feedback/Notice',
   component: Notice,
-})
+});
 
 export const Playground = meta.story({
   args: { title: 'Try it first.', children: 'A test goes only to you.' },
-})
+});
 
 export const Examples = meta.story(function Example() {
   return (
@@ -43,5 +44,5 @@ export const Examples = meta.story(function Example() {
         Check both and try again.
       </Notice>
     </Stack>
-  )
-})
+  );
+});

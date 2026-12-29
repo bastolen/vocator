@@ -8,10 +8,10 @@ sidebar:
 An app can send the [emails](../use/emails.md) that people wrote in Vocator, such as a confirmation after an order in your webshop. The
 text stays in Vocator, so nobody has to change your code for another sentence.
 
-| Permission | What for |
-| --- | --- |
-| **Send to one person** for emails | Emails to one contact, and what happened to them |
-| **Send broadcasts** for emails, and **View** for segments and contacts | Emails to everyone in segments |
+| Permission                                                             | What for                                         |
+| ---------------------------------------------------------------------- | ------------------------------------------------ |
+| **Send to one person** for emails                                      | Emails to one contact, and what happened to them |
+| **Send broadcasts** for emails, and **View** for segments and contacts | Emails to everyone in segments                   |
 
 An app that you made earlier has neither of them. Switch them on in **Settings → API** when it needs them.
 
@@ -53,14 +53,14 @@ count as in Vocator: whoever unsubscribed gets no marketing emails, and someone 
 The answer comes before the email went out. Its `id` is the one of the sent email, and `GET /sent-emails/{id}` says how it
 went. An app only sees the emails that it sent itself.
 
-| Status | What it means |
-| --- | --- |
+| Status    | What it means                                                                                                                   |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | `waiting` | It goes out in a moment, or Vocator [tries again](../install/commands.md#send-emails-that-wait) because it did not work for now |
-| `sending` | It is on its way to the mail service |
-| `sent` | The mail service took it |
-| `held` | This person may not get it, and `problem` says why |
-| `failed` | It did not work, and `problem` says why |
-| `unclear` | Nobody knows whether it went out, so Vocator does not send it again |
+| `sending` | It is on its way to the mail service                                                                                            |
+| `sent`    | The mail service took it                                                                                                        |
+| `held`    | This person may not get it, and `problem` says why                                                                              |
+| `failed`  | It did not work, and `problem` says why                                                                                         |
+| `unclear` | Nobody knows whether it went out, so Vocator does not send it again                                                             |
 
 The other fields say when it arrived, bounced, was opened or clicked, and whether this person unsubscribed or marked it as spam.
 Opens are only there when the email [follows them per person](../use/emails.md#opens). For what arrived and bounced, you

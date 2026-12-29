@@ -1,4 +1,4 @@
-import { sql, type Kysely } from 'kysely'
+import { sql, type Kysely } from 'kysely';
 
 export async function apps(db: Kysely<unknown>) {
   await sql`
@@ -19,8 +19,8 @@ export async function apps(db: Kysely<unknown>) {
       language text,
       created_at timestamptz not null default now(),
       last_used_at timestamptz
-    )`.execute(db)
-  await sql`create index apps_made_by on apps (made_by)`.execute(db)
+    )`.execute(db);
+  await sql`create index apps_made_by on apps (made_by)`.execute(db);
 
   // Only a hash, so whoever reads the database cannot use a key.
   await sql`
@@ -32,8 +32,8 @@ export async function apps(db: Kysely<unknown>) {
       created_at timestamptz not null default now(),
       -- For an old key that still works for a while after a new one was made.
       stops_at timestamptz
-    )`.execute(db)
-  await sql`create index app_keys_app on app_keys (app_id)`.execute(db)
+    )`.execute(db);
+  await sql`create index app_keys_app on app_keys (app_id)`.execute(db);
 
   // Unlogged tables are fast, and only lose what they hold after a crash of PostgreSQL.
   await sql`
@@ -41,14 +41,14 @@ export async function apps(db: Kysely<unknown>) {
       app_id uuid primary key references apps on delete cascade,
       minute timestamptz not null,
       requests int not null
-    )`.execute(db)
+    )`.execute(db);
   await sql`
     create unlogged table wrong_keys (
       address text primary key,
       since timestamptz not null,
       tries int not null,
       blocked_until timestamptz
-    )`.execute(db)
+    )`.execute(db);
 
   // Never what was in a request or an answer. The address is only for administrators.
   await sql`
@@ -62,12 +62,14 @@ export async function apps(db: Kysely<unknown>) {
       code text,
       milliseconds int not null,
       address text
-    )`.execute(db)
-  await sql`create index app_requests_app on app_requests (app_id, id desc)`.execute(db)
+    )`.execute(db);
+  await sql`create index app_requests_app on app_requests (app_id, id desc)`.execute(db);
   // Few requests go wrong, so finding those would otherwise read all of the others.
   await sql`
-    create index app_requests_errors on app_requests (app_id, id desc) where status >= 400`.execute(db)
-  await sql`create index app_requests_at on app_requests using brin (at)`.execute(db)
+    create index app_requests_errors on app_requests (app_id, id desc) where status >= 400`.execute(
+    db,
+  );
+  await sql`create index app_requests_at on app_requests using brin (at)`.execute(db);
 
   // So a change that an app sends twice only happens once.
   await sql`
@@ -80,6 +82,6 @@ export async function apps(db: Kysely<unknown>) {
       answer jsonb,
       created_at timestamptz not null default now(),
       primary key (app_id, code)
-    )`.execute(db)
-  await sql`create index app_answers_created on app_answers (created_at)`.execute(db)
+    )`.execute(db);
+  await sql`create index app_answers_created on app_answers (created_at)`.execute(db);
 }

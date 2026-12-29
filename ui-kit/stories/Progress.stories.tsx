@@ -1,5 +1,6 @@
-import { Progress } from '@vocator/ui-kit'
-import preview from '../.storybook/preview.tsx'
+import { Progress } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * Shows how far something is that takes longer than a few seconds.
@@ -11,12 +12,12 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Feedback/Progress',
   component: Progress,
-})
+});
 
 export const Playground = meta.story({
   args: { label: 'Adding contacts', value: 1480, max: 2310, detail: 'About a minute left' },
-})
+});
 
 export const Examples = meta.story(function Example() {
-  return <Progress label="Adding contacts" value={1480} max={2310} detail="About a minute left" />
-})
+  return <Progress label="Adding contacts" value={1480} max={2310} detail="About a minute left" />;
+});

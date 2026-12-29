@@ -1,4 +1,4 @@
-import { sql, type Kysely } from 'kysely'
+import { sql, type Kysely } from 'kysely';
 
 export async function dashboardLayouts(db: Kysely<unknown>) {
   // Only for people who arranged their dashboard. The others follow the default one.
@@ -10,5 +10,5 @@ export async function dashboardLayouts(db: Kysely<unknown>) {
       columns jsonb not null,
       -- The parts that this person could choose from before. Others are new.
       known text[] not null
-    )`.execute(db)
+    )`.execute(db);
 }

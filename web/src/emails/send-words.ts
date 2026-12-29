@@ -1,7 +1,8 @@
-import { plural } from '@vocator/ui-kit'
-import type { SkipReason } from '../../../server/src/broadcast-people.ts'
-import type { BroadcastStatus } from '../../../server/src/broadcasts.ts'
-import type { SentStatus } from '../../../server/src/sending.ts'
+import { plural } from '@vocator/ui-kit';
+
+import type { SkipReason } from '../../../server/src/broadcast-people.ts';
+import type { BroadcastStatus } from '../../../server/src/broadcasts.ts';
+import type { SentStatus } from '../../../server/src/sending.ts';
 
 const en = {
   send: 'Send',
@@ -12,7 +13,8 @@ const en = {
   noSegments: 'No segments yet',
   noSegmentsText: 'A broadcast goes to segments. Make one first.',
   toSegments: 'Segments',
-  notAllowed: 'Your role does not let you see segments and contacts, so you cannot send a broadcast.',
+  notAllowed:
+    'Your role does not let you see segments and contacts, so you cannot send a broadcast.',
 
   // Who
   segments: 'Segments',
@@ -65,8 +67,7 @@ const en = {
   sendQuestion: (count: number, shown: string) =>
     `Send to ${plural('en', count, { one: '1 person', other: `${shown} people` })}?`,
   aboutQuestion: (shown: string) => `Send to about ${shown} people?`,
-  sendText: (version: string) =>
-    `They get version ${version}. What went out cannot be taken back.`,
+  sendText: (version: string) => `They get version ${version}. What went out cannot be taken back.`,
   planQuestion: (when: string) => `Plan it for ${when}?`,
   planText: 'They get the newest version of that moment. You can still stop it until then.',
   plan: 'Plan',
@@ -129,11 +130,11 @@ const en = {
     closed: 'The page that sent it was closed.',
     'no-right': 'Who made it may not send emails any more. Continue it to send it yourself.',
   } as Record<string, string>,
-}
+};
 
-type Reasons = Record<SkipReason, string>
-type Statuses = Record<BroadcastStatus, string>
-type Counts = Record<SentStatus, (shown: string) => string>
+type Reasons = Record<SkipReason, string>;
+type Statuses = Record<BroadcastStatus, string>;
+type Counts = Record<SentStatus, (shown: string) => string>;
 
 const nl: typeof en = {
   send: 'Versturen',
@@ -195,8 +196,7 @@ const nl: typeof en = {
   sendQuestion: (count, shown) =>
     `Versturen naar ${plural('nl', count, { one: '1 persoon', other: `${shown} personen` })}?`,
   aboutQuestion: (shown) => `Versturen naar ongeveer ${shown} personen?`,
-  sendText: (version) =>
-    `Zij krijgen versie ${version}. Wat verstuurd is, kun je niet terughalen.`,
+  sendText: (version) => `Zij krijgen versie ${version}. Wat verstuurd is, kun je niet terughalen.`,
   planQuestion: (when) => `Plannen voor ${when}?`,
   planText: 'Zij krijgen de nieuwste versie van dat moment. Tot die tijd kun je hem nog stoppen.',
   plan: 'Plannen',
@@ -258,6 +258,6 @@ const nl: typeof en = {
     'no-right':
       'Wie hem maakte, mag geen e-mails meer versturen. Ga door om hem zelf te versturen.',
   },
-}
+};
 
-export const sendWords = { en, nl }
+export const sendWords = { en, nl };

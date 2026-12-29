@@ -1,5 +1,8 @@
-import { DotsThreeIcon, KeyIcon, TrashIcon } from '@phosphor-icons/react'
-import { api, useApi, useUser } from '@vocator/plugin-kit/screen'
+import { DotsThreeIcon, KeyIcon, TrashIcon } from '@phosphor-icons/react';
+import { useState } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router';
+
+import { api, useApi, useUser } from '@vocator/plugin-kit/screen';
 import {
   Button,
   Code,
@@ -15,16 +18,17 @@ import {
   toast,
   useLanguage,
   useWords,
-} from '@vocator/ui-kit'
-import { useState } from 'react'
-import { useNavigate, useParams, useSearchParams } from 'react-router'
-import { useKeepTyped } from '../form-screen.tsx'
-import type { Group } from '../settings/roles-page.tsx'
-import { useTask } from '../use-task.ts'
-import { useWhen } from '../when.ts'
-import { AppFields, fieldErrors, isSameDraft, misses, toDraft, toJson } from './app-form.tsx'
-import { AppRequests } from './app-requests.tsx'
-import { AppUsers } from './app-users.tsx'
+} from '@vocator/ui-kit';
+
+import { useKeepTyped } from '../form-screen.tsx';
+import type { Group } from '../settings/roles-page.tsx';
+import { sure } from '../sure.ts';
+import { useTask } from '../use-task.ts';
+import { useWhen } from '../when.ts';
+import { AppFields, fieldErrors, isSameDraft, misses, toDraft, toJson } from './app-form.tsx';
+import { AppRequests } from './app-requests.tsx';
+import { AppUsers } from './app-users.tsx';
+import { Marks } from './apps-page.tsx';
 import {
   useAppWords,
   useDay,
@@ -32,37 +36,36 @@ import {
   type App,
   type AppRole,
   type OAuthPlaces,
-} from './apps.ts'
-import { Marks } from './apps-page.tsx'
-import { DeleteAppDialog, KeyDialog, NewKeyDialog } from './key-dialogs.tsx'
-import { appWords } from './words.ts'
+} from './apps.ts';
+import { DeleteAppDialog, KeyDialog, NewKeyDialog } from './key-dialogs.tsx';
+import { appWords } from './words.ts';
 
 interface Answer {
-  app: App
-  groups: Group[]
-  roles: AppRole[]
-  today: string
-  oauth: OAuthPlaces
+  app: App;
+  groups: Group[];
+  roles: AppRole[];
+  today: string;
+  oauth: OAuthPlaces;
 }
 
 /** One app: what it may do, its key and what it asked for. */
 export function AppPage() {
-  const { id } = useParams()
-  const navigate = useNavigate()
-  const { may } = useUser()
-  const [values, setValues] = useSearchParams()
-  const answer = useApi<Answer>(`/apps/${id}`)
-  const [open, setOpen] = useState<'key' | 'delete'>()
-  const [key, setKey] = useState<string>()
-  const app = answer.data?.app
-  const text = useAppWords(app?.access ?? 'key')
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const { may } = useUser();
+  const [values, setValues] = useSearchParams();
+  const answer = useApi<Answer>(`/apps/${id}`);
+  const [open, setOpen] = useState<'key' | 'delete'>();
+  const [key, setKey] = useState<string>();
+  const app = answer.data?.app;
+  const text = useAppWords(app?.access ?? 'key');
   const tabs = [
     { id: 'settings', title: text.settings },
     ...(app?.access === 'user' ? [{ id: 'users', title: text.users }] : []),
     { id: 'requests', title: text.requests },
-  ]
-  const wanted = values.get('tab')
-  const tab = tabs.some(({ id }) => id === wanted) ? wanted! : 'settings'
+  ];
+  const wanted = values.get('tab');
+  const tab = tabs.some(({ id }) => id === wanted) ? sure(wanted) : 'settings';
 
   return (
     <Page
@@ -100,9 +103,7 @@ export function AppPage() {
           <Tabs
             label={text.tabs}
             value={tab}
-            onChange={(tab) =>
-              setValues(tab === 'settings' ? {} : { tab }, { replace: true })
-            }
+            onChange={(tab) => setValues(tab === 'settings' ? {} : { tab }, { replace: true })}
             tabs={tabs}
           >
             {tab === 'requests' ? (
@@ -120,8 +121,8 @@ export function AppPage() {
           app={app}
           onClose={() => setOpen(undefined)}
           onMade={(key) => {
-            setOpen(undefined)
-            setKey(key)
+            setOpen(undefined);
+            setKey(key);
           }}
         />
       )}
@@ -130,8 +131,8 @@ export function AppPage() {
           app={app}
           value={key}
           onClose={() => {
-            setKey(undefined)
-            answer.reload()
+            setKey(undefined);
+            answer.reload();
           }}
         />
       )}
@@ -140,41 +141,39 @@ export function AppPage() {
           app={app}
           onClose={() => setOpen(undefined)}
           onDeleted={() => {
-            toast({ title: text.deleted(app.name) })
-            navigate('/settings/api', { replace: true })
+            toast({ title: text.deleted(app.name) });
+            void navigate('/settings/api', { replace: true });
           }}
         />
       )}
     </Page>
-  )
+  );
 }
 
-function Settings({
-  app,
-  groups,
-  roles,
-  today,
-  oauth,
-  reload,
-}: Answer & { reload: () => void }) {
-  const text = useAppWords(app.access)
-  const day = useDay()
-  const { admin, may } = useUser()
-  const saved = toDraft(app)
-  const [draft, setDraft] = useState(saved)
-  const [tried, setTried] = useState(false)
-  const { busy, run, error, problem, clear } = useTask()
-  const changed = !isSameDraft(draft, saved)
-  const typed = useKeepTyped(changed)
+/** The settings of one app, which not everyone who sees them may change. */
+function Settings({ app, groups, roles, today, oauth, reload }: Answer & { reload: () => void }) {
+  const text = useAppWords(app.access);
+  const day = useDay();
+  const { admin, may } = useUser();
+  const saved = toDraft(app);
+  const [draft, setDraft] = useState(saved);
+  const [tried, setTried] = useState(false);
+  const { busy, run, error, problem, clear } = useTask();
+  const changed = !isSameDraft(draft, saved);
+  const typed = useKeepTyped(changed);
 
   async function save() {
-    setTried(true)
-    if (misses(draft)) return
-    const reason = { text: text.reasonChange(app.name), action: text.save }
-    const json = toJson(draft, admin)
-    if (!(await run(() => api(`/apps/${app.id}`, { method: 'PUT', json, reason })))) return
-    toast({ title: text.saved })
-    reload()
+    setTried(true);
+    if (misses(draft)) {
+      return;
+    }
+    const reason = { text: text.reasonChange(app.name), action: text.save };
+    const json = toJson(draft, admin);
+    if (!(await run(() => api(`/apps/${app.id}`, { method: 'PUT', json, reason })))) {
+      return;
+    }
+    toast({ title: text.saved });
+    reload();
   }
 
   return (
@@ -188,7 +187,10 @@ function Settings({
         <>
           <KeyFacts app={app} />
           {app.access !== 'key' && <Places app={app} oauth={oauth} />}
-          <AppFields {...{ draft, groups, roles, today, tried, error, problem }} onChange={setDraft} />
+          <AppFields
+            {...{ draft, groups, roles, today, tried, error, problem }}
+            onChange={setDraft}
+          />
           {problem && !fieldErrors.includes(error?.code ?? '') && (
             <Notice tone="bad" title={problem} />
           )}
@@ -197,9 +199,9 @@ function Settings({
             busy={busy}
             onSave={save}
             onUndo={() => {
-              setDraft(saved)
-              setTried(false)
-              clear()
+              setDraft(saved);
+              setTried(false);
+              clear();
             }}
           />
         </>
@@ -215,19 +217,19 @@ function Settings({
       )}
       {typed.question}
     </div>
-  )
+  );
 }
 
 /** What someone fills in in the other app, besides the secret. */
 function Places({ app, oauth }: { app: App; oauth: OAuthPlaces }) {
-  const text = useWords(appWords)
+  const text = useWords(appWords);
   const places = [
     { name: text.clientId, value: app.id },
     ...(app.access === 'user'
       ? [{ name: text.authorizeUrl, value: oauth.authorization_endpoint }]
       : []),
     { name: text.tokenUrl, value: oauth.token_endpoint },
-  ]
+  ];
   return (
     <Section title={text.forOtherApp}>
       <div className="flex max-w-[760px] flex-col gap-4">
@@ -239,13 +241,13 @@ function Places({ app, oauth }: { app: App; oauth: OAuthPlaces }) {
         ))}
       </div>
     </Section>
-  )
+  );
 }
 
 function KeyFacts({ app }: { app: App }) {
-  const text = useAppWords(app.access)
-  const when = useWhen()
-  const { date } = useLanguage()
+  const text = useAppWords(app.access);
+  const when = useWhen();
+  const { date } = useLanguage();
   return (
     <div className="max-w-[760px]">
       <Details
@@ -274,16 +276,16 @@ function KeyFacts({ app }: { app: App }) {
         ].filter((item) => item !== false)}
       />
     </div>
-  )
+  );
 }
 
 /** For someone who may look, and not change anything. */
 function Facts({ app, groups }: { app: App; groups: Group[] }) {
-  const text = useWords(appWords)
-  const day = useDay()
-  const { number, locale } = useLanguage()
-  const list = new Intl.ListFormat(locale, { type: 'unit' })
-  const summary = useSummary(groups)
+  const text = useWords(appWords);
+  const day = useDay();
+  const { number, locale } = useLanguage();
+  const list = new Intl.ListFormat(locale, { type: 'unit' });
+  const summary = useSummary(groups);
   return (
     <Section title={text.permissions}>
       <div className="max-w-[760px]">
@@ -293,8 +295,8 @@ function Facts({ app, groups }: { app: App; groups: Group[] }) {
               name: text.may,
               value: summary(app.permissions).map((line) => (
                 <span key={line} className="block">
-                    <bdi>{line}</bdi>
-                  </span>
+                  <bdi>{line}</bdi>
+                </span>
               )),
             },
             ...(app.roles.length
@@ -309,5 +311,5 @@ function Facts({ app, groups }: { app: App; groups: Group[] }) {
         />
       </div>
     </Section>
-  )
+  );
 }

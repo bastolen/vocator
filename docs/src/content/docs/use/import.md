@@ -34,11 +34,11 @@ the title of a field, in English or Dutch. Check those too. What you leave out i
 
 ## Choose what to do
 
-| Choice | What happens |
-| --- | --- |
+| Choice                               | What happens                                     |
+| ------------------------------------ | ------------------------------------------------ |
 | **New people and existing contacts** | Adds who is new and updates who is there already |
-| **Only new people** | Skips who is there already |
-| **Only existing contacts** | Skips who is not there yet |
+| **Only new people**                  | Skips who is there already                       |
+| **Only existing contacts**           | Skips who is not there yet                       |
 
 Vocator decides who is the same person with the external ID, the unique fields, the email address and your
 [duplicate rules](duplicates.md), in that order. When it is not clear who is meant, it adds a new contact and shows it as a

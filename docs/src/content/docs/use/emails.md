@@ -222,12 +222,12 @@ After you sent the email, the page starts with its [results](#results).
 
 Every email is one of two kinds. You see it below the name of the email.
 
-| | Marketing email | Service email |
-| --- | --- | --- |
-| For | News and offers | Something that someone did, such as an order |
-| Link to unsubscribe | Always | Only when you add it |
-| Someone who unsubscribed | Does not get it | Gets it |
-| Someone on [do not contact](contacts.md#do-not-contact) | Does not get it | Does not get it |
+|                                                         | Marketing email | Service email                                |
+| ------------------------------------------------------- | --------------- | -------------------------------------------- |
+| For                                                     | News and offers | Something that someone did, such as an order |
+| Link to unsubscribe                                     | Always          | Only when you add it                         |
+| Someone who unsubscribed                                | Does not get it | Gets it                                      |
+| Someone on [do not contact](contacts.md#do-not-contact) | Does not get it | Does not get it                              |
 
 Choose the kind when you make an email. You cannot change it later, but a copy can have another kind. Emails from
 before Vocator had the two kinds are marketing emails.
@@ -254,13 +254,13 @@ that button, Vocator needs an address with `https://`.
 UTM tags are words behind a link, so the statistics of a website show where a visitor came from. They are under
 **Details**, and Vocator puts them behind every web link in the email. A new email has the first three already:
 
-| Field    | Tag            | In a new email                                                    |
-| -------- | -------------- | ----------------------------------------------------------------- |
-| Source   | `utm_source`   | `newsletter`                                                      |
-| Medium   | `utm_medium`   | `email`                                                           |
+| Field    | Tag            | In a new email                                                     |
+| -------- | -------------- | ------------------------------------------------------------------ |
+| Source   | `utm_source`   | `newsletter`                                                       |
+| Medium   | `utm_medium`   | `email`                                                            |
 | Campaign | `utm_campaign` | The name of the email, so `spring-sale` for an email “Spring sale” |
-| Term     | `utm_term`     | Nothing. Choose **Add term or content** to use it                 |
-| Content  | `utm_content`  | Nothing. Choose **Add term or content** to use it                 |
+| Term     | `utm_term`     | Nothing. Choose **Add term or content** to use it                  |
+| Content  | `utm_content`  | Nothing. Choose **Add term or content** to use it                  |
 
 The campaign changes with the name of the email, until you write your own. **Follow the name** goes back. A template keeps
 its own source and medium, and a copy keeps all tags, with a campaign for its new name.

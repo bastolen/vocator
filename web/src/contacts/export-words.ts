@@ -1,4 +1,4 @@
-import { plural } from '@vocator/ui-kit'
+import { plural } from '@vocator/ui-kit';
 
 const en = {
   export: 'Export',
@@ -29,7 +29,7 @@ const en = {
   busy: 'Vocator is making the file. Keep this open until it is ready.',
   done: 'The file is downloaded',
   failed: 'The download stopped before the file was complete, so there is no file. Try again.',
-}
+};
 
 const nl: typeof en = {
   export: 'Exporteren',
@@ -61,7 +61,8 @@ const nl: typeof en = {
     }),
   busy: 'Vocator maakt het bestand. Houd dit open tot het klaar is.',
   done: 'Het bestand is gedownload',
-  failed: 'De download stopte voordat het bestand compleet was, dus er is geen bestand. Probeer het opnieuw.',
-}
+  failed:
+    'De download stopte voordat het bestand compleet was, dus er is geen bestand. Probeer het opnieuw.',
+};
 
-export const exportWords = { en, nl }
+export const exportWords = { en, nl };

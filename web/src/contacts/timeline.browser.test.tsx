@@ -1,15 +1,18 @@
-import { UserContext, type CurrentUser } from '@vocator/plugin-kit/screen'
-import { LanguageProvider } from '@vocator/ui-kit'
-import { createRoot } from 'react-dom/client'
-import { MemoryRouter } from 'react-router'
-import { afterEach, expect, test, vi } from 'vitest'
-import { page, userEvent } from 'vitest/browser'
-import type { Cause } from '../../../server/src/segment-uses.ts'
-import '../style.css'
-import { ContactTimeline } from './timeline.tsx'
+import { createRoot } from 'react-dom/client';
+import { MemoryRouter } from 'react-router';
+import { afterEach, expect, test, vi } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
 
-let stop = () => {}
-afterEach(() => stop())
+import { UserContext, type CurrentUser } from '@vocator/plugin-kit/screen';
+import { LanguageProvider } from '@vocator/ui-kit';
+
+import type { Cause } from '../../../server/src/segment-uses.ts';
+import '../style.css';
+import { sure } from '../sure.ts';
+import { ContactTimeline } from './timeline.tsx';
+
+let stop = () => {};
+afterEach(() => stop());
 
 const counts = {
   all: 9,
@@ -21,19 +24,19 @@ const counts = {
   emails: 2,
   forms: 1,
   plugins: 0,
-}
+};
 
-const course = { on: 'entry:course', kind: 'text', title: 'Course', titles: {}, options: [] }
+const course = { on: 'entry:course', kind: 'text', title: 'Course', titles: {}, options: [] };
 const choices = {
   emails: [{ id: 'hello', name: 'Your brochure', published: true }],
   forms: [{ id: 'f', name: 'Brochure', published: true, fields: [], subjects: [course] }],
   ...{ contact: [], starts: [], timeZone: 'UTC' },
-}
+};
 
 const city = {
   ...{ on: 'contact:city', kind: 'text', title: 'City', titles: {}, options: [] },
   sensitive: false,
-}
+};
 
 function open(events: object[]) {
   vi.spyOn(window, 'fetch').mockImplementation(async (url) =>
@@ -48,9 +51,9 @@ function open(events: object[]) {
               ? { ...{ name: 'Welcome', version: 2, to: 'anna@example.com' }, ...sentBefore }
               : [],
     ),
-  )
-  const place = document.body.appendChild(document.createElement('div'))
-  const root = createRoot(place)
+  );
+  const place = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(place);
   root.render(
     <LanguageProvider>
       <MemoryRouter>
@@ -59,26 +62,26 @@ function open(events: object[]) {
         </UserContext>
       </MemoryRouter>
     </LanguageProvider>,
-  )
+  );
   stop = () => {
-    root.unmount()
-    place.remove()
-    vi.restoreAllMocks()
-  }
+    root.unmount();
+    place.remove();
+    vi.restoreAllMocks();
+  };
 }
 
-const sentBefore = { at: '2026-05-17T12:00:00Z', subject: 'Hi Anna', hides: false }
+const sentBefore = { at: '2026-05-17T12:00:00Z', subject: 'Hi Anna', hides: false };
 
-let last = 0
+let last = 0;
 const event = (more: object) => ({
   ...{ id: `event-${++last}`, at: new Date().toISOString(), userName: null, details: {} },
   ...{ note: null, changedAt: null, mayEdit: false, mayDelete: false },
   ...more,
-})
-const button = (name: string | RegExp) => page.getByRole('button', { name })
+});
+const button = (name: string | RegExp) => page.getByRole('button', { name });
 
 /** The names are isolated, for languages from right to left. */
-const plain = () => document.body.textContent!.replace(/[\u2068\u2069]/g, '')
+const plain = () => sure(document.body.textContent).replace(/[\u2068\u2069]/g, '');
 
 test.each<[string, Cause, string | null, string]>([
   ['joined', 'rules', null, 'Fits the rules'],
@@ -91,87 +94,87 @@ test.each<[string, Cause, string | null, string]>([
   const details = {
     ...{ segmentId: 's', segment: 'Course', cause },
     ...(cause === 'import' && { import: { id: 'i', name: 'students.csv' } }),
-  }
-  open([event({ kind: `segment.${move}`, userName, details })])
-  const title = move === 'joined' ? 'Joined the segment' : 'Left the segment'
-  await expect.element(page.getByText(new RegExp(`^${title}`))).toBeVisible()
-  expect(plain()).toContain(`${title} Course`)
-  expect(plain()).toContain(words)
-})
+  };
+  open([event({ kind: `segment.${move}`, userName, details })]);
+  const title = move === 'joined' ? 'Joined the segment' : 'Left the segment';
+  await expect.element(page.getByText(new RegExp(`^${title}`))).toBeVisible();
+  expect(plain()).toContain(`${title} Course`);
+  expect(plain()).toContain(words);
+});
 
 test('segments of the same moment are one item, with all their names', async () => {
   const move = (segment: string, kind = 'segment.joined') =>
-    event({ kind, details: { segmentId: segment, segment, cause: 'rules' } })
-  open([move('Course'), move('Utrecht'), move('No course yet', 'segment.left'), move('Evening')])
-  await expect.element(page.getByText('Joined 3 segments')).toBeVisible()
+    event({ kind, details: { segmentId: segment, segment, cause: 'rules' } });
+  open([move('Course'), move('Utrecht'), move('No course yet', 'segment.left'), move('Evening')]);
+  await expect.element(page.getByText('Joined 3 segments')).toBeVisible();
   for (const name of ['Course', 'Utrecht', 'Evening']) {
-    await expect.element(page.getByText(name, { exact: true })).toBeVisible()
+    await expect.element(page.getByText(name, { exact: true })).toBeVisible();
   }
-  expect(plain()).toContain('Left the segment No course yet')
-  expect(document.querySelectorAll('ol > li')).toHaveLength(2)
-})
+  expect(plain()).toContain('Left the segment No course yet');
+  expect(document.querySelectorAll('ol > li')).toHaveLength(2);
+});
 
 test('says which details changed, and shows the values after opening', async () => {
-  const main = { phone: ['1', '2'], email: [null, 'anna@example.com'] }
-  open([event({ kind: 'contact.changed', userName: 'Lotte Vermeer', details: { main } })])
-  await expect.element(page.getByText('2 details changed')).toBeVisible()
-  expect(plain()).toContain('Phone, Email')
-  expect(plain()).not.toContain('anna@example.com')
-  const show = button('Show changes')
-  await expect.element(show).toHaveAttribute('aria-expanded', 'false')
-  ;(show.element() as HTMLElement).focus()
-  await userEvent.keyboard('{Enter}')
-  await expect.element(button('Hide changes')).toHaveFocus()
-  await expect.element(page.getByText('anna@example.com')).toBeVisible()
-  expect(plain()).toContain('Was 1')
-  expect(plain()).toContain('Was empty')
-})
+  const main = { phone: ['1', '2'], email: [null, 'anna@example.com'] };
+  open([event({ kind: 'contact.changed', userName: 'Lotte Vermeer', details: { main } })]);
+  await expect.element(page.getByText('2 details changed')).toBeVisible();
+  expect(plain()).toContain('Phone, Email');
+  expect(plain()).not.toContain('anna@example.com');
+  const show = button('Show changes');
+  await expect.element(show).toHaveAttribute('aria-expanded', 'false');
+  (show.element() as HTMLElement).focus();
+  await userEvent.keyboard('{Enter}');
+  await expect.element(button('Hide changes')).toHaveFocus();
+  await expect.element(page.getByText('anna@example.com')).toBeVisible();
+  expect(plain()).toContain('Was 1');
+  expect(plain()).toContain('Was empty');
+});
 
 test('opens and closes everything at once, also a long note', async () => {
   open([
     event({ kind: 'note', note: 'Long '.repeat(100), userName: 'Lotte Vermeer' }),
     event({ kind: 'contact.changed', details: { main: { phone: ['1', '2'] } } }),
-  ])
-  await button('Open all').click()
-  await expect.element(button('Show less')).toBeVisible()
-  await expect.element(button('Hide changes')).toBeVisible()
-  await expect.element(page.getByText('Everything is open')).toBeInTheDocument()
-  await button('Close all').click()
-  await expect.element(button('Show the whole text')).toBeVisible()
-  await expect.element(button('Show changes')).toBeVisible()
-})
+  ]);
+  await button('Open all').click();
+  await expect.element(button('Show less')).toBeVisible();
+  await expect.element(button('Hide changes')).toBeVisible();
+  await expect.element(page.getByText('Everything is open')).toBeInTheDocument();
+  await button('Close all').click();
+  await expect.element(button('Show the whole text')).toBeVisible();
+  await expect.element(button('Show changes')).toBeVisible();
+});
 
 test('says in words which tags were added and removed', async () => {
-  const details = { addedTags: ['Student'], removedTags: ['Newsletter'], bulk: 50_135 }
-  open([event({ kind: 'contact.changed', userName: 'Lotte Vermeer', details })])
-  await expect.element(page.getByText('Tags changed')).toBeVisible()
-  await expect.element(page.getByText('Student added')).toBeInTheDocument()
-  await expect.element(page.getByText('Newsletter removed')).toBeInTheDocument()
-  await expect.element(page.getByText('Changed 50,135 contacts at once')).toBeVisible()
-  expect(button('Open all').query()).toBeNull()
-})
+  const details = { addedTags: ['Student'], removedTags: ['Newsletter'], bulk: 50_135 };
+  open([event({ kind: 'contact.changed', userName: 'Lotte Vermeer', details })]);
+  await expect.element(page.getByText('Tags changed')).toBeVisible();
+  await expect.element(page.getByText('Student added')).toBeInTheDocument();
+  await expect.element(page.getByText('Newsletter removed')).toBeInTheDocument();
+  await expect.element(page.getByText('Changed 50,135 contacts at once')).toBeVisible();
+  expect(button('Open all').query()).toBeNull();
+});
 
 test('an old event without a cause says so, and the filter has counts', async () => {
-  open([event({ kind: 'contact.added' })])
-  await expect.element(page.getByText('Added to contacts')).toBeVisible()
-  await expect.element(page.getByText('Not recorded')).toBeVisible()
-  await button(/^Show:/).click()
+  open([event({ kind: 'contact.added' })]);
+  await expect.element(page.getByText('Added to contacts')).toBeVisible();
+  await expect.element(page.getByText('Not recorded')).toBeVisible();
+  await button(/^Show:/).click();
   await expect
     .element(page.getByRole('menuitemradio', { name: 'Done by people (1)' }))
-    .toBeVisible()
-})
+    .toBeVisible();
+});
 
 test('names the app that did something with the API', async () => {
-  const app = { id: 'a', name: 'Webshop' }
-  const match = { by: 'email' }
+  const app = { id: 'a', name: 'Webshop' };
+  const match = { by: 'email' };
   open([
     event({ kind: 'note', note: 'Order 7001', details: { app } }),
     event({ kind: 'contact.changed', details: { app, match, addedTags: ['New'] } }),
-  ])
-  await expect.element(page.getByText('Matched by the email address')).toBeVisible()
-  expect(plain().match(/App Webshop/g)).toHaveLength(2)
-  expect(plain()).not.toContain('Not recorded')
-})
+  ]);
+  await expect.element(page.getByText('Matched by the email address')).toBeVisible();
+  expect(plain().match(/App Webshop/g)).toHaveLength(2);
+  expect(plain()).not.toContain('Not recorded');
+});
 
 test('a form shows the answers, what changed, and a link to the entry', async () => {
   const answers = [
@@ -184,35 +187,38 @@ test('a form shows the answers, what changed, and a link to the entry', async ()
     },
     { name: 'site', title: 'Website', type: 'url', value: 'https://spam.example', notKept: false },
     { name: 'health', title: 'Health', type: 'text', value: null, notKept: false },
-  ]
-  const form = { id: 'f', name: 'Open day', entry: 'e' }
-  const details = { form, main: { firstName: ['Ana', 'Anna'] } }
+  ];
+  const form = { id: 'f', name: 'Open day', entry: 'e' };
+  const details = { form, main: { firstName: ['Ana', 'Anna'] } };
   open([
     event({ kind: 'form.sent', details, answers }),
     event({ kind: 'contact.added', details: { form: { name: 'Open day' } } }),
-  ])
-  await expect.element(page.getByText('1 detail changed')).toBeVisible()
-  expect(plain()).toContain('Sent the form Open day')
-  expect(plain()).toContain('Form Open day')
-  const link = page.getByRole('link', { name: 'Form entry' })
-  await expect.element(link).toHaveAttribute('href', '/forms/f/entries/e')
-  await userEvent.click(button('Show answers').first())
-  await expect.element(page.getByText('https://spam.example')).toBeVisible()
-  await expect.element(page.getByText('Changed in this contact')).toBeVisible()
-  expect(plain()).toContain('HealthHidden')
+  ]);
+  await expect.element(page.getByText('1 detail changed')).toBeVisible();
+  expect(plain()).toContain('Sent the form Open day');
+  expect(plain()).toContain('Form Open day');
+  const link = page.getByRole('link', { name: 'Form entry' });
+  await expect.element(link).toHaveAttribute('href', '/forms/f/entries/e');
+  await userEvent.click(button('Show answers').first());
+  await expect.element(page.getByText('https://spam.example')).toBeVisible();
+  await expect.element(page.getByText('Changed in this contact')).toBeVisible();
+  expect(plain()).toContain('HealthHidden');
   // What a visitor wrote is never a link.
-  expect(document.querySelectorAll('a')).toHaveLength(1)
-})
+  expect(document.querySelectorAll('a')).toHaveLength(1);
+});
 
 test('a form that came through the API also names the app', async () => {
-  const details = { form: { id: 'f', name: 'Open day', entry: 'e' }, app: { id: 'a', name: 'Website' } }
-  open([event({ kind: 'form.sent', details })])
-  await expect.element(page.getByRole('link', { name: 'Form entry' })).toBeVisible()
-  expect(plain()).toContain('App Website')
-})
+  const details = {
+    form: { id: 'f', name: 'Open day', entry: 'e' },
+    app: { id: 'a', name: 'Website' },
+  };
+  open([event({ kind: 'form.sent', details })]);
+  await expect.element(page.getByRole('link', { name: 'Form entry' })).toBeVisible();
+  expect(plain()).toContain('App Website');
+});
 
 test('says how it went with an email, and shows what someone got', async () => {
-  const email = { id: 'e', name: 'Welcome', version: 2, sent: 's' }
+  const email = { id: 'e', name: 'Welcome', version: 2, sent: 's' };
   open([
     event({ kind: 'email.sent', userName: 'Lotte Vermeer', details: { email } }),
     event({ kind: 'email.waiting', details: { email, problem: 'limit' } }),
@@ -225,41 +231,41 @@ test('says how it went with an email, and shows what someone got', async () => {
       kind: 'email.failed',
       details: { email, problem: 'address', plugin: 'Webshop', why: 'Order 1024' },
     }),
-  ])
-  await expect.element(page.getByText('By Lotte Vermeer')).toBeVisible()
+  ]);
+  await expect.element(page.getByText('By Lotte Vermeer')).toBeVisible();
   for (const words of [
     ...['Email Welcome sent', 'Email Welcome not sent yet', 'Vocator tries again.'],
     ...['Not clear whether email Offer is sent', 'nobody gets it twice', 'Email Welcome held back'],
     ...['Is on holiday', 'Holidays', 'Email Welcome not sent', 'Webshop', 'Order 1024'],
   ]) {
-    expect(plain()).toContain(words)
+    expect(plain()).toContain(words);
   }
   // Without the ID, this person may not see it.
-  expect(button(/^View email/).elements()).toHaveLength(1)
-  await button(/^View email .Welcome/).click()
-  await expect.element(page.getByText('Hi Anna')).toBeVisible()
-  const frame = page.getByTitle(/The email .*Welcome/).element()
-  expect(frame.getAttribute('src')).toBe('/auth/api/contacts/anna/emails/s/html')
-})
+  expect(button(/^View email/).elements()).toHaveLength(1);
+  await button(/^View email .Welcome/).click();
+  await expect.element(page.getByText('Hi Anna')).toBeVisible();
+  const frame = page.getByTitle(/The email .*Welcome/).element();
+  expect(frame.getAttribute('src')).toBe('/auth/api/contacts/anna/emails/s/html');
+});
 
 test('a click says which link, and a program that checks links is no person', async () => {
-  const email = { id: 'e', name: 'News', version: 1, sent: 's' }
-  const link = 'https://school.example/{{contact:first_name}}'
+  const email = { id: 'e', name: 'News', version: 1, sent: 's' };
+  const link = 'https://school.example/{{contact:first_name}}';
   open([
     event({ kind: 'email.clicked', details: { email, automatic: 3 } }),
     event({ kind: 'email.clicked', details: { email, click: { id: 'c', link } } }),
     event({ kind: 'email.opened', details: { email } }),
-  ])
-  await expect.element(page.getByText(link)).toBeVisible()
-  expect(plain()).toContain('Links in email News checked automatically')
-  expect(plain()).toContain('3 clicks of a program, such as a virus scanner. They do not count.')
-  expect(plain()).toContain('Email News opened')
-  expect(plain().match(/The contact/g)).toHaveLength(2)
-  expect(plain()).not.toContain('Not recorded')
-})
+  ]);
+  await expect.element(page.getByText(link)).toBeVisible();
+  expect(plain()).toContain('Links in email News checked automatically');
+  expect(plain()).toContain('3 clicks of a program, such as a virus scanner. They do not count.');
+  expect(plain()).toContain('Email News opened');
+  expect(plain().match(/The contact/g)).toHaveLength(2);
+  expect(plain()).not.toContain('Not recorded');
+});
 
 test('a run of a campaign folds open, with which path it took and why', async () => {
-  const rules = { match: 'all', rules: [{ on: 'entry:course', is: 'is', value: 'Pottery' }] }
+  const rules = { match: 'all', rules: [{ on: 'entry:course', is: 'is', value: 'Pottery' }] };
   const split = {
     ...{ id: 'split', type: 'split', name: 'Pottery?' },
     settings: { paths: [{ id: 'yes', rules }] },
@@ -267,9 +273,9 @@ test('a run of a campaign folds open, with which path it took and why', async ()
       { id: 'yes', steps: [] },
       { id: 'else', steps: [] },
     ],
-  }
-  const at = '2026-12-02T10:00:00Z'
-  const email = { id: 'email', type: 'email', settings: { email: 'hello' } }
+  };
+  const at = '2026-12-02T10:00:00Z';
+  const email = { id: 'email', type: 'email', settings: { email: 'hello' } };
   open([
     event({
       kind: 'campaign.started',
@@ -286,42 +292,48 @@ test('a run of a campaign folds open, with which path it took and why', async ()
         ],
       },
     }),
-  ])
-  await expect.element(page.getByText(/Started the campaign/)).toBeVisible()
-  expect(plain()).toContain('Went through the whole campaign')
-  await button(/Show steps/).click()
-  await vi.waitFor(() => expect(plain()).toContain('Took the path Yes: Course is Pottery'))
-  expect(plain()).toContain('Your brochure')
-  expect(plain()).toContain('The contact had no email address.')
-})
+  ]);
+  await expect.element(page.getByText(/Started the campaign/)).toBeVisible();
+  expect(plain()).toContain('Went through the whole campaign');
+  await button(/Show steps/).click();
+  await vi.waitFor(() => expect(plain()).toContain('Took the path Yes: Course is Pottery'));
+  expect(plain()).toContain('Your brochure');
+  expect(plain()).toContain('The contact had no email address.');
+});
 
 test('an email that came back says why, with the answer of the other server', async () => {
-  const email = { id: 'e', name: 'News', version: 1, sent: 's' }
+  const email = { id: 'e', name: 'News', version: 1, sent: 's' };
   open([
-    event({ kind: 'contact.unsubscribed', details: { email, cause: 'bounce', bounce: { reason: 'full' } } }),
+    event({
+      kind: 'contact.unsubscribed',
+      details: { email, cause: 'bounce', bounce: { reason: 'full' } },
+    }),
     event({
       kind: 'email.bounced',
-      details: { email, bounce: { reason: 'no-mailbox', permanent: true, answer: '550 5.1.1 gone' } },
+      details: {
+        email,
+        bounce: { reason: 'no-mailbox', permanent: true, answer: '550 5.1.1 gone' },
+      },
     }),
     event({ kind: 'email.spam', details: { email } }),
     event({ kind: 'contact.subscribed', details: { reason: 'new-address' } }),
-  ])
-  await expect.element(page.getByText('This address does not exist.')).toBeVisible()
+  ]);
+  await expect.element(page.getByText('This address does not exist.')).toBeVisible();
   for (const words of [
     ...['Email News did not arrive', 'The mail service', 'The mailbox is full.'],
     'By Vocator, after the email News',
     ...['Marked email News as spam', 'The contact', 'There is a new email address'],
   ]) {
-    expect(plain()).toContain(words)
+    expect(plain()).toContain(words);
   }
-  expect(plain()).not.toContain('550')
-  await userEvent.click(button('Show the answer').first())
-  await expect.element(page.getByText('550 5.1.1 gone')).toBeVisible()
-})
+  expect(plain()).not.toContain('550');
+  await userEvent.click(button('Show the answer').first());
+  await expect.element(page.getByText('550 5.1.1 gone')).toBeVisible();
+});
 
 test('a run says which rule ended it early, unless that gives something away', async () => {
-  const at = '2026-12-02T10:00:00Z'
-  const exit = { match: 'all', rules: [{ on: 'contact:city', is: 'is', value: 'Utrecht' }] }
+  const at = '2026-12-02T10:00:00Z';
+  const exit = { match: 'all', rules: [{ on: 'contact:city', is: 'is', value: 'Utrecht' }] };
   const run = (more: object) =>
     event({
       kind: 'campaign.started',
@@ -330,14 +342,14 @@ test('a run says which rule ended it early, unless that gives something away', a
         ...{ campaign: 'c', version: 1, endedAt: at, reason: 'exit' },
         ...{ failed: false, isAtEnd: false, steps: [], ...more },
       },
-    })
-  open([run({ exit })])
-  await vi.waitFor(() => expect(plain()).toContain('Left early, by a rule of the campaign'))
-  await button(/Show steps/).click()
-  await vi.waitFor(() => expect(plain()).toMatch(/Left early: City is .?Utrecht/))
-  expect(plain()).not.toContain('No step was done yet')
-  stop()
-  open([run({ exitHidden: true })])
-  await button(/Show steps/).click()
-  await vi.waitFor(() => expect(plain()).toContain('You cannot see which rule'))
-})
+    });
+  open([run({ exit })]);
+  await vi.waitFor(() => expect(plain()).toContain('Left early, by a rule of the campaign'));
+  await button(/Show steps/).click();
+  await vi.waitFor(() => expect(plain()).toMatch(/Left early: City is .?Utrecht/));
+  expect(plain()).not.toContain('No step was done yet');
+  stop();
+  open([run({ exitHidden: true })]);
+  await button(/Show steps/).click();
+  await vi.waitFor(() => expect(plain()).toContain('You cannot see which rule'));
+});

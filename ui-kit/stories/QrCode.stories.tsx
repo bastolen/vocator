@@ -1,6 +1,8 @@
-import { Code, QrCode, Row, Stack } from '@vocator/ui-kit'
-import { expect } from 'storybook/test'
-import preview from '../.storybook/preview.tsx'
+import { expect } from 'storybook/test';
+
+import { Code, QrCode, Row, Stack } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * A square that a phone reads with its camera, such as for an authenticator app.
@@ -16,14 +18,14 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Data/QrCode',
   component: QrCode,
-})
+});
 
 export const Playground = meta.story({
   args: {
     value: 'https://vocator.example.com/open-evening',
     label: 'QR code for the open evening',
   },
-})
+});
 
 export const WithTheText = meta.story(function Example() {
   return (
@@ -37,12 +39,12 @@ export const WithTheText = meta.story(function Example() {
         <Code>https://vocator.example.com/open-evening</Code>
       </Stack>
     </Row>
-  )
-})
+  );
+});
 
 export const IsAPictureWithAName = Playground.extend({
   tags: ['!autodocs'],
   play: async ({ canvas }) => {
-    await expect(canvas.getByRole('img', { name: 'QR code for the open evening' })).toBeVisible()
+    await expect(canvas.getByRole('img', { name: 'QR code for the open evening' })).toBeVisible();
   },
-})
+});

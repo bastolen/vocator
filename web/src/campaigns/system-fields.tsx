@@ -1,4 +1,7 @@
-import { PlusIcon, TrashIcon } from '@phosphor-icons/react'
+import { PlusIcon, TrashIcon } from '@phosphor-icons/react';
+import { useState } from 'react';
+
+import { api } from '@vocator/plugin-kit/screen';
 import {
   Button,
   Field,
@@ -9,27 +12,27 @@ import {
   SelectField,
   Switch,
   useWords,
-} from '@vocator/ui-kit'
-import { api } from '@vocator/plugin-kit/screen'
-import { useState } from 'react'
-import { systemMethods, type SystemSettings } from '../../../server/src/campaign-content.ts'
-import { useTask } from '../use-task.ts'
-import { useSources } from './action-fields.tsx'
-import { systemWords } from './system-words.ts'
+} from '@vocator/ui-kit';
+
+import { systemMethods, type SystemSettings } from '../../../server/src/campaign-content.ts';
+import { sure } from '../sure.ts';
+import { useTask } from '../use-task.ts';
+import { useSources } from './action-fields.tsx';
+import { systemWords } from './system-words.ts';
 
 interface Props {
-  settings: SystemSettings
-  onChange: (change: Partial<SystemSettings>) => void
+  settings: SystemSettings;
+  onChange: (change: Partial<SystemSettings>) => void;
 }
-type Header = SystemSettings['headers'][number]
+type Header = SystemSettings['headers'][number];
 
 /** What "Tell a system" sends, and to which address. */
 export function SystemFields({ settings, onChange }: Props) {
-  const text = useWords(systemWords)
-  const sources = useSources()
-  const { method, address, headers, format, content } = settings
+  const text = useWords(systemWords);
+  const sources = useSources();
+  const { method, address, headers, format, content } = settings;
   const put = (index: number, change: Partial<Header>) =>
-    onChange({ headers: headers.with(index, { ...headers[index]!, ...change }) })
+    onChange({ headers: headers.with(index, { ...sure(headers[index]), ...change }) });
   return (
     <>
       <SelectField
@@ -71,6 +74,7 @@ export function SystemFields({ settings, onChange }: Props) {
       {headers.length > 0 && (
         <ul aria-label={text.headers} className="flex flex-col gap-3">
           {headers.map((header, index) => (
+            // eslint-disable-next-line react/no-array-index-key -- A row has nothing of its own that stays the same while someone types.
             <li key={index} className="flex flex-col gap-4 rounded-control bg-surface-tint p-4">
               <div className="flex items-end gap-2">
                 <div className="min-w-0 grow">
@@ -114,7 +118,7 @@ export function SystemFields({ settings, onChange }: Props) {
       </Button>
       <p className="text-text-muted">{text.answer}</p>
     </>
-  )
+  );
 }
 
 /** A value that everyone may read, or a key that nobody can read again after someone saved it. */
@@ -124,23 +128,23 @@ function HeaderValue({
   sources,
   onChange,
 }: {
-  header: Header
-  address: SystemSettings['address']
-  sources: ReturnType<typeof useSources>
-  onChange: (change: Partial<Header>) => void
+  header: Header;
+  address: SystemSettings['address'];
+  sources: ReturnType<typeof useSources>;
+  onChange: (change: Partial<Header>) => void;
 }) {
-  const text = useWords(systemWords)
-  const [isSecret, setSecret] = useState(Boolean(header.secret))
-  const [value, setValue] = useState('')
-  const { busy, run, problem, clear } = useTask()
+  const text = useWords(systemWords);
+  const [isSecret, setSecret] = useState(Boolean(header.secret));
+  const [value, setValue] = useState('');
+  const { busy, run, problem, clear } = useTask();
 
   const save = () =>
     run(async () => {
       const { id } = await api<{ id: string }>('/campaigns/secrets', {
         ...{ method: 'POST', json: { value, address } },
-      })
-      onChange({ secret: id, value: [] })
-    })
+      });
+      onChange({ secret: id, value: [] });
+    });
 
   return (
     <>
@@ -149,10 +153,10 @@ function HeaderValue({
         hint={text.secretHint}
         on={isSecret}
         onChange={(checked) => {
-          setSecret(checked)
-          setValue('')
-          clear()
-          onChange({ secret: undefined, value: [] })
+          setSecret(checked);
+          setValue('');
+          clear();
+          onChange({ secret: undefined, value: [] });
         }}
       />
       {!isSecret ? (
@@ -179,13 +183,15 @@ function HeaderValue({
             maxLength={5000}
             value={value}
             onChange={({ target }) => {
-              clear()
-              setValue(target.value)
+              clear();
+              setValue(target.value);
             }}
             onKeyDown={(event) => {
-              if (event.key !== 'Enter' || !value.trim()) return
-              event.preventDefault()
-              void save()
+              if (event.key !== 'Enter' || !value.trim()) {
+                return;
+              }
+              event.preventDefault();
+              void save();
             }}
           />
           {problem && <Notice tone="bad">{problem}</Notice>}
@@ -202,5 +208,5 @@ function HeaderValue({
         </>
       )}
     </>
-  )
+  );
 }

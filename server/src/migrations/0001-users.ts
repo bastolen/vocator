@@ -1,11 +1,11 @@
-import { sql, type Kysely } from 'kysely'
+import { sql, type Kysely } from 'kysely';
 
 export async function users(db: Kysely<unknown>) {
   await sql`
     create table settings (
       key text primary key,
       value jsonb not null
-    )`.execute(db)
+    )`.execute(db);
 
   await sql`
     create table roles (
@@ -13,8 +13,8 @@ export async function users(db: Kysely<unknown>) {
       name text not null unique,
       admin boolean not null default false,
       permissions jsonb not null default '{}'
-    )`.execute(db)
-  await sql`insert into roles (name, admin) values ('Administrator', true)`.execute(db)
+    )`.execute(db);
+  await sql`insert into roles (name, admin) values ('Administrator', true)`.execute(db);
 
   await sql`
     create table users (
@@ -27,8 +27,8 @@ export async function users(db: Kysely<unknown>) {
       image text,
       created_at timestamptz not null default now(),
       updated_at timestamptz not null default now()
-    )`.execute(db)
-  await sql`create index on users (role_id)`.execute(db)
+    )`.execute(db);
+  await sql`create index on users (role_id)`.execute(db);
 
   // The three tables below belong to Better Auth, which reads and writes them.
   await sql`
@@ -41,8 +41,8 @@ export async function users(db: Kysely<unknown>) {
       user_agent text,
       created_at timestamptz not null default now(),
       updated_at timestamptz not null default now()
-    )`.execute(db)
-  await sql`create index on user_sessions (user_id)`.execute(db)
+    )`.execute(db);
+  await sql`create index on user_sessions (user_id)`.execute(db);
 
   // How someone logs in. Now always a password, later perhaps also a company account.
   await sql`
@@ -61,8 +61,8 @@ export async function users(db: Kysely<unknown>) {
       created_at timestamptz not null default now(),
       updated_at timestamptz not null default now(),
       unique (provider_id, account_id)
-    )`.execute(db)
-  await sql`create index on user_logins (user_id)`.execute(db)
+    )`.execute(db);
+  await sql`create index on user_logins (user_id)`.execute(db);
 
   // Links to choose a password. Only a hash of each link is kept.
   await sql`
@@ -73,6 +73,6 @@ export async function users(db: Kysely<unknown>) {
       expires_at timestamptz not null,
       created_at timestamptz not null default now(),
       updated_at timestamptz not null default now()
-    )`.execute(db)
-  await sql`create index on user_links (identifier)`.execute(db)
+    )`.execute(db);
+  await sql`create index on user_links (identifier)`.execute(db);
 }

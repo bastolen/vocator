@@ -1,5 +1,8 @@
-import { SquaresFourIcon, UploadSimpleIcon, UserPlusIcon } from '@phosphor-icons/react'
-import { useApi, useUser } from '@vocator/plugin-kit/screen'
+import { SquaresFourIcon, UploadSimpleIcon, UserPlusIcon } from '@phosphor-icons/react';
+import { useState, type ReactNode } from 'react';
+import { Link } from 'react-router';
+
+import { useApi, useUser } from '@vocator/plugin-kit/screen';
 import {
   Button,
   Content,
@@ -10,34 +13,34 @@ import {
   Surface,
   useLanguage,
   useWords,
-} from '@vocator/ui-kit'
-import { useState, type ReactNode } from 'react'
-import { Link } from 'react-router'
-import type { DashboardLayout } from '../../../server/src/dashboard-layout.ts'
-import type { DashboardSends, NewContacts } from '../../../server/src/dashboard-parts.ts'
-import { contactWords } from '../contacts/words.ts'
-import { Mark } from '../mark.tsx'
-import { useOpenOver } from '../over.ts'
-import { PartFrame, usePluginParts, type AddedPart } from '../plugin-parts.tsx'
-import { words } from '../words.ts'
-import { Arrangement, type PartInfo } from './arrange.tsx'
-import { coreParts } from './core-parts.tsx'
-import { NotUpdated, Part, Updated } from './part.tsx'
-import { AnswersContext, usePart } from './use-part.ts'
-import { dashboardWords } from './words.ts'
+} from '@vocator/ui-kit';
+
+import type { DashboardLayout } from '../../../server/src/dashboard-layout.ts';
+import type { DashboardSends, NewContacts } from '../../../server/src/dashboard-parts.ts';
+import { contactWords } from '../contacts/words.ts';
+import { Mark } from '../mark.tsx';
+import { useOpenOver } from '../over.ts';
+import { PartFrame, usePluginParts, type AddedPart } from '../plugin-parts.tsx';
+import { sure } from '../sure.ts';
+import { words } from '../words.ts';
+import { Arrangement, type PartInfo } from './arrange.tsx';
+import { coreParts } from './core-parts.tsx';
+import { NotUpdated, Part, Updated } from './part.tsx';
+import { AnswersContext, usePart } from './use-part.ts';
+import { dashboardWords } from './words.ts';
 
 /** The first page after signing in. The server says which parts this person sees. */
 export function DashboardPage({ account }: { account: ReactNode }) {
-  const own = useWords(words)
-  const text = useWords(dashboardWords)
-  const answer = useApi<DashboardLayout & { bar: boolean }>('/dashboard')
+  const own = useWords(words);
+  const text = useWords(dashboardWords);
+  const answer = useApi<DashboardLayout & { bar: boolean }>('/dashboard');
   /** Newer than the answer, after someone arranged something. */
-  const [saved, setSaved] = useState<DashboardLayout>()
-  const [arranging, setArranging] = useState(false)
-  const [answers] = useState(() => new Map())
-  const added = usePluginParts('dashboard.part')
-  const { data } = answer
-  const layout = saved ?? data
+  const [saved, setSaved] = useState<DashboardLayout>();
+  const [arranging, setArranging] = useState(false);
+  const [answers] = useState(() => new Map());
+  const added = usePluginParts('dashboard.part');
+  const { data } = answer;
+  const layout = saved ?? data;
   const infos: PartInfo[] = [
     ...Object.keys(coreParts).map((id) => ({
       ...{ id, description: text.about[id] },
@@ -47,19 +50,22 @@ export function DashboardPage({ account }: { account: ReactNode }) {
         ],
     })),
     ...added.map(({ id, title, description }) => ({ id, title, description })),
-  ]
+  ];
   const show = (id: string) => {
-    const Core = coreParts[id]
-    if (Core) return <Core key={id} />
-    const part = added.find((part) => part.id === id)
-    return part && <PluginPart key={id} part={part} />
-  }
-  const canArrange = Boolean(layout && (layout.columns.flat().length || layout.others.length))
+    const Core = coreParts[id];
+    if (Core) {
+      return <Core key={id} />;
+    }
+    const part = added.find((part) => part.id === id);
+    return part && <PluginPart key={id} part={part} />;
+  };
+  const canArrange = Boolean(layout && (layout.columns.flat().length || layout.others.length));
   const arrange = canArrange && !arranging && (
     <Button kind="second" icon={SquaresFourIcon} onClick={() => setArranging(true)}>
       {text.arrange}
     </Button>
-  )
+  );
+  const today = useToday();
   return (
     <AnswersContext value={answers}>
       <div data-surface="wine">
@@ -74,11 +80,15 @@ export function DashboardPage({ account }: { account: ReactNode }) {
           <Bar arrange={arrange} arranging={arranging} />
         ) : (
           <Page
-            title={useToday()}
+            title={today}
             surface="wine"
-            actions={arrange && <span data-arrange className="max-sm:hidden">
+            actions={
+              arrange && (
+                <span data-arrange className="max-sm:hidden">
                   {arrange}
-                </span>}
+                </span>
+              )
+            }
           />
         )}
       </div>
@@ -88,20 +98,18 @@ export function DashboardPage({ account }: { account: ReactNode }) {
             <>
               <Arrangement
                 {...{ infos, arranging, show }}
-                layout={layout!}
+                layout={sure(layout)}
                 onLayout={setSaved}
                 onDone={() => {
-                  setArranging(false)
+                  setArranging(false);
                   // Back to where someone started.
                   requestAnimationFrame(() => {
-                    const all = document.querySelectorAll<HTMLElement>('[data-arrange] button')
-                    ;[...all].find((one) => one.offsetParent)?.focus()
-                  })
+                    const all = document.querySelectorAll<HTMLElement>('[data-arrange] button');
+                    [...all].find((one) => one.offsetParent)?.focus();
+                  });
                 }}
               >
-                <p className="text-text-muted">
-                  {canArrange ? text.emptyDashboard : text.noParts}
-                </p>
+                <p className="text-text-muted">{canArrange ? text.emptyDashboard : text.noParts}</p>
               </Arrangement>
               {arrange && (
                 <div data-arrange className="mt-8 sm:hidden">
@@ -113,7 +121,7 @@ export function DashboardPage({ account }: { account: ReactNode }) {
         </Content>
       </Surface>
     </AnswersContext>
-  )
+  );
 }
 
 function PluginPart({ part }: { part: AddedPart<'dashboard.part'> }) {
@@ -125,34 +133,34 @@ function PluginPart({ part }: { part: AddedPart<'dashboard.part'> }) {
         </PartFrame>
       )}
     </Part>
-  )
+  );
 }
 
 function useToday() {
-  const { date, locale } = useLanguage()
-  const today = date(new Date(), { weekday: 'long', day: 'numeric', month: 'long' })
-  return today[0]!.toLocaleUpperCase(locale) + today.slice(1)
+  const { date, locale } = useLanguage();
+  const today = date(new Date(), { weekday: 'long', day: 'numeric', month: 'long' });
+  return sure(today[0]).toLocaleUpperCase(locale) + today.slice(1);
 }
 
 /** The day, and who is new. It is the same for everyone who may see all contacts. */
 function Bar({ arrange, arranging }: { arrange: ReactNode; arranging: boolean }) {
-  const text = useWords(dashboardWords)
-  const own = useWords(contactWords)
-  const { number } = useLanguage()
-  const { may } = useUser()
-  const openOver = useOpenOver()
-  const part = usePart<NewContacts>('new-contacts')
-  const { data } = part
-  const people = data?.days.map(({ contacts }) => contacts) ?? []
-  const total = people.reduce((sum, one) => sum + one, 0)
-  const perDot = peoplePerDot(people)
-  const isNew = data && !data.some
+  const text = useWords(dashboardWords);
+  const own = useWords(contactWords);
+  const { number } = useLanguage();
+  const { may } = useUser();
+  const openOver = useOpenOver();
+  const part = usePart<NewContacts>('new-contacts');
+  const { data } = part;
+  const people = data?.days.map(({ contacts }) => contacts) ?? [];
+  const total = people.reduce((sum, one) => sum + one, 0);
+  const perDot = peoplePerDot(people);
+  const isNew = data && !data.some;
 
   const add = (
     <Button icon={UserPlusIcon} onClick={() => openOver('/contacts/new')}>
       {own.newContact}
     </Button>
-  )
+  );
   return (
     <Page
       title={useToday()}
@@ -209,36 +217,38 @@ function Bar({ arrange, arranging }: { arrange: ReactNode; arranging: boolean })
         </Content>
       )}
     </Page>
-  )
+  );
 }
 
 interface GraphProps {
-  data: NewContacts
-  perDot: number
-  sends?: DashboardSends
+  data: NewContacts;
+  perDot: number;
+  sends?: DashboardSends;
 }
 
 /** Without the emails when they are not counted, because the graph is about the contacts. */
-const GraphWithSends = (props: GraphProps) => (
-  <Graph {...props} sends={usePart<DashboardSends>('sends').data} />
-)
+function GraphWithSends(props: GraphProps) {
+  return <Graph {...props} sends={usePart<DashboardSends>('sends').data} />;
+}
 
 function Graph({ data: { days, imports, timeZone }, perDot, sends }: GraphProps) {
-  const text = useWords(dashboardWords)
-  const { number, date } = useLanguage()
+  const text = useWords(dashboardWords);
+  const { number, date } = useLanguage();
   // As 2027-01-14, there and not on this device.
-  const today = new Date().toLocaleDateString('sv', { timeZone })
+  const today = new Date().toLocaleDateString('sv', { timeZone });
   const marks = days.flatMap(({ day }, place) => {
-    const contacts = imports.find((one) => one.day === day)?.contacts
-    const emails = sends?.days.find((one) => one.day === day)?.emails
+    const contacts = imports.find((one) => one.day === day)?.contacts;
+    const emails = sends?.days.find((one) => one.day === day)?.emails;
     const parts = [
       contacts && { title: text.import, detail: text.contacts(contacts, number(contacts)) },
       emails && { title: text.email, detail: text.emailsSent(number(emails)) },
-    ].filter((part) => typeof part === 'object')
-    if (!parts.length) return []
-    const both = (key: 'title' | 'detail') => parts.map((part) => part[key]).join(' · ')
-    return { day: place, title: both('title'), detail: both('detail') }
-  })
+    ].filter((part) => typeof part === 'object');
+    if (!parts.length) {
+      return [];
+    }
+    const both = (key: 'title' | 'detail') => parts.map((part) => part[key]).join(' · ');
+    return { day: place, title: both('title'), detail: both('detail') };
+  });
   return (
     <DailyDots
       label={text.graph}
@@ -252,5 +262,5 @@ function Graph({ data: { days, imports, timeZone }, perDot, sends }: GraphProps)
       marks={marks}
       called
     />
-  )
+  );
 }

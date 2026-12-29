@@ -1,90 +1,86 @@
-import type { Database, PluginContext } from '@vocator/plugin-kit/server'
-import { Router, type Request } from 'express'
-import { sql, type ColumnType, type Generated, type Kysely } from 'kysely'
-import { z } from 'zod'
-import { refuseWhileLive } from './campaign-uses.ts'
-import { record, type Kind } from './activity.ts'
-import { readFields } from './contact-fields.ts'
-import { Words } from './email-content.ts'
-import { fail } from './errors.ts'
-import {
-  FormContent,
-  formLeaves,
-  newForm,
-  questionsIn,
-  standardFields,
-  type FormField,
-} from './form-content.ts'
-import { findFormProblems, type FormProblem } from './form-problems.ts'
-import { possibleColleagues, type FormActions } from './form-actions.ts'
-import type { FormCounts } from './form-counts.ts'
-import type { PluginQuestions } from './form-questions.ts'
-import { findFormUses } from './page-forms.ts'
-import type { FormLook } from './form-style.ts'
-import { countries } from './fuzzy.ts'
-import { keepFormPictures } from './pictures.ts'
-import { defaultTheme, formLookOf } from './themes.ts'
+import { Router, type Request } from 'express';
+import { sql, type ColumnType, type Generated, type Kysely } from 'kysely';
+import { z } from 'zod';
+
+import type { Database, PluginContext } from '@vocator/plugin-kit/server';
+
+import { record, type Kind } from './activity.ts';
+import { refuseWhileLive } from './campaign-uses.ts';
+import { possibleColleagues } from './colleagues.ts';
+import { Words } from './email-content.ts';
+import { fail } from './errors.ts';
+import type { FormActions } from './form-actions.ts';
+import { FormContent, formLeaves, newForm, questionsIn } from './form-content.ts';
+import type { FormCounts } from './form-counts.ts';
+import { findFormProblems, type FormProblem } from './form-problems.ts';
+import type { PluginQuestions } from './form-questions.ts';
+import type { FormLook } from './form-style.ts';
+import { countries } from './fuzzy.ts';
+import { findFormUses } from './page-forms.ts';
+import { keepFormPictures } from './pictures.ts';
+import { readFormFields } from './read-form-fields.ts';
+import { defaultTheme, formLookOf } from './themes.ts';
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
     forms: {
-      id: Generated<string>
-      name: string
+      id: Generated<string>;
+      name: string;
       /** What it is for. Only colleagues see it. */
-      description: Generated<string>
-      draft: FormContent
-      revision: string
+      description: Generated<string>;
+      draft: FormContent;
+      revision: string;
       /** What visitors get. */
-      published: FormContent | null
-      publishedRevision: string | null
-      publishedAt: Date | null
+      published: FormContent | null;
+      publishedRevision: string | null;
+      publishedAt: Date | null;
       /** The look of the theme as it was then. Empty without a theme. */
-      publishedLook: ColumnType<FormLook | null, string | null | undefined, string | null>
+      publishedLook: ColumnType<FormLook | null, string | null | undefined, string | null>;
       /** Whether it takes entries from HTML that someone wrote. */
-      ownHtml: Generated<boolean>
+      ownHtml: Generated<boolean>;
       /** After how many days its entries are deleted. Empty keeps them. */
-      keepDays: number | null
-      createdBy: string | null
-      createdAt: Generated<Date>
-      changedBy: string | null
-      changedAt: Generated<Date>
-    }
-    formPictures: { formId: string; pictureId: string }
+      keepDays: number | null;
+      createdBy: string | null;
+      createdAt: Generated<Date>;
+      changedBy: string | null;
+      changedAt: Generated<Date>;
+    };
+    formPictures: { formId: string; pictureId: string };
   }
 }
 
-const Id = z.object({ id: z.uuid() })
-const Named = z.object({ name: Words(200).pipe(z.string().trim().min(1)) })
-const Description = Words(500).pipe(z.string().trim())
-const NewForm = Named.extend({ description: Description.optional() })
-const Described = z.object({ description: Description })
-const Period = z.object({ days: z.enum(['7', '30', '90']).default('30').transform(Number) })
-const Revision = z.string().regex(/^[0-9a-f]{32}$/)
-const ofRevision = z.object({ revision: Revision })
+const Id = z.object({ id: z.uuid() });
+const Named = z.object({ name: Words(200).pipe(z.string().trim().min(1)) });
+const Description = Words(500).pipe(z.string().trim());
+const NewForm = Named.extend({ description: Description.optional() });
+const Described = z.object({ description: Description });
+const Period = z.object({ days: z.enum(['7', '30', '90']).default('30').transform(Number) });
+const Revision = z.string().regex(/^[0-9a-f]{32}$/);
+const ofRevision = z.object({ revision: Revision });
 /** The same as for the draft of an email. */
 const Draft = z.object({
   content: FormContent,
   from: z.array(Revision).min(1).max(100),
   to: Revision,
-})
+});
 
-const OwnHtml = z.object({ ownHtml: z.boolean() })
+const OwnHtml = z.object({ ownHtml: z.boolean() });
 
 interface Options {
-  db: Kysely<Database>
-  allow: PluginContext['allow']
-  questions: PluginQuestions
-  actions: FormActions
-  counts: FormCounts
+  db: Kysely<Database>;
+  allow: PluginContext['allow'];
+  questions: PluginQuestions;
+  actions: FormActions;
+  counts: FormCounts;
   /** Which ones may show the forms. Without any, that is every website. */
-  websites: () => Promise<string[]>
-  publicUrl: string
+  websites: () => Promise<string[]>;
+  publicUrl: string;
 }
 
 /** The routes of forms, at `/auth/api/forms`. */
 export function formsRouter(options: Options) {
-  const { db, allow, questions, actions, counts, websites, publicUrl } = options
-  const router = Router()
+  const { db, allow, questions, actions, counts, websites, publicUrl } = options;
+  const router = Router();
 
   router.get('/', allow('forms.view'), async ({ user }, response) => {
     const forms = await db
@@ -104,32 +100,36 @@ export function formsRouter(options: Options) {
       )
       .orderBy((row) => row.fn('lower', ['forms.name']))
       .orderBy('forms.id')
-      .execute()
-    response.json(forms)
-  })
+      .execute();
+    response.json(forms);
+  });
 
   router.post('/', allow('forms.edit'), async (request, response) => {
-    const { name, description } = NewForm.parse(request.body)
-    const language = request.acceptsLanguages('en', 'nl') === 'nl' ? 'nl' : 'en'
+    const { name, description } = NewForm.parse(request.body);
+    const language = request.acceptsLanguages('en', 'nl') === 'nl' ? 'nl' : 'en';
     const id = await db.transaction().execute(async (transaction) => {
-      const draft = { ...newForm(language), ...(await defaultTheme(transaction)) }
-      const id = await add(transaction, request, name, draft, { description })
-      await write(transaction, request, 'form.made', { id, name })
-      return id
-    })
-    response.status(201).json({ id })
-  })
+      const draft = { ...newForm(language), ...(await defaultTheme(transaction)) };
+      const id = await add(transaction, request, name, draft, { description });
+      await write(transaction, request, 'form.made', { id, name });
+      return id;
+    });
+    response.status(201).json({ id });
+  });
 
   // Before the routes with an id. Someone who makes forms does not have to see contacts for this.
   router.get('/fields', allow('forms.view'), async (_request, response) => {
-    response.json({ fields: await readFormFields(db), countries })
-  })
+    response.json({ fields: await readFormFields(db), countries });
+  });
 
   /** What an action can be about. Whoever makes a form does not have to see users for this. */
   router.get('/action-choices', allow('forms.edit'), async ({ user }, response) => {
     const names = (table: 'segments' | 'tags') =>
-      db.selectFrom(table).select(['id', 'name']).orderBy((row) => row.fn('lower', ['name'])).execute()
-    const tags = user.may('contacts.view') ? await names('tags') : []
+      db
+        .selectFrom(table)
+        .select(['id', 'name'])
+        .orderBy((row) => row.fn('lower', ['name']))
+        .execute();
+    const tags = user.may('contacts.view') ? await names('tags') : [];
     response.json({
       segments: user.may('segments.view') ? await names('segments') : [],
       tags: tags.map(({ name }) => name),
@@ -143,16 +143,16 @@ export function formsRouter(options: Options) {
             .orderBy((row) => row.fn('lower', ['name']))
             .execute()
         : [],
-    })
-  })
+    });
+  });
 
   /** How many people saw it, started and sent it in the last days. */
   router.get('/:id/results', allow('forms.view'), async ({ params, query }, response) => {
-    response.json(await counts.read(Id.parse(params).id, Period.parse(query).days))
-  })
+    response.json(await counts.read(Id.parse(params).id, Period.parse(query).days));
+  });
 
   router.get('/:id', allow('forms.view'), async (request, response) => {
-    const { id } = Id.parse(request.params)
+    const { id } = Id.parse(request.params);
     const form = await db
       .selectFrom('forms')
       .leftJoin('users', 'users.id', 'forms.changedBy')
@@ -160,8 +160,10 @@ export function formsRouter(options: Options) {
       .select(['published', 'publishedRevision', 'publishedAt', 'ownHtml'])
       .select(['changedAt', 'changedBy as changedById', 'users.name as changedBy'])
       .where('forms.id', '=', id)
-      .executeTakeFirst()
-    if (!form) throw noForm()
+      .executeTakeFirst();
+    if (!form) {
+      throw noForm();
+    }
     response.json({
       ...{ ...form, problems: await problemsOf(db, form.draft) },
       /** Where visitors get it. */
@@ -169,204 +171,236 @@ export function formsRouter(options: Options) {
       script: `${publicUrl}/e/form.js`,
       /** Which websites may show all forms. Whoever places one has to know, also without the settings. */
       websites: await websites(),
-    })
-  })
+    });
+  });
 
   /** The landing pages and patterns with this form. The names are only for who may see those. */
   router.get('/:id/uses', allow('forms.view'), async ({ params, user }, response) => {
-    const { id } = Id.parse(params)
-    const uses = await findFormUses(db, id)
-    const shown = uses.filter(({ kind }) => user.may(`${kind}s.view`))
-    response.json({ uses: shown, hidden: uses.length - shown.length })
-  })
+    const { id } = Id.parse(params);
+    const uses = await findFormUses(db, id);
+    const shown = uses.filter(({ kind }) => user.may(`${kind}s.view`));
+    response.json({ uses: shown, hidden: uses.length - shown.length });
+  });
 
   // The draft saves by itself, so this is not in the activity log.
   router.put('/:id', allow('forms.edit'), async (request, response) => {
-    const { id } = Id.parse(request.params)
-    const { content, from, to } = Draft.parse(request.body)
+    const { id } = Id.parse(request.params);
+    const { content, from, to } = Draft.parse(request.body);
     await db.transaction().execute(async (transaction) => {
       const form = await transaction
         .selectFrom('forms')
         .select(['revision', 'published'])
         .where('id', '=', id)
         .forUpdate()
-        .executeTakeFirst()
-      if (!form) throw noForm()
-      if (!from.includes(form.revision)) throw draftChanged()
-      if (form.published) checkNames(form.published, content)
+        .executeTakeFirst();
+      if (!form) {
+        throw noForm();
+      }
+      if (!from.includes(form.revision)) {
+        throw draftChanged();
+      }
+      if (form.published) {
+        checkNames(form.published, content);
+      }
       await transaction
         .updateTable('forms')
         .set({ draft: content, revision: to })
         .set({ changedBy: request.user.id, changedAt: sql`now()` })
         .where('id', '=', id)
-        .execute()
-    })
-    response.json({ problems: await problemsOf(db, content) })
-  })
+        .execute();
+    });
+    response.json({ problems: await problemsOf(db, content) });
+  });
 
   router.put('/:id/name', allow('forms.edit'), async (request, response) => {
-    const { id } = Id.parse(request.params)
-    const { name } = Named.parse(request.body)
+    const { id } = Id.parse(request.params);
+    const { name } = Named.parse(request.body);
     await db.transaction().execute(async (transaction) => {
       const old = await transaction
         .selectFrom('forms')
         .select('name')
         .where('id', '=', id)
         .forUpdate()
-        .executeTakeFirst()
-      if (!old) throw noForm()
-      if (old.name === name) return
+        .executeTakeFirst();
+      if (!old) {
+        throw noForm();
+      }
+      if (old.name === name) {
+        return;
+      }
       await transaction
         .updateTable('forms')
         .set({ name, changedBy: request.user.id, changedAt: sql`now()` })
         .where('id', '=', id)
-        .execute()
-      await write(transaction, request, 'form.renamed', { id, name }, { name: [old.name, name] })
-    })
-    response.json({ id })
-  })
+        .execute();
+      await write(transaction, request, 'form.renamed', { id, name }, { name: [old.name, name] });
+    });
+    response.json({ id });
+  });
 
   router.put('/:id/description', allow('forms.edit'), async (request, response) => {
-    const { id } = Id.parse(request.params)
-    const { description } = Described.parse(request.body)
+    const { id } = Id.parse(request.params);
+    const { description } = Described.parse(request.body);
     await db.transaction().execute(async (transaction) => {
       const old = await transaction
         .selectFrom('forms')
         .select(['name', 'description'])
         .where('id', '=', id)
         .forUpdate()
-        .executeTakeFirst()
-      if (!old) throw noForm()
-      if (old.description === description) return
-      await transaction.updateTable('forms').set({ description }).where('id', '=', id).execute()
-      await write(transaction, request, 'form.described', { id, name: old.name })
-    })
-    response.json({ description })
-  })
+        .executeTakeFirst();
+      if (!old) {
+        throw noForm();
+      }
+      if (old.description === description) {
+        return;
+      }
+      await transaction.updateTable('forms').set({ description }).where('id', '=', id).execute();
+      await write(transaction, request, 'form.described', { id, name: old.name });
+    });
+    response.json({ description });
+  });
 
   /** Whether it takes entries from other HTML. That counts without publishing again. */
   router.put('/:id/own-html', allow('forms.edit'), async (request, response) => {
-    const { id } = Id.parse(request.params)
-    const { ownHtml } = OwnHtml.parse(request.body)
+    const { id } = Id.parse(request.params);
+    const { ownHtml } = OwnHtml.parse(request.body);
     await db.transaction().execute(async (transaction) => {
       const old = await transaction
         .selectFrom('forms')
         .select(['name', 'ownHtml'])
         .where('id', '=', id)
         .forUpdate()
-        .executeTakeFirst()
-      if (!old) throw noForm()
-      if (old.ownHtml === ownHtml) return
-      await transaction.updateTable('forms').set({ ownHtml }).where('id', '=', id).execute()
-      await write(transaction, request, 'form.own-html', { id, name: old.name }, { ownHtml })
-    })
-    response.json({ ownHtml })
-  })
+        .executeTakeFirst();
+      if (!old) {
+        throw noForm();
+      }
+      if (old.ownHtml === ownHtml) {
+        return;
+      }
+      await transaction.updateTable('forms').set({ ownHtml }).where('id', '=', id).execute();
+      await write(transaction, request, 'form.own-html', { id, name: old.name }, { ownHtml });
+    });
+    response.json({ ownHtml });
+  });
 
   /** The copy starts as a draft, with what is in the draft of this one. */
   router.post('/:id/copy', allow('forms.edit'), async (request, response) => {
-    const { id: from } = Id.parse(request.params)
-    const { name } = Named.parse(request.body)
+    const { id: from } = Id.parse(request.params);
+    const { name } = Named.parse(request.body);
     const id = await db.transaction().execute(async (transaction) => {
       const form = await transaction
         .selectFrom('forms')
         .select(['name', 'description', 'draft', 'ownHtml', 'keepDays'])
         .where('id', '=', from)
-        .executeTakeFirst()
-      if (!form) throw noForm()
-      const id = await add(transaction, request, name, form.draft, form)
-      await write(transaction, request, 'form.copied', { id, name }, { from: form.name })
-      return id
-    })
-    response.status(201).json({ id })
-  })
+        .executeTakeFirst();
+      if (!form) {
+        throw noForm();
+      }
+      const id = await add(transaction, request, name, form.draft, form);
+      await write(transaction, request, 'form.copied', { id, name }, { from: form.name });
+      return id;
+    });
+    response.status(201).json({ id });
+  });
 
   /** Of two people who publish at the same time, the second hears that nothing is new. */
   router.post('/:id/publish', allow('forms.edit'), async (request, response) => {
-    const { id } = Id.parse(request.params)
-    const { revision } = ofRevision.parse(request.body)
+    const { id } = Id.parse(request.params);
+    const { revision } = ofRevision.parse(request.body);
     await db.transaction().execute(async (transaction) => {
       // Nobody deletes a contact field between the check and the end of this.
-      await sql`lock table contact_fields in share mode`.execute(transaction)
+      await sql`lock table contact_fields in share mode`.execute(transaction);
       const form = await transaction
         .selectFrom('forms')
         .select(['name', 'draft', 'revision', 'published', 'publishedRevision'])
         .where('id', '=', id)
         .forUpdate()
-        .executeTakeFirst()
-      if (!form) throw noForm()
-      if (form.revision !== revision) throw draftChanged()
+        .executeTakeFirst();
+      if (!form) {
+        throw noForm();
+      }
+      if (form.revision !== revision) {
+        throw draftChanged();
+      }
       if (form.publishedRevision === revision) {
-        throw fail(409, 'Nothing changed since you published it.', 'nothing-new')
+        throw fail(409, 'Nothing changed since you published it.', 'nothing-new');
       }
       if ((await problemsOf(transaction, form.draft)).length) {
-        throw fail(400, 'This form is not finished.', 'form-not-finished')
+        throw fail(400, 'This form is not finished.', 'form-not-finished');
       }
-      await actions.check(transaction, request.user, form.draft, form.published)
-      const look = form.draft.theme ? await formLookOf(transaction, form.draft) : null
+      await actions.check(transaction, request.user, form.draft, form.published);
+      const look = form.draft.theme ? await formLookOf(transaction, form.draft) : null;
       await transaction
         .updateTable('forms')
         .set({ published: form.draft, publishedRevision: revision, publishedAt: new Date() })
         .set({ publishedLook: look && JSON.stringify(look) })
         .where('id', '=', id)
-        .execute()
-      await keepFormPictures(transaction, id, form.draft)
-      await write(transaction, request, 'form.published', { id, name: form.name })
-    })
-    response.json({ id })
-  })
+        .execute();
+      await keepFormPictures(transaction, id, form.draft);
+      await write(transaction, request, 'form.published', { id, name: form.name });
+    });
+    response.json({ id });
+  });
 
   /** Throws the draft away, and starts again from what visitors get. */
   router.post('/:id/discard', allow('forms.edit'), async (request, response) => {
-    const { id } = Id.parse(request.params)
-    const { revision } = ofRevision.parse(request.body)
+    const { id } = Id.parse(request.params);
+    const { revision } = ofRevision.parse(request.body);
     await db.transaction().execute(async (transaction) => {
       const form = await transaction
         .selectFrom('forms')
         .select(['name', 'published', 'revision', 'publishedRevision'])
         .where('id', '=', id)
         .forUpdate()
-        .executeTakeFirst()
-      if (!form?.published) throw noForm()
-      if (form.revision !== revision) throw draftChanged()
-      if (form.publishedRevision === revision) return
+        .executeTakeFirst();
+      if (!form?.published) {
+        throw noForm();
+      }
+      if (form.revision !== revision) {
+        throw draftChanged();
+      }
+      if (form.publishedRevision === revision) {
+        return;
+      }
       // A new one for both, so an editor that is still open cannot save over it without knowing.
-      const next = newRevision()
+      const next = newRevision();
       await transaction
         .updateTable('forms')
         .set({ draft: form.published, revision: next, publishedRevision: next })
         .set({ changedBy: request.user.id, changedAt: sql`now()` })
         .where('id', '=', id)
-        .execute()
-      await write(transaction, request, 'form.discarded', { id, name: form.name })
-    })
-    response.json({ id })
-  })
+        .execute();
+      await write(transaction, request, 'form.discarded', { id, name: form.name });
+    });
+    response.json({ id });
+  });
 
   router.delete('/:id', allow('forms.delete'), async (request, response) => {
-    const { id } = Id.parse(request.params)
+    const { id } = Id.parse(request.params);
     await db.transaction().execute(async (transaction) => {
       // Nobody can send it any more from here on.
-      await transaction.selectFrom('forms').select('id').where('id', '=', id).forUpdate().execute()
-      await refuseWhileLive(transaction, { type: 'form', id })
+      await transaction.selectFrom('forms').select('id').where('id', '=', id).forUpdate().execute();
+      await refuseWhileLive(transaction, { type: 'form', id });
       const entry = await transaction
         .selectFrom('formEntries')
         .select('id')
         .where('formId', '=', id)
-        .executeTakeFirst()
+        .executeTakeFirst();
       if (entry && !request.user.may('entries.delete')) {
-        const text = 'This form has entries, and you may not delete those.'
-        throw fail(403, text, 'form-has-entries')
+        const text = 'This form has entries, and you may not delete those.';
+        throw fail(403, text, 'form-has-entries');
       }
       const form = await transaction
         .deleteFrom('forms')
         .where('id', '=', id)
         .returning('name')
-        .executeTakeFirst()
-      if (form) await write(transaction, request, 'form.deleted', { id, name: form.name })
-    })
-    response.json({ id })
-  })
+        .executeTakeFirst();
+      if (form) {
+        await write(transaction, request, 'form.deleted', { id, name: form.name });
+      }
+    });
+    response.json({ id });
+  });
 
   async function problemsOf(db: Kysely<Database>, content: FormContent): Promise<FormProblem[]> {
     return [
@@ -374,10 +408,10 @@ export function formsRouter(options: Options) {
       ...questions.findProblems(content.blocks),
       ...(await findGonePictures(db, content)),
       ...(await actions.findProblems(db, content)),
-    ]
+    ];
   }
 
-  return router
+  return router;
 }
 
 async function add(
@@ -387,7 +421,7 @@ async function add(
   draft: FormContent,
   more: { description?: string; ownHtml?: boolean; keepDays?: number | null } = {},
 ) {
-  const { description, ownHtml, keepDays } = more
+  const { description, ownHtml, keepDays } = more;
   const { id } = await db
     .insertInto('forms')
     .values({
@@ -395,28 +429,19 @@ async function add(
       ...{ createdBy: user.id, changedBy: user.id },
     })
     .returning('id')
-    .executeTakeFirstOrThrow()
-  return id
-}
-
-/** The contact fields that an answer can go to: those of Vocator itself, and then the custom ones. */
-export async function readFormFields(db: Kysely<Database>): Promise<FormField[]> {
-  const fields = await readFields(db)
-  return [
-    ...standardFields,
-    ...fields.map(({ name, title, type, options, sensitive, least, most, maxLength }) => ({
-      ...{ name, title, type, options, sensitive, least, most, maxLength },
-    })),
-  ]
+    .executeTakeFirstOrThrow();
+  return id;
 }
 
 /** Emails and other systems know an answer by its name, so that stays the same after publishing. */
 function checkNames(published: FormContent, content: FormContent) {
-  const names = new Map(questionsIn(published.blocks).map(({ id, name }) => [id, name]))
+  const names = new Map(questionsIn(published.blocks).map(({ id, name }) => [id, name]));
   for (const { id, name } of questionsIn(content.blocks)) {
-    const fixed = names.get(id)
-    if (fixed === undefined || fixed === name) continue
-    throw fail(400, `The name "${fixed}" cannot change any more.`, 'question-name-fixed')
+    const fixed = names.get(id);
+    if (fixed === undefined || fixed === name) {
+      continue;
+    }
+    throw fail(400, `The name "${fixed}" cannot change any more.`, 'question-name-fixed');
   }
 }
 
@@ -427,20 +452,26 @@ async function findGonePictures(
 ): Promise<FormProblem[]> {
   const shown = formLeaves(blocks).flatMap((block) =>
     block.type === 'image' && block.picture ? [{ at: block.id, picture: block.picture }] : [],
-  )
-  if (!shown.length) return []
+  );
+  if (!shown.length) {
+    return [];
+  }
   const found = await db
     .selectFrom('pictures')
     .select('id')
-    .where('id', 'in', shown.map(({ picture }) => picture))
-    .execute()
-  const there = new Set(found.map(({ id }) => id))
+    .where(
+      'id',
+      'in',
+      shown.map(({ picture }) => picture),
+    )
+    .execute();
+  const there = new Set(found.map(({ id }) => id));
   return shown.flatMap(({ at, picture }) =>
     there.has(picture) ? [] : [{ at, problem: 'gone' as const }],
-  )
+  );
 }
 
-const newRevision = () => crypto.randomUUID().replaceAll('-', '')
+const newRevision = () => crypto.randomUUID().replaceAll('-', '');
 
 const write = (
   db: Kysely<Database>,
@@ -448,7 +479,7 @@ const write = (
   kind: Kind,
   subject: { id: string; name: string },
   details = {},
-) => record(db, { kind, userId: request.user.id, subject, details, address: request.ip })
+) => record(db, { kind, userId: request.user.id, subject, details, address: request.ip });
 
-const noForm = () => fail(404, 'This form does not exist.', 'no-form')
-const draftChanged = () => fail(409, 'Someone else changed this draft.', 'draft-changed')
+const noForm = () => fail(404, 'This form does not exist.', 'no-form');
+const draftChanged = () => fail(409, 'Someone else changed this draft.', 'draft-changed');

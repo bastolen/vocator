@@ -1,16 +1,18 @@
-import type { ApiRequest, ApiSchema, Database } from '@vocator/plugin-kit/server'
-import { sql, type Kysely } from 'kysely'
-import { z } from 'zod'
-import { Contact, contactExample, contactMaker, readContacts } from './api-contacts.ts'
-import { refuse } from './api-errors.ts'
-import { apiRequest, Page, pageOf, readCursor, type ApiTools } from './api-request.ts'
-import { byApp } from './by.ts'
-import { maySeeSensitive } from './contact-fields.ts'
-import { currentId } from './contacts.ts'
-import { notAllowed } from './permissions.ts'
-import { findClosed, noSegment } from './rule-access.ts'
-import { readSubjects } from './rule-query.ts'
-import { Operator, operatorsOf, Rules, type RuleGroup } from './rules.ts'
+import { sql, type Kysely } from 'kysely';
+import { z } from 'zod';
+
+import type { ApiRequest, ApiSchema, Database } from '@vocator/plugin-kit/server';
+
+import { Contact, contactExample, contactMaker, readContacts } from './api-contacts.ts';
+import { refuse } from './api-errors.ts';
+import { apiRequest, Page, pageOf, readCursor, type ApiTools } from './api-request.ts';
+import { byApp } from './by.ts';
+import { maySeeSensitive } from './contact-fields.ts';
+import { currentId } from './contacts.ts';
+import { notAllowed } from './permissions.ts';
+import { findClosed, noSegment } from './rule-access.ts';
+import { readSubjects } from './rule-query.ts';
+import { Operator, operatorsOf } from './rules.ts';
 import {
   addSegment,
   changeSegment,
@@ -19,15 +21,16 @@ import {
   deleteSegment,
   NewSegment,
   openByHand,
-} from './segments.ts'
+} from './segments.ts';
+import { sure } from './sure.ts';
 
 /** How many contacts an app can add or remove at once. */
-const mostAtOnce = 100
+const mostAtOnce = 100;
 
-const Id = z.object({ id: z.uuid().describe('The ID of the segment.') })
-const Time = z.iso.datetime()
+const Id = z.object({ id: z.uuid().describe('The ID of the segment.') });
+const Time = z.iso.datetime();
 
-const not = z.literal(true).optional().describe('Turns it around, for "and not".')
+const not = z.literal(true).optional().describe('Turns it around, for "and not".');
 const OneRule = z
   .object({
     on: z.string().describe('What it is about, such as `contact:city`, `tags` or `owner`.'),
@@ -38,7 +41,7 @@ const OneRule = z
       .describe('Some rules have none, such as `filled`.'),
     not,
   })
-  .describe('A rule.')
+  .describe('A rule.');
 /**
  * Only one level, because a page with all five would be too long to read. A group in it stays as it is,
  * and `Rules` checks what someone sends.
@@ -53,7 +56,7 @@ const Shown = z.object({
         .describe('A group with rules of its own, up to five levels deep.'),
     ]),
   ),
-})
+});
 
 const Segment = z.object({
   id: z.uuid(),
@@ -73,7 +76,7 @@ const Segment = z.object({
   updatedAt: Time.nullable().describe(
     'When Vocator last looked who fits the rules. When that is before `rulesChangedAt`, the people still fit the old rules.',
   ),
-})
+});
 
 /** Describes the rules in a short way, and checks everything else about them. */
 const withRules = <Shape extends z.ZodRawShape, Output>(
@@ -84,12 +87,12 @@ const withRules = <Shape extends z.ZodRawShape, Output>(
     validate: checked['~standard'].validate,
     jsonSchema: described['~standard'].jsonSchema,
   },
-})
-const name = z.string().min(1).max(100)
-const description = z.string().max(500).optional()
+});
+const name = z.string().min(1).max(100);
+const description = z.string().max(500).optional();
 const rules = Shown.optional().describe(
   'Without rules, only who you add by hand is in the segment.',
-)
+);
 
 const Subject = z.object({
   on: z.string().describe('What goes in `on` of a rule.'),
@@ -100,13 +103,13 @@ const Subject = z.object({
   operators: z.array(Operator).describe('What can be in `is`.'),
   options: z.array(z.object({ label: z.string(), value: z.string() })),
   sensitive: z.boolean(),
-})
+});
 
 const byHand = z
   .enum(['add', 'remove', 'rules'])
   .describe(
     '`add` puts the contact in the segment and `remove` takes them out, whatever the rules say. `rules` leaves it to the rules again, from the next update on.',
-  )
+  );
 
 const example = {
   id: '0199f1d8-41c7-7b90-8f2e-6a5d4c3b2e19',
@@ -122,7 +125,7 @@ const example = {
   createdAt: '2027-01-14T09:30:00.000Z',
   rulesChangedAt: '2027-01-14T09:30:00.000Z',
   updatedAt: '2027-01-14T09:45:00.000Z',
-}
+};
 
 /** What other systems can do with segments. */
 export const segmentRequests = (tools: ApiTools): Record<string, ApiRequest> => ({
@@ -134,20 +137,20 @@ export const segmentRequests = (tools: ApiTools): Record<string, ApiRequest> => 
     answer: pageOf(Segment),
     example: { answer: { data: [example], next: null } },
     async run({ app, db, query: { after } }) {
-      const [from] = readCursor(after, z.tuple([z.uuid()])) ?? []
+      const [from] = readCursor(after, z.tuple([z.uuid()])) ?? [];
       const rows = await readSegments(db)
-        .$if(from !== undefined, (query) => query.where('id', '>', from!))
+        .$if(from !== undefined, (query) => query.where('id', '>', sure(from)))
         .orderBy('id')
         .limit(tools.pageSize + 1)
-        .execute()
-      const closed = await findClosed(db, app, tools.rules)
+        .execute();
+      const closed = await findClosed(db, app, tools.rules);
       return tools.page(
         rows,
         '/segments',
         {},
         ({ id }) => [id],
         (row) => toSegment(row, closed),
-      )
+      );
     },
   }),
 
@@ -177,8 +180,8 @@ export const segmentRequests = (tools: ApiTools): Record<string, ApiRequest> => 
       answer: { ...example, people: 0, withEmail: 0, withPhone: 0, updatedAt: null },
     },
     async run({ app, db, address, body }) {
-      const id = await addSegment(db, body, byApp(app, address), tools.rules)
-      return oneSegment(db, id, new Set())
+      const id = await addSegment(db, body, byApp(app, address), tools.rules);
+      return oneSegment(db, id, new Set());
     },
   }),
 
@@ -195,8 +198,8 @@ export const segmentRequests = (tools: ApiTools): Record<string, ApiRequest> => 
     answer: Segment,
     example: { body: { name: example.name }, answer: example },
     async run({ app, db, address, params, body }) {
-      await changeSegment(db, params.id, body, byApp(app, address), tools.rules)
-      return oneSegment(db, params.id, new Set())
+      await changeSegment(db, params.id, body, byApp(app, address), tools.rules);
+      return oneSegment(db, params.id, new Set());
     },
   }),
 
@@ -234,9 +237,11 @@ export const segmentRequests = (tools: ApiTools): Record<string, ApiRequest> => 
       answer: { data: [{ ...contactExample, joinedAt: '2027-01-14T09:45:00.000Z' }], next: null },
     },
     async run({ app, db, params: { id }, query: { after, show } }) {
-      await oneSegment(db, id, new Set())
-      if ((await findClosed(db, app, tools.rules)).has(id)) throw notAllowed()
-      const [from] = readCursor(after, z.tuple([z.uuid()])) ?? []
+      await oneSegment(db, id, new Set());
+      if ((await findClosed(db, app, tools.rules)).has(id)) {
+        throw notAllowed();
+      }
+      const [from] = readCursor(after, z.tuple([z.uuid()])) ?? [];
       const rows = await readContacts(db, app)
         .leftJoin('segmentMembers as member', (join) =>
           join.onRef('member.contactId', '=', 'contacts.id').on('member.segmentId', '=', id),
@@ -249,12 +254,12 @@ export const segmentRequests = (tools: ApiTools): Record<string, ApiRequest> => 
               and contact_id = contacts.id and included = ${show === 'added'}
           )`),
         )
-        .$if(from !== undefined, (query) => query.where('contacts.id', '>', from!))
+        .$if(from !== undefined, (query) => query.where('contacts.id', '>', sure(from)))
         .orderBy('contacts.id')
         .limit(tools.pageSize + 1)
-        .execute()
-      const toContact = await contactMaker(db, app)
-      const query = { show: show === 'in' ? undefined : show }
+        .execute();
+      const toContact = await contactMaker(db, app);
+      const query = { show: show === 'in' ? undefined : show };
       return tools.page(
         rows,
         `/segments/${id}/contacts`,
@@ -264,7 +269,7 @@ export const segmentRequests = (tools: ApiTools): Record<string, ApiRequest> => 
           ...toContact(row),
           joinedAt: row.joinedAt?.toISOString() ?? null,
         }),
-      )
+      );
     },
   }),
 
@@ -300,11 +305,11 @@ export const segmentRequests = (tools: ApiTools): Record<string, ApiRequest> => 
       answer: { results: [{ status: 'done', id: contactExample.id }] },
     },
     async run({ app, db, address, params, body: { contacts } }) {
-      const by = byApp(app, address)
-      const segment = await openByHand(db, params.id, by, tools.rules)
-      const results = []
+      const by = byApp(app, address);
+      const segment = await openByHand(db, params.id, by, tools.rules);
+      const results = [];
       for (const { id: given, choice } of contacts) {
-        const id = await currentId(db, given)
+        const id = await currentId(db, given);
         const contact = await db
           .selectFrom('contacts')
           .select('id')
@@ -313,16 +318,16 @@ export const segmentRequests = (tools: ApiTools): Record<string, ApiRequest> => 
           .where('known', '=', true)
           .where(app.reach('contacts.view', 'contacts.ownerId'))
           .forKeyShare()
-          .executeTakeFirst()
+          .executeTakeFirst();
         if (!contact) {
-          const { code: problem, message: detail } = refuse('no-contact')
-          results.push({ status: 'refused' as const, id: given, problem, detail })
-          continue
+          const { code: problem, message: detail } = refuse('no-contact');
+          results.push({ status: 'refused' as const, id: given, problem, detail });
+          continue;
         }
-        await chooseByHand(db, segment, id, choices[choice], by)
-        results.push({ status: 'done' as const, id })
+        await chooseByHand(db, segment, id, choices[choice], by);
+        results.push({ status: 'done' as const, id });
       }
-      return { results }
+      return { results };
     },
   }),
 
@@ -346,11 +351,11 @@ export const segmentRequests = (tools: ApiTools): Record<string, ApiRequest> => 
       },
     },
     async run({ app, db, query: { after } }) {
-      const [from] = readCursor(after, z.tuple([z.string()])) ?? []
+      const [from] = readCursor(after, z.tuple([z.string()])) ?? [];
       const rows = (await readSubjects(db, tools.rules))
         .filter(({ sensitive }) => !sensitive || maySeeSensitive(app))
         .filter(({ on }) => from === undefined || on > from)
-        .toSorted((one, other) => (one.on < other.on ? -1 : 1))
+        .toSorted((one, other) => (one.on < other.on ? -1 : 1));
       return tools.page(
         rows,
         '/segment-subjects',
@@ -364,33 +369,35 @@ export const segmentRequests = (tools: ApiTools): Record<string, ApiRequest> => 
             sensitive: subject.sensitive,
           },
         }),
-      )
+      );
     },
   }),
-})
+});
 
-const choices = { add: 'in', remove: 'out', rules: null } as const
+const choices = { add: 'in', remove: 'out', rules: null } as const;
 
 const readSegments = (db: Kysely<Database>) =>
   db
     .selectFrom('segments')
     .select(['id', 'name', 'description', 'rules', 'people', 'withEmail', 'withPhone'])
-    .select(['createdAt', 'rulesChangedAt', 'updatedAt'])
-type Row = Awaited<ReturnType<ReturnType<typeof readSegments>['execute']>>[number]
+    .select(['createdAt', 'rulesChangedAt', 'updatedAt']);
+type Row = Awaited<ReturnType<ReturnType<typeof readSegments>['execute']>>[number];
 
 function toSegment(row: Row, closed: Set<string>): z.infer<typeof Segment> {
-  const { id, name, description, rules, people, withEmail, withPhone } = row
+  const { id, name, description, rules, people, withEmail, withPhone } = row;
   return {
     ...{ id, name, description, closed: closed.has(id), people, withEmail, withPhone },
     rules: closed.has(id) ? null : (rules as z.infer<typeof Shown>),
     createdAt: row.createdAt.toISOString(),
     rulesChangedAt: row.rulesChangedAt.toISOString(),
     updatedAt: row.updatedAt?.toISOString() ?? null,
-  }
+  };
 }
 
 async function oneSegment(db: Kysely<Database>, id: string, closed: Set<string>) {
-  const row = await readSegments(db).where('id', '=', id).executeTakeFirst()
-  if (!row) throw noSegment()
-  return toSegment(row, closed)
+  const row = await readSegments(db).where('id', '=', id).executeTakeFirst();
+  if (!row) {
+    throw noSegment();
+  }
+  return toSegment(row, closed);
 }

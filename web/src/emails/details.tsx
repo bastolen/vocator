@@ -1,14 +1,15 @@
-import { useMergeFields } from '@vocator/plugin-kit/screen'
-import { Field, MergeTextField, Section, Stack, useWords, type TextPart } from '@vocator/ui-kit'
-import { useWide } from '../use-phone.ts'
-import { Advanced } from './advanced.tsx'
-import type { Content, Draft, Email } from './draft.ts'
-import { ExtraData } from './extra-data.tsx'
-import { InboxCard } from './inbox-card.tsx'
-import { ResultsSummary } from './results.tsx'
-import { SenderOf } from './sender.tsx'
-import { UtmTags } from './utm-tags.tsx'
-import { emailWords } from './words.ts'
+import { useMergeFields } from '@vocator/plugin-kit/screen';
+import { Field, MergeTextField, Section, Stack, useWords, type TextPart } from '@vocator/ui-kit';
+
+import { useWide } from '../use-phone.ts';
+import { Advanced } from './advanced.tsx';
+import type { Content, Draft, Email } from './draft.ts';
+import { ExtraData } from './extra-data.tsx';
+import { InboxCard } from './inbox-card.tsx';
+import { ResultsSummary } from './results.tsx';
+import { SenderOf } from './sender.tsx';
+import { UtmTags } from './utm-tags.tsx';
+import { emailWords } from './words.ts';
 
 /** Everything about the email that is not in the email itself. */
 export function Details({
@@ -19,23 +20,23 @@ export function Details({
   content,
   errorOf,
 }: {
-  email: Email
-  draft: Draft
-  name: string
+  email: Email;
+  draft: Draft;
+  name: string;
   /** The draft that was saved last. */
-  revision: string
-  content: Content
-  errorOf: (at: string) => string | undefined
+  revision: string;
+  content: Content;
+  errorOf: (at: string) => string | undefined;
 }) {
-  const text = useWords(emailWords)
-  const fields = useMergeFields()
+  const text = useWords(emailWords);
+  const fields = useMergeFields();
   // Under each other, the result comes first.
-  const wide = useWide()
+  const wide = useWide();
   // Two fields can change before the page is drawn again, so this starts from the newest.
   const set = (change: Partial<Content>) =>
-    draft.change({ content: { ...draft.get().content, ...change } })
-  const { subject, preview, replyTo = '' } = content
-  const inbox = <InboxCard {...{ email, revision, content }} />
+    draft.change({ content: { ...draft.get().content, ...change } });
+  const { subject, preview, replyTo = '' } = content;
+  const inbox = <InboxCard {...{ email, revision, content }} />;
   const form = (
     <div className="grid items-start gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)]">
       {!wide && inbox}
@@ -82,8 +83,8 @@ export function Details({
           onChange={(change) => {
             const utm = Object.fromEntries(
               Object.entries({ ...draft.get().content.utm, ...change }).filter(([, tag]) => tag),
-            )
-            set({ utm: Object.keys(utm).length ? utm : undefined })
+            );
+            set({ utm: Object.keys(utm).length ? utm : undefined });
           }}
         />
         <hr className="border-line" />
@@ -96,18 +97,20 @@ export function Details({
       </Stack>
       {wide && <div className="sticky top-6">{inbox}</div>}
     </div>
-  )
-  if (!email.wasSent) return form
+  );
+  if (!email.wasSent) {
+    return form;
+  }
   return (
     <Stack gap="large">
       <ResultsSummary email={email} />
       <hr className="border-line" />
       {form}
     </Stack>
-  )
+  );
 }
 
-const noData: NonNullable<Content['data']> = []
+const noData: NonNullable<Content['data']> = [];
 
 /** Without formatting, both are the same. */
-const known = (parts: TextPart[]) => parts as Content['subject']
+const known = (parts: TextPart[]) => parts as Content['subject'];

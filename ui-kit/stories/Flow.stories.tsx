@@ -1,5 +1,6 @@
-import { Columns, Flow, Surface } from '@vocator/ui-kit'
-import preview from '../.storybook/preview.tsx'
+import { Columns, Flow, Surface } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 const campaign = {
   people: 1204,
@@ -7,7 +8,7 @@ const campaign = {
     { people: 698, next: [{ people: 212 }, { people: 430, next: [{ people: 96 }] }] },
     { people: 506, next: [{ people: 188 }] },
   ],
-}
+};
 
 /**
  * The shape of a campaign. The thicker the line, the more people took it.
@@ -19,7 +20,7 @@ const campaign = {
 const meta = preview.meta({
   title: 'Charts/Flow',
   component: Flow,
-})
+});
 
 export const Examples = meta.story(function Example() {
   return (
@@ -31,5 +32,5 @@ export const Examples = meta.story(function Example() {
         <Flow draft label="A draft with two paths" start={campaign} height={150} />
       </Surface>
     </Columns>
-  )
-})
+  );
+});

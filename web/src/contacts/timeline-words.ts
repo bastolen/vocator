@@ -1,5 +1,6 @@
-import { plural } from '@vocator/ui-kit'
-import type { ReactNode } from 'react'
+import type { ReactNode } from 'react';
+
+import { plural } from '@vocator/ui-kit';
 
 const en = {
   timeline: 'Timeline',
@@ -136,7 +137,7 @@ const en = {
   deleteQuestion: 'Delete this note?',
   deleteText: 'It is deleted for good, also for your colleagues. This cannot be undone.',
   noteDeleted: 'The note is deleted',
-}
+};
 
 const nl: typeof en = {
   timeline: 'Tijdlijn',
@@ -262,6 +263,6 @@ const nl: typeof en = {
   deleteText:
     'De notitie wordt definitief verwijderd, ook voor je collega’s. Je kunt dit niet ongedaan maken.',
   noteDeleted: 'De notitie is verwijderd',
-}
+};
 
-export const timelineWords = { en, nl }
+export const timelineWords = { en, nl };

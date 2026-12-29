@@ -1,4 +1,7 @@
-import { api, MergeFieldsContext, useApi, useUser } from '@vocator/plugin-kit/screen'
+import { useState } from 'react';
+import { useNavigate, useParams } from 'react-router';
+
+import { api, MergeFieldsContext, useApi, useUser } from '@vocator/plugin-kit/screen';
 import {
   Button,
   Content,
@@ -10,53 +13,52 @@ import {
   toast,
   useLanguage,
   useWords,
-} from '@vocator/ui-kit'
-import { useState } from 'react'
-import { useNavigate, useParams } from 'react-router'
-import type { Content as EmailContent, PatternContent } from '../../../server/src/email-content.ts'
-import { useDraft, type Doc, type Home, type Problem } from '../emails/draft.ts'
-import { Editor } from '../emails/editor.tsx'
-import { PageBlocksContext } from '../emails/in-page.ts'
-import { useMergeSources } from '../emails/merge-fields.ts'
-import { NotSaved, useLeave, useSay } from '../emails/not-saved.tsx'
-import { Discard, Which, type Version } from '../editor/versions.tsx'
-import { useTask } from '../use-task.ts'
-import { words } from '../words.ts'
-import { Names, PatternMenu, type Uses } from './pattern-menu.tsx'
-import { Kind } from './patterns-page.tsx'
-import { patternWords, type PatternWords } from './words.ts'
+} from '@vocator/ui-kit';
+
+import type { Content as EmailContent, PatternContent } from '../../../server/src/email-content.ts';
+import { Discard, Which, type Version } from '../editor/versions.tsx';
+import { useDraft, type Doc, type Home, type Problem } from '../emails/draft.ts';
+import { Editor } from '../emails/editor.tsx';
+import { PageBlocksContext } from '../emails/in-page.ts';
+import { useMergeSources } from '../emails/merge-fields.ts';
+import { NotSaved, useLeave, useSay } from '../emails/not-saved.tsx';
+import { useTask } from '../use-task.ts';
+import { words } from '../words.ts';
+import { Names, PatternMenu, type Uses } from './pattern-menu.tsx';
+import { Kind } from './patterns-page.tsx';
+import { patternWords, type PatternWords } from './words.ts';
 
 interface Pattern {
-  id: string
-  name: string
-  category: string
-  synced: boolean
-  draft: PatternContent
+  id: string;
+  name: string;
+  category: string;
+  synced: boolean;
+  draft: PatternContent;
   /** That of a new email, to show the pattern in. */
-  look: Pick<EmailContent, 'theme' | 'style'>
-  revision: string
-  publishedRevision: string | null
-  problems: Problem[]
+  look: Pick<EmailContent, 'theme' | 'style'>;
+  revision: string;
+  publishedRevision: string | null;
+  problems: Problem[];
 }
 
 /** As a part of an email, so it has the same editor. */
 const toDoc = ({ draft, look, ...pattern }: Pattern): Doc => ({
   ...pattern,
   draft: { ...look, ...draft, subject: [], preview: [] },
-})
+});
 
 const home: Home = {
   path: '/patterns',
   load: async (id) => toDoc(await api<Pattern>(`/patterns/${id}`)),
   toSave: (_name, { format, blocks }) => ({ content: { format, blocks } }),
-}
+};
 
 export function PatternPage() {
-  const own = useWords(words)
-  const { may } = useUser()
-  const { id } = useParams()
-  const { data, ...answer } = useApi<Pattern>(`/patterns/${id}`)
-  const { isLoading, fields } = useMergeSources()
+  const own = useWords(words);
+  const { may } = useUser();
+  const { id } = useParams();
+  const { data, ...answer } = useApi<Pattern>(`/patterns/${id}`);
+  const { isLoading, fields } = useMergeSources();
   if (!data || isLoading) {
     return (
       <Page title={own.patterns} back="/patterns">
@@ -64,29 +66,29 @@ export function PatternPage() {
           {() => null}
         </Content>
       </Page>
-    )
+    );
   }
-  const Pattern = may('patterns.edit') ? EditPattern : ReadPattern
+  const Pattern = may('patterns.edit') ? EditPattern : ReadPattern;
   return (
     <MergeFieldsContext value={fields}>
       <Pattern key={id} pattern={data} reload={answer.reload} />
     </MergeFieldsContext>
-  )
+  );
 }
 
 interface Props {
-  pattern: Pattern
-  reload: () => void
+  pattern: Pattern;
+  reload: () => void;
 }
 
 /** For someone who may only look. */
 function ReadPattern({ pattern, reload }: Props) {
-  const text = useWords(patternWords)
-  const navigate = useNavigate()
-  const { id, name, synced, revision, publishedRevision } = pattern
-  const [which, setWhich] = useState<Version>(publishedRevision ? 'live' : 'draft')
-  const published = publishedRevision !== null
-  const changed = revision !== publishedRevision
+  const text = useWords(patternWords);
+  const navigate = useNavigate();
+  const { id, name, synced, revision, publishedRevision } = pattern;
+  const [which, setWhich] = useState<Version>(publishedRevision ? 'live' : 'draft');
+  const published = publishedRevision !== null;
+  const changed = revision !== publishedRevision;
   return (
     <Page
       title={name}
@@ -102,49 +104,52 @@ function ReadPattern({ pattern, reload }: Props) {
       <Shown id={id} name={name} which={which} />
       <UsedIn pattern={pattern} />
     </Page>
-  )
+  );
 }
 
+/** The page of one pattern: the editor, where it is used, and the dialogs to publish or discard. */
 function EditPattern({ pattern, reload }: Props) {
-  const text = useWords(patternWords)
-  const own = useWords(words)
-  const { may } = useUser()
-  const navigate = useNavigate()
-  const { draft, state } = useDraft(toDoc(pattern), home)
-  const { id, name, synced, publishedRevision } = pattern
-  const { content, problems, status } = state
-  const [asking, setAsking] = useState<'publish' | 'discard' | 'uses'>()
-  const [which, setWhich] = useState<Version>('draft')
+  const text = useWords(patternWords);
+  const own = useWords(words);
+  const { may } = useUser();
+  const navigate = useNavigate();
+  const { draft, state } = useDraft(toDoc(pattern), home);
+  const { id, name, synced, publishedRevision } = pattern;
+  const { content, problems, status } = state;
+  const [asking, setAsking] = useState<'publish' | 'discard' | 'uses'>();
+  const [which, setWhich] = useState<Version>('draft');
   /** What was still missing when someone wanted to publish. `round` makes the list come back. */
-  const [wanted, setWanted] = useState<{ problems: Problem[]; round: number }>()
-  const say = useSay(content.blocks)
-  useLeave(draft)
+  const [wanted, setWanted] = useState<{ problems: Problem[]; round: number }>();
+  const say = useSay(content.blocks);
+  useLeave(draft);
 
-  const published = publishedRevision !== null
+  const published = publishedRevision !== null;
   // While something is not saved, the revision is still the one before it.
-  const changed = state.revision !== publishedRevision || !draft.isSaved()
+  const changed = state.revision !== publishedRevision || !draft.isSaved();
 
   // Nobody expects that something was deleted, so that is there right away.
   const shown = problems.filter(
     ({ at, problem }) =>
       ['gone', 'pattern'].includes(problem) || wanted?.problems.some((other) => other.at === at),
-  )
+  );
 
   async function publish() {
-    if (!(await draft.flush())) return
-    const { problems, revision } = draft.get()
+    if (!(await draft.flush())) {
+      return;
+    }
+    const { problems, revision } = draft.get();
     // Someone can fill in the rest of a normal one in each email.
     const missing = problems.filter(
       ({ at, problem }) => synced || at === 'blocks' || ['gone', 'pattern'].includes(problem),
-    )
+    );
     if (missing.length) {
-      setWhich('draft')
-      return setWanted((before) => ({ problems: missing, round: (before?.round ?? 0) + 1 }))
+      setWhich('draft');
+      return setWanted((before) => ({ problems: missing, round: (before?.round ?? 0) + 1 }));
     }
     if (revision === publishedRevision) {
-      return void toast({ kind: 'info', title: text.nothingNew })
+      return void toast({ kind: 'info', title: text.nothingNew });
     }
-    setAsking('publish')
+    setAsking('publish');
   }
 
   return (
@@ -165,8 +170,8 @@ function EditPattern({ pattern, reload }: Props) {
             pattern={pattern}
             onRenamed={reload}
             onDeleted={() => {
-              draft.forget()
-              navigate('/patterns')
+              draft.forget();
+              void navigate('/patterns');
             }}
           />
           {published && changed && (
@@ -209,7 +214,7 @@ function EditPattern({ pattern, reload }: Props) {
       {which === 'live' ? (
         <Shown id={id} name={name} which="live" />
       ) : (
-        <PageBlocksContext value={true}>
+        <PageBlocksContext value>
           <Editor
             content={content}
             onChange={(change) => draft.change({ content: { ...draft.get().content, ...change } })}
@@ -241,10 +246,10 @@ function EditPattern({ pattern, reload }: Props) {
           draft={draft}
           onClose={() => setAsking(undefined)}
           onDone={() => {
-            setAsking(undefined)
-            setWanted(undefined)
-            setWhich('draft')
-            reload()
+            setAsking(undefined);
+            setWanted(undefined);
+            setWhich('draft');
+            reload();
           }}
         />
       )}
@@ -254,14 +259,14 @@ function EditPattern({ pattern, reload }: Props) {
           revision={state.revision}
           onClose={() => setAsking(undefined)}
           onDone={() => {
-            setAsking(undefined)
-            setWanted(undefined)
-            reload()
+            setAsking(undefined);
+            setWanted(undefined);
+            reload();
           }}
         />
       )}
     </Page>
-  )
+  );
 }
 
 /** Says what this version means for emails. */
@@ -269,14 +274,20 @@ function explain(
   text: PatternWords,
   is: { synced: boolean; published: boolean; changed: boolean; live: boolean },
 ) {
-  if (!is.published) return text.draftText
-  if (is.live) return is.synced ? text.liveOnly : text.copyOnly
-  if (is.changed) return is.synced ? text.newerText : text.copyNewer
-  return is.synced ? text.liveText : text.copyLive
+  if (!is.published) {
+    return text.draftText;
+  }
+  if (is.live) {
+    return is.synced ? text.liveOnly : text.copyOnly;
+  }
+  if (is.changed) {
+    return is.synced ? text.newerText : text.copyNewer;
+  }
+  return is.synced ? text.liveText : text.copyLive;
 }
 
 function Shown({ id, name, which }: { id: string; name: string; which: Version }) {
-  const text = useWords(patternWords)
+  const text = useWords(patternWords);
   return (
     <div className="overflow-x-auto rounded-card bg-surface-strong p-3">
       <iframe
@@ -286,12 +297,12 @@ function Shown({ id, name, which }: { id: string; name: string; which: Version }
         className="block h-[480px] w-full min-w-[660px] rounded-control bg-white"
       />
     </div>
-  )
+  );
 }
 
 /** Every pattern says where it is, or why nobody knows that. */
 function UsedIn({ pattern }: { pattern: Pattern }) {
-  const text = useWords(patternWords)
+  const text = useWords(patternWords);
   return (
     <section aria-labelledby={`${pattern.id}-uses`} className="flex flex-col gap-2">
       <h2 id={`${pattern.id}-uses`} className="text-lg font-semibold">
@@ -303,17 +314,19 @@ function UsedIn({ pattern }: { pattern: Pattern }) {
         <p className="text-text-muted">{text.normalText}</p>
       )}
     </section>
-  )
+  );
 }
 
 function PlacesWith({ pattern }: { pattern: Pattern }) {
-  const text = useWords(patternWords)
-  const { data } = useApi<Uses>(`/patterns/${pattern.id}/uses`)
-  if (!data) return null
+  const text = useWords(patternWords);
+  const { data } = useApi<Uses>(`/patterns/${pattern.id}/uses`);
+  if (!data) {
+    return null;
+  }
   const places = [
     ...data.emails.map((email) => ({ ...email, to: '/emails' })),
     ...data.pages.map((page) => ({ ...page, to: '/pages' })),
-  ]
+  ];
   return (
     <>
       <p className="text-text-muted">{places.length ? text.usedText : text.usedNowhere}</p>
@@ -327,7 +340,7 @@ function PlacesWith({ pattern }: { pattern: Pattern }) {
         ))}
       </ul>
     </>
-  )
+  );
 }
 
 /** Says first which emails and landing pages change. */
@@ -337,31 +350,31 @@ function Publish({
   onClose,
   onDone,
 }: {
-  pattern: Pattern
-  revision: string
-  onClose: () => void
-  onDone: () => void
+  pattern: Pattern;
+  revision: string;
+  onClose: () => void;
+  onDone: () => void;
 }) {
-  const text = useWords(patternWords)
-  const own = useWords(words)
-  const { number, locale } = useLanguage()
-  const list = (places: string[]) => new Intl.ListFormat(locale).format(places)
-  const uses = useApi<Uses>(`/patterns/${id}/uses`)
-  const { busy, run, problem } = useTask()
+  const text = useWords(patternWords);
+  const own = useWords(words);
+  const { number, locale } = useLanguage();
+  const list = (places: string[]) => new Intl.ListFormat(locale).format(places);
+  const uses = useApi<Uses>(`/patterns/${id}/uses`);
+  const { busy, run, problem } = useTask();
   const publish = () =>
     run(async () => {
-      const json = { revision }
+      const json = { revision };
       const changed = await api<{ emails: number; pages: number }>(`/patterns/${id}/publish`, {
         json,
-      })
+      });
       const places = (['emails', 'pages'] as const).flatMap((kind) =>
         changed[kind] ? text[kind](changed[kind], number(changed[kind])) : [],
-      )
-      toast({ title: text.published(list(places)) })
-      onDone()
-    })
-  const changing = uses.data?.emails.filter(({ version }) => version !== null) ?? []
-  const pages = uses.data?.pages.filter(({ published }) => published) ?? []
+      );
+      toast({ title: text.published(list(places)) });
+      onDone();
+    });
+  const changing = uses.data?.emails.filter(({ version }) => version !== null) ?? [];
+  const pages = uses.data?.pages.filter(({ published }) => published) ?? [];
   return (
     <Dialog
       open
@@ -403,5 +416,5 @@ function Publish({
       </Content>
       {problem && <p className="text-danger">{problem}</p>}
     </Dialog>
-  )
+  );
 }

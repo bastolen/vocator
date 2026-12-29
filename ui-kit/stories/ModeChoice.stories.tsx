@@ -1,7 +1,9 @@
-import { SignOutIcon, UserIcon } from '@phosphor-icons/react'
-import { Menu, ModeButton, ModeChoice, IconButton, useModeRow } from '@vocator/ui-kit'
-import { expect, screen, waitFor } from 'storybook/test'
-import preview from '../.storybook/preview.tsx'
+import { SignOutIcon, UserIcon } from '@phosphor-icons/react';
+import { expect, screen, waitFor } from 'storybook/test';
+
+import { Menu, ModeButton, ModeChoice, IconButton, useModeRow } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * Lets someone choose between light, dark and what their device does.
@@ -15,25 +17,25 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Navigation/ModeChoice',
   component: ModeChoice,
-})
+});
 
 export const Examples = meta.story(function Example() {
-  return <ModeChoice />
-})
+  return <ModeChoice />;
+});
 
 export const RemembersTheChoice = Examples.extend({
   tags: ['!autodocs'],
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByText('Dark'))
-    await expect(document.documentElement.dataset.mode).toBe('dark')
-    await expect(document.cookie).toContain('vocator-mode=dark')
-    await userEvent.click(canvas.getByText('Like my device'))
-    await expect(document.documentElement.dataset.mode).toBeUndefined()
+    await userEvent.click(canvas.getByText('Dark'));
+    await expect(document.documentElement.dataset.mode).toBe('dark');
+    await expect(document.cookie).toContain('vocator-mode=dark');
+    await userEvent.click(canvas.getByText('Like my device'));
+    await expect(document.documentElement.dataset.mode).toBeUndefined();
   },
-})
+});
 
 export const InAMenu = meta.story(function Example() {
-  const theme = useModeRow()
+  const theme = useModeRow();
   return (
     <Menu
       trigger={(open) => <IconButton {...open} icon={UserIcon} label="Account" outlined />}
@@ -45,39 +47,39 @@ export const InAMenu = meta.story(function Example() {
         { label: 'Sign out', icon: SignOutIcon, onSelect() {} },
       ]}
     />
-  )
-})
+  );
+});
 
 export const InAMenuWithTheKeyboard = InAMenu.extend({
   tags: ['!autodocs'],
   play: async ({ canvas, userEvent }) => {
-    const button = canvas.getByRole('button', { name: 'Account' })
-    button.focus()
-    await userEvent.keyboard('{Enter}')
-    const action = (name: string) => screen.getByRole('menuitem', { name })
-    const option = (name: string) => screen.getByRole('menuitemradio', { name })
-    await waitFor(() => expect(action('Your account')).toHaveFocus())
-    await userEvent.keyboard('{ArrowDown}')
-    await expect(option('Like my device')).toHaveFocus()
-    const rightToLeft = getComputedStyle(button).direction === 'rtl'
+    const button = canvas.getByRole('button', { name: 'Account' });
+    button.focus();
+    await userEvent.keyboard('{Enter}');
+    const action = (name: string) => screen.getByRole('menuitem', { name });
+    const option = (name: string) => screen.getByRole('menuitemradio', { name });
+    await waitFor(() => expect(action('Your account')).toHaveFocus());
+    await userEvent.keyboard('{ArrowDown}');
+    await expect(option('Like my device')).toHaveFocus();
+    const rightToLeft = getComputedStyle(button).direction === 'rtl';
     const [next, back] = rightToLeft
       ? ['{ArrowLeft}', '{ArrowRight}']
-      : ['{ArrowRight}', '{ArrowLeft}']
-    await userEvent.keyboard(back)
-    await expect(option('Dark')).toHaveFocus()
+      : ['{ArrowRight}', '{ArrowLeft}'];
+    await userEvent.keyboard(back);
+    await expect(option('Dark')).toHaveFocus();
     // The menu stays open, so the result is visible right away.
-    await userEvent.keyboard('{Enter}')
-    await expect(document.cookie).toContain('vocator-mode=dark')
-    await expect(option('Dark')).toBeChecked()
-    await userEvent.keyboard(`${next}{Enter}`)
-    await expect(option('Like my device')).toBeChecked()
-    await userEvent.keyboard('{ArrowDown}')
-    await expect(action('Sign out')).toHaveFocus()
-    await userEvent.keyboard('{Enter}')
-    await waitFor(() => expect(button).toHaveFocus())
+    await userEvent.keyboard('{Enter}');
+    await expect(document.cookie).toContain('vocator-mode=dark');
+    await expect(option('Dark')).toBeChecked();
+    await userEvent.keyboard(`${next}{Enter}`);
+    await expect(option('Like my device')).toBeChecked();
+    await userEvent.keyboard('{ArrowDown}');
+    await expect(action('Sign out')).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(button).toHaveFocus());
   },
-})
+});
 
 export const Floating = meta.story(function Example() {
-  return <ModeButton />
-})
+  return <ModeButton />;
+});

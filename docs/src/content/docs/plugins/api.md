@@ -20,7 +20,7 @@ First let apps have a [permission](permissions.md) of your plugin, with `"api": 
 Then add the request. Describe what goes in and what comes out with [Zod](https://zod.dev):
 
 ```ts title="src/server.ts"
-import { z } from 'zod'
+import { z } from 'zod';
 
 addApiRequest('greetings.list', {
   method: 'GET',
@@ -38,24 +38,24 @@ addApiRequest('greetings.list', {
       .limit(query.size)
       .execute(),
   }),
-})
+});
 ```
 
 This one is at `/api/v1/plugins/hello/greetings`.
 
-| Setting | What it is for |
-| --- | --- |
-| `method` and `path` | A path can have parts such as `/greetings/{id}` |
-| `permission` | What the app needs, or `null` when every app may do it. With a list, it needs all of them |
-| `title` and `description` | For the documentation, in English |
-| `params`, `query` and `body` | What can be in the path, after the `?` and in the JSON. Anything else is refused with `check-input` |
-| `answer` | What comes back. What is not in it never leaves Vocator. Without it, the answer is empty, with status 204 |
-| `onlyReads` | `true` for a `POST` that changes nothing, such as a search for an email address. That does not belong in an address, because servers write those down |
-| `status` | The status of the answer. Without it, 201 for a `POST` that changes something, and otherwise 200 |
-| `reach` | `false` when the request needs no `app.reach`, as below |
-| `unlimited` | `true` leaves the request out of the [limit](../api/limits.md) of the app. Only for one that costs little work |
-| `example` | A `body` and an `answer` for the documentation |
-| `run` | Does it, and gives the answer |
+| Setting                      | What it is for                                                                                                                                        |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `method` and `path`          | A path can have parts such as `/greetings/{id}`                                                                                                       |
+| `permission`                 | What the app needs, or `null` when every app may do it. With a list, it needs all of them                                                             |
+| `title` and `description`    | For the documentation, in English                                                                                                                     |
+| `params`, `query` and `body` | What can be in the path, after the `?` and in the JSON. Anything else is refused with `check-input`                                                   |
+| `answer`                     | What comes back. What is not in it never leaves Vocator. Without it, the answer is empty, with status 204                                             |
+| `onlyReads`                  | `true` for a `POST` that changes nothing, such as a search for an email address. That does not belong in an address, because servers write those down |
+| `status`                     | The status of the answer. Without it, 201 for a `POST` that changes something, and otherwise 200                                                      |
+| `reach`                      | `false` when the request needs no `app.reach`, as below                                                                                               |
+| `unlimited`                  | `true` leaves the request out of the [limit](../api/limits.md) of the app. Only for one that costs little work                                        |
+| `example`                    | A `body` and an `answer` for the documentation                                                                                                        |
+| `run`                        | Does it, and gives the answer                                                                                                                         |
 
 Good to know:
 

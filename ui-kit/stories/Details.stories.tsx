@@ -1,5 +1,6 @@
-import { Details, Status, Tag, TextLink } from '@vocator/ui-kit'
-import preview from '../.storybook/preview.tsx'
+import { Details, Status, Tag, TextLink } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * What we know about one person or thing: a name and a value on each line.
@@ -10,7 +11,7 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Data/Details',
   component: Details,
-})
+});
 
 export const Examples = meta.story(function Example() {
   return (
@@ -23,5 +24,5 @@ export const Examples = meta.story(function Example() {
         { name: 'Can get email', value: <Status tone="good">Yes, since March</Status> },
       ]}
     />
-  )
-})
+  );
+});

@@ -1,7 +1,9 @@
-import { FileCsvIcon, UserPlusIcon, UsersIcon } from '@phosphor-icons/react'
-import { SplitButton } from '@vocator/ui-kit'
-import { expect, screen } from 'storybook/test'
-import preview from '../.storybook/preview.tsx'
+import { FileCsvIcon, UserPlusIcon, UsersIcon } from '@phosphor-icons/react';
+import { expect, screen } from 'storybook/test';
+
+import { SplitButton } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * One action with a few variants behind an arrow.
@@ -16,7 +18,7 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Actions/SplitButton',
   component: SplitButton,
-})
+});
 
 export const Examples = meta.story({
   render: function Example() {
@@ -31,10 +33,10 @@ export const Examples = meta.story({
       >
         Add contact
       </SplitButton>
-    )
+    );
   },
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('button', { name: 'More ways to add contacts' }))
-    await expect(await screen.findByText('Import a file')).toBeVisible()
+    await userEvent.click(canvas.getByRole('button', { name: 'More ways to add contacts' }));
+    await expect(await screen.findByText('Import a file')).toBeVisible();
   },
-})
+});

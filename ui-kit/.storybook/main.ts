@@ -1,6 +1,6 @@
-import tailwindcss from '@tailwindcss/vite'
-import { defineMain } from '@storybook/react-vite/node'
-import remarkGfm from 'remark-gfm'
+import { defineMain } from '@storybook/react-vite/node';
+import tailwindcss from '@tailwindcss/vite';
+import remarkGfm from 'remark-gfm';
 
 export default defineMain({
   framework: '@storybook/react-vite',
@@ -54,4 +54,4 @@ export default defineMain({
     // For older browsers, `light-dark()` would be rewritten in a way that breaks the colours on wine.
     build: { ...config.build, cssTarget: ['chrome123', 'firefox120', 'safari17.5'] },
   }),
-})
+});

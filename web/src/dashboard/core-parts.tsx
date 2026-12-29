@@ -11,8 +11,10 @@ import {
   TerminalWindowIcon,
   UsersIcon,
   WarningIcon,
-} from '@phosphor-icons/react'
-import type { AttentionIcon, AttentionRow } from '@vocator/plugin-kit/server'
+} from '@phosphor-icons/react';
+import { useId, type ReactNode } from 'react';
+
+import type { AttentionIcon, AttentionRow } from '@vocator/plugin-kit/server';
 import {
   Avatar,
   Button,
@@ -24,23 +26,24 @@ import {
   useLanguage,
   useWords,
   type Icon,
-} from '@vocator/ui-kit'
-import { useId, type ReactNode } from 'react'
+} from '@vocator/ui-kit';
+
 import type {
   DashboardActivity,
   DashboardCampaign,
   DashboardEntry,
   DashboardImport,
   DashboardSegment,
-} from '../../../server/src/dashboard-parts.ts'
-import type { Attention } from '../../../server/src/dashboard.ts'
-import { appOf, campaignOf, isolate, useSentence } from '../activity-sentence.ts'
-import { useImportResult } from '../imports/use-imports.ts'
-import { importWords } from '../imports/words.ts'
-import { usePhone } from '../use-phone.ts'
-import { useWhen } from '../when.ts'
-import { Part } from './part.tsx'
-import { dashboardWords } from './words.ts'
+} from '../../../server/src/dashboard-parts.ts';
+import type { Attention } from '../../../server/src/dashboard.ts';
+import { appOf, campaignOf, isolate, useSentence } from '../activity-sentence.ts';
+import { useImportResult } from '../imports/use-imports.ts';
+import { importWords } from '../imports/words.ts';
+import { sure } from '../sure.ts';
+import { usePhone } from '../use-phone.ts';
+import { useWhen } from '../when.ts';
+import { Part } from './part.tsx';
+import { dashboardWords } from './words.ts';
 
 /** What Vocator itself has on the dashboard, by the name that the server gives it. */
 export const coreParts: Record<string, () => ReactNode> = {
@@ -50,45 +53,53 @@ export const coreParts: Record<string, () => ReactNode> = {
   imports: ImportsPart,
   'form-entries': EntriesPart,
   activity: ActivityPart,
-}
+};
 
-const Nothing = ({ children }: { children: ReactNode }) => (
-  <p className="text-text-muted">{children}</p>
-)
+function Nothing({ children }: { children: ReactNode }) {
+  return <p className="text-text-muted">{children}</p>;
+}
 
 const icons: Record<AttentionIcon, Icon> = {
   ...{ command: TerminalWindowIcon, import: FileCsvIcon, file: FileTextIcon, people: UsersIcon },
   form: ListChecksIcon,
   ...{ email: EnvelopeSimpleIcon, key: KeyIcon, money: CoinsIcon, calendar: CalendarBlankIcon },
   ...{ connection: PlugsIcon, campaign: FlowArrowIcon, warning: WarningIcon },
-}
-const tones = { bad: 'bad', warning: 'wait', info: 'quiet' } as const
+};
+const tones = { bad: 'bad', warning: 'wait', info: 'quiet' } as const;
 
 /** A text with something filled in at each `{place}`. */
 function Filled({ text, values = {} }: { text: string; values?: AttentionRow['values'] }) {
-  const { number } = useLanguage()
-  const when = useWhen()
+  const { number } = useLanguage();
+  const when = useWhen();
   return text.split(/(\{\w+\})/).map((part, index) => {
-    const value = /^\{\w+\}$/.test(part) ? values[part.slice(1, -1)] : undefined
-    if (value === undefined) return part
-    if (typeof value === 'number') return number(value)
-    if (typeof value === 'string') return <bdi key={index}>{value}</bdi>
+    const value = /^\{\w+\}$/.test(part) ? values[part.slice(1, -1)] : undefined;
+    if (value === undefined) {
+      return part;
+    }
+    if (typeof value === 'number') {
+      return number(value);
+    }
+    if (typeof value === 'string') {
+      // eslint-disable-next-line react/no-array-index-key -- The same one can be there twice, and it has no state.
+      return <bdi key={index}>{value}</bdi>;
+    }
     if ('code' in value) {
       return (
+        // eslint-disable-next-line react/no-array-index-key -- The same one can be there twice, and it has no state.
         <code key={index} dir="ltr" className="font-mono">
           {value.code}
         </code>
-      )
+      );
     }
-    return when.moment(String(value.at))
-  })
+    return when.moment(String(value.at));
+  });
 }
 
 function AttentionPart() {
-  const id = useId()
-  const text = useWords(dashboardWords)
-  const { language, number } = useLanguage()
-  const phone = usePhone()
+  const id = useId();
+  const text = useWords(dashboardWords);
+  const { language, number } = useLanguage();
+  const phone = usePhone();
   return (
     <Part<Attention> id="attention" title={text.attention}>
       {({ rows, more }) =>
@@ -97,10 +108,11 @@ function AttentionPart() {
             <List>
               {rows.map(({ level, icon, values, to, ...row }, index) => {
                 // A phone has no room for it, and the page behind the row says it too.
-                const detail = phone ? undefined : (row.details?.[language] ?? row.detail)
-                const action = row.actions?.[language] ?? row.action
+                const detail = phone ? undefined : (row.details?.[language] ?? row.detail);
+                const action = row.actions?.[language] ?? row.action;
                 return (
                   <ListItem
+                    // eslint-disable-next-line react/no-array-index-key -- The same one can be there twice, and it has no state.
                     key={index}
                     before={<IconTile icon={icons[icon] ?? WarningIcon} tone={tones[level]} />}
                     title={
@@ -124,7 +136,7 @@ function AttentionPart() {
                           ),
                         })}
                   />
-                )
+                );
               })}
             </List>
             {more > 0 && <Nothing>{text.more(number(more))}</Nothing>}
@@ -134,20 +146,24 @@ function AttentionPart() {
         )
       }
     </Part>
-  )
+  );
 }
 
 function SegmentsPart() {
-  const text = useWords(dashboardWords)
-  const { number, date } = useLanguage()
+  const text = useWords(dashboardWords);
+  const { number, date } = useLanguage();
 
   /** How many more or fewer people than 30 days ago, or than on the first day of a newer segment. */
   function changeOf({ people, points }: DashboardSegment) {
-    const first = points.find((point) => point.people !== null)
-    if (!first) return
-    const change = number(people - first.people!, { signDisplay: 'exceptZero' })
-    if (first === points[0]) return text.inDays(change)
-    return text.since(change, date(first.day, { day: 'numeric', month: 'short' }))
+    const first = points.find((point) => point.people !== null);
+    if (!first) {
+      return;
+    }
+    const change = number(people - sure(first.people), { signDisplay: 'exceptZero' });
+    if (first === points[0]) {
+      return text.inDays(change);
+    }
+    return text.since(change, date(first.day, { day: 'numeric', month: 'short' }));
   }
 
   return (
@@ -188,12 +204,12 @@ function SegmentsPart() {
         )
       }
     </Part>
-  )
+  );
 }
 
 function CampaignsPart() {
-  const text = useWords(dashboardWords)
-  const { number } = useLanguage()
+  const text = useWords(dashboardWords);
+  const { number } = useLanguage();
   return (
     <Part<DashboardCampaign[]>
       id="campaigns"
@@ -223,14 +239,14 @@ function CampaignsPart() {
         )
       }
     </Part>
-  )
+  );
 }
 
 function ImportsPart() {
-  const text = useWords(dashboardWords)
-  const own = useWords(importWords)
-  const when = useWhen()
-  const resultOf = useImportResult()
+  const text = useWords(dashboardWords);
+  const own = useWords(importWords);
+  const when = useWhen();
+  const resultOf = useImportResult();
   return (
     <Part<DashboardImport[]>
       id="imports"
@@ -247,7 +263,7 @@ function ImportsPart() {
                   <TextLink
                     alone
                     to={`/contacts/import/${one.id}`}
-                    className="text-text wrap-anywhere"
+                    className="wrap-anywhere text-text"
                   >
                     {one.name}
                   </TextLink>
@@ -268,12 +284,12 @@ function ImportsPart() {
         )
       }
     </Part>
-  )
+  );
 }
 
 function EntriesPart() {
-  const text = useWords(dashboardWords)
-  const when = useWhen()
+  const text = useWords(dashboardWords);
+  const when = useWhen();
   return (
     <Part<DashboardEntry[]>
       id="form-entries"
@@ -290,7 +306,7 @@ function EntriesPart() {
                   <TextLink
                     alone
                     to={`/forms/${form.id}/entries/${id}`}
-                    className="text-text wrap-anywhere"
+                    className="wrap-anywhere text-text"
                   >
                     <bdi>{form.name}</bdi>
                   </TextLink>
@@ -304,28 +320,30 @@ function EntriesPart() {
         )
       }
     </Part>
-  )
+  );
 }
 
 function ActivityPart() {
-  const text = useWords(dashboardWords)
-  const when = useWhen()
-  const sentenceOf = useSentence()
+  const text = useWords(dashboardWords);
+  const when = useWhen();
+  const sentenceOf = useSentence();
 
   /** The name stands out in the sentence, wherever the language puts it. */
   function lineOf(entry: DashboardActivity) {
-    const sentence = sentenceOf(entry, entry.words)
-    const by = entry.userName ?? appOf(entry) ?? campaignOf(entry)
-    const name = by && isolate(by)
-    const at = name ? sentence.indexOf(name) : -1
-    if (!name || at < 0) return sentence
+    const sentence = sentenceOf(entry, entry.words);
+    const by = entry.userName ?? appOf(entry) ?? campaignOf(entry);
+    const name = by && isolate(by);
+    const at = name ? sentence.indexOf(name) : -1;
+    if (!name || at < 0) {
+      return sentence;
+    }
     return (
       <>
         {sentence.slice(0, at)}
         <b className="font-semibold">{name}</b>
         {sentence.slice(at + name.length)}
       </>
-    )
+    );
   }
 
   return (
@@ -365,5 +383,5 @@ function ActivityPart() {
         )
       }
     </Part>
-  )
+  );
 }

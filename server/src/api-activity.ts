@@ -1,9 +1,12 @@
-import type { ApiRequest } from '@vocator/plugin-kit/server'
-import { sql } from 'kysely'
-import { z } from 'zod'
-import { apiRequest, Page, pageOf, readCursor, type ApiTools } from './api-request.ts'
+import { sql } from 'kysely';
+import { z } from 'zod';
 
-const Time = z.iso.datetime()
+import type { ApiRequest } from '@vocator/plugin-kit/server';
+
+import { apiRequest, Page, pageOf, readCursor, type ApiTools } from './api-request.ts';
+import { sure } from './sure.ts';
+
+const Time = z.iso.datetime();
 const Entry = z.object({
   id: z.uuid(),
   at: Time,
@@ -31,7 +34,7 @@ const Entry = z.object({
       'More about it, which is different for each kind. A change has the old and the new value.',
     ),
   address: z.string().nullable().describe('The IP address, if it is known.'),
-})
+});
 
 const example = {
   id: '0199f220-4d5e-7f60-8a71-2b3c4d5e6f70',
@@ -39,7 +42,7 @@ const example = {
   by: { type: 'user' as const, id: '0199f1a0-1b2c-7d3e-8f40-5a6b7c8d9e0f', name: 'Noor Bakker' },
   about: { id: '0199f1d8-41c7-7b90-8f2e-6a5d4c3b2e19', name: 'Ceramics in Utrecht' },
   ...{ details: {}, address: '203.0.113.7' },
-}
+};
 
 /** What other systems can read of the activity log. Nothing can change it. */
 export const activityRequests = (tools: ApiTools): Record<string, ApiRequest> => ({
@@ -58,7 +61,7 @@ export const activityRequests = (tools: ApiTools): Record<string, ApiRequest> =>
     example: { answer: { data: [example], next: null } },
     async run({ db, query: { after, user, kind, since, until } }) {
       const [at, id] =
-        readCursor(after, z.tuple([z.iso.datetime({ offset: true }), z.uuid()])) ?? []
+        readCursor(after, z.tuple([z.iso.datetime({ offset: true }), z.uuid()])) ?? [];
       const rows = await db
         .selectFrom('activity')
         .select(['id', 'at', 'kind', 'userId', 'userName', 'subjectId', 'subjectName'])
@@ -67,26 +70,28 @@ export const activityRequests = (tools: ApiTools): Record<string, ApiRequest> =>
         .select(sql<string>`to_json(at) #>> '{}'`.as('place'))
         .where('at', '>=', sql<Date>`now() - ${tools.activityDays} * interval '1 day'`)
         .$if(user !== undefined, (query) =>
-          query.where((row) => row.or([row('userId', '=', user!), row('subjectId', '=', user!)])),
+          query.where((row) =>
+            row.or([row('userId', '=', sure(user)), row('subjectId', '=', sure(user))]),
+          ),
         )
-        .$if(kind !== undefined, (query) => query.where('kind', '=', kind!))
-        .$if(since !== undefined, (query) => query.where('at', '>=', new Date(since!)))
-        .$if(until !== undefined, (query) => query.where('at', '<', new Date(until!)))
+        .$if(kind !== undefined, (query) => query.where('kind', '=', sure(kind)))
+        .$if(since !== undefined, (query) => query.where('at', '>=', new Date(sure(since))))
+        .$if(until !== undefined, (query) => query.where('at', '<', new Date(sure(until))))
         .$if(at !== undefined, (query) =>
           query.where(sql<boolean>`(at, id) < (${at}::timestamptz, ${id}::uuid)`),
         )
         .orderBy('at', 'desc')
         .orderBy('id', 'desc')
         .limit(tools.pageSize + 1)
-        .execute()
+        .execute();
       return tools.page(
         rows,
         '/activity',
         { user, kind, since, until },
         ({ place, id }) => [place, id],
         ({ id, at, kind, userId, userName, subjectId, subjectName, details, address }) => {
-          const { app, ...rest } = details
-          const isApp = typeof app === 'string'
+          const { app, ...rest } = details;
+          const isApp = typeof app === 'string';
           return {
             ...{ id, at: at.toISOString(), kind, address },
             details: isApp ? rest : details,
@@ -99,9 +104,9 @@ export const activityRequests = (tools: ApiTools): Record<string, ApiRequest> =>
               subjectId === null && subjectName === null
                 ? null
                 : { id: subjectId, name: subjectName },
-          }
+          };
         },
-      )
+      );
     },
   }),
-})
+});

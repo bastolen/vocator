@@ -12,27 +12,29 @@ import {
   TerminalWindowIcon,
   TextboxIcon,
   UsersIcon,
-} from '@phosphor-icons/react'
-import { useUser } from '@vocator/plugin-kit/screen'
-import { Avatar, SideMenu, useWords } from '@vocator/ui-kit'
-import { appWords } from '../apps/words.ts'
-import { duplicateWords } from '../duplicates/words.ts'
-import { fieldWords } from '../fields/words.ts'
-import { words } from '../words.ts'
+} from '@phosphor-icons/react';
+
+import { useUser } from '@vocator/plugin-kit/screen';
+import { Avatar, SideMenu, useWords } from '@vocator/ui-kit';
+
+import { appWords } from '../apps/words.ts';
+import { duplicateWords } from '../duplicates/words.ts';
+import { fieldWords } from '../fields/words.ts';
+import { words } from '../words.ts';
 
 /** For everyone, next to their account. */
 export function useSecurityItem() {
-  const text = useWords(words)
-  return { to: '/settings/security', title: text.security, icon: ShieldCheckIcon }
+  const text = useWords(words);
+  return { to: '/settings/security', title: text.security, icon: ShieldCheckIcon };
 }
 
 /** The screens of the settings that this person may open. */
 export function useSettings() {
-  const text = useWords(words)
-  const fields = useWords(fieldWords)
-  const duplicates = useWords(duplicateWords)
-  const apps = useWords(appWords)
-  const { admin, may } = useUser()
+  const text = useWords(words);
+  const fields = useWords(fieldWords);
+  const duplicates = useWords(duplicateWords);
+  const apps = useWords(appWords);
+  const { admin, may } = useUser();
   return [
     {
       title: text.people,
@@ -86,21 +88,21 @@ export function useSettings() {
         },
       ].filter((item) => item !== false),
     },
-  ].filter(({ items }) => items.length)
+  ].filter(({ items }) => items.length);
 }
 
 export function SettingsMenu() {
-  const text = useWords(words)
-  const user = useUser()
+  const text = useWords(words);
+  const user = useUser();
   const account = {
     to: '/settings/account',
     title: text.yourAccount,
     before: <Avatar name={user.name} size={22} />,
-  }
+  };
   return (
     <SideMenu
       label={text.settings}
       groups={[{ items: [account, useSecurityItem()] }, ...useSettings()]}
     />
-  )
+  );
 }

@@ -1,5 +1,7 @@
-import { CodeIcon, TrayIcon } from '@phosphor-icons/react'
-import { api, useUser, type PlacedForm } from '@vocator/plugin-kit/screen'
+import { CodeIcon, TrayIcon } from '@phosphor-icons/react';
+import { useState, type ReactNode } from 'react';
+
+import { api, useUser, type PlacedForm } from '@vocator/plugin-kit/screen';
 import {
   Button,
   Code,
@@ -11,51 +13,56 @@ import {
   Tabs,
   TextLink,
   useWords,
-} from '@vocator/ui-kit'
-import { useState, type ReactNode } from 'react'
-import { headingOf, type FormContent } from '../../../server/src/form-content.ts'
-import { ownHtmlOf } from '../../../server/src/form-html.ts'
-import { PartFrame, usePluginParts } from '../plugin-parts.tsx'
-import { usePhone } from '../use-phone.ts'
-import { useTask } from '../use-task.ts'
-import { entryWords } from './entry-words.ts'
-import { formWords } from './words.ts'
+} from '@vocator/ui-kit';
+
+import { headingOf, type FormContent } from '../../../server/src/form-content.ts';
+import { ownHtmlOf } from '../../../server/src/form-html.ts';
+import { PartFrame, usePluginParts } from '../plugin-parts.tsx';
+import { sure } from '../sure.ts';
+import { usePhone } from '../use-phone.ts';
+import { useTask } from '../use-task.ts';
+import { entryWords } from './entry-words.ts';
+import { formWords } from './words.ts';
 
 /** To what people sent, for who may see that. */
 export function EntriesLink({ id }: { id: string }) {
-  const { entries } = useWords(entryWords)
-  const phone = usePhone()
-  if (!useUser().may('entries.view')) return null
-  const link = { icon: TrayIcon, to: `/forms/${id}/entries` }
-  if (phone) return <IconButton {...link} label={entries} />
+  const { entries } = useWords(entryWords);
+  const phone = usePhone();
+  if (!useUser().may('entries.view')) {
+    return null;
+  }
+  const link = { icon: TrayIcon, to: `/forms/${id}/entries` };
+  if (phone) {
+    return <IconButton {...link} label={entries} />;
+  }
   return (
     <Button kind="second" {...link}>
       {entries}
     </Button>
-  )
+  );
 }
 
 interface Placed extends PlacedForm {
-  published: FormContent | null
+  published: FormContent | null;
   /** The ones that may show all forms, or none for every website. */
-  websites: string[]
-  ownHtml: boolean
+  websites: string[];
+  ownHtml: boolean;
 }
 
 interface Way {
-  id: string
-  title: string
-  show: () => ReactNode
+  id: string;
+  title: string;
+  show: () => ReactNode;
 }
 
 /** Gives the code for a website, and says which websites may show forms. */
 export function PlaceButton({ form, reload }: { form: Placed; reload: () => void }) {
-  const text = useWords(formWords)
-  const [open, setOpen] = useState(false)
-  const close = () => setOpen(false)
-  const phone = usePhone()
-  const button = { icon: CodeIcon, onClick: () => setOpen(true) }
-  const { published } = form
+  const text = useWords(formWords);
+  const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
+  const phone = usePhone();
+  const button = { icon: CodeIcon, onClick: () => setOpen(true) };
+  const { published } = form;
   return (
     <>
       {phone ? (
@@ -82,14 +89,14 @@ export function PlaceButton({ form, reload }: { form: Placed; reload: () => void
         </Dialog>
       )}
     </>
-  )
+  );
 }
 
-type Ready = Placed & { published: FormContent }
+type Ready = Placed & { published: FormContent };
 
 function Ways({ form, reload }: { form: Ready; reload: () => void }) {
-  const text = useWords(formWords)
-  const { id, name, address, script, published } = form
+  const text = useWords(formWords);
+  const { id, name, address, script, published } = form;
   const ways: Way[] = [
     {
       ...{ id: 'script', title: text.script },
@@ -117,9 +124,9 @@ function Ways({ form, reload }: { form: Ready; reload: () => void }) {
         </PartFrame>
       ),
     })),
-  ]
-  const [chosen, setChosen] = useState('script')
-  const way = ways.find(({ id }) => id === chosen) ?? ways[0]!
+  ];
+  const [chosen, setChosen] = useState('script');
+  const way = ways.find(({ id }) => id === chosen) ?? sure(ways[0]);
   return (
     <Stack>
       <Tabs label={text.placeWays} value={way.id} onChange={setChosen} tabs={ways}>
@@ -127,12 +134,12 @@ function Ways({ form, reload }: { form: Ready; reload: () => void }) {
       </Tabs>
       <Websites websites={form.websites} />
     </Stack>
-  )
+  );
 }
 
 function Iframe({ content, address }: { content: FormContent; address: string }) {
-  const text = useWords(formWords)
-  const [height, setHeight] = useState<number>()
+  const text = useWords(formWords);
+  const [height, setHeight] = useState<number>();
   return (
     <>
       <p>{text.iframeText}</p>
@@ -155,19 +162,19 @@ function Iframe({ content, address }: { content: FormContent; address: string })
         onLoad={({ currentTarget }) => setHeight(heightOf(currentTarget))}
       />
     </>
-  )
+  );
 }
 
 function OwnHtml({ form, reload }: { form: Ready; reload: () => void }) {
-  const text = useWords(formWords)
-  const { busy, problem, run } = useTask()
-  const mayEdit = useUser().may('forms.edit')
-  const { id, published, address, ownHtml } = form
+  const text = useWords(formWords);
+  const { busy, problem, run } = useTask();
+  const mayEdit = useUser().may('forms.edit');
+  const { id, published, address, ownHtml } = form;
   const save = (ownHtml: boolean) =>
     run(async () => {
-      await api(`/forms/${id}/own-html`, { method: 'PUT', json: { ownHtml } })
-      reload()
-    })
+      await api(`/forms/${id}/own-html`, { method: 'PUT', json: { ownHtml } });
+      reload();
+    });
   return (
     <>
       <p>{text.ownHtmlText}</p>
@@ -190,19 +197,19 @@ function OwnHtml({ form, reload }: { form: Ready; reload: () => void }) {
         </div>
       )}
     </>
-  )
+  );
 }
 
 /** For all forms at once, so it is in the settings. Someone who places a form does see it. */
 function Websites({ websites }: { websites: string[] }) {
-  const text = useWords(formWords)
-  const { may } = useUser()
+  const text = useWords(formWords);
+  const { may } = useUser();
   return (
     <p className="border-t border-line pt-4 text-small wrap-anywhere text-text-muted">
       {websites.length ? text.onlyWebsites(websites.join(', ')) : text.everyWebsite}{' '}
       {may('general.edit') && <TextLink to="/settings/general">{text.changeWebsites}</TextLink>}
     </p>
-  )
+  );
 }
 
 /**
@@ -210,23 +217,29 @@ function Websites({ websites }: { websites: string[] }) {
  * steps is as high as its highest step, with every question that has a condition.
  */
 function heightOf({ contentDocument }: HTMLIFrameElement) {
-  const main = contentDocument?.querySelector('main')
-  if (!main) return 600
-  for (const part of main.querySelectorAll<HTMLElement>('fieldset[hidden]')) part.hidden = false
-  const steps = [...main.querySelectorAll<HTMLElement>('.vf-step')].map((step) => step.offsetHeight)
-  const all = steps.reduce((sum, height) => sum + height, 0)
-  const height = main.scrollHeight - all + Math.max(0, ...steps)
-  return Math.ceil(height / 10) * 10 + 40
+  const main = contentDocument?.querySelector('main');
+  if (!main) {
+    return 600;
+  }
+  for (const part of main.querySelectorAll<HTMLElement>('fieldset[hidden]')) {
+    part.hidden = false;
+  }
+  const steps = [...main.querySelectorAll<HTMLElement>('.vf-step')].map(
+    (step) => step.offsetHeight,
+  );
+  const all = steps.reduce((sum, height) => sum + height, 0);
+  const height = main.scrollHeight - all + Math.max(0, ...steps);
+  return Math.ceil(height / 10) * 10 + 40;
 }
 
 const scriptFor = ({ script, id }: PlacedForm) =>
-  `<script src="${safe(script)}" data-vocator-form="${id}" async></script>`
+  `<script src="${safe(script)}" data-vocator-form="${id}" async></script>`;
 
-const safe = (text: string) => text.replaceAll('&', '&amp;').replaceAll('"', '&quot;')
+const safe = (text: string) => text.replaceAll('&', '&amp;').replaceAll('"', '&quot;');
 
 /**
  * The name of the form is only for colleagues, so visitors get its heading. The `referrerpolicy` lets
  * Vocator know which page the form is on, also when the website tells that to nobody else.
  */
 const codeFor = (content: FormContent, address: string, height: number) =>
-  `<iframe src="${safe(address)}" title="${safe(headingOf(content))}" width="100%" height="${height}" style="border: 0" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>`
+  `<iframe src="${safe(address)}" title="${safe(headingOf(content))}" width="100%" height="${height}" style="border: 0" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>`;

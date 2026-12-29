@@ -1,15 +1,17 @@
-import type { Database, PluginContext } from '@vocator/plugin-kit/server'
-import { Router, type Request, type RequestHandler } from 'express'
-import { sql, type Generated, type Kysely } from 'kysely'
-import { z } from 'zod'
-import { record, type Kind } from './activity.ts'
-import { Words, type KnownFields, type Person, type Problem } from './email-content.ts'
-import { escape, fillHtml, type Pieces } from './email-render.ts'
-import { fail, isTaken } from './errors.ts'
-import { lockHtml } from './finished-html.ts'
-import { pageHeaders, pagePreviewHeaders, personalHeaders, type PageNeeds } from './headers.ts'
-import { readPageKnown } from './merge-sources.ts'
-import { visibleContact } from './merge-values.ts'
+import { Router, type Request, type RequestHandler } from 'express';
+import { sql, type Generated, type Kysely } from 'kysely';
+import { z } from 'zod';
+
+import type { Database, PluginContext } from '@vocator/plugin-kit/server';
+
+import { record, type Kind } from './activity.ts';
+import { Words, type KnownFields, type Person, type Problem } from './email-content.ts';
+import { escape, fillHtml, type Pieces } from './email-render.ts';
+import { fail, isTaken } from './errors.ts';
+import { lockHtml } from './finished-html.ts';
+import { pageHeaders, pagePreviewHeaders, personalHeaders, type PageNeeds } from './headers.ts';
+import { readPageKnown } from './merge-sources.ts';
+import { visibleContact } from './merge-values.ts';
 import {
   addressFrom,
   addressProblem,
@@ -18,83 +20,84 @@ import {
   mostAddress,
   newPage,
   PageContent,
-} from './page-content.ts'
-import { findMissingForms, formScript, formsPath } from './page-forms.ts'
-import { findPagePluginProblems, isOnlyForEmails, pluginPath } from './page-plugins.ts'
-import { renderPage, type MadePage } from './page-render.ts'
-import { countView, isPerson, readViews, recentViews } from './page-views.ts'
-import { findBlocks, readContent, withPatterns } from './patterns.ts'
-import { findGone, keepPagePictures, picturesOf } from './pictures.ts'
-import { codeName, personalIn, readForPage, readVisitor } from './personal-pages.ts'
-import type { Maker, PluginBlocks } from './plugin-blocks.ts'
-import { defaultTheme, themeOf } from './themes.ts'
+} from './page-content.ts';
+import { findMissingForms, formScript, formsPath } from './page-forms.ts';
+import { findPagePluginProblems, isOnlyForEmails, pluginPath } from './page-plugins.ts';
+import { renderPage, type MadePage } from './page-render.ts';
+import { countView, isPerson, readViews, recentViews } from './page-views.ts';
+import { findBlocks, readContent, withPatterns } from './pattern-blocks.ts';
+import { codeName, personalIn, readForPage, readVisitor } from './personal-pages.ts';
+import { findGone, keepPagePictures, picturesOf } from './pictures.ts';
+import type { Maker, PluginBlocks } from './plugin-blocks.ts';
+import { sure } from './sure.ts';
+import { defaultTheme, themeOf } from './themes.ts';
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
     pages: {
-      id: Generated<string>
-      name: string
+      id: Generated<string>;
+      name: string;
       /** What comes behind the domain, without the first slash. */
-      address: string
+      address: string;
       /** The page on the bare domain. There is at most one. */
-      isHome: Generated<boolean>
-      draft: PageContent
-      revision: string
+      isHome: Generated<boolean>;
+      draft: PageContent;
+      revision: string;
       /** What visitors get. */
-      published: PageContent | null
-      publishedRevision: string | null
-      publishedAt: Date | null
+      published: PageContent | null;
+      publishedRevision: string | null;
+      publishedAt: Date | null;
       /** The HTML of what visitors get. */
-      made: MadePage | null
-      createdBy: string | null
-      createdAt: Generated<Date>
-      changedBy: string | null
-      changedAt: Generated<Date>
-    }
-    pageAddresses: { address: string; pageId: string }
-    pagePictures: { pageId: string; pictureId: string }
+      made: MadePage | null;
+      createdBy: string | null;
+      createdAt: Generated<Date>;
+      changedBy: string | null;
+      changedAt: Generated<Date>;
+    };
+    pageAddresses: { address: string; pageId: string };
+    pagePictures: { pageId: string; pictureId: string };
   }
 }
 
-const Id = z.object({ id: z.uuid() })
-const Name = Words(200).pipe(z.string().trim().min(1))
-const Named = z.object({ name: Name })
+const Id = z.object({ id: z.uuid() });
+const Name = Words(200).pipe(z.string().trim().min(1));
+const Named = z.object({ name: Name });
 const Address = z
   .string()
   .max(mostAddress)
-  .transform((address) => address.trim().replace(/^\/+|\/+$/g, ''))
+  .transform((address) => address.trim().replace(/^\/+|\/+$/g, ''));
 const NewPage = z.object({
   name: Name,
   address: Address.optional(),
   language: z.enum(pageLanguages).default('en'),
-})
-const Revision = z.string().regex(/^[0-9a-f]{32}$/)
-const ofRevision = z.object({ revision: Revision })
+});
+const Revision = z.string().regex(/^[0-9a-f]{32}$/);
+const ofRevision = z.object({ revision: Revision });
 /** The same as for the draft of an email. */
 const Draft = z.object({
   content: PageContent,
   from: z.array(Revision).min(1).max(100),
   to: Revision,
-})
-const Period = z.object({ days: z.coerce.number().int().min(1).max(366).default(30) })
+});
+const Period = z.object({ days: z.coerce.number().int().min(1).max(366).default(30) });
 const Shown = z.object({
   version: z.literal('live').optional(),
   /** Shows the page as this contact gets it from an email. */
   contact: z.uuid().optional(),
-})
+});
 
 interface Options {
-  db: Kysely<Database>
-  allow: PluginContext['allow']
-  maker: Maker
+  db: Kysely<Database>;
+  allow: PluginContext['allow'];
+  maker: Maker;
   /** For which day a view counts. */
-  timeZone: () => Promise<string>
+  timeZone: () => Promise<string>;
 }
 
 /** The routes to work on landing pages, at `/auth/api/pages`. */
 export function pagesRouter({ db, allow, maker, timeZone }: Options) {
-  const { publicUrl, plugins } = maker
-  const router = Router()
+  const { publicUrl, plugins } = maker;
+  const router = Router();
 
   router.get('/', allow('pages.view'), async (_request, response) => {
     const pages = await db
@@ -107,24 +110,24 @@ export function pagesRouter({ db, allow, maker, timeZone }: Options) {
       .select(sql<boolean>`published is not null`.as('published'))
       .orderBy((row) => row.fn('lower', ['pages.name']))
       .orderBy('pages.id')
-      .execute()
-    response.json({ pages, publicUrl })
-  })
+      .execute();
+    response.json({ pages, publicUrl });
+  });
 
   router.post('/', allow('pages.edit'), async (request, response) => {
-    const { name, address, language } = NewPage.parse(request.body)
+    const { name, address, language } = NewPage.parse(request.body);
     const id = await change(async (transaction) => {
-      const draft = { ...newPage(name, language), ...(await defaultTheme(transaction)) }
-      const at = address ? await take(transaction, address) : await findFree(transaction, name)
-      const id = await add(transaction, request, name, at, draft)
-      await write(transaction, request, 'page.made', { id, name }, { address: at })
-      return id
-    })
-    response.status(201).json({ id })
-  })
+      const draft = { ...newPage(name, language), ...(await defaultTheme(transaction)) };
+      const at = address ? await take(transaction, address) : await findFree(transaction, name);
+      const id = await add(transaction, request, name, at, draft);
+      await write(transaction, request, 'page.made', { id, name }, { address: at });
+      return id;
+    });
+    response.status(201).json({ id });
+  });
 
   router.get('/:id', allow('pages.view'), async (request, response) => {
-    const { id } = Id.parse(request.params)
+    const { id } = Id.parse(request.params);
     const page = await db
       .selectFrom('pages')
       .leftJoin('users', 'users.id', 'pages.changedBy')
@@ -132,212 +135,240 @@ export function pagesRouter({ db, allow, maker, timeZone }: Options) {
       .select(['published', 'publishedRevision', 'publishedAt'])
       .select(['changedAt', 'changedBy as changedById', 'users.name as changedBy'])
       .where('pages.id', '=', id)
-      .executeTakeFirst()
-    if (!page) throw noPage()
-    const draft = await readContent(db, page.draft)
-    response.json({ ...page, draft, publicUrl, problems: await problemsOf(db, draft, plugins) })
-  })
+      .executeTakeFirst();
+    if (!page) {
+      throw noPage();
+    }
+    const draft = await readContent(db, page.draft);
+    response.json({ ...page, draft, publicUrl, problems: await problemsOf(db, draft, plugins) });
+  });
 
   /** The page as visitors get it, or as it will be, for in a frame. */
   router.get('/:id/preview', allow('pages.view'), async (request, response) => {
-    const { id } = Id.parse(request.params)
-    const { version, contact } = Shown.parse(request.query)
+    const { id } = Id.parse(request.params);
+    const { version, contact } = Shown.parse(request.query);
     const page = await db
       .selectFrom('pages')
       .select(['address', 'isHome', 'draft', 'made'])
       .where('id', '=', id)
-      .executeTakeFirst()
-    if (!page || (version && !page.made)) throw noPage()
-    const made = version ? page.made! : await makePage(db, page.draft, plugins)
-    const contactId = contact && (await visibleContact(db, contact, request.user))
+      .executeTakeFirst();
+    if (!page || (version && !page.made)) {
+      throw noPage();
+    }
+    const made = version ? sure(page.made) : await makePage(db, page.draft, plugins);
+    const contactId = contact && (await visibleContact(db, contact, request.user));
     const person = contactId
       ? await readForPage(db, contactId, personalIn(made.html), { plugins, timeZone })
-      : {}
+      : {};
     // Without this, a link would open inside the frame.
     const shown = fillPage(made.html, publicUrl, page, person)
       .replace('<head>', '<head>\n<base target="_blank">')
       // Someone can try a form here, and Vocator does not save what they send.
-      .replaceAll(' data-vocator-form="', ' data-preview data-vocator-form="')
-    const headers = pagePreviewHeaders(needsOf(made, maker))
-    response.set(headers).type('html').send(shown)
-  })
+      .replaceAll(' data-vocator-form="', ' data-preview data-vocator-form="');
+    const headers = pagePreviewHeaders(needsOf(made, maker));
+    response.set(headers).type('html').send(shown);
+  });
 
   /** How often visitors got the page on each of the last days. */
   router.get('/:id/views', allow('pages.view'), async (request, response) => {
-    const { id } = Id.parse(request.params)
-    const { days } = Period.parse(request.query)
-    const page = await db.selectFrom('pages').select('id').where('id', '=', id).executeTakeFirst()
-    if (!page) throw noPage()
-    response.json(await readViews(db, id, { days, timeZone: await timeZone() }))
-  })
+    const { id } = Id.parse(request.params);
+    const { days } = Period.parse(request.query);
+    const page = await db.selectFrom('pages').select('id').where('id', '=', id).executeTakeFirst();
+    if (!page) {
+      throw noPage();
+    }
+    response.json(await readViews(db, id, { days, timeZone: await timeZone() }));
+  });
 
   // The draft saves by itself, so this is not in the activity log.
   router.put('/:id', allow('pages.edit'), async (request, response) => {
-    const { id } = Id.parse(request.params)
-    const { content, from, to } = Draft.parse(request.body)
+    const { id } = Id.parse(request.params);
+    const { content, from, to } = Draft.parse(request.body);
     await db.transaction().execute(async (transaction) => {
       const page = await transaction
         .selectFrom('pages')
         .select('revision')
         .where('id', '=', id)
         .forUpdate()
-        .executeTakeFirst()
-      if (!page) throw noPage()
-      if (!from.includes(page.revision)) throw draftChanged()
+        .executeTakeFirst();
+      if (!page) {
+        throw noPage();
+      }
+      if (!from.includes(page.revision)) {
+        throw draftChanged();
+      }
       await transaction
         .updateTable('pages')
         .set({ draft: content, revision: to })
         .set({ changedBy: request.user.id, changedAt: sql`now()` })
         .where('id', '=', id)
-        .execute()
-    })
-    response.json({ problems: await problemsOf(db, content, plugins) })
-  })
+        .execute();
+    });
+    response.json({ problems: await problemsOf(db, content, plugins) });
+  });
 
   router.put('/:id/name', allow('pages.edit'), async (request, response) => {
-    const { id } = Id.parse(request.params)
-    const { name } = Named.parse(request.body)
+    const { id } = Id.parse(request.params);
+    const { name } = Named.parse(request.body);
     await db.transaction().execute(async (transaction) => {
       const old = await transaction
         .selectFrom('pages')
         .select('name')
         .where('id', '=', id)
         .forUpdate()
-        .executeTakeFirst()
-      if (!old) throw noPage()
-      if (old.name === name) return
+        .executeTakeFirst();
+      if (!old) {
+        throw noPage();
+      }
+      if (old.name === name) {
+        return;
+      }
       await transaction
         .updateTable('pages')
         .set({ name, changedBy: request.user.id, changedAt: sql`now()` })
         .where('id', '=', id)
-        .execute()
-      await write(transaction, request, 'page.renamed', { id, name }, { name: [old.name, name] })
-    })
-    response.json({ id })
-  })
+        .execute();
+      await write(transaction, request, 'page.renamed', { id, name }, { name: [old.name, name] });
+    });
+    response.json({ id });
+  });
 
   /** Works right away, also for a published page. The old address goes on to the new one. */
   router.put('/:id/address', allow('pages.edit'), async (request, response) => {
-    const { id } = Id.parse(request.params)
-    const { address: wanted } = z.object({ address: Address }).parse(request.body)
+    const { id } = Id.parse(request.params);
+    const { address: wanted } = z.object({ address: Address }).parse(request.body);
     await change(async (transaction) => {
       const old = await transaction
         .selectFrom('pages')
         .select(['name', 'address', 'published'])
         .where('id', '=', id)
         .forUpdate()
-        .executeTakeFirst()
-      if (!old) throw noPage()
-      if (old.address === wanted) return
-      const address = await take(transaction, wanted)
+        .executeTakeFirst();
+      if (!old) {
+        throw noPage();
+      }
+      if (old.address === wanted) {
+        return;
+      }
+      const address = await take(transaction, wanted);
       await transaction
         .updateTable('pages')
         .set({ address, changedBy: request.user.id, changedAt: sql`now()` })
         .where('id', '=', id)
-        .execute()
+        .execute();
       // Nobody can know the address of a page that was never there.
       if (old.published) {
         await transaction
           .insertInto('pageAddresses')
           .values({ address: old.address, pageId: id })
-          .execute()
+          .execute();
       }
-      const details = { address: [old.address, address] }
-      await write(transaction, request, 'page.moved', { id, name: old.name }, details)
-    })
-    response.json({ id })
-  })
+      const details = { address: [old.address, address] };
+      await write(transaction, request, 'page.moved', { id, name: old.name }, details);
+    });
+    response.json({ id });
+  });
 
   /** Visitors get the home page on the bare domain, as soon as it is published. */
   router.put('/:id/home', allow('pages.edit'), async (request, response) => {
-    const { id } = Id.parse(request.params)
-    const { isHome } = z.object({ isHome: z.boolean() }).parse(request.body)
+    const { id } = Id.parse(request.params);
+    const { isHome } = z.object({ isHome: z.boolean() }).parse(request.body);
     await db.transaction().execute(async (transaction) => {
       // Two people can choose a home page at the same moment, and the last one wins.
-      await sql`select pg_advisory_xact_lock(hashtext('home page'))`.execute(transaction)
+      await sql`select pg_advisory_xact_lock(hashtext('home page'))`.execute(transaction);
       const page = await transaction
         .selectFrom('pages')
         .select(['name', 'address', 'isHome'])
         .where('id', '=', id)
-        .executeTakeFirst()
-      if (!page) throw noPage()
-      if (page.isHome === isHome) return
+        .executeTakeFirst();
+      if (!page) {
+        throw noPage();
+      }
+      if (page.isHome === isHome) {
+        return;
+      }
       if (isHome) {
         await transaction
           .updateTable('pages')
           .set({ isHome: false })
           .where('isHome', '=', true)
-          .execute()
+          .execute();
       }
-      await transaction.updateTable('pages').set({ isHome }).where('id', '=', id).execute()
-      const { name, address } = page
-      const kind = isHome ? 'page.home' : 'page.not-home'
-      await write(transaction, request, kind, { id, name }, { address })
-    })
-    response.json({ id })
-  })
+      await transaction.updateTable('pages').set({ isHome }).where('id', '=', id).execute();
+      const { name, address } = page;
+      const kind = isHome ? 'page.home' : 'page.not-home';
+      await write(transaction, request, kind, { id, name }, { address });
+    });
+    response.json({ id });
+  });
 
   /** The copy starts as a draft, with what is in the draft of this one. */
   router.post('/:id/copy', allow('pages.edit'), async (request, response) => {
-    const { id: from } = Id.parse(request.params)
-    const { name } = Named.parse(request.body)
+    const { id: from } = Id.parse(request.params);
+    const { name } = Named.parse(request.body);
     const id = await change(async (transaction) => {
       const page = await transaction
         .selectFrom('pages')
         .select(['name', 'draft'])
         .where('id', '=', from)
-        .executeTakeFirst()
-      if (!page) throw noPage()
-      const address = await findFree(transaction, name)
-      const id = await add(transaction, request, name, address, page.draft)
-      await write(transaction, request, 'page.copied', { id, name }, { from: page.name, address })
-      return id
-    })
-    response.status(201).json({ id })
-  })
+        .executeTakeFirst();
+      if (!page) {
+        throw noPage();
+      }
+      const address = await findFree(transaction, name);
+      const id = await add(transaction, request, name, address, page.draft);
+      await write(transaction, request, 'page.copied', { id, name }, { from: page.name, address });
+      return id;
+    });
+    response.status(201).json({ id });
+  });
 
   /** Of two people who publish at the same time, the second hears that nothing is new. */
   router.post('/:id/publish', allow('pages.edit'), async (request, response) => {
-    const { id } = Id.parse(request.params)
-    const { revision } = ofRevision.parse(request.body)
+    const { id } = Id.parse(request.params);
+    const { revision } = ofRevision.parse(request.body);
     await db.transaction().execute(async (transaction) => {
       // So nobody publishes a synced pattern of this page halfway.
-      await lockHtml(transaction, 'one')
+      await lockHtml(transaction, 'one');
       const page = await transaction
         .selectFrom('pages')
         .select(['name', 'address', 'draft', 'revision', 'publishedRevision'])
         .where('id', '=', id)
         .forUpdate()
-        .executeTakeFirst()
-      if (!page) throw noPage()
-      if (page.revision !== revision) throw draftChanged()
+        .executeTakeFirst();
+      if (!page) {
+        throw noPage();
+      }
+      if (page.revision !== revision) {
+        throw draftChanged();
+      }
       if (page.publishedRevision === revision) {
-        throw fail(409, 'Nothing changed since you published it.', 'nothing-new')
+        throw fail(409, 'Nothing changed since you published it.', 'nothing-new');
       }
       if ((await problemsOf(transaction, page.draft, plugins)).length) {
-        throw fail(400, 'This landing page is not finished.', 'page-not-finished')
+        throw fail(400, 'This landing page is not finished.', 'page-not-finished');
       }
-      const full = await withPatterns(transaction, page.draft)
+      const full = await withPatterns(transaction, page.draft);
       if (!PageContent.safeParse(full).success) {
-        throw fail(400, 'This landing page is too long.', 'page-too-large')
+        throw fail(400, 'This landing page is too long.', 'page-too-large');
       }
       // First, so nobody deletes a picture before the HTML is there.
-      await keepPagePictures(transaction, id, full)
+      await keepPagePictures(transaction, id, full);
       await transaction
         .updateTable('pages')
         .set({ published: page.draft, publishedRevision: revision, publishedAt: new Date() })
         .set({ made: await makePage(transaction, page.draft, plugins) })
         .where('id', '=', id)
-        .execute()
-      const { name, address } = page
-      await write(transaction, request, 'page.published', { id, name }, { address })
-    })
-    response.json({ id })
-  })
+        .execute();
+      const { name, address } = page;
+      await write(transaction, request, 'page.published', { id, name }, { address });
+    });
+    response.json({ id });
+  });
 
   /** Takes it offline. The draft stays as it is. */
   router.post('/:id/unpublish', allow('pages.edit'), async (request, response) => {
-    const { id } = Id.parse(request.params)
+    const { id } = Id.parse(request.params);
     await db.transaction().execute(async (transaction) => {
       const page = await transaction
         .updateTable('pages')
@@ -346,67 +377,77 @@ export function pagesRouter({ db, allow, maker, timeZone }: Options) {
         .where('id', '=', id)
         .where('published', 'is not', null)
         .returning(['name', 'address'])
-        .executeTakeFirst()
-      if (!page) throw fail(409, 'This landing page is not published.', 'page-not-published')
-      await keepPagePictures(transaction, id)
-      const { name, address } = page
-      await write(transaction, request, 'page.unpublished', { id, name }, { address })
-    })
-    response.json({ id })
-  })
+        .executeTakeFirst();
+      if (!page) {
+        throw fail(409, 'This landing page is not published.', 'page-not-published');
+      }
+      await keepPagePictures(transaction, id);
+      const { name, address } = page;
+      await write(transaction, request, 'page.unpublished', { id, name }, { address });
+    });
+    response.json({ id });
+  });
 
   /** Throws the draft away, and starts again from what visitors get. */
   router.post('/:id/discard', allow('pages.edit'), async (request, response) => {
-    const { id } = Id.parse(request.params)
-    const { revision } = ofRevision.parse(request.body)
+    const { id } = Id.parse(request.params);
+    const { revision } = ofRevision.parse(request.body);
     await db.transaction().execute(async (transaction) => {
       const page = await transaction
         .selectFrom('pages')
         .select(['name', 'published', 'revision', 'publishedRevision'])
         .where('id', '=', id)
         .forUpdate()
-        .executeTakeFirst()
-      if (!page?.published) throw noPage()
-      if (page.revision !== revision) throw draftChanged()
-      if (page.publishedRevision === revision) return
+        .executeTakeFirst();
+      if (!page?.published) {
+        throw noPage();
+      }
+      if (page.revision !== revision) {
+        throw draftChanged();
+      }
+      if (page.publishedRevision === revision) {
+        return;
+      }
       // A new one for both, so an editor that is still open cannot save over it without knowing.
-      const next = newRevision()
+      const next = newRevision();
       await transaction
         .updateTable('pages')
         .set({ draft: page.published, revision: next, publishedRevision: next })
         .set({ changedBy: request.user.id, changedAt: sql`now()` })
         .where('id', '=', id)
-        .execute()
-      await write(transaction, request, 'page.discarded', { id, name: page.name })
-    })
-    response.json({ id })
-  })
+        .execute();
+      await write(transaction, request, 'page.discarded', { id, name: page.name });
+    });
+    response.json({ id });
+  });
 
   router.delete('/:id', allow('pages.delete'), async (request, response) => {
-    const { id } = Id.parse(request.params)
+    const { id } = Id.parse(request.params);
     await db.transaction().execute(async (transaction) => {
       const page = await transaction
         .deleteFrom('pages')
         .where('id', '=', id)
         .returning(['name', 'address'])
-        .executeTakeFirst()
-      if (!page) return
-      const { name, address } = page
-      await write(transaction, request, 'page.deleted', { id, name }, { address })
-    })
-    response.json({ id })
-  })
+        .executeTakeFirst();
+      if (!page) {
+        return;
+      }
+      const { name, address } = page;
+      await write(transaction, request, 'page.deleted', { id, name }, { address });
+    });
+    response.json({ id });
+  });
 
   /** Two people can want the same address at the same moment. */
   async function change<T>(work: (transaction: Kysely<Database>) => Promise<T>) {
     try {
-      return await db.transaction().execute(work)
+      return await db.transaction().execute(work);
     } catch (error) {
-      throw isTaken(error) ? addressTaken() : error
+      throw isTaken(error) ? addressTaken() : error;
     }
   }
 
-  return router
+  return router;
 }
 
 /** Sends the landing page at an address, to everyone. The HTML is there already. */
@@ -415,70 +456,78 @@ export function publicPages(
   maker: Maker,
   timeZone: () => Promise<string>,
 ): RequestHandler {
-  const { publicUrl, plugins } = maker
+  const { publicUrl, plugins } = maker;
   return async (request, response, next) => {
-    if (!['GET', 'HEAD'].includes(request.method)) return next()
-    const address = request.path.replace(/^\/|\/+$/g, '').toLowerCase()
-    if (address && addressProblem(address)) return next()
+    if (!['GET', 'HEAD'].includes(request.method)) {
+      return next();
+    }
+    const address = request.path.replace(/^\/|\/+$/g, '').toLowerCase();
+    if (address && addressProblem(address)) {
+      return next();
+    }
     const page = await db
       .selectFrom('pages')
       .select(['id', 'address', 'isHome', 'made'])
       .where((is) => (address ? is('address', '=', address) : is('isHome', '=', true)))
-      .executeTakeFirst()
+      .executeTakeFirst();
     if (page) {
-      if (!page.made) return next()
-      const { html, styles } = page.made
-      const code = request.query[codeName]
+      if (!page.made) {
+        return next();
+      }
+      const { html, styles } = page.made;
+      const code = request.query[codeName];
       const person = await readVisitor(db, code, html, { plugins, timeZone }).catch((error) => {
         // Then it is the page for everyone.
-        console.error('Vocator could not fill in a landing page.', error)
-        return {}
-      })
+        console.error('Vocator could not fill in a landing page.', error);
+        return {};
+      });
       response
         .set(pageHeaders(styles, needsOf(page.made, maker)))
         .set(code === undefined ? {} : personalHeaders)
         .type('html')
-        .send(fillPage(html, publicUrl, page, person))
+        .send(fillPage(html, publicUrl, page, person));
       // After the answer, so nobody waits for it and a mistake does not take the page away.
       if (isPerson(request)) {
         try {
-          await countView(db, page.id, await timeZone())
+          await countView(db, page.id, await timeZone());
         } catch (error) {
-          console.error('Vocator could not count a view.', error)
+          console.error('Vocator could not count a view.', error);
         }
       }
-      return
+      return;
     }
-    if (!address) return next()
+    if (!address) {
+      return next();
+    }
     const moved = await db
       .selectFrom('pageAddresses')
       .innerJoin('pages', 'pages.id', 'pageId')
       .select('pages.address')
       .where('pageAddresses.address', '=', address)
       .where('published', 'is not', null)
-      .executeTakeFirst()
-    if (!moved) return next()
-    const { search } = new URL(request.originalUrl, publicUrl)
+      .executeTakeFirst();
+    if (!moved) {
+      return next();
+    }
+    const { search } = new URL(request.originalUrl, publicUrl);
     // Another page can take the old address, so a browser may not remember this.
-    response.set('Cache-Control', 'no-cache').redirect(301, `/${moved.address}${search}`)
-  }
+    response.set('Cache-Control', 'no-cache').redirect(301, `/${moved.address}${search}`);
+  };
 }
 
-const siteOf = (publicUrl: string) => publicUrl.replace(/\/+$/, '')
+const siteOf = (publicUrl: string) => publicUrl.replace(/\/+$/, '');
 /** The home page has two addresses. Search engines hear that the bare domain is the one to show. */
 const pathOf = ({ address, isHome }: { address: string; isHome: boolean }) =>
-  isHome ? '/' : `/${address}`
+  isHome ? '/' : `/${address}`;
 
 /** What search engines ask for: which addresses there are, and which they can skip. */
 export function forSearchEngines(db: Kysely<Database>, publicUrl: string) {
-  const router = Router()
-  const site = siteOf(publicUrl)
+  const router = Router();
+  const site = siteOf(publicUrl);
 
   router.get('/robots.txt', (_request, response) => {
-    response
-      .type('text')
-      .send(`User-agent: *\nDisallow: /auth\n\nSitemap: ${site}/sitemap.xml\n`)
-  })
+    response.type('text').send(`User-agent: *\nDisallow: /auth\n\nSitemap: ${site}/sitemap.xml\n`);
+  });
 
   router.get('/sitemap.xml', async (_request, response) => {
     const pages = await db
@@ -490,12 +539,12 @@ export function forSearchEngines(db: Kysely<Database>, publicUrl: string) {
       .orderBy('address')
       // More than this is not allowed in one sitemap.
       .limit(50_000)
-      .execute()
+      .execute();
     const lines = pages.map(
       (page) =>
         `<url><loc>${escape(site + pathOf(page))}</loc>` +
-        `<lastmod>${page.publishedAt!.toISOString()}</lastmod></url>`,
-    )
+        `<lastmod>${sure(page.publishedAt).toISOString()}</lastmod></url>`,
+    );
     response
       .set('Cache-Control', 'no-cache')
       .type('application/xml')
@@ -506,9 +555,9 @@ export function forSearchEngines(db: Kysely<Database>, publicUrl: string) {
           ...lines,
           '</urlset>\n',
         ].join('\n'),
-      )
-  })
-  return router
+      );
+  });
+  return router;
 }
 
 const nothingHere = {
@@ -522,23 +571,23 @@ const nothingHere = {
     text: 'Er is geen pagina op dit adres. Misschien is die verhuisd, of klopt de link niet.',
     home: 'Naar de homepage',
   },
-}
+};
 
 /** How long a page that was not found stays in memory. Robots ask for a lot that is not there. */
-const keepNotFound = 60_000
+const keepNotFound = 60_000;
 
 /** Tells a visitor that nothing is at an address, in the look of the default theme. */
 export function notFoundPage(db: Kysely<Database>, publicUrl: string): RequestHandler {
-  const kept = new Map<string, { until: number; made: Promise<MadePage> }>()
+  const kept = new Map<string, { until: number; made: Promise<MadePage> }>();
   async function make(language: keyof typeof nothingHere) {
-    const { title, text, home } = nothingHere[language]
+    const { title, text, home } = nothingHere[language];
     const homePage = await db
       .selectFrom('pages')
       .select('id')
       .where('isHome', '=', true)
       .where('published', 'is not', null)
-      .executeTakeFirst()
-    const words = (text: string) => [{ type: 'text' as const, text }]
+      .executeTakeFirst();
+    const words = (text: string) => [{ type: 'text' as const, text }];
     return makePage(db, {
       ...{ format: 1, title, description: '', language, hidden: true },
       ...(await defaultTheme(db)),
@@ -554,24 +603,24 @@ export function notFoundPage(db: Kysely<Database>, publicUrl: string): RequestHa
             ]
           : []),
       ],
-    })
+    });
   }
   return async (request, response) => {
-    const language = request.acceptsLanguages('en', 'nl') === 'nl' ? 'nl' : 'en'
-    let page = kept.get(language)
+    const language = request.acceptsLanguages('en', 'nl') === 'nl' ? 'nl' : 'en';
+    let page = kept.get(language);
     if (!page || page.until < Date.now()) {
-      page = { until: Date.now() + keepNotFound, made: make(language) }
-      kept.set(language, page)
-      page.made.catch(() => kept.delete(language))
+      page = { until: Date.now() + keepNotFound, made: make(language) };
+      kept.set(language, page);
+      page.made.catch(() => kept.delete(language));
     }
-    const { html, styles } = await page.made
+    const { html, styles } = await page.made;
     response
       .status(404)
       .set(pageHeaders(styles, { scripts: [], data: [], frames: [] }))
       .vary('Accept-Language')
       .type('html')
-      .send(fillPage(html, publicUrl, { address: '', isHome: true }))
-  }
+      .send(fillPage(html, publicUrl, { address: '', isHome: true }));
+  };
 }
 
 /**
@@ -582,9 +631,9 @@ function needsOf(
   { plugins: names = [], forms }: MadePage,
   { publicUrl, plugins }: Maker,
 ): PageNeeds {
-  const known = names.flatMap((name) => plugins.findPage(name) ?? [])
-  const all = (list: string[]) => [...new Set(list)]
-  const { origin } = new URL(publicUrl)
+  const known = names.flatMap((name) => plugins.findPage(name) ?? []);
+  const all = (list: string[]) => [...new Set(list)];
+  const { origin } = new URL(publicUrl);
   return {
     scripts: all([
       ...(forms ? [origin + formScript] : []),
@@ -599,7 +648,7 @@ function needsOf(
       ...(forms ? [origin + formsPath] : []),
       ...known.flatMap(({ websites }) => websites.frames),
     ]),
-  }
+  };
 }
 
 /**
@@ -612,27 +661,23 @@ function fillPage(
   page: { address: string; isHome: boolean },
   person: Person = {},
 ) {
-  const site = siteOf(publicUrl)
-  return fillHtml(html, { ...person, 'page:site': site, 'page:url': site + pathOf(page) })
+  const site = siteOf(publicUrl);
+  return fillHtml(html, { ...person, 'page:site': site, 'page:url': site + pathOf(page) });
 }
 
 /** With the picture for social media, which is not in a block. */
 const withShared = ({ blocks, picture }: PageContent) => ({
   blocks: picture ? [...blocks, { id: 'picture', type: 'image' as const, picture }] : blocks,
-})
+});
 
-export async function makePage(
-  db: Kysely<Database>,
-  draft: PageContent,
-  plugins?: PluginBlocks,
-) {
-  const content = await withPatterns(db, draft)
+export async function makePage(db: Kysely<Database>, draft: PageContent, plugins?: PluginBlocks) {
+  const content = await withPatterns(db, draft);
   // One mistake in a block of a plugin would leave no page at all, so such a block is left out.
-  const wrong = plugins ? findPagePluginProblems(content.blocks, plugins, 'drawing') : []
-  const leftOut = new Set(wrong.map(({ at }) => at))
-  const { theme, css } = await themeOf(db, content)
-  const pictures = await picturesOf(db, withShared(content))
-  return renderPage(content, { ...theme, css }, pictures, plugins && { plugins, leftOut })
+  const wrong = plugins ? findPagePluginProblems(content.blocks, plugins, 'drawing') : [];
+  const leftOut = new Set(wrong.map(({ at }) => at));
+  const { theme, css } = await themeOf(db, content);
+  const pictures = await picturesOf(db, withShared(content));
+  return renderPage(content, { ...theme, css }, pictures, plugins && { plugins, leftOut });
 }
 
 const problemsOf = async (
@@ -640,15 +685,15 @@ const problemsOf = async (
   content: PageContent,
   plugins: PluginBlocks,
 ): Promise<Problem[]> => {
-  const known = await readPageKnown(db, plugins.sources)
+  const known = await readPageKnown(db, plugins.sources);
   return [
     ...findPageProblems(content, known),
     ...(await findGone(db, withShared(content))),
     ...findPagePluginProblems(content.blocks, plugins),
     ...(await findPatternsNotForPages(db, content, plugins, known)),
     ...(await findMissingForms(db, content.blocks)),
-  ]
-}
+  ];
+};
 
 /** The synced patterns that are gone, or that have something a page cannot have. */
 async function findPatternsNotForPages(
@@ -657,15 +702,21 @@ async function findPatternsNotForPages(
   plugins: PluginBlocks,
   known: KnownFields,
 ) {
-  const patterns = await findBlocks(db, blocks)
+  const patterns = await findBlocks(db, blocks);
   return blocks.flatMap((block): Problem[] => {
-    if (block.type !== 'pattern') return []
-    const inside = patterns.get(block.pattern)
-    if (!inside) return [{ at: block.id, problem: 'pattern' }]
-    if (isOnlyForEmails(inside, plugins, known)) return [{ at: block.id, problem: 'only-emails' }]
-    const [first] = findPagePluginProblems(inside, plugins, 'drawing')
-    return first ? [{ ...first, at: block.id }] : []
-  })
+    if (block.type !== 'pattern') {
+      return [];
+    }
+    const inside = patterns.get(block.pattern);
+    if (!inside) {
+      return [{ at: block.id, problem: 'pattern' }];
+    }
+    if (isOnlyForEmails(inside, plugins, known)) {
+      return [{ at: block.id, problem: 'only-emails' }];
+    }
+    const [first] = findPagePluginProblems(inside, plugins, 'drawing');
+    return first ? [{ ...first, at: block.id }] : [];
+  });
 }
 
 /**
@@ -677,26 +728,26 @@ export async function renewPages(
   pattern: string,
   plugins: PluginBlocks,
 ) {
-  const place = JSON.stringify([{ type: 'pattern', pattern }])
+  const place = JSON.stringify([{ type: 'pattern', pattern }]);
   const pages = await transaction
     .selectFrom('pages')
     .select(['id', 'published'])
     .where(sql<boolean>`published -> 'blocks' @> ${place}::jsonb`)
     .orderBy('id')
     .forUpdate()
-    .execute()
-  const known = await readPageKnown(transaction, plugins.sources)
+    .execute();
+  const known = await readPageKnown(transaction, plugins.sources);
   for (const { id, published } of pages) {
-    const full = await withPatterns(transaction, published!)
+    const full = await withPatterns(transaction, sure(published));
     if (isOnlyForEmails(full.blocks, plugins, known)) {
       throw fail(
         409,
         'This pattern has something that only an email can have, and it is on a landing page.',
         'pattern-on-pages',
-      )
+      );
     }
     if (!PageContent.safeParse(full).success) {
-      throw fail(400, 'A landing page with this pattern gets too long.', 'pattern-too-large')
+      throw fail(400, 'A landing page with this pattern gets too long.', 'pattern-too-large');
     }
     // Its live version still has the block, so the new one would lose it.
     if (findPagePluginProblems(full.blocks, plugins, 'drawing').length) {
@@ -704,49 +755,55 @@ export async function renewPages(
         409,
         'A landing page with this pattern has a block of a plugin that does not work now.',
         'pattern-plugin-gone',
-      )
+      );
     }
-    await keepPagePictures(transaction, id, full)
+    await keepPagePictures(transaction, id, full);
     await transaction
       .updateTable('pages')
       .set({ made: await makePage(transaction, full, plugins) })
       .where('id', '=', id)
-      .execute()
+      .execute();
   }
-  return pages.length
+  return pages.length;
 }
 
 /** Checks an address that someone chose. It can have been the old one of another page. */
 async function take(db: Kysely<Database>, address: string) {
-  const problem = addressProblem(address)
+  const problem = addressProblem(address);
   if (problem === 'address-reserved') {
-    throw fail(400, 'Vocator uses this address itself.', problem)
+    throw fail(400, 'Vocator uses this address itself.', problem);
   }
   if (problem) {
-    throw fail(400, 'An address has small letters, numbers, hyphens and slashes.', problem)
+    throw fail(400, 'An address has small letters, numbers, hyphens and slashes.', problem);
   }
   const other = await db
     .selectFrom('pages')
     .select('id')
     .where('address', '=', address)
-    .executeTakeFirst()
-  if (other) throw addressTaken()
-  await db.deleteFrom('pageAddresses').where('address', '=', address).execute()
-  return address
+    .executeTakeFirst();
+  if (other) {
+    throw addressTaken();
+  }
+  await db.deleteFrom('pageAddresses').where('address', '=', address).execute();
+  return address;
 }
 
 /** An address that fits the name, with a number behind it when another page has or had it. */
 async function findFree(db: Kysely<Database>, name: string) {
-  const first = addressFrom(name)
+  const first = addressFrom(name);
   const { rows } = await sql<{ address: string }>`
     select address from pages where starts_with(address, ${first})
     union all select address from page_addresses where starts_with(address, ${first})
-  `.execute(db)
-  const taken = new Set(rows.map(({ address }) => address))
-  if (!taken.has(first)) return first
-  let number = 2
-  while (taken.has(`${first}-${number}`)) number++
-  return `${first}-${number}`
+  `.execute(db);
+  const taken = new Set(rows.map(({ address }) => address));
+  if (!taken.has(first)) {
+    return first;
+  }
+  let number = 2;
+  while (taken.has(`${first}-${number}`)) {
+    number++;
+  }
+  return `${first}-${number}`;
 }
 
 async function add(
@@ -758,13 +815,20 @@ async function add(
 ) {
   const { id } = await db
     .insertInto('pages')
-    .values({ name, address, draft, revision: newRevision(), createdBy: user.id, changedBy: user.id })
+    .values({
+      name,
+      address,
+      draft,
+      revision: newRevision(),
+      createdBy: user.id,
+      changedBy: user.id,
+    })
     .returning('id')
-    .executeTakeFirstOrThrow()
-  return id
+    .executeTakeFirstOrThrow();
+  return id;
 }
 
-const newRevision = () => crypto.randomUUID().replaceAll('-', '')
+const newRevision = () => crypto.randomUUID().replaceAll('-', '');
 
 const write = (
   db: Kysely<Database>,
@@ -772,8 +836,8 @@ const write = (
   kind: Kind,
   subject: { id: string; name: string },
   details = {},
-) => record(db, { kind, userId: request.user.id, subject, details, address: request.ip })
+) => record(db, { kind, userId: request.user.id, subject, details, address: request.ip });
 
-export const noPage = () => fail(404, 'This landing page does not exist.', 'no-page')
-const draftChanged = () => fail(409, 'Someone else changed this draft.', 'draft-changed')
-const addressTaken = () => fail(409, 'Another landing page has this address.', 'address-taken')
+export const noPage = () => fail(404, 'This landing page does not exist.', 'no-page');
+const draftChanged = () => fail(409, 'Someone else changed this draft.', 'draft-changed');
+const addressTaken = () => fail(409, 'Another landing page has this address.', 'address-taken');

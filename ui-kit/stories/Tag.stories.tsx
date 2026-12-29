@@ -1,5 +1,6 @@
-import { Label, Row, Tag } from '@vocator/ui-kit'
-import preview from '../.storybook/preview.tsx'
+import { Label, Row, Tag } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * A word that someone gave to a contact, an email or a campaign.
@@ -13,11 +14,11 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Labels/Tag',
   component: Tag,
-})
+});
 
 export const Playground = meta.story({
   args: { children: 'Ceramics' },
-})
+});
 
 export const Examples = meta.story(function Example() {
   return (
@@ -29,5 +30,5 @@ export const Examples = meta.story(function Example() {
       <Tag change="removed">Teacher</Tag>
       <Label>Plugin</Label>
     </Row>
-  )
-})
+  );
+});

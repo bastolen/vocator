@@ -1,14 +1,16 @@
-import { LanguageProvider } from '@vocator/ui-kit'
-import { createRoot } from 'react-dom/client'
-import { MemoryRouter, useLocation } from 'react-router'
-import { afterEach, expect, test, vi } from 'vitest'
-import { page } from 'vitest/browser'
-import type { RuleGroup } from '../../../server/src/rules.ts'
-import { readFilter, useListAddress } from '../list-address.ts'
-import '../style.css'
-import { Filter } from './filter.tsx'
+import { createRoot } from 'react-dom/client';
+import { MemoryRouter, useLocation } from 'react-router';
+import { afterEach, expect, test, vi } from 'vitest';
+import { page } from 'vitest/browser';
 
-const may = vi.hoisted(() => vi.fn((_: string) => true))
+import { LanguageProvider } from '@vocator/ui-kit';
+
+import type { RuleGroup } from '../../../server/src/rules.ts';
+import { readFilter, useListAddress } from '../list-address.ts';
+import '../style.css';
+import { Filter } from './filter.tsx';
+
+const may = vi.hoisted(() => vi.fn((_: string) => true));
 vi.mock('@vocator/plugin-kit/screen', async (original) => ({
   ...(await original<object>()),
   useUser: () => ({ may }),
@@ -24,69 +26,69 @@ vi.mock('@vocator/plugin-kit/screen', async (original) => ({
       ...{ tags: [], owners: [], segments: [] },
     },
   }),
-}))
+}));
 
 const city: RuleGroup = {
   match: 'all',
   rules: [{ on: 'contact:city', is: 'is', value: 'Utrecht' }],
-}
-let hash = ''
-let stop = () => {}
-afterEach(() => stop())
+};
+let hash = '';
+let stop = () => {};
+afterEach(() => stop());
 
 function Screen() {
-  const { filter, changeFilter } = useListAddress()
-  hash = useLocation().hash
-  const clear = () => changeFilter({ match: 'all', rules: [] })
-  return <Filter id="filter" filter={filter} onChange={changeFilter} onClear={clear} />
+  const { filter, changeFilter } = useListAddress();
+  hash = useLocation().hash;
+  const clear = () => changeFilter({ match: 'all', rules: [] });
+  return <Filter id="filter" filter={filter} onChange={changeFilter} onClear={clear} />;
 }
 
 function open(filter?: RuleGroup) {
-  const place = document.body.appendChild(document.createElement('div'))
-  const root = createRoot(place)
-  const start = filter ? `/#${new URLSearchParams({ filter: JSON.stringify(filter) })}` : '/'
+  const place = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(place);
+  const start = filter ? `/#${new URLSearchParams({ filter: JSON.stringify(filter) })}` : '/';
   root.render(
     <LanguageProvider>
       <MemoryRouter initialEntries={[start]}>
         <Screen />
       </MemoryRouter>
     </LanguageProvider>,
-  )
+  );
   stop = () => {
-    root.unmount()
-    place.remove()
-  }
+    root.unmount();
+    place.remove();
+  };
 }
 
-const button = (name: string) => page.getByRole('button', { name, exact: true })
+const button = (name: string) => page.getByRole('button', { name, exact: true });
 
 test('the list changes when someone asks for it, and the focus stays on the button', async () => {
-  open(city)
-  await page.getByRole('textbox').fill('Breda')
-  expect(readFilter(hash)).toEqual(city)
-  await button('Show contacts').click()
-  await vi.waitFor(() => expect(readFilter(hash)?.rules).toMatchObject([{ value: 'Breda' }]))
-  await expect.element(button('Show contacts')).toHaveFocus()
-})
+  open(city);
+  await page.getByRole('textbox').fill('Breda');
+  expect(readFilter(hash)).toEqual(city);
+  await button('Show contacts').click();
+  await vi.waitFor(() => expect(readFilter(hash)?.rules).toMatchObject([{ value: 'Breda' }]));
+  await expect.element(button('Show contacts')).toHaveFocus();
+});
 
 test('a rule that is not finished does not filter', async () => {
-  open()
-  await button('Add a rule').click()
-  await button('Show contacts').click()
-  await expect.element(page.getByRole('alert')).toBeVisible()
-  expect(hash).toBe('')
-})
+  open();
+  await button('Add a rule').click();
+  await button('Show contacts').click();
+  await expect.element(page.getByRole('alert')).toBeVisible();
+  expect(hash).toBe('');
+});
 
 test('clearing takes away the rules', async () => {
-  open(city)
-  await button('Clear filter').click()
-  await vi.waitFor(() => expect(hash).toBe(''))
-  await expect.element(page.getByRole('textbox')).not.toBeInTheDocument()
-})
+  open(city);
+  await button('Clear filter').click();
+  await vi.waitFor(() => expect(hash).toBe(''));
+  await expect.element(page.getByRole('textbox')).not.toBeInTheDocument();
+});
 
 test('only who may change segments can save the filter as one', async () => {
-  may.mockImplementation((permission) => permission !== 'segments.edit')
-  open(city)
-  await expect.element(button('Show contacts')).toBeVisible()
-  await expect.element(button('Save as segment')).not.toBeInTheDocument()
-})
+  may.mockImplementation((permission) => permission !== 'segments.edit');
+  open(city);
+  await expect.element(button('Show contacts')).toBeVisible();
+  await expect.element(button('Save as segment')).not.toBeInTheDocument();
+});

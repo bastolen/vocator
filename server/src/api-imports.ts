@@ -1,11 +1,14 @@
-import type { ApiApp, ApiRequest, Database } from '@vocator/plugin-kit/server'
-import type { Kysely } from 'kysely'
-import { z } from 'zod'
-import { fieldToApi } from './api-request.ts'
-import { apiRequest, Page, pageOf, readCursor, type ApiTools } from './api-request.ts'
-import { linesOf, noImport } from './imports.ts'
+import type { Kysely } from 'kysely';
+import { z } from 'zod';
 
-const Time = z.iso.datetime()
+import type { ApiApp, ApiRequest, Database } from '@vocator/plugin-kit/server';
+
+import { fieldToApi } from './api-request.ts';
+import { apiRequest, Page, pageOf, readCursor, type ApiTools } from './api-request.ts';
+import { linesOf, noImport } from './imports.ts';
+import { sure } from './sure.ts';
+
+const Time = z.iso.datetime();
 const Import = z.object({
   id: z.uuid(),
   name: z.string().describe('The name of the file, or of what a plugin gave.'),
@@ -33,7 +36,7 @@ const Import = z.object({
     .describe('Why rows were skipped.'),
   createdAt: Time,
   finishedAt: Time.nullable(),
-})
+});
 
 const example = {
   id: '0199f210-2b3c-7d4e-9f50-6a7b8c9d0e1f',
@@ -42,7 +45,7 @@ const example = {
   reasons: [{ problem: 'email', field: 'email', count: 5 }],
   createdAt: '2027-01-14T09:30:00.000Z',
   finishedAt: '2027-01-14T09:31:10.000Z',
-}
+};
 
 /** What other systems can read of imports. It never has what was in a row. */
 export const importRequests = (tools: ApiTools): Record<string, ApiRequest> => ({
@@ -55,13 +58,13 @@ export const importRequests = (tools: ApiTools): Record<string, ApiRequest> => (
     answer: pageOf(Import),
     example: { answer: { data: [example], next: null } },
     async run({ app, db, query: { after } }) {
-      const [from] = readCursor(after, z.tuple([z.uuid()])) ?? []
+      const [from] = readCursor(after, z.tuple([z.uuid()])) ?? [];
       const rows = await readImports(db, app)
-        .$if(from !== undefined, (query) => query.where('id', '<', from!))
+        .$if(from !== undefined, (query) => query.where('id', '<', sure(from)))
         .orderBy('id', 'desc')
         .limit(tools.pageSize + 1)
-        .execute()
-      return tools.page(rows, '/imports', {}, ({ id }) => [id], toImport)
+        .execute();
+      return tools.page(rows, '/imports', {}, ({ id }) => [id], toImport);
     },
   }),
 
@@ -73,12 +76,14 @@ export const importRequests = (tools: ApiTools): Record<string, ApiRequest> => (
     answer: Import,
     example: { answer: example },
     async run({ app, db, params: { id } }) {
-      const row = await readImports(db, app).where('id', '=', id).executeTakeFirst()
-      if (!row) throw noImport()
-      return toImport(row)
+      const row = await readImports(db, app).where('id', '=', id).executeTakeFirst();
+      if (!row) {
+        throw noImport();
+      }
+      return toImport(row);
     },
   }),
-})
+});
 
 /** Someone who only sees their own contacts has only their own imports here. */
 const readImports = (db: Kysely<Database>, app: ApiApp) =>
@@ -86,11 +91,11 @@ const readImports = (db: Kysely<Database>, app: ApiApp) =>
     .selectFrom('contactImports')
     .select(['id', 'name', 'userName', 'status', 'problem', 'result', 'settings', 'lines'])
     .select(['createdAt', 'finishedAt'])
-    .where(app.reach('contacts.view', 'contactImports.userId'))
-type Row = Awaited<ReturnType<ReturnType<typeof readImports>['execute']>>[number]
+    .where(app.reach('contacts.view', 'contactImports.userId'));
+type Row = Awaited<ReturnType<ReturnType<typeof readImports>['execute']>>[number];
 
 function toImport(row: Row): z.infer<typeof Import> {
-  const { id, name, userName: startedBy, status, problem, result, settings } = row
+  const { id, name, userName: startedBy, status, problem, result, settings } = row;
   const {
     added = 0,
     updated = 0,
@@ -98,7 +103,7 @@ function toImport(row: Row): z.infer<typeof Import> {
     skipped = 0,
     duplicates = 0,
     reasons = [],
-  } = result ?? {}
+  } = result ?? {};
   return {
     ...{ id, name, startedBy, status, problem, added, updated, same, skipped, duplicates },
     rows: linesOf(row, settings),
@@ -107,5 +112,5 @@ function toImport(row: Row): z.infer<typeof Import> {
     })),
     createdAt: row.createdAt.toISOString(),
     finishedAt: row.finishedAt?.toISOString() ?? null,
-  }
+  };
 }

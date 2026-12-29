@@ -73,8 +73,8 @@ const en = {
   atMost: (time: string) => `At most ${time}`,
   inSegment: (segment: string) => `In ${segment}`,
   fits: 'The contact fits the rules',
-}
-export type WaitWords = typeof en
+};
+export type WaitWords = typeof en;
 
 const nl: WaitWords = {
   kinds: { until: 'Wachten tot', response: 'Splitsen op een e-mail' },
@@ -148,6 +148,6 @@ const nl: WaitWords = {
   atMost: (time) => `Hoogstens ${time}`,
   inSegment: (segment) => `In ${segment}`,
   fits: 'Het contact past bij de regels',
-}
+};
 
-export const waitWords = { en, nl }
+export const waitWords = { en, nl };

@@ -1,5 +1,6 @@
-import { Code, Stack } from '@vocator/ui-kit'
-import preview from '../.storybook/preview.tsx'
+import { Code, Stack } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * Something to copy exactly: a snippet for a website, a key or an address.
@@ -10,11 +11,11 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Data/Code',
   component: Code,
-})
+});
 
 export const Playground = meta.story({
   args: { children: 'docker compose up --detach' },
-})
+});
 
 export const Examples = meta.story(function Example() {
   return (
@@ -24,5 +25,5 @@ export const Examples = meta.story(function Example() {
       </Code>
       <Code>docker compose restart vocator</Code>
     </Stack>
-  )
-})
+  );
+});

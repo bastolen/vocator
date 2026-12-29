@@ -19,9 +19,9 @@ Send these requests from your own server, and never from the browser of a visito
 
 [Make an app](start.md) with these permissions:
 
-| Permission | For |
-| --- | --- |
-| **View** for forms | Getting the form |
+| Permission                                | For                                                |
+| ----------------------------------------- | -------------------------------------------------- |
+| **View** for forms                        | Getting the form                                   |
 | **Send through the API** for form entries | Sending entries. It does not let the app read them |
 
 ## 2. Get the form
@@ -42,14 +42,23 @@ curl https://vocator.example.com/api/v1/forms/0199f206-3c10-7a4e-8b2d-5e6f7a8b9c
   "steps": [
     {
       "blocks": [
-        { "type": "email", "name": "email", "title": "Your email address", "answer": "text", "required": true },
+        {
+          "type": "email",
+          "name": "email",
+          "title": "Your email address",
+          "answer": "text",
+          "required": true
+        },
         {
           "type": "radio",
           "name": "course",
           "title": "Which course?",
           "answer": "text",
           "required": false,
-          "options": [{ "label": "Pottery", "value": "pottery" }, { "label": "Painting", "value": "painting" }]
+          "options": [
+            { "label": "Pottery", "value": "pottery" },
+            { "label": "Painting", "value": "painting" }
+          ]
         },
         {
           "type": "text",
@@ -90,11 +99,11 @@ curl https://vocator.example.com/api/v1/forms/0199f206-3c10-7a4e-8b2d-5e6f7a8b9c
   }'
 ```
 
-| Field | What it is |
-| --- | --- |
+| Field     | What it is                                                                                                                                                                                                                                 |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `answers` | The answers by the `name` of the question. `answer` in the form says what to send: a text, a number, `true` or `false`, or a list of texts. Send the `value` of an option, a date as `2027-01-31`, and a country as its code, such as `NL` |
-| `address` | The IP address of the visitor. Without it, the entry gets the one of your server |
-| `page` | The page with the form. Vocator keeps the address and its UTM tags, and nothing else behind the `?` |
+| `address` | The IP address of the visitor. Without it, the entry gets the one of your server                                                                                                                                                           |
+| `page`    | The page with the form. Vocator keeps the address and its UTM tags, and nothing else behind the `?`                                                                                                                                        |
 
 The same happens as with a form that Vocator shows. The answers are checked, the contact is added or updated, and the actions
 of the form run. The entry and the timeline of the contact name your app.
@@ -114,7 +123,9 @@ You get status 422, and nothing is saved. Each error names its question, with th
 ```json
 {
   "code": "check-input",
-  "errors": [{ "field": "answers.email", "message": "Fill in an email address, such as name@example.com." }]
+  "errors": [
+    { "field": "answers.email", "message": "Fill in an email address, such as name@example.com." }
+  ]
 }
 ```
 

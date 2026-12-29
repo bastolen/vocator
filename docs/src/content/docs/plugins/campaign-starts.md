@@ -51,17 +51,17 @@ const plugin: ServerPlugin = ({ db, startCampaigns }) => {
         contactId: order.contactId,
         once: order.number,
         values: { number: order.number, total: order.total, delivery: '2027-03-31' },
-      })
-    })
+      });
+    });
   }
-}
+};
 ```
 
-| Part | What it is for |
-| --- | --- |
-| `contactId` | Who starts |
-| `once` | What it is about, such as the number of the order. The same one never starts a campaign twice, so you can call it again after an error |
-| `values` | The fields, by their name. A date is like `2027-03-31`, and a moment is a `Date`. Leave out what is not known |
+| Part        | What it is for                                                                                                                         |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `contactId` | Who starts                                                                                                                             |
+| `once`      | What it is about, such as the number of the order. The same one never starts a campaign twice, so you can call it again after an error |
+| `values`    | The fields, by their name. A date is like `2027-03-31`, and a moment is a `Date`. Leave out what is not known                          |
 
 This starts every campaign that is live and begins with it. Whoever is in a campaign that waits for it goes on. No step happens yet: the command
 [`campaign:run`](../install/commands.md#do-the-steps-of-campaigns) does those. While a campaign is paused, Vocator keeps the

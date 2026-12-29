@@ -1,57 +1,60 @@
-import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
-import type { ServerPlugin } from '@vocator/plugin-kit/server'
-import { FieldName, FieldType, type Option } from './field-types.ts'
-import type { MergeSource } from './merge-sources.ts'
-import { kindOf } from './rule-query.ts'
-import type { PageBlockInfo } from './page-plugins.ts'
-import type { Subject } from './rules.ts'
-import { corePermissions, usualTitles, type PluginPermissions } from './permissions.ts'
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+import type { ServerPlugin } from '@vocator/plugin-kit/server';
+
+import { FieldName, FieldType, type Option } from './field-types.ts';
+import type { MergeSource } from './merge-sources.ts';
+import type { PageBlockInfo } from './page-plugins.ts';
+import { corePermissions, usualTitles, type PluginPermissions } from './permissions.ts';
+import { kindOf } from './rule-query.ts';
+import type { Subject } from './rules.ts';
+import { sure } from './sure.ts';
 
 /** Where the screens of a plugin are in the menu. */
 export interface PluginMenu {
   /** One of Vocator, or one of its own. */
-  category: string | { title: string; titles: Record<string, string> }
+  category: string | { title: string; titles: Record<string, string> };
   items: {
     /** After the address of the plugin. Nothing is its first screen. */
-    path: string
-    title: string
-    titles: Record<string, string>
+    path: string;
+    title: string;
+    titles: Record<string, string>;
     /** Only for people with this permission, such as `hello.view`. */
-    permission?: string
-  }[]
+    permission?: string;
+  }[];
 }
 
 /** A block for the email editor. What it does is in the code of the plugin. */
 export interface PluginBlockInfo {
-  key: string
-  title: string
-  titles: Record<string, string>
+  key: string;
+  title: string;
+  titles: Record<string, string>;
   /** Only people with this permission can add it, such as `hello.greet`. */
-  permission?: string
+  permission?: string;
 }
 
 /** A block for the editor. */
 export interface PluginEditorBlock extends PluginBlockInfo, PageBlockInfo {
   /** Where it can be. */
-  on: ('email' | 'page')[]
+  on: ('email' | 'page')[];
 }
 
 /** A way to start a campaign. The code of the plugin says when it happens. */
 export interface PluginCampaignStart {
-  key: string
-  title: string
-  titles: Record<string, string>
+  key: string;
+  title: string;
+  titles: Record<string, string>;
   /** What comes with it. */
-  fields: { name: string; title: string; titles: Record<string, string>; type: FieldType }[]
+  fields: { name: string; title: string; titles: Record<string, string>; type: FieldType }[];
 }
 
 /** A question for forms. What it does is in the code of the plugin. */
 export interface PluginQuestionInfo extends PluginBlockInfo {
   /** What holds the answer, so also which contact fields it can fill. */
-  base: FieldType
+  base: FieldType;
 }
 
 /** Where a plugin can add a part, on a page that Vocator already has. */
@@ -62,110 +65,110 @@ export const partPlaces = [
   'contacts.column',
   'dashboard.part',
   'form.place',
-] as const
-export type PartPlace = (typeof partPlaces)[number]
+] as const;
+export type PartPlace = (typeof partPlaces)[number];
 
 /** A part of a page. What it shows is in the code of the plugin. */
 export interface PluginPart {
   /** Says what it is about, for who chooses it. Only on the dashboard. */
-  description?: string
-  descriptions?: Record<string, string>
+  description?: string;
+  descriptions?: Record<string, string>;
   /** False when people have to add it to their dashboard themselves. */
-  default?: boolean
-  place: PartPlace
-  key: string
-  title: string
-  titles: Record<string, string>
+  default?: boolean;
+  place: PartPlace;
+  key: string;
+  title: string;
+  titles: Record<string, string>;
   /** Only people with this permission see it, such as `hello.view`. */
-  permission?: string
+  permission?: string;
 }
 
 /** A type of contact field, on top of one of Vocator. What it shows is in the code of the plugin. */
 export interface PluginFieldType {
-  key: string
-  title: string
-  titles: Record<string, string>
+  key: string;
+  title: string;
+  titles: Record<string, string>;
   /** How Vocator keeps the value, and shows it without the plugin. */
-  base: FieldType
+  base: FieldType;
 }
 
 /** A way to compare fields in duplicate rules. What it does is in the code of the plugin. */
 export interface PluginComparison {
-  key: string
-  title: string
-  titles: Record<string, string>
+  key: string;
+  title: string;
+  titles: Record<string, string>;
   /** The types of fields that it works for. */
-  types: FieldType[]
+  types: FieldType[];
 }
 
 /** Something that looks for spam in forms. What it does is in the code of the plugin. */
 export interface PluginSpamCheck {
-  key: string
+  key: string;
   /** Why an entry is spam, such as "Known by Filter". */
-  title: string
-  titles: Record<string, string>
+  title: string;
+  titles: Record<string, string>;
 }
 
 /** Where people can import contacts from, next to a file. What it does is in the code of the plugin. */
 export interface PluginImportSource {
-  key: string
-  title: string
-  titles: Record<string, string>
+  key: string;
+  title: string;
+  titles: Record<string, string>;
   /** Only people with this permission see it, such as `hello.view`. */
-  permission?: string
+  permission?: string;
 }
 
 /** Something that can happen with a contact. The plugin adds it to the timeline when it does. */
 export interface PluginContactEvent {
-  key: string
+  key: string;
   /** A sentence with a place for `{who}` did it, and for `{what}` it was about. */
-  title: string
-  titles: Record<string, string>
+  title: string;
+  titles: Record<string, string>;
 }
 
 /** Something that someone can do with many contacts at once. The code of the plugin does it. */
 export interface PluginContactAction {
-  key: string
-  title: string
-  titles: Record<string, string>
+  key: string;
+  title: string;
+  titles: Record<string, string>;
   /** Only people with this permission can do it, such as `hello.greet`. */
-  permission?: string
+  permission?: string;
 }
 
 /** Something that can happen after someone sent a form. The code of the plugin does it. */
 export interface PluginFormAction {
-  key: string
-  title: string
-  titles: Record<string, string>
+  key: string;
+  title: string;
+  titles: Record<string, string>;
   /** Only people with this permission can add it to a form, such as `hello.greet`. */
-  permission?: string
+  permission?: string;
   /** Whether it only runs when the entry has a contact. */
-  needsContact: boolean
+  needsContact: boolean;
   /** What people fill in when they add it. Every answer is a text. */
-  fields: { key: string; title: string; titles: Record<string, string>; required: boolean }[]
+  fields: { key: string; title: string; titles: Record<string, string>; required: boolean }[];
 }
 
 /** A kind of file to export contacts to, next to CSV. What is in it comes from the code of the plugin. */
 export interface PluginExportFormat {
-  key: string
-  title: string
-  titles: Record<string, string>
+  key: string;
+  title: string;
+  titles: Record<string, string>;
   /** What the name of the file ends with, such as `json`. */
-  extension: string
+  extension: string;
   /** Only people with this permission can choose it, such as `hello.greet`. */
-  permission?: string
+  permission?: string;
 }
 
 /** Something of a plugin that a rule can be about. The value comes from the code of the plugin. */
-export type PluginRule = Omit<Subject, 'sensitive' | 'plugin'>
+export type PluginRule = Omit<Subject, 'sensitive' | 'plugin'>;
 
 export interface ActivityKind {
   /** For example `hello:greeted`. */
-  kind: string
-  label: string
-  labels: Record<string, string>
-  sentence: string
-  sentences: Record<string, string>
+  kind: string;
+  label: string;
+  labels: Record<string, string>;
+  sentence: string;
+  sentences: Record<string, string>;
 }
 
 /**
@@ -294,75 +297,85 @@ export interface ActivityKind {
  * The plugins folder is an ordinary npm project. Its dependencies are the installed plugins.
  */
 export interface Plugin extends PluginPermissions {
-  packageName: string
-  version: string
+  packageName: string;
+  version: string;
   /** From the package.json of the plugin. */
-  description: string
-  activity: ActivityKind[]
-  menu: PluginMenu
-  blocks: PluginEditorBlock[]
-  questions: PluginQuestionInfo[]
+  description: string;
+  activity: ActivityKind[];
+  menu: PluginMenu;
+  blocks: PluginEditorBlock[];
+  questions: PluginQuestionInfo[];
   /** The steps that it adds to campaigns. */
-  campaignSteps: PluginBlockInfo[]
-  campaignStarts: PluginCampaignStart[]
-  spamChecks: PluginSpamCheck[]
-  parts: PluginPart[]
-  fieldTypes: PluginFieldType[]
-  contactEvents: PluginContactEvent[]
-  contactActions: PluginContactAction[]
-  formActions: PluginFormAction[]
-  exportFormats: PluginExportFormat[]
-  mergeSources: MergeSource[]
-  comparisons: PluginComparison[]
-  rules: PluginRule[]
-  importSources: PluginImportSource[]
+  campaignSteps: PluginBlockInfo[];
+  campaignStarts: PluginCampaignStart[];
+  spamChecks: PluginSpamCheck[];
+  parts: PluginPart[];
+  fieldTypes: PluginFieldType[];
+  contactEvents: PluginContactEvent[];
+  contactActions: PluginContactAction[];
+  formActions: PluginFormAction[];
+  exportFormats: PluginExportFormat[];
+  mergeSources: MergeSource[];
+  comparisons: PluginComparison[];
+  rules: PluginRule[];
+  importSources: PluginImportSource[];
   /** The folders in `themes`. */
-  themes: { key: string; dir: string }[]
+  themes: { key: string; dir: string }[];
   /** What is wrong in its package.json. It does not start then, and adds no permissions. */
-  problem?: string
-  serverFile?: string
-  screenDir?: string
+  problem?: string;
+  serverFile?: string;
+  screenDir?: string;
   /** The script for landing pages, which everyone may load. */
-  pageDir?: string
+  pageDir?: string;
 }
 
 export function listPlugins(pluginsDir: string): Plugin[] {
-  return installedPackages(pluginsDir).flatMap((name) => readPlugin(pluginsDir, name) ?? [])
+  return installedPackages(pluginsDir).flatMap((name) => readPlugin(pluginsDir, name) ?? []);
 }
 
 export function addPlugin(pluginsDir: string, source: string) {
-  mkdirSync(pluginsDir, { recursive: true })
-  const manifest = join(pluginsDir, 'package.json')
-  if (!existsSync(manifest)) writeFileSync(manifest, '{ "private": true }\n')
+  mkdirSync(pluginsDir, { recursive: true });
+  const manifest = join(pluginsDir, 'package.json');
+  if (!existsSync(manifest)) {
+    writeFileSync(manifest, '{ "private": true }\n');
+  }
 
-  const before = installedPackages(pluginsDir)
+  const before = installedPackages(pluginsDir);
   // npm runs in the plugins folder, so a path such as ./my-plugin has to be made complete first.
-  npm(pluginsDir, 'install', /^\.\.?\//.test(source) ? resolve(source) : source)
+  npm(pluginsDir, 'install', /^\.\.?\//.test(source) ? resolve(source) : source);
 
-  const problem = findProblem(pluginsDir, before)
-  if (!problem) return
-  npm(pluginsDir, 'uninstall', problem.packageName)
-  throw new Error(`Not installed. ${problem.message}`)
+  const problem = findProblem(pluginsDir, before);
+  if (!problem) {
+    return;
+  }
+  npm(pluginsDir, 'uninstall', problem.packageName);
+  throw new Error(`Not installed. ${problem.message}`);
 }
 
 function findProblem(pluginsDir: string, before: string[]) {
-  const plugins = listPlugins(pluginsDir)
+  const plugins = listPlugins(pluginsDir);
   for (const packageName of installedPackages(pluginsDir)) {
-    if (before.includes(packageName)) continue
-    const added = plugins.find((plugin) => plugin.packageName === packageName)
-    if (!added) return { packageName, message: `${packageName} is not a Vocator plugin.` }
-    const twin = plugins.find((plugin) => plugin.id === added.id && plugin !== added)
-    if (twin) {
-      return { packageName, message: `${twin.packageName} already uses the id "${added.id}".` }
+    if (before.includes(packageName)) {
+      continue;
     }
-    if (added.problem) return { packageName, message: added.problem }
+    const added = plugins.find((plugin) => plugin.packageName === packageName);
+    if (!added) {
+      return { packageName, message: `${packageName} is not a Vocator plugin.` };
+    }
+    const twin = plugins.find((plugin) => plugin.id === added.id && plugin !== added);
+    if (twin) {
+      return { packageName, message: `${twin.packageName} already uses the id "${added.id}".` };
+    }
+    if (added.problem) {
+      return { packageName, message: added.problem };
+    }
     for (const { id } of added.mergeSources) {
       const other = plugins.find(
         (plugin) => plugin !== added && plugin.mergeSources.some((source) => source.id === id),
-      )
+      );
       if (other) {
-        const message = `${other.packageName} already has the source of merge tags "${id}".`
-        return { packageName, message }
+        const message = `${other.packageName} already has the source of merge tags "${id}".`;
+        return { packageName, message };
       }
     }
   }
@@ -370,38 +383,56 @@ function findProblem(pluginsDir: string, before: string[]) {
 
 export function removePlugin(pluginsDir: string, packageName: string) {
   if (!installedPackages(pluginsDir).includes(packageName)) {
-    throw new Error(`${packageName} is not installed.`)
+    throw new Error(`${packageName} is not installed.`);
   }
-  npm(pluginsDir, 'uninstall', packageName)
+  npm(pluginsDir, 'uninstall', packageName);
 }
 
 export async function importServerPart(file: string): Promise<ServerPlugin> {
-  const module = await import(pathToFileURL(file).href)
-  if (typeof module.default !== 'function') throw new Error(`${file} has no default export`)
-  return module.default
+  const module = await import(pathToFileURL(file).href);
+  if (typeof module.default !== 'function') {
+    throw new Error(`${file} has no default export`);
+  }
+  return module.default;
 }
 
 function installedPackages(pluginsDir: string): string[] {
-  const manifest = join(pluginsDir, 'package.json')
-  return existsSync(manifest) ? Object.keys(readJson(manifest).dependencies ?? {}) : []
+  const manifest = join(pluginsDir, 'package.json');
+  return existsSync(manifest) ? Object.keys(readJson(manifest).dependencies ?? {}) : [];
 }
 
-function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined {
-  const dir = join(pluginsDir, 'node_modules', packageName)
-  if (!existsSync(join(dir, 'package.json'))) return
-  const { version, description = '', vocator } = readJson(join(dir, 'package.json'))
-  if (!vocator?.title || !/^[a-z][a-z0-9-]*$/.test(vocator.id) || isCore(vocator.id)) return
+/** One of the kinds of activity in the package.json of a plugin. */
+interface ActivityOfPlugin {
+  key: string;
+  label?: string;
+  labels?: Record<string, string>;
+  sentence?: string;
+  sentences?: Record<string, string>;
+}
 
-  const serverFile = join(dir, 'dist/server.js')
-  const screenDir = join(dir, 'dist/screen')
-  const hasBoth = existsSync(serverFile) && existsSync(join(screenDir, 'index.js'))
-  const pageDir = join(dir, 'dist/page')
-  const hasPage = existsSync(join(pageDir, 'index.js'))
+/**
+ * Reads one installed package. Nothing if it is no plugin, and with `problem` if it cannot work.
+ */
+function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined {
+  const dir = join(pluginsDir, 'node_modules', packageName);
+  if (!existsSync(join(dir, 'package.json'))) {
+    return;
+  }
+  const { version, description = '', vocator } = readJson(join(dir, 'package.json'));
+  if (!vocator?.title || !/^[a-z][a-z0-9-]*$/.test(vocator.id) || isCore(vocator.id)) {
+    return;
+  }
+
+  const serverFile = join(dir, 'dist/server.js');
+  const screenDir = join(dir, 'dist/screen');
+  const hasBoth = existsSync(serverFile) && existsSync(join(screenDir, 'index.js'));
+  const pageDir = join(dir, 'dist/page');
+  const hasPage = existsSync(join(pageDir, 'index.js'));
   const dashboardParts = ((vocator as Manifest).parts ?? []).filter(
     ({ place }) => place === 'dashboard.part',
-  )
-  const themes = readThemes(join(dir, 'themes'))
-  const wrongTheme = themes.find(({ key }) => !/^[a-z][a-z0-9-]*$/.test(key))
+  );
+  const themes = readThemes(join(dir, 'themes'));
+  const wrongTheme = themes.find(({ key }) => !/^[a-z][a-z0-9-]*$/.test(key));
   const problem =
     findMistake(vocator) ??
     (wrongTheme &&
@@ -409,34 +440,34 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
     (vocator.blocks?.length && !hasBoth
       ? 'A plugin with blocks needs both server.ts and screen.tsx.'
       : (vocator as Manifest).blocks?.some(({ script }) => script) && !hasPage
-      ? 'A plugin with a script for landing pages needs page.ts.'
-      : vocator.campaignSteps?.length && !hasBoth
-      ? 'A plugin with campaign steps needs both server.ts and screen.tsx.'
-      : vocator.campaignStarts?.length && !existsSync(serverFile)
-      ? 'A plugin that starts campaigns needs server.ts.'
-      : vocator.questions?.length && !hasBoth
-      ? 'A plugin with questions needs both server.ts and screen.tsx.'
-      : vocator.parts?.length && !existsSync(join(screenDir, 'index.js'))
-        ? 'A plugin with parts needs screen.tsx.'
-        : dashboardParts.length && !existsSync(serverFile)
-          ? 'A plugin with a part of the dashboard needs server.ts.'
-          : vocator.fieldTypes?.length && !existsSync(join(screenDir, 'index.js'))
-          ? 'A plugin with types of fields needs screen.tsx.'
-          : vocator.comparisons?.length && !existsSync(serverFile)
-            ? 'A plugin with comparisons needs server.ts.'
-            : vocator.spamChecks?.length && !existsSync(serverFile)
-            ? 'A plugin with spam checks needs server.ts.'
-            : vocator.rules?.length && !existsSync(serverFile)
-              ? 'A plugin with rules needs server.ts.'
-              : vocator.contactActions?.length && !existsSync(serverFile)
-                ? 'A plugin with contact actions needs server.ts.'
-                : vocator.formActions?.length && !existsSync(serverFile)
-                ? 'A plugin with form actions needs server.ts.'
-                : vocator.importSources?.length && !existsSync(serverFile)
-                  ? 'A plugin with import sources needs server.ts.'
-                  : vocator.exportFormats?.length && !existsSync(serverFile)
-                    ? 'A plugin with export formats needs server.ts.'
-                    : undefined)
+        ? 'A plugin with a script for landing pages needs page.ts.'
+        : vocator.campaignSteps?.length && !hasBoth
+          ? 'A plugin with campaign steps needs both server.ts and screen.tsx.'
+          : vocator.campaignStarts?.length && !existsSync(serverFile)
+            ? 'A plugin that starts campaigns needs server.ts.'
+            : vocator.questions?.length && !hasBoth
+              ? 'A plugin with questions needs both server.ts and screen.tsx.'
+              : vocator.parts?.length && !existsSync(join(screenDir, 'index.js'))
+                ? 'A plugin with parts needs screen.tsx.'
+                : dashboardParts.length && !existsSync(serverFile)
+                  ? 'A plugin with a part of the dashboard needs server.ts.'
+                  : vocator.fieldTypes?.length && !existsSync(join(screenDir, 'index.js'))
+                    ? 'A plugin with types of fields needs screen.tsx.'
+                    : vocator.comparisons?.length && !existsSync(serverFile)
+                      ? 'A plugin with comparisons needs server.ts.'
+                      : vocator.spamChecks?.length && !existsSync(serverFile)
+                        ? 'A plugin with spam checks needs server.ts.'
+                        : vocator.rules?.length && !existsSync(serverFile)
+                          ? 'A plugin with rules needs server.ts.'
+                          : vocator.contactActions?.length && !existsSync(serverFile)
+                            ? 'A plugin with contact actions needs server.ts.'
+                            : vocator.formActions?.length && !existsSync(serverFile)
+                              ? 'A plugin with form actions needs server.ts.'
+                              : vocator.importSources?.length && !existsSync(serverFile)
+                                ? 'A plugin with import sources needs server.ts.'
+                                : vocator.exportFormats?.length && !existsSync(serverFile)
+                                  ? 'A plugin with export formats needs server.ts.'
+                                  : undefined);
   return {
     packageName,
     version,
@@ -446,7 +477,7 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
     description,
     ...(problem ? { problem, categories: [], permissions: [] } : readPermissions(vocator)),
     activity: (vocator.activity ?? []).map(
-      ({ key, label = key, labels = {}, sentence, sentences = {} }: Record<string, any>) => ({
+      ({ key, label = key, labels = {}, sentence, sentences = {} }: ActivityOfPlugin) => ({
         kind: `${vocator.id}:${key}`,
         label,
         labels,
@@ -483,7 +514,16 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
       }),
     ),
     parts: (problem ? [] : ((vocator as Manifest).parts ?? [])).map(
-      ({ place, key, title, titles = {}, description, descriptions = {}, permission, ...rest }) => ({
+      ({
+        place,
+        key,
+        title,
+        titles = {},
+        description,
+        descriptions = {},
+        permission,
+        ...rest
+      }) => ({
         ...{ place: place as PartPlace, key, title, titles },
         ...(place === 'dashboard.part' && {
           ...{ description, descriptions, default: rest.default ?? true },
@@ -547,121 +587,128 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
     serverFile: existsSync(serverFile) ? serverFile : undefined,
     screenDir: existsSync(join(screenDir, 'index.js')) ? screenDir : undefined,
     pageDir: hasPage ? pageDir : undefined,
-  }
+  };
 }
 
 /** Each folder is one theme, written as in a zip that people upload. */
 function readThemes(dir: string) {
-  if (!existsSync(dir)) return []
+  if (!existsSync(dir)) {
+    return [];
+  }
   return readdirSync(dir, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .map(({ name }) => ({ key: name, dir: join(dir, name) }))
-    .toSorted((a, b) => a.key.localeCompare(b.key))
+    .toSorted((a, b) => a.key.localeCompare(b.key));
 }
 
 interface Manifest {
-  id: string
-  title: string
-  titles?: Record<string, string>
+  id: string;
+  title: string;
+  titles?: Record<string, string>;
   menu?: {
-    category?: string | { title: string; titles?: Record<string, string> }
-    items?: { path?: string; title: string; titles?: Record<string, string>; permission?: string }[]
-  }
+    category?: string | { title: string; titles?: Record<string, string> };
+    items?: {
+      path?: string;
+      title: string;
+      titles?: Record<string, string>;
+      permission?: string;
+    }[];
+  };
   campaignSteps?: {
-    key: string
-    title: string
-    titles?: Record<string, string>
-    permission?: string
-  }[]
+    key: string;
+    title: string;
+    titles?: Record<string, string>;
+    permission?: string;
+  }[];
   campaignStarts?: {
-    key: string
-    title: string
-    titles?: Record<string, string>
-    fields?: { name: string; title: string; titles?: Record<string, string>; type: string }[]
-  }[]
+    key: string;
+    title: string;
+    titles?: Record<string, string>;
+    fields?: { name: string; title: string; titles?: Record<string, string>; type: string }[];
+  }[];
   blocks?: {
-    key: string
-    title: string
-    titles?: Record<string, string>
-    permission?: string
-    on?: ('email' | 'page')[]
-    script?: boolean
-    websites?: { data?: string[]; frames?: string[] }
-  }[]
+    key: string;
+    title: string;
+    titles?: Record<string, string>;
+    permission?: string;
+    on?: ('email' | 'page')[];
+    script?: boolean;
+    websites?: { data?: string[]; frames?: string[] };
+  }[];
   questions?: {
-    key: string
-    title: string
-    titles?: Record<string, string>
-    permission?: string
-    base: string
-  }[]
+    key: string;
+    title: string;
+    titles?: Record<string, string>;
+    permission?: string;
+    base: string;
+  }[];
   parts?: {
-    place: string
-    key: string
-    title: string
-    titles?: Record<string, string>
-    description?: string
-    descriptions?: Record<string, string>
-    permission?: string
-    default?: boolean
-  }[]
-  fieldTypes?: { key: string; title: string; titles?: Record<string, string>; base: string }[]
-  spamChecks?: { key: string; title: string; titles?: Record<string, string> }[]
-  comparisons?: { key: string; title: string; titles?: Record<string, string>; types: string[] }[]
+    place: string;
+    key: string;
+    title: string;
+    titles?: Record<string, string>;
+    description?: string;
+    descriptions?: Record<string, string>;
+    permission?: string;
+    default?: boolean;
+  }[];
+  fieldTypes?: { key: string; title: string; titles?: Record<string, string>; base: string }[];
+  spamChecks?: { key: string; title: string; titles?: Record<string, string> }[];
+  comparisons?: { key: string; title: string; titles?: Record<string, string>; types: string[] }[];
   importSources?: {
-    key: string
-    title: string
-    titles?: Record<string, string>
-    permission?: string
-  }[]
-  contactEvents?: { key: string; title: string; titles?: Record<string, string> }[]
+    key: string;
+    title: string;
+    titles?: Record<string, string>;
+    permission?: string;
+  }[];
+  contactEvents?: { key: string; title: string; titles?: Record<string, string> }[];
   contactActions?: {
-    key: string
-    title: string
-    titles?: Record<string, string>
-    permission?: string
-  }[]
+    key: string;
+    title: string;
+    titles?: Record<string, string>;
+    permission?: string;
+  }[];
   formActions?: {
-    key: string
-    title: string
-    titles?: Record<string, string>
-    permission?: string
-    needsContact?: boolean
-    fields?: { key: string; title: string; titles?: Record<string, string>; required?: boolean }[]
-  }[]
+    key: string;
+    title: string;
+    titles?: Record<string, string>;
+    permission?: string;
+    needsContact?: boolean;
+    fields?: { key: string; title: string; titles?: Record<string, string>; required?: boolean }[];
+  }[];
   exportFormats?: {
-    key: string
-    title: string
-    titles?: Record<string, string>
-    extension: string
-    permission?: string
-  }[]
+    key: string;
+    title: string;
+    titles?: Record<string, string>;
+    extension: string;
+    permission?: string;
+  }[];
   mergeSources?: {
-    key: string
-    title: string
-    titles?: Record<string, string>
+    key: string;
+    title: string;
+    titles?: Record<string, string>;
     /** Whether landing pages can use it too. */
-    pages?: true
-    fields: { name: string; title: string; titles?: Record<string, string>; sample?: string }[]
-  }[]
+    pages?: true;
+    fields: { name: string; title: string; titles?: Record<string, string>; sample?: string }[];
+  }[];
   rules?: {
-    key: string
-    title: string
-    titles?: Record<string, string>
-    type: string
-    options?: Option[]
-  }[]
-  categories?: { id: string; title: string; titles?: Record<string, string> }[]
+    key: string;
+    title: string;
+    titles?: Record<string, string>;
+    type: string;
+    options?: Option[];
+  }[];
+  categories?: { id: string; title: string; titles?: Record<string, string> }[];
   permissions?: {
-    key: string
-    title?: string
-    titles?: Record<string, string>
-    description: string
-    descriptions?: Record<string, string>
-    category?: string
-    owned?: boolean
-    api?: boolean
-  }[]
+    key: string;
+    title?: string;
+    titles?: Record<string, string>;
+    description: string;
+    descriptions?: Record<string, string>;
+    category?: string;
+    owned?: boolean;
+    api?: boolean;
+  }[];
 }
 
 /**
@@ -669,99 +716,121 @@ interface Manifest {
  * can never change one of Vocator or of another plugin.
  */
 function readPermissions({ id, categories = [], permissions = [] }: Manifest) {
-  const keys = permissions.map(({ key }) => key)
+  const keys = permissions.map(({ key }) => key);
   return {
     categories: categories.map((own) => ({ titles: {}, ...own, id: `${id}.${own.id}` })),
     permissions: permissions.map(({ key, category, ...permission }) => {
-      const { title = '', titles = {}, description, descriptions = {} } = permission
-      const { owned = false, api = false } = permission
-      const view = key.replace(/(^|\.)(edit|delete)$/, '$1view')
-      const own = categories.some((known) => known.id === category)
+      const { title = '', titles = {}, description, descriptions = {} } = permission;
+      const { owned = false, api = false } = permission;
+      const view = key.replace(/(^|\.)(edit|delete)$/, '$1view');
+      const own = categories.some((known) => known.id === category);
       return {
         ...{ key: `${id}.${key}`, description, descriptions, owned, ...(api && { api }) },
-        ...(title ? { title, titles } : usualTitles[lastPart(key)]!),
+        ...(title ? { title, titles } : sure(usualTitles[lastPart(key)])),
         needs: view !== key && keys.includes(view) ? `${id}.${view}` : undefined,
         category: own ? `${id}.${category}` : (category ?? id),
-      }
+      };
     }),
-  }
+  };
 }
 
 /** The categories of the menu that a plugin can choose. */
-const menuCategories = ['contacts', 'content', 'plugins']
+const menuCategories = ['contacts', 'content', 'plugins'];
 
 function readMenu({ id, title, titles = {}, menu = {} }: Manifest): PluginMenu {
-  const { category = 'plugins', items = [{ title, titles }] } = menu
+  const { category = 'plugins', items = [{ title, titles }] } = menu;
   return {
     category: typeof category === 'string' ? category : { titles: {}, ...category },
     items: items.map(({ path = '', permission, ...item }) => ({
       ...{ path, titles: {}, ...item },
       ...(permission && { permission: `${id}.${permission}` }),
     })),
-  }
+  };
 }
 
+/** The first mistake in the menu of a plugin, if there is one. */
 function findMenuMistake({ menu = {}, permissions = [] }: Manifest) {
-  const { category = 'plugins', items = [] } = menu
+  const { category = 'plugins', items = [] } = menu;
   if (typeof category !== 'string') {
-    if (!category?.title) return 'The category in the menu has no title.'
-  } else if (!menuCategories.includes(category)) {
-    return `There is no category "${category}" in the menu.`
-  }
-  const paths = new Set<string>()
-  for (const { path = '', title, permission } of items) {
-    if (!/^([\w-]+(\/[\w-]+)*)?$/.test(path)) return `"${path}" cannot be a path in the menu.`
-    if (paths.has(path)) return `The path "${path}" is in the menu twice.`
-    if (!title) return `The path "${path}" has no title in the menu.`
-    if (permission && !permissions.some(({ key }) => key === permission)) {
-      return `There is no permission "${permission}" for the menu.`
+    if (!category?.title) {
+      return 'The category in the menu has no title.';
     }
-    paths.add(path)
+  } else if (!menuCategories.includes(category)) {
+    return `There is no category "${category}" in the menu.`;
+  }
+  const paths = new Set<string>();
+  for (const { path = '', title, permission } of items) {
+    if (!/^([\w-]+(\/[\w-]+)*)?$/.test(path)) {
+      return `"${path}" cannot be a path in the menu.`;
+    }
+    if (paths.has(path)) {
+      return `The path "${path}" is in the menu twice.`;
+    }
+    if (!title) {
+      return `The path "${path}" has no title in the menu.`;
+    }
+    if (permission && !permissions.some(({ key }) => key === permission)) {
+      return `There is no permission "${permission}" for the menu.`;
+    }
+    paths.add(path);
   }
 }
 
-const blockPlaces = ['email', 'page']
-const isWebsite = /^https:\/\/(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(:\d{1,5})?$/
+const blockPlaces = ['email', 'page'];
+const isWebsite = /^https:\/\/(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(:\d{1,5})?$/;
 
+/** The first mistake in the blocks of a plugin, if there is one. */
 function findBlockMistake({ blocks = [], permissions }: Manifest) {
-  const mistake = findKeyMistake('block', blocks, permissions)
-  if (mistake) return mistake
+  const mistake = findKeyMistake('block', blocks, permissions);
+  if (mistake) {
+    return mistake;
+  }
   for (const { key, on = ['email'], script, websites = {} } of blocks) {
     if (!Array.isArray(on) || !on.length || on.some((place) => !blockPlaces.includes(place))) {
-      return `The block "${key}" has to be on "email", "page" or both.`
+      return `The block "${key}" has to be on "email", "page" or both.`;
     }
     if ((script || Object.keys(websites).length) && !on.includes('page')) {
-      return `The block "${key}" is not for pages, so it cannot have a script or websites.`
+      return `The block "${key}" is not for pages, so it cannot have a script or websites.`;
     }
     // These go in the security policy of a page, so nothing else can be in them.
     for (const website of [websites.data ?? [], websites.frames ?? []].flat()) {
-      if (typeof website === 'string' && isWebsite.test(website)) continue
-      return `"${website}" is not a website for the block "${key}". Write it as "https://example.com".`
+      if (typeof website === 'string' && isWebsite.test(website)) {
+        continue;
+      }
+      return `"${website}" is not a website for the block "${key}". Write it as "https://example.com".`;
     }
   }
 }
 
 const findStepMistake = ({ campaignSteps, permissions }: Manifest) =>
-  findKeyMistake('step', campaignSteps, permissions)
+  findKeyMistake('step', campaignSteps, permissions);
 
-const givenTypes = ['text', 'number', 'date', 'date-time', 'yes-no']
+const givenTypes = ['text', 'number', 'date', 'date-time', 'yes-no'];
 
 function findStartMistake({ campaignStarts = [] }: Manifest) {
-  const mistake = findKeyMistake('start', campaignStarts)
-  if (mistake) return mistake
+  const mistake = findKeyMistake('start', campaignStarts);
+  if (mistake) {
+    return mistake;
+  }
   for (const { key, fields = [] } of campaignStarts) {
-    if (!Array.isArray(fields)) return `The fields of the start "${key}" have to be a list.`
-    const names = new Set<string>()
+    if (!Array.isArray(fields)) {
+      return `The fields of the start "${key}" have to be a list.`;
+    }
+    const names = new Set<string>();
     for (const { name, title, type } of fields) {
       if (!FieldName.safeParse(name).success) {
-        return `"${name}" cannot be the name of a field of the start "${key}".`
+        return `"${name}" cannot be the name of a field of the start "${key}".`;
       }
-      if (names.has(name)) return `The field "${name}" is in the start "${key}" twice.`
-      if (!title) return `The field "${name}" of the start "${key}" has no title.`
+      if (names.has(name)) {
+        return `The field "${name}" is in the start "${key}" twice.`;
+      }
+      if (!title) {
+        return `The field "${name}" of the start "${key}" has no title.`;
+      }
       if (!givenTypes.includes(type)) {
-        return `There is no type "${type}" for the field "${name}" of the start "${key}".`
+        return `There is no type "${type}" for the field "${name}" of the start "${key}".`;
       }
-      names.add(name)
+      names.add(name);
     }
   }
 }
@@ -771,252 +840,344 @@ function findKeyMistake(
   parts: NonNullable<Manifest['campaignSteps']> = [],
   permissions: Manifest['permissions'] = [],
 ) {
-  const keys = new Set<string>()
+  const keys = new Set<string>();
   for (const { key, title, permission } of parts) {
     if (typeof key !== 'string' || !/^[a-z][\w-]{0,99}$/i.test(key)) {
-      return `"${key}" cannot be the key of a ${what}.`
+      return `"${key}" cannot be the key of a ${what}.`;
     }
-    if (keys.has(key)) return `The ${what} "${key}" is there twice.`
-    if (!title) return `The ${what} "${key}" has no title.`
+    if (keys.has(key)) {
+      return `The ${what} "${key}" is there twice.`;
+    }
+    if (!title) {
+      return `The ${what} "${key}" has no title.`;
+    }
     if (permission && !permissions.some((known) => known.key === permission)) {
-      return `There is no permission "${permission}" for the ${what} "${key}".`
+      return `There is no permission "${permission}" for the ${what} "${key}".`;
     }
-    keys.add(key)
+    keys.add(key);
   }
 }
 
 function findQuestionMistake({ questions = [], permissions = [] }: Manifest) {
-  const keys = new Set<string>()
+  const keys = new Set<string>();
   for (const { key, title, permission, base } of questions) {
     if (typeof key !== 'string' || !/^[a-z][\w-]{0,99}$/i.test(key)) {
-      return `"${key}" cannot be the key of a question.`
+      return `"${key}" cannot be the key of a question.`;
     }
-    if (keys.has(key)) return `The question "${key}" is there twice.`
-    if (!title) return `The question "${key}" has no title.`
+    if (keys.has(key)) {
+      return `The question "${key}" is there twice.`;
+    }
+    if (!title) {
+      return `The question "${key}" has no title.`;
+    }
     if (!FieldType.safeParse(base).success) {
-      return `There is no type "${base}" for the question "${key}".`
+      return `There is no type "${base}" for the question "${key}".`;
     }
     if (permission && !permissions.some((known) => known.key === permission)) {
-      return `There is no permission "${permission}" for the question "${key}".`
+      return `There is no permission "${permission}" for the question "${key}".`;
     }
-    keys.add(key)
+    keys.add(key);
   }
 }
 
 function findSpamCheckMistake({ spamChecks = [] }: Manifest) {
-  const keys = new Set<string>()
+  const keys = new Set<string>();
   for (const { key, title } of spamChecks) {
     if (typeof key !== 'string' || !/^[a-z][\w-]{0,99}$/i.test(key)) {
-      return `"${key}" cannot be the key of a spam check.`
+      return `"${key}" cannot be the key of a spam check.`;
     }
-    if (keys.has(key)) return `The spam check "${key}" is there twice.`
-    if (!title) return `The spam check "${key}" has no title.`
-    keys.add(key)
+    if (keys.has(key)) {
+      return `The spam check "${key}" is there twice.`;
+    }
+    if (!title) {
+      return `The spam check "${key}" has no title.`;
+    }
+    keys.add(key);
   }
 }
 
+/** The first mistake in the parts that a plugin adds to pages, if there is one. */
 function findPartMistake({ parts = [], permissions = [] }: Manifest) {
-  const keys = new Set<string>()
+  const keys = new Set<string>();
   for (const { place, key, title, permission, description } of parts) {
     if (typeof key !== 'string' || !/^[a-z][\w-]{0,99}$/i.test(key)) {
-      return `"${key}" cannot be the key of a part.`
+      return `"${key}" cannot be the key of a part.`;
     }
-    if (keys.has(key)) return `The part "${key}" is there twice.`
-    if (!title) return `The part "${key}" has no title.`
+    if (keys.has(key)) {
+      return `The part "${key}" is there twice.`;
+    }
+    if (!title) {
+      return `The part "${key}" has no title.`;
+    }
     if (place === 'dashboard.part' && !description) {
-      return `The part "${key}" has no description.`
+      return `The part "${key}" has no description.`;
     }
     if (!partPlaces.some((known) => known === place)) {
-      return `There is no place "${place}" for the part "${key}".`
+      return `There is no place "${place}" for the part "${key}".`;
     }
     if (permission && !permissions.some((known) => known.key === permission)) {
-      return `There is no permission "${permission}" for the part "${key}".`
+      return `There is no permission "${permission}" for the part "${key}".`;
     }
-    keys.add(key)
+    keys.add(key);
   }
 }
 
 function findFieldTypeMistake({ fieldTypes = [] }: Manifest) {
-  const keys = new Set<string>()
+  const keys = new Set<string>();
   for (const { key, title, base } of fieldTypes) {
     if (typeof key !== 'string' || !/^[a-z][\w-]{0,99}$/i.test(key)) {
-      return `"${key}" cannot be the key of a type of field.`
+      return `"${key}" cannot be the key of a type of field.`;
     }
-    if (keys.has(key)) return `The type of field "${key}" is there twice.`
-    if (!title) return `The type of field "${key}" has no title.`
+    if (keys.has(key)) {
+      return `The type of field "${key}" is there twice.`;
+    }
+    if (!title) {
+      return `The type of field "${key}" has no title.`;
+    }
     if (!FieldType.safeParse(base).success) {
-      return `There is no type "${base}" for the type of field "${key}".`
+      return `There is no type "${base}" for the type of field "${key}".`;
     }
-    keys.add(key)
+    keys.add(key);
   }
 }
 
+/** The first mistake in the comparisons for duplicates of a plugin, if there is one. */
 function findComparisonMistake({ comparisons = [] }: Manifest) {
-  const keys = new Set<string>()
+  const keys = new Set<string>();
   for (const { key, title, types } of comparisons) {
     if (typeof key !== 'string' || !/^[a-z][\w-]{0,99}$/i.test(key)) {
-      return `"${key}" cannot be the key of a comparison.`
+      return `"${key}" cannot be the key of a comparison.`;
     }
-    if (keys.has(key)) return `The comparison "${key}" is there twice.`
-    if (!title) return `The comparison "${key}" has no title.`
-    if (!Array.isArray(types) || !types.length) return `The comparison "${key}" has no types.`
+    if (keys.has(key)) {
+      return `The comparison "${key}" is there twice.`;
+    }
+    if (!title) {
+      return `The comparison "${key}" has no title.`;
+    }
+    if (!Array.isArray(types) || !types.length) {
+      return `The comparison "${key}" has no types.`;
+    }
     for (const type of types) {
       if (!['text', 'email', 'phone', 'url'].includes(type)) {
-        return `The comparison "${key}" cannot be for the type "${type}".`
+        return `The comparison "${key}" cannot be for the type "${type}".`;
       }
     }
-    keys.add(key)
+    keys.add(key);
   }
 }
 
 function findImportSourceMistake({ importSources = [], permissions = [] }: Manifest) {
-  const keys = new Set<string>()
+  const keys = new Set<string>();
   for (const { key, title, permission } of importSources) {
     if (typeof key !== 'string' || !/^[a-z][\w-]{0,99}$/i.test(key)) {
-      return `"${key}" cannot be the key of an import source.`
+      return `"${key}" cannot be the key of an import source.`;
     }
-    if (keys.has(key)) return `The import source "${key}" is there twice.`
-    if (!title) return `The import source "${key}" has no title.`
+    if (keys.has(key)) {
+      return `The import source "${key}" is there twice.`;
+    }
+    if (!title) {
+      return `The import source "${key}" has no title.`;
+    }
     if (permission && !permissions.some((known) => known.key === permission)) {
-      return `There is no permission "${permission}" for the import source "${key}".`
+      return `There is no permission "${permission}" for the import source "${key}".`;
     }
-    keys.add(key)
+    keys.add(key);
   }
 }
 
 function findContactEventMistake({ contactEvents = [] }: Manifest) {
-  const keys = new Set<string>()
+  const keys = new Set<string>();
   for (const { key, title } of contactEvents) {
     if (typeof key !== 'string' || !/^[a-z][\w-]{0,99}$/i.test(key)) {
-      return `"${key}" cannot be the key of a contact event.`
+      return `"${key}" cannot be the key of a contact event.`;
     }
-    if (keys.has(key)) return `The contact event "${key}" is there twice.`
-    if (!title) return `The contact event "${key}" has no title.`
-    keys.add(key)
+    if (keys.has(key)) {
+      return `The contact event "${key}" is there twice.`;
+    }
+    if (!title) {
+      return `The contact event "${key}" has no title.`;
+    }
+    keys.add(key);
   }
 }
 
+/** The first mistake in the form actions of a plugin and their fields, if there is one. */
 function findFormActionMistake({ formActions = [], permissions = [] }: Manifest) {
-  const keys = new Set<string>()
-  const isKey = (key: unknown) => typeof key === 'string' && /^[a-z][\w-]{0,99}$/i.test(key)
+  const keys = new Set<string>();
+  const isKey = (key: unknown) => typeof key === 'string' && /^[a-z][\w-]{0,99}$/i.test(key);
   for (const { key, title, permission, fields = [] } of formActions) {
-    if (!isKey(key)) return `"${key}" cannot be the key of a form action.`
-    if (keys.has(key)) return `The form action "${key}" is there twice.`
-    if (!title) return `The form action "${key}" has no title.`
+    if (!isKey(key)) {
+      return `"${key}" cannot be the key of a form action.`;
+    }
+    if (keys.has(key)) {
+      return `The form action "${key}" is there twice.`;
+    }
+    if (!title) {
+      return `The form action "${key}" has no title.`;
+    }
     if (permission && !permissions.some((known) => known.key === permission)) {
-      return `There is no permission "${permission}" for the form action "${key}".`
+      return `There is no permission "${permission}" for the form action "${key}".`;
     }
-    const own = new Set<string>()
+    const own = new Set<string>();
     for (const field of fields) {
-      if (!isKey(field.key)) return `"${field.key}" cannot be the key of a field of "${key}".`
-      if (own.has(field.key)) return `The field "${field.key}" of "${key}" is there twice.`
-      if (!field.title) return `The field "${field.key}" of "${key}" has no title.`
-      own.add(field.key)
+      if (!isKey(field.key)) {
+        return `"${field.key}" cannot be the key of a field of "${key}".`;
+      }
+      if (own.has(field.key)) {
+        return `The field "${field.key}" of "${key}" is there twice.`;
+      }
+      if (!field.title) {
+        return `The field "${field.key}" of "${key}" has no title.`;
+      }
+      own.add(field.key);
     }
-    keys.add(key)
+    keys.add(key);
   }
 }
 
 function findContactActionMistake({ contactActions = [], permissions = [] }: Manifest) {
-  const keys = new Set<string>()
+  const keys = new Set<string>();
   for (const { key, title, permission } of contactActions) {
     if (typeof key !== 'string' || !/^[a-z][\w-]{0,99}$/i.test(key)) {
-      return `"${key}" cannot be the key of a contact action.`
+      return `"${key}" cannot be the key of a contact action.`;
     }
-    if (keys.has(key)) return `The contact action "${key}" is there twice.`
-    if (!title) return `The contact action "${key}" has no title.`
+    if (keys.has(key)) {
+      return `The contact action "${key}" is there twice.`;
+    }
+    if (!title) {
+      return `The contact action "${key}" has no title.`;
+    }
     if (permission && !permissions.some((known) => known.key === permission)) {
-      return `There is no permission "${permission}" for the contact action "${key}".`
+      return `There is no permission "${permission}" for the contact action "${key}".`;
     }
-    keys.add(key)
+    keys.add(key);
   }
 }
 
+/** The first mistake in the export formats of a plugin, if there is one. */
 function findExportFormatMistake({ exportFormats = [], permissions = [] }: Manifest) {
-  const keys = new Set<string>()
+  const keys = new Set<string>();
   for (const { key, title, extension, permission } of exportFormats) {
     if (typeof key !== 'string' || !/^[a-z][\w-]{0,99}$/i.test(key)) {
-      return `"${key}" cannot be the key of an export format.`
+      return `"${key}" cannot be the key of an export format.`;
     }
-    if (keys.has(key)) return `The export format "${key}" is there twice.`
-    if (!title) return `The export format "${key}" has no title.`
+    if (keys.has(key)) {
+      return `The export format "${key}" is there twice.`;
+    }
+    if (!title) {
+      return `The export format "${key}" has no title.`;
+    }
     if (typeof extension !== 'string' || !/^[a-z0-9]{1,10}$/.test(extension)) {
-      return `The export format "${key}" needs an extension, such as "json".`
+      return `The export format "${key}" needs an extension, such as "json".`;
     }
     if (permission && !permissions.some((known) => known.key === permission)) {
-      return `There is no permission "${permission}" for the export format "${key}".`
+      return `There is no permission "${permission}" for the export format "${key}".`;
     }
-    keys.add(key)
+    keys.add(key);
   }
 }
 
+/** The first mistake in the sources of merge tags of a plugin, if there is one. */
 function findSourceMistake({ mergeSources = [] }: Manifest) {
   // What comes with the start of a campaign has the last four.
-  const keys = new Set(['contact', 'email', 'data', 'entry', 'segment', 'start', 'event'])
+  const keys = new Set(['contact', 'email', 'data', 'entry', 'segment', 'start', 'event']);
   for (const { key, title, pages, fields } of mergeSources) {
     if (typeof key !== 'string' || !/^[a-z][a-z0-9-]{0,59}$/.test(key)) {
-      return `"${key}" cannot be the key of a source of merge tags.`
+      return `"${key}" cannot be the key of a source of merge tags.`;
     }
-    if (keys.has(key)) return `There is already a source of merge tags "${key}".`
-    if (!title) return `The source of merge tags "${key}" has no title.`
+    if (keys.has(key)) {
+      return `There is already a source of merge tags "${key}".`;
+    }
+    if (!title) {
+      return `The source of merge tags "${key}" has no title.`;
+    }
     if (pages !== undefined && typeof pages !== 'boolean') {
-      return `"pages" of the source "${key}" has to be true or false.`
+      return `"pages" of the source "${key}" has to be true or false.`;
     }
-    if (!Array.isArray(fields) || !fields.length) return `The source "${key}" has no fields.`
-    const names = new Set<string>()
+    if (!Array.isArray(fields) || !fields.length) {
+      return `The source "${key}" has no fields.`;
+    }
+    const names = new Set<string>();
     for (const { name, title } of fields) {
       if (!FieldName.safeParse(name).success) {
-        return `"${name}" cannot be the name of a field of the source "${key}".`
+        return `"${name}" cannot be the name of a field of the source "${key}".`;
       }
-      if (names.has(name)) return `The field "${name}" is in the source "${key}" twice.`
-      if (!title) return `The field "${name}" of the source "${key}" has no title.`
-      names.add(name)
+      if (names.has(name)) {
+        return `The field "${name}" is in the source "${key}" twice.`;
+      }
+      if (!title) {
+        return `The field "${name}" of the source "${key}" has no title.`;
+      }
+      names.add(name);
     }
-    keys.add(key)
+    keys.add(key);
   }
 }
 
+/** The first mistake in the rules for segments of a plugin, if there is one. */
 function findRuleMistake({ id, rules = [] }: Manifest) {
-  if (rules.length && id === 'contact') return 'A plugin with rules cannot have the id "contact".'
-  const keys = new Set<string>()
+  if (rules.length && id === 'contact') {
+    return 'A plugin with rules cannot have the id "contact".';
+  }
+  const keys = new Set<string>();
   for (const { key, title, type, options = [] } of rules) {
     if (typeof key !== 'string' || !/^[a-z][\w-]{0,99}$/i.test(key)) {
-      return `"${key}" cannot be the key of a rule.`
+      return `"${key}" cannot be the key of a rule.`;
     }
-    if (keys.has(key)) return `The rule "${key}" is there twice.`
-    if (!title) return `The rule "${key}" has no title.`
+    if (keys.has(key)) {
+      return `The rule "${key}" is there twice.`;
+    }
+    if (!title) {
+      return `The rule "${key}" has no title.`;
+    }
     if (type === 'choices' || !FieldType.safeParse(type).success) {
-      return `There is no type "${type}" for the rule "${key}".`
+      return `There is no type "${type}" for the rule "${key}".`;
     }
     if ((type === 'choice') !== options.length > 0) {
-      return `The rule "${key}" needs options only when its type is "choice".`
+      return `The rule "${key}" needs options only when its type is "choice".`;
     }
     if (options.some(({ label, value }) => !label || !value)) {
-      return `An option of the rule "${key}" has no label or no value.`
+      return `An option of the rule "${key}" has no label or no value.`;
     }
-    keys.add(key)
+    keys.add(key);
   }
 }
 
 /** Says what is wrong in a package.json, for the one who makes the plugin. */
 function findMistake(manifest: Manifest) {
-  const { id, categories = [], permissions = [] } = manifest
-  const isId = (id: unknown) => typeof id === 'string' && /^[a-z][\w-]*(\.[a-z][\w-]*)*$/i.test(id)
-  const known = [id, ...corePermissions.map((group) => group.id)]
+  const { id, categories = [], permissions = [] } = manifest;
+  const isId = (id: unknown) => typeof id === 'string' && /^[a-z][\w-]*(\.[a-z][\w-]*)*$/i.test(id);
+  const known = [id, ...corePermissions.map((group) => group.id)];
   for (const category of categories) {
-    if (!isId(category.id)) return `"${category.id}" cannot be the id of a category.`
-    if (known.includes(category.id)) return `There is already a category "${category.id}".`
-    if (!category.title) return `The category "${category.id}" has no title.`
-    known.push(category.id)
+    if (!isId(category.id)) {
+      return `"${category.id}" cannot be the id of a category.`;
+    }
+    if (known.includes(category.id)) {
+      return `There is already a category "${category.id}".`;
+    }
+    if (!category.title) {
+      return `The category "${category.id}" has no title.`;
+    }
+    known.push(category.id);
   }
-  const keys = new Set<string>()
+  const keys = new Set<string>();
   for (const { key, title, description, category } of permissions) {
-    if (!isId(key)) return `"${key}" cannot be the key of a permission.`
-    if (keys.has(key)) return `The permission "${key}" is there twice.`
-    if (!title && !usualTitles[lastPart(key)]) return `The permission "${key}" has no title.`
-    if (!description) return `The permission "${key}" has no description.`
-    if (category && !known.includes(category)) return `There is no category "${category}".`
-    keys.add(key)
+    if (!isId(key)) {
+      return `"${key}" cannot be the key of a permission.`;
+    }
+    if (keys.has(key)) {
+      return `The permission "${key}" is there twice.`;
+    }
+    if (!title && !usualTitles[lastPart(key)]) {
+      return `The permission "${key}" has no title.`;
+    }
+    if (!description) {
+      return `The permission "${key}" has no description.`;
+    }
+    if (category && !known.includes(category)) {
+      return `There is no category "${category}".`;
+    }
+    keys.add(key);
   }
   return (
     findMenuMistake(manifest) ??
@@ -1035,13 +1196,13 @@ function findMistake(manifest: Manifest) {
     findComparisonMistake(manifest) ??
     findRuleMistake(manifest) ??
     findImportSourceMistake(manifest)
-  )
+  );
 }
 
-const lastPart = (key: string) => key.slice(key.lastIndexOf('.') + 1)
+const lastPart = (key: string) => key.slice(key.lastIndexOf('.') + 1);
 
 /** Whether Vocator uses this itself, so a plugin with this id would share its permissions. */
-const isCore = (id: string) => corePermissions.some((group) => group.id === id)
+const isCore = (id: string) => corePermissions.some((group) => group.id === id);
 
 const npmOptions = [
   '--omit=dev',
@@ -1050,17 +1211,21 @@ const npmOptions = [
   '--install-links', // Copies a plugin that is installed from a folder, instead of linking to it.
   '--no-audit',
   '--no-fund',
-]
+];
 
 function npm(cwd: string, command: 'install' | 'uninstall', target: string) {
   const { status, error } = spawnSync('npm', [command, ...npmOptions, '--', target], {
     cwd,
     stdio: 'inherit',
-  })
-  if (error) throw error
-  if (status !== 0) throw new Error('npm could not finish. See the message above.')
+  });
+  if (error) {
+    throw error;
+  }
+  if (status !== 0) {
+    throw new Error('npm could not finish. See the message above.');
+  }
 }
 
 function readJson(file: string) {
-  return JSON.parse(readFileSync(file, 'utf8'))
+  return JSON.parse(readFileSync(file, 'utf8'));
 }

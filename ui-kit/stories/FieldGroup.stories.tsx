@@ -1,6 +1,8 @@
-import { Field, FieldGroup, Stack, Switch } from '@vocator/ui-kit'
-import { useState } from 'react'
-import preview from '../.storybook/preview.tsx'
+import { useState } from 'react';
+
+import { Field, FieldGroup, Stack, Switch } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * Puts fields that belong together under a title, for a form of more than about five fields.
@@ -12,10 +14,10 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Forms/FieldGroup',
   component: FieldGroup,
-})
+});
 
 export const Examples = meta.story(function Example() {
-  const [open, setOpen] = useState(true)
+  const [open, setOpen] = useState(true);
   return (
     <Stack gap="large">
       <FieldGroup title="Sender" intro="Who the email comes from.">
@@ -26,5 +28,5 @@ export const Examples = meta.story(function Example() {
         <Switch label="Opens and clicks" on={open} onChange={setOpen} />
       </FieldGroup>
     </Stack>
-  )
-})
+  );
+});

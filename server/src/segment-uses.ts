@@ -1,16 +1,18 @@
-import type { Database } from '@vocator/plugin-kit/server'
-import { sql, type Kysely } from 'kysely'
-import { allRules, type RuleGroup } from './rules.ts'
+import { sql, type Kysely } from 'kysely';
+
+import type { Database } from '@vocator/plugin-kit/server';
+
+import { allRules, type RuleGroup } from './rules.ts';
 
 /** The segments that a rule is about. */
 export const segmentsIn = (rules: RuleGroup) =>
-  allRules(rules).flatMap(({ on, value }) => (on === 'segment' ? (value as string[]) : []))
+  allRules(rules).flatMap(({ on, value }) => (on === 'segment' ? (value as string[]) : []));
 
 /** The other segments with a rule about this one. */
 export const usersOf = async (db: Kysely<Database>, id: string) =>
   (await db.selectFrom('segments').select(['id', 'name', 'rules']).orderBy('name').execute())
     .filter(({ rules }) => segmentsIn(rules).includes(id))
-    .map(({ id, name }) => ({ id, name }))
+    .map(({ id, name }) => ({ id, name }));
 
 /** The segments with a rule about a contact field. With `option`, only about that option of it. */
 export async function segmentsWithField(db: Kysely<Database>, name: string, option?: string) {
@@ -18,7 +20,7 @@ export async function segmentsWithField(db: Kysely<Database>, name: string, opti
     .selectFrom('segments')
     .select(['id', 'name', 'rules'])
     .orderBy((row) => row.fn('lower', ['name']))
-    .execute()
+    .execute();
   return segments
     .filter(({ rules }) =>
       allRules(rules).some(
@@ -27,7 +29,7 @@ export async function segmentsWithField(db: Kysely<Database>, name: string, opti
           (option === undefined || (Array.isArray(value) && value.some((one) => one === option))),
       ),
     )
-    .map(({ id, name }) => ({ id, name }))
+    .map(({ id, name }) => ({ id, name }));
 }
 
 /**
@@ -55,7 +57,9 @@ export const recount = (
       returning segments.id, segments.people
     )
     insert into segment_counts (segment_id, people, joined, "left")
-    select id, people, ${change === 1 ? 1 : 0}::int, ${change === 1 ? 0 : 1}::int from changed`.execute(db)
+    select id, people, ${change === 1 ? 1 : 0}::int, ${change === 1 ? 0 : 1}::int from changed`.execute(
+    db,
+  );
 
 /** The same for contacts that someone deletes, in every segment that they are in. Call it before that. */
 export const recountGone = (db: Kysely<Database>, contactIds: string[]) =>
@@ -77,23 +81,23 @@ export const recountGone = (db: Kysely<Database>, contactIds: string[]) =>
       returning segments.id, segments.people, gone.people as "left"
     )
     insert into segment_counts (segment_id, people, joined, "left")
-    select id, people, 0, "left" from changed`.execute(db)
+    select id, people, 0, "left" from changed`.execute(db);
 
 /** What the timeline of a contact keeps about joining or leaving a segment. */
 export interface SegmentMove {
-  segmentId: string
+  segmentId: string;
   /** The name at that time, which stays when someone deletes the segment. */
-  segment: string
-  cause: Cause
+  segment: string;
+  cause: Cause;
   /** The rules gave the value of a sensitive field away then. */
-  sensitive?: true
+  sensitive?: true;
 }
 
 /**
  * What made someone join or leave: an update that looked at the rules, a colleague, a colleague who
  * merged two contacts, an import, or a form that this person sent. Who that was is in the event. Something else that adds people gets a cause of its own here, and words in `timeline-words.ts`.
  */
-export type Cause = 'rules' | 'user' | 'merge' | 'import' | 'form' | 'campaign'
+export type Cause = 'rules' | 'user' | 'merge' | 'import' | 'form' | 'campaign';
 
 export const movedDetails = (
   { id, name }: { id: string; name: string },
@@ -102,14 +106,16 @@ export const movedDetails = (
 ): SegmentMove => ({
   ...{ segmentId: id, segment: name, cause },
   ...(sensitive.has(id) && { sensitive: true }),
-})
+});
 
 /** For a sensitive segment that goes away. Nobody can look up what its rules were after that. */
 export async function hideMoves(db: Kysely<Database>, id: string) {
   await sql`
     update contact_events set details = details || '{"sensitive": true}'
-    where kind in ('segment.joined', 'segment.left') and details ->> 'segmentId' = ${id}`.execute(db)
+    where kind in ('segment.joined', 'segment.left') and details ->> 'segmentId' = ${id}`.execute(
+    db,
+  );
   await sql`
     update contact_events set details = details - 'joined'
-    where kind = 'campaign.started' and details #>> '{joined,id}' = ${id}`.execute(db)
+    where kind = 'campaign.started' and details #>> '{joined,id}' = ${id}`.execute(db);
 }

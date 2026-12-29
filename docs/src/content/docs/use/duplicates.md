@@ -30,15 +30,15 @@ Vocator never merges contacts by itself. Someone looks at both and chooses what 
 
 Merging cannot be undone. Your [role](roles.md) has to let you edit and delete both contacts.
 
-| What | After merging |
-| --- | --- |
-| A field that only one of them has | Stays |
-| Tags, timeline and notes | Those of both stay |
-| [Segments](segments.md) | The contact is in those of both, until the next update looks at the rules. What someone added or removed by hand stays that way. When one was added and the other removed, removed counts |
-| Details that you did not choose | Only in the timeline. Of a sensitive field, the timeline only says that it changed |
-| Links to the old contact | Open the contact that stayed |
-| The old external ID | Still means this contact, because the other system may keep sending it. Nobody else can get it |
-| The old email address | Means nobody any more. New details with that address add a new contact |
+| What                              | After merging                                                                                                                                                                             |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A field that only one of them has | Stays                                                                                                                                                                                     |
+| Tags, timeline and notes          | Those of both stay                                                                                                                                                                        |
+| [Segments](segments.md)           | The contact is in those of both, until the next update looks at the rules. What someone added or removed by hand stays that way. When one was added and the other removed, removed counts |
+| Details that you did not choose   | Only in the timeline. Of a sensitive field, the timeline only says that it changed                                                                                                        |
+| Links to the old contact          | Open the contact that stayed                                                                                                                                                              |
+| The old external ID               | Still means this contact, because the other system may keep sending it. Nobody else can get it                                                                                            |
+| The old email address             | Means nobody any more. New details with that address add a new contact                                                                                                                    |
 
 When both have another value in a [sensitive field](contact-fields.md#required-unique-searchable-and-sensitive) that you
 cannot see, ask a colleague who can see it to merge them.
@@ -83,10 +83,10 @@ same way too. Only the email address never looks at capitals, because Vocator ke
 
 **Fuzzy** looks at less:
 
-| Field | What does not matter | The same |
-| --- | --- | --- |
-| Text | Capitals, accents, spaces and punctuation | José-María and jose maria |
-| Phone number | The way of writing | 06 5550 1234 and +31 6 55501234 |
+| Field        | What does not matter                      | The same                        |
+| ------------ | ----------------------------------------- | ------------------------------- |
+| Text         | Capitals, accents, spaces and punctuation | José-María and jose maria       |
+| Phone number | The way of writing                        | 06 5550 1234 and +31 6 55501234 |
 
 A typing mistake, an initial or a short form is something else: Jon is not John, and J. is not John.
 
@@ -104,10 +104,10 @@ field of the rule always has to be filled in.
 
 ### What happens with a match
 
-| Choice | What Vocator does |
-| --- | --- |
-| **Add and show as a possible duplicate** | Adds a new contact, and shows both in the list |
-| **Update the existing contact** | Puts the new details in the contact that is there already |
+| Choice                                   | What Vocator does                                         |
+| ---------------------------------------- | --------------------------------------------------------- |
+| **Add and show as a possible duplicate** | Adds a new contact, and shows both in the list            |
+| **Update the existing contact**          | Puts the new details in the contact that is there already |
 
 This is about details that come from another system, through a plugin. Whoever fills in a contact by hand gets a
 warning, and decides.

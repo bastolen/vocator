@@ -1,6 +1,14 @@
-import { DotsThreeIcon, GearSixIcon, PencilSimpleIcon, TextBIcon, TrashIcon } from '@phosphor-icons/react'
-import { IconButton, Row } from '@vocator/ui-kit'
-import preview from '../.storybook/preview.tsx'
+import {
+  DotsThreeIcon,
+  GearSixIcon,
+  PencilSimpleIcon,
+  TextBIcon,
+  TrashIcon,
+} from '@phosphor-icons/react';
+
+import { IconButton, Row } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * A button without a word, for actions everyone knows by their picture: close, search, edit, more.
@@ -18,11 +26,11 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Actions/IconButton',
   component: IconButton,
-})
+});
 
 export const Playground = meta.story({
   args: { icon: PencilSimpleIcon, label: 'Edit' },
-})
+});
 
 export const Examples = meta.story(function Example() {
   return (
@@ -34,5 +42,5 @@ export const Examples = meta.story(function Example() {
       <IconButton icon={GearSixIcon} label="Settings" to="/" />
       <IconButton icon={TextBIcon} label="Bold" keys="⌘B" aria-keyshortcuts="Meta+B" />
     </Row>
-  )
-})
+  );
+});

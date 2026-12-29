@@ -1,5 +1,6 @@
-import { Button, Columns, Divider, Figure, Section, Stack, Surface } from '@vocator/ui-kit'
-import preview from '../.storybook/preview.tsx'
+import { Button, Columns, Divider, Figure, Section, Stack, Surface } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * A part of a screen with its own heading.
@@ -12,7 +13,7 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Layout/Section',
   component: Section,
-})
+});
 
 export const Playground = meta.story({
   args: {
@@ -20,7 +21,7 @@ export const Playground = meta.story({
     intro: 'How your emails go out.',
     children: 'What belongs to it goes here.',
   },
-})
+});
 
 export const Examples = meta.story(function Example() {
   return (
@@ -43,5 +44,5 @@ export const Examples = meta.story(function Example() {
       <Divider />
       <Surface on="wine">Something that is happening now.</Surface>
     </Stack>
-  )
-})
+  );
+});

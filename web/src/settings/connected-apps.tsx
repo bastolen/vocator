@@ -1,5 +1,7 @@
-import { WebhooksLogoIcon } from '@phosphor-icons/react'
-import { api, useApi } from '@vocator/plugin-kit/screen'
+import { WebhooksLogoIcon } from '@phosphor-icons/react';
+import { useState } from 'react';
+
+import { api, useApi } from '@vocator/plugin-kit/screen';
 import {
   Button,
   Content,
@@ -11,27 +13,27 @@ import {
   toast,
   useLanguage,
   useWords,
-} from '@vocator/ui-kit'
-import { useState } from 'react'
-import { useTask } from '../use-task.ts'
-import { useWhen } from '../when.ts'
-import { words } from '../words.ts'
+} from '@vocator/ui-kit';
+
+import { useTask } from '../use-task.ts';
+import { useWhen } from '../when.ts';
+import { words } from '../words.ts';
 
 /** An app that acts for a user. */
 export interface Connection {
-  appId: string
-  app: string
-  userId: string
-  user: string
-  since: string
-  lastUsedAt: string | null
+  appId: string;
+  app: string;
+  userId: string;
+  user: string;
+  since: string;
+  lastUsedAt: string | null;
 }
 
 /** The apps that work in Vocator for this person. */
 export function ConnectedApps() {
-  const text = useWords(words)
-  const answer = useApi<Connection[]>('/connect/apps')
-  const [leaving, setLeaving] = useState<Connection>()
+  const text = useWords(words);
+  const answer = useApi<Connection[]>('/connect/apps');
+  const [leaving, setLeaving] = useState<Connection>();
   return (
     <Section title={text.connectedApps} intro={text.connectedAppsText}>
       <Content {...answer} empty={<p className="text-text-muted">{text.noConnectedApps}</p>}>
@@ -70,21 +72,21 @@ export function ConnectedApps() {
         </DisconnectDialog>
       )}
     </Section>
-  )
+  );
 }
 
 /** Since when, and when the app last did something for this user. */
 export function Since({ since, lastUsedAt }: Pick<Connection, 'since' | 'lastUsedAt'>) {
-  const text = useWords(words)
-  const { date } = useLanguage()
-  const when = useWhen()
+  const text = useWords(words);
+  const { date } = useLanguage();
+  const when = useWhen();
   return (
     <>
       {text.connectedSince(date(since, { dateStyle: 'long' }))}
       {' · '}
       {lastUsedAt ? text.usedAt(when.moment(lastUsedAt)) : text.notUsedYet}
     </>
-  )
+  );
 }
 
 export function DisconnectDialog({
@@ -95,16 +97,16 @@ export function DisconnectDialog({
   onClose,
   onDone,
 }: {
-  path: string
-  title: string
+  path: string;
+  title: string;
   /** What to say when it worked. */
-  done: string
-  children: string
-  onClose: () => void
-  onDone: () => void
+  done: string;
+  children: string;
+  onClose: () => void;
+  onDone: () => void;
 }) {
-  const text = useWords(words)
-  const { busy, run, problem } = useTask()
+  const text = useWords(words);
+  const { busy, run, problem } = useTask();
   return (
     <DeleteDialog
       open
@@ -113,13 +115,15 @@ export function DisconnectDialog({
       deleteLabel={text.disconnect}
       onClose={onClose}
       onDelete={async () => {
-        if (!(await run(() => api(path, { method: 'DELETE' })))) return
-        toast({ title: done })
-        onClose()
-        onDone()
+        if (!(await run(() => api(path, { method: 'DELETE' })))) {
+          return;
+        }
+        toast({ title: done });
+        onClose();
+        onDone();
       }}
     >
       {problem ?? children}
     </DeleteDialog>
-  )
+  );
 }

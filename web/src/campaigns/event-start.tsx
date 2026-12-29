@@ -1,5 +1,7 @@
-import { ArrowClockwiseIcon, PlusIcon, XIcon } from '@phosphor-icons/react'
-import { api, useUser } from '@vocator/plugin-kit/screen'
+import { ArrowClockwiseIcon, PlusIcon, XIcon } from '@phosphor-icons/react';
+import { useState } from 'react';
+
+import { api, useUser } from '@vocator/plugin-kit/screen';
 import {
   Button,
   Code,
@@ -14,87 +16,90 @@ import {
   toast,
   useLanguage,
   useWords,
-} from '@vocator/ui-kit'
-import { useState } from 'react'
+} from '@vocator/ui-kit';
+
 import {
   eventTypes,
   type CampaignStart,
   type EventType,
-} from '../../../server/src/campaign-content.ts'
-import { eventFieldsOf, type EventField } from '../../../server/src/campaign-event-fields.ts'
-import type { CampaignEvent } from '../../../server/src/campaigns.ts'
-import { fieldWords } from '../fields/words.ts'
-import { useTask } from '../use-task.ts'
-import { words } from '../words.ts'
-import { useCampaign } from './context.ts'
-import { eventWords } from './event-words.ts'
-import { campaignWords } from './words.ts'
+} from '../../../server/src/campaign-content.ts';
+import { eventFieldsOf, type EventField } from '../../../server/src/campaign-event-fields.ts';
+import type { CampaignEvent } from '../../../server/src/campaigns.ts';
+import { fieldWords } from '../fields/words.ts';
+import { sure } from '../sure.ts';
+import { useTask } from '../use-task.ts';
+import { words } from '../words.ts';
+import { useCampaign } from './context.ts';
+import { eventWords } from './event-words.ts';
+import { campaignWords } from './words.ts';
 
-type EventStart = Extract<CampaignStart, { type: 'event' }>
+type EventStart = Extract<CampaignStart, { type: 'event' }>;
 
 const samples: Record<EventType, string | number | boolean> = {
   ...{ text: 'text', number: 1, date: '2027-03-04', 'yes-no': true },
   'date-time': '2027-03-04T09:30:00Z',
-}
+};
 
 /** The names as nested data again, with invented values. Nothing in it is about a real person. */
 export function exampleOf(fields: Pick<EventField, 'title' | 'type'>[]): object {
-  const data: Record<string, unknown> = {}
+  const data: Record<string, unknown> = {};
   for (const { title, type } of fields) {
-    const keys = title.split('.')
+    const keys = title.split('.');
     // How many items a list has is not something to send.
     if (
       keys.at(-1) === 'count' &&
       fields.some((one) => one.title.startsWith(`${title.slice(0, -5)}1`))
     ) {
-      continue
+      continue;
     }
-    let place = data
+    let place = data;
     for (const key of keys.slice(0, -1)) {
-      const inner = Object.hasOwn(place, key) ? place[key] : undefined
+      const inner = Object.hasOwn(place, key) ? place[key] : undefined;
       place = (
         inner && typeof inner === 'object' ? inner : (place[key] = Object.create(null))
-      ) as typeof data
+      ) as typeof data;
     }
-    place[keys.at(-1)!] = samples[type]
+    place[sure(keys.at(-1))] = samples[type];
   }
-  return asLists(data) as object
+  return asLists(data) as object;
 }
 const asLists = (value: unknown): unknown => {
-  if (!value || typeof value !== 'object') return value
-  const entries = Object.entries(value).map(([key, inner]) => [key, asLists(inner)] as const)
+  if (!value || typeof value !== 'object') {
+    return value;
+  }
+  const entries = Object.entries(value).map(([key, inner]) => [key, asLists(inner)] as const);
   return entries.length && entries.every(([key], index) => key === String(index + 1))
     ? entries.map(([, inner]) => inner)
-    : Object.fromEntries(entries)
-}
+    : Object.fromEntries(entries);
+};
 
-const some = 12
+const some = 12;
 
 interface Props {
-  start: EventStart
-  onChange: (start: EventStart) => void
-  event?: CampaignEvent
-  mayEdit: boolean
+  start: EventStart;
+  onChange: (start: EventStart) => void;
+  event?: CampaignEvent;
+  mayEdit: boolean;
 }
 
 /** Where another system sends its requests. */
 export function EventAddress({ start, event }: Pick<Props, 'start' | 'event'>) {
-  const text = useWords(eventWords)
-  const { may } = useUser()
-  const { id } = useCampaign()
-  const fields = eventFieldsOf(event?.names ?? [], start)
-  const address = `${location.origin}/api/v1/campaigns/${id}/runs`
+  const text = useWords(eventWords);
+  const { may } = useUser();
+  const { id } = useCampaign();
+  const fields = eventFieldsOf(event?.names ?? [], start);
+  const address = `${location.origin}/api/v1/campaigns/${id}/runs`;
   const data = fields.length
     ? exampleOf(fields.slice(0, some))
-    : { order: { number: '7001', total: 49.95 } }
-  const body = JSON.stringify({ contact: { email: 'eva@example.com' }, data }, null, 2)
+    : { order: { number: '7001', total: 49.95 } };
+  const body = JSON.stringify({ contact: { email: 'eva@example.com' }, data }, null, 2);
   const example = [
     `curl ${address} \\`,
     '  -H "Authorization: Bearer YOUR_KEY" \\',
     '  -H "Content-Type: application/json" \\',
     '  -H "Idempotency-Key: ORDER_NUMBER" \\',
     `  -d '${body}'`,
-  ].join('\n')
+  ].join('\n');
 
   return (
     <section aria-label={text.how} className="flex flex-col gap-3">
@@ -107,8 +112,8 @@ export function EventAddress({ start, event }: Pick<Props, 'start' | 'event'>) {
       </Code>
       <More title={text.example} flush>
         <Code stacked label={text.copyExample}>
-        {example}
-      </Code>
+          {example}
+        </Code>
       </More>
       <p className="text-small text-text-muted">{text.key}</p>
       {may('apps.view') && (
@@ -117,29 +122,29 @@ export function EventAddress({ start, event }: Pick<Props, 'start' | 'event'>) {
         </Button>
       )}
     </section>
-  )
+  );
 }
 
 /** What the steps can use of the requests. */
 export function EventData({ start, onChange, event, mayEdit }: Props) {
-  const text = useWords(eventWords)
-  const own = useWords(campaignWords)
-  const { types } = useWords(fieldWords)
-  const { number, date } = useLanguage()
-  const { id, refresh, timeZone } = useCampaign()
-  const { busy, run, problem } = useTask()
+  const text = useWords(eventWords);
+  const own = useWords(campaignWords);
+  const { types } = useWords(fieldWords);
+  const { number, date } = useLanguage();
+  const { refresh, timeZone } = useCampaign();
+  const { busy, run, problem } = useTask();
   const moment = (at: string | Date) =>
-    date(at, { dateStyle: 'long', timeStyle: 'short', timeZone })
-  const [isAll, setAll] = useState(false)
-  const [asked, setAsked] = useState<'paste' | 'name'>()
-  const fields = eventFieldsOf(event?.names ?? [], start)
-  const learned = new Set(event?.names.map(({ name }) => name))
-  const typed = start.types ?? []
+    date(at, { dateStyle: 'long', timeStyle: 'short', timeZone });
+  const [isAll, setAll] = useState(false);
+  const [asked, setAsked] = useState<'paste' | 'name'>();
+  const fields = eventFieldsOf(event?.names ?? [], start);
+  const learned = new Set(event?.names.map(({ name }) => name));
+  const typed = start.types ?? [];
 
   function setTypes(types: NonNullable<EventStart['types']>) {
-    onChange({ ...start, types: types.length ? types : undefined })
+    onChange({ ...start, types: types.length ? types : undefined });
   }
-  const without = (name: string) => typed.filter((one) => one.name !== name)
+  const without = (name: string) => typed.filter((one) => one.name !== name);
 
   return (
     <>
@@ -228,38 +233,42 @@ export function EventData({ start, onChange, event, mayEdit }: Props) {
         />
       )}
     </>
-  )
+  );
 }
 
 /** The data in it, also when it is a whole request. */
 function readJson(json: string): object | undefined {
   try {
-    const read: unknown = JSON.parse(json)
-    if (!read || typeof read !== 'object' || Array.isArray(read)) return
-    const { contact, data } = read as { contact?: unknown; data?: unknown }
-    return contact && data && typeof data === 'object' && !Array.isArray(data) ? data : read
+    const read: unknown = JSON.parse(json);
+    if (!read || typeof read !== 'object' || Array.isArray(read)) {
+      return;
+    }
+    const { contact, data } = read as { contact?: unknown; data?: unknown };
+    return contact && data && typeof data === 'object' && !Array.isArray(data) ? data : read;
   } catch {
-    return
+    // It is no JSON.
   }
 }
 
 function PasteExample({ onClose }: { onClose: () => void }) {
-  const text = useWords(eventWords)
-  const own = useWords(words)
-  const { id, refresh } = useCampaign()
-  const { busy, run, problem } = useTask()
-  const [json, setJson] = useState('')
-  const [isWrong, setWrong] = useState(false)
+  const text = useWords(eventWords);
+  const own = useWords(words);
+  const { id, refresh } = useCampaign();
+  const { busy, run, problem } = useTask();
+  const [json, setJson] = useState('');
+  const [isWrong, setWrong] = useState(false);
   async function save() {
-    const data = readJson(json)
-    setWrong(!data)
-    if (!data) return
+    const data = readJson(json);
+    setWrong(!data);
+    if (!data) {
+      return;
+    }
     await run(async () => {
-      await api(`/campaigns/${id}/event`, { json: { data } })
-      await refresh()
-      toast({ title: text.isRead })
-      onClose()
-    })
+      await api(`/campaigns/${id}/event`, { json: { data } });
+      await refresh();
+      toast({ title: text.isRead });
+      onClose();
+    });
   }
   return (
     <Dialog
@@ -289,33 +298,35 @@ function PasteExample({ onClose }: { onClose: () => void }) {
           className="font-mono text-small"
           value={json}
           onChange={({ target }) => {
-            setJson(target.value)
-            setWrong(false)
+            setJson(target.value);
+            setWrong(false);
           }}
         />
       </Stack>
     </Dialog>
-  )
+  );
 }
 
 function AddName({
   onClose,
   onAdd,
 }: {
-  onClose: () => void
-  onAdd: (name: string, type: EventType) => void
+  onClose: () => void;
+  onAdd: (name: string, type: EventType) => void;
 }) {
-  const text = useWords(eventWords)
-  const own = useWords(words)
-  const { types } = useWords(fieldWords)
-  const [name, setName] = useState('')
-  const [type, setType] = useState<EventType>('text')
-  const [isWrong, setWrong] = useState(false)
+  const text = useWords(eventWords);
+  const own = useWords(words);
+  const { types } = useWords(fieldWords);
+  const [name, setName] = useState('');
+  const [type, setType] = useState<EventType>('text');
+  const [isWrong, setWrong] = useState(false);
   function save() {
-    const wanted = name.trim()
-    if (!/^[\w.-]{1,150}$/.test(wanted)) return setWrong(true)
-    onAdd(wanted, type)
-    onClose()
+    const wanted = name.trim();
+    if (!/^[\w.-]{1,150}$/.test(wanted)) {
+      return setWrong(true);
+    }
+    onAdd(wanted, type);
+    onClose();
   }
   return (
     <Dialog
@@ -341,8 +352,8 @@ function AddName({
           autoComplete="off"
           value={name}
           onChange={({ target }) => {
-            setName(target.value)
-            setWrong(false)
+            setName(target.value);
+            setWrong(false);
           }}
         />
         <SelectField
@@ -353,5 +364,5 @@ function AddName({
         />
       </Stack>
     </Dialog>
-  )
+  );
 }

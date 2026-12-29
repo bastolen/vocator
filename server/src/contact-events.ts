@@ -1,102 +1,103 @@
-import type { BounceReason, Database } from '@vocator/plugin-kit/server'
-import { sql, type Generated, type Kysely } from 'kysely'
+import { sql, type Generated, type Kysely } from 'kysely';
+
+import type { BounceReason, Database } from '@vocator/plugin-kit/server';
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
     contactEvents: {
-      id: Generated<string>
-      contactId: string
-      at: Generated<Date>
-      kind: string
-      userId: string | null
-      userName: string | null
-      details: Generated<Record<string, unknown>>
-      note: string | null
-      changedAt: Date | null
-    }
+      id: Generated<string>;
+      contactId: string;
+      at: Generated<Date>;
+      kind: string;
+      userId: string | null;
+      userName: string | null;
+      details: Generated<Record<string, unknown>>;
+      note: string | null;
+      changedAt: Date | null;
+    };
   }
 }
 
 /** What changed is `[old, new]`, and `null` is empty. */
-export type Change<Value = unknown> = [Value | null, Value | null]
+export type Change<Value = unknown> = [Value | null, Value | null];
 
 /** Why the details of another system changed this contact, or why someone may be this person too. */
 export interface Match {
-  by: 'id' | 'externalId' | 'oldExternalId' | 'email' | 'unique' | 'rule'
+  by: 'id' | 'externalId' | 'oldExternalId' | 'email' | 'unique' | 'rule';
   /** The fields of the rule, or the unique ones, such as `last_name`. */
-  fields?: string[]
+  fields?: string[];
 }
 
 export interface AppName {
-  id: string
-  name: string
+  id: string;
+  name: string;
 }
 
 /** What is in `contact.changed`, and in `contact.merged`. Only what is different is in it. */
 export interface ContactChanges {
   /** The main fields, such as `email`. */
-  main?: Record<string, Change<string>>
+  main?: Record<string, Change<string>>;
   /** The names of the owners, which stay the same when someone leaves. */
-  owner?: Change<string>
-  addedTags?: string[]
-  removedTags?: string[]
+  owner?: Change<string>;
+  addedTags?: string[];
+  removedTags?: string[];
   /** The custom fields by name. `null` says that one changed, without what it was or became. */
-  fields?: Record<string, Change | null>
-  match?: Match
+  fields?: Record<string, Change | null>;
+  match?: Match;
   /** How many contacts someone changed at once, when it was more than this one. */
-  bulk?: number
+  bulk?: number;
   /**
    * How many contacts were in the file that someone downloaded, in `contact.exported`. With a form, how
    * many of its entries.
    */
-  exported?: number
+  exported?: number;
   /** It followed from something else: someone replaced an option of a field, or deleted the owner. */
-  reason?: 'option' | 'owner-deleted' | 'new-address'
+  reason?: 'option' | 'owner-deleted' | 'new-address';
   /** The title of the plugin that did it. */
-  plugin?: string
+  plugin?: string;
   /** The app that did it with the API. The name stays when someone deletes the app. */
-  app?: AppName
+  app?: AppName;
   /** The import that it came from. */
-  import?: { id: string; name: string }
+  import?: { id: string; name: string };
   /** The form that this person sent, maybe through an app. The entry has the answers. */
-  form?: { id: string; name: string; entry: string }
+  form?: { id: string; name: string; entry: string };
   /** The email that Vocator sent to this person, or tried to. `sent` is the id of what they got. */
-  email?: { id?: string; name: string; version?: number; sent?: string }
+  email?: { id?: string; name: string; version?: number; sent?: string };
   /** The link that this person clicked, with the merge tags still in it. */
-  click?: { id: string; link: string }
+  click?: { id: string; link: string };
   /** How many clicks came from a program that checks links, and not from this person. */
-  automatic?: number
+  automatic?: number;
   /** Why an email did not arrive, with what the other server said. */
-  bounce?: { reason: BounceReason; permanent?: boolean; answer?: string }
+  bounce?: { reason: BounceReason; permanent?: boolean; answer?: string };
   /** Why Vocator unsubscribed this person by itself. */
-  cause?: 'bounce' | 'spam'
+  cause?: 'bounce' | 'spam';
   /** The broadcast that it was a part of. */
-  broadcast?: { id: string }
+  broadcast?: { id: string };
   /** The run of a campaign. What it did is read from the run itself. */
-  campaign?: { id: string; name: string; run: string }
+  campaign?: { id: string; name: string; run: string };
   /** The campaign with the step that started this one. */
-  by?: { id?: string; name: string }
+  by?: { id?: string; name: string };
   /** The segment that started the campaign, because this person joined it. */
-  joined?: { id?: string; name: string }
+  joined?: { id?: string; name: string };
   /** What started the campaign, in the words of a plugin. */
-  began?: { title: string; titles: Record<string, string> }
+  began?: { title: string; titles: Record<string, string> };
   /** Why it did not go out, such as `recipient`. */
-  problem?: string
+  problem?: string;
   /** Why something of a plugin held the email back. */
-  held?: { text: string; texts?: Record<string, string> }
+  held?: { text: string; texts?: Record<string, string> };
   /** What caused it, in the words of a plugin or of who did it. */
-  why?: string
+  why?: string;
   /** Who was merged into this contact. */
-  merged?: string
+  merged?: string;
   /** What that contact had, and what did not stay. */
-  notKept?: { main?: Record<string, string>; fields?: Record<string, unknown>; owner?: string }
+  notKept?: { main?: Record<string, string>; fields?: Record<string, unknown>; owner?: string };
   /** Whether someone said that `otherId` is another person, or took that back. */
-  different?: boolean
-  otherId?: string
+  different?: boolean;
+  otherId?: string;
 }
 
 interface NewEvent {
-  contactId: string
+  contactId: string;
   /** One of a plugin looks like `hello:greeted`. */
   kind:
     | `contact.${'added' | 'changed' | 'merged' | 'different' | 'exported'}`
@@ -107,13 +108,13 @@ interface NewEvent {
     | `email.${'sent' | 'waiting' | 'failed' | 'held' | 'unclear' | 'opened' | 'clicked'}`
     | `email.${'bounced' | 'spam'}`
     | 'note'
-    | `${string}:${string}`
+    | `${string}:${string}`;
   /** The colleague who did it. */
-  userId?: string
+  userId?: string;
   /** Without it, it is now. */
-  at?: Date
-  details?: object
-  note?: string
+  at?: Date;
+  details?: object;
+  note?: string;
 }
 
 /**
@@ -136,8 +137,8 @@ export async function addEvent(
       at: sql<Date>`least(${at ?? null}::timestamptz, clock_timestamp())`,
     })
     .returning('id')
-    .executeTakeFirstOrThrow()
-  return id
+    .executeTakeFirstOrThrow();
+  return id;
 }
 
 /** Adds the same kind of event to the timelines of many contacts, as `addEvent` does for one. */
@@ -152,13 +153,13 @@ export const addEvents = (
       (select name from users where id = ${userId ?? null}::uuid), details
     from jsonb_to_recordset(${JSON.stringify(
       events.map(({ contactId, details }) => ({ contact_id: contactId, details })),
-    )}::jsonb) as event(contact_id uuid, details jsonb)`.execute(db)
+    )}::jsonb) as event(contact_id uuid, details jsonb)`.execute(db);
 
 /** Erases the values of a field from every timeline. That it changed stays. */
 export async function forgetValues(db: Kysely<Database>, field: string) {
   for (const path of [['fields'], ['notKept', 'fields']]) {
     await sql`
       update contact_events set details = jsonb_set(details, ${[...path, field]}::text[], 'null')
-      where details #> ${path}::text[] ? ${field}`.execute(db)
+      where details #> ${path}::text[] ? ${field}`.execute(db);
   }
 }

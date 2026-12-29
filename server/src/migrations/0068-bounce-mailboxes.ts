@@ -1,4 +1,4 @@
-import { sql, type Kysely } from 'kysely'
+import { sql, type Kysely } from 'kysely';
 
 export async function bounceMailboxes(db: Kysely<unknown>) {
   await sql`
@@ -13,5 +13,5 @@ export async function bounceMailboxes(db: Kysely<unknown>) {
       -- What the mail server says about its numbers. With another one, they start again.
       validity text,
       last_uid bigint not null default 0
-    )`.execute(db)
+    )`.execute(db);
 }

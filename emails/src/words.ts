@@ -1,3 +1,5 @@
+import { sure } from './sure.ts';
+
 /** What changed about how someone signs in. */
 export type SecurityEvent =
   | { kind: 'appOn' | 'appOff' | 'emailOn' | 'emailOff' | 'codesNew' | 'codeUsed' }
@@ -8,105 +10,105 @@ export type SecurityEvent =
   /** `by` is who changed it, or who approved the request. */
   | { kind: 'emailChanged'; by: string; before: string; after: string }
   /** `by` is who declined the request. */
-  | { kind: 'emailDeclined'; by: string; before: string; after: string }
+  | { kind: 'emailDeclined'; by: string; before: string; after: string };
 
 type SecurityWords = {
   [Kind in SecurityEvent['kind']]: {
-    subject: string
-    text: (event: Extract<SecurityEvent, { kind: Kind }>) => string
-  }
-}
+    subject: string;
+    text: (event: Extract<SecurityEvent, { kind: Kind }>) => string;
+  };
+};
 
 export interface Words {
-  hello: (name: string) => string
-  noButton: string
+  hello: (name: string) => string;
+  noButton: string;
   password: {
-    subject: string
-    title: string
-    text: (hours: number) => string
-    button: string
-    surprise: string
-  }
+    subject: string;
+    title: string;
+    text: (hours: number) => string;
+    button: string;
+    surprise: string;
+  };
   invitation: {
-    subject: (from: string) => string
-    title: string
-    text: (from: string) => string
-    next: string
-    button: string
-    surprise: string
-  }
+    subject: (from: string) => string;
+    title: string;
+    text: (from: string) => string;
+    next: string;
+    button: string;
+    surprise: string;
+  };
   code: {
-    subject: (code: string) => string
-    title: string
-    text: (minutes: number) => string
-    surprise: string
-  }
-  test: { subject: string; text: string; next: string; surprise: string }
+    subject: (code: string) => string;
+    title: string;
+    text: (minutes: number) => string;
+    surprise: string;
+  };
+  test: { subject: string; text: string; next: string; surprise: string };
   emailRequest: {
-    subject: (name: string) => string
-    title: string
-    text: (name: string, before: string, after: string) => string
-    next: string
-    button: string
-    surprise: (name: string) => string
-  }
+    subject: (name: string) => string;
+    title: string;
+    text: (name: string, before: string, after: string) => string;
+    next: string;
+    button: string;
+    surprise: (name: string) => string;
+  };
   importEnd: {
-    done: (file: string) => string
-    stopped: (file: string) => string
-    counts: (added: string, updated: string, skipped: string) => string
-    duplicates: (count: string) => string
-    goOn: string
-    button: string
-    surprise: string
-  }
+    done: (file: string) => string;
+    stopped: (file: string) => string;
+    counts: (added: string, updated: string, skipped: string) => string;
+    duplicates: (count: string) => string;
+    goOn: string;
+    button: string;
+    surprise: string;
+  };
   appEnds: {
-    subject: (app: string) => string
-    text: (app: string, day: string) => string
-    next: string
-    button: string
-    surprise: string
-  }
+    subject: (app: string) => string;
+    text: (app: string, day: string) => string;
+    next: string;
+    button: string;
+    surprise: string;
+  };
   formSent: {
-    subject: (form: string) => string
-    text: (form: string, when: string) => string
-    next: string
-    button: string
-    surprise: string
-  }
+    subject: (form: string) => string;
+    text: (form: string, when: string) => string;
+    next: string;
+    button: string;
+    surprise: string;
+  };
   campaignPaused: {
-    subject: (campaign: string) => string
-    text: (failed: string) => string
-    next: string
-    button: string
-    surprise: string
-  }
+    subject: (campaign: string) => string;
+    text: (failed: string) => string;
+    next: string;
+    button: string;
+    surprise: string;
+  };
   broadcastPaused: {
-    subject: (email: string) => string
-    spam: (count: string, sent: string) => string
-    bounces: (count: string, sent: string) => string
-    next: string
-    button: string
-    surprise: string
-  }
+    subject: (email: string) => string;
+    spam: (count: string, sent: string) => string;
+    bounces: (count: string, sent: string) => string;
+    next: string;
+    button: string;
+    surprise: string;
+  };
   campaignMessage: {
-    subject: (contact: string, campaign: string) => string
-    text: (contact: string, campaign: string) => string
+    subject: (contact: string, campaign: string) => string;
+    text: (contact: string, campaign: string) => string;
     /** A contact without a name and an email address. */
-    someone: string
-    button: string
-    surprise: string
-  }
+    someone: string;
+    button: string;
+    surprise: string;
+  };
   spamMessage: {
-    subject: (form: string, campaign: string) => string
-    text: (form: string) => string
-    button: string
-  }
+    subject: (form: string, campaign: string) => string;
+    text: (form: string) => string;
+    button: string;
+  };
   security: {
-    from: (address: string) => string
-    button: string
-    surprise: string
-    events: SecurityWords
-  }
+    from: (address: string) => string;
+    button: string;
+    surprise: string;
+    events: SecurityWords;
+  };
 }
 
 const en: Words = {
@@ -273,7 +275,7 @@ const en: Words = {
       },
     },
   },
-}
+};
 
 const nl: Words = {
   hello: (name) => `Hallo ${name},`,
@@ -343,7 +345,8 @@ const nl: Words = {
     text: (form, when) => `Iemand heeft het formulier ${form} verstuurd op ${when}.`,
     next: 'Alles over deze inzending zie je in Vocator.',
     button: 'Inzending openen',
-    surprise: 'Je krijgt deze e-mail omdat een collega jou heeft gekozen in de acties van dit formulier.',
+    surprise:
+      'Je krijgt deze e-mail omdat een collega jou heeft gekozen in de acties van dit formulier.',
   },
   campaignPaused: {
     subject: (campaign) => `De campagne ${campaign} is gepauzeerd`,
@@ -440,13 +443,13 @@ const nl: Words = {
       },
     },
   },
-}
+};
 
-export const words: Record<string, Words> = { en, nl }
+export const words: Record<string, Words> = { en, nl };
 
 /** The words for one event. */
 export function securityWords(language: string, event: SecurityEvent) {
-  const { subject, text } = words[language]!.security.events[event.kind]
+  const { subject, text } = sure(words[language]).security.events[event.kind];
   // TypeScript does not see that the words and the event are of the same kind.
-  return { subject, text: (text as (event: SecurityEvent) => string)(event) }
+  return { subject, text: (text as (event: SecurityEvent) => string)(event) };
 }

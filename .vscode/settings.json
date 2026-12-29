@@ -1,0 +1,33 @@
+/** Settings for everyone, so an editor formats and lints the same way as `pnpm lint` and the pre-commit hook. */
+{
+  "editor.formatOnSave": true,
+  "editor.defaultFormatter": "esbenp.prettier-vscode",
+  "editor.codeActionsOnSave": {
+    "source.fixAll.eslint": "explicit",
+    "source.fixAll.stylelint": "explicit"
+  },
+
+  "eslint.validate": ["javascript", "javascriptreact", "typescript", "typescriptreact", "astro"],
+  "prettier.documentSelectors": ["**/*.astro"],
+  "[astro]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode"
+  },
+
+  /** VS Code's own checks for CSS don't know Tailwind. Stylelint does. */
+  "files.associations": {
+    "*.css": "tailwindcss"
+  },
+  "stylelint.validate": ["css", "tailwindcss"],
+  "css.validate": false,
+
+  "tailwindCSS.experimental.configFile": {
+    "web/src/style.css": ["web/**", "examples/**"],
+    "ui-kit/.storybook/preview.css": "ui-kit/**",
+    "docs/src/style.css": "docs/**"
+  },
+  "tailwindCSS.classFunctions": ["cx"],
+
+  /** The TypeScript of this project instead of the one in VS Code. */
+  "js/ts.tsdk.path": "node_modules/typescript/lib",
+  "js/ts.tsdk.promptToUseWorkspaceVersion": true
+}

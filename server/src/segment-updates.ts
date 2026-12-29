@@ -1,16 +1,19 @@
-import type { Database } from '@vocator/plugin-kit/server'
-import { sql, type Kysely } from 'kysely'
-import { endLeft, startJoined } from './campaign-segments.ts'
-import { readSubjects, toCondition, UnknownRule, type PluginRules } from './rule-query.ts'
-import { sensitiveSegments } from './rule-access.ts'
-import { movedDetails, segmentsIn } from './segment-uses.ts'
+import { sql, type Kysely } from 'kysely';
+
+import type { Database } from '@vocator/plugin-kit/server';
+
+import { endLeft, startJoined } from './campaign-segments.ts';
+import { sensitiveSegments } from './rule-access.ts';
+import { readSubjects, toCondition, UnknownRule, type PluginRules } from './rule-query.ts';
+import { movedDetails, segmentsIn } from './segment-uses.ts';
+import { sure } from './sure.ts';
 
 export type Updated = { id: string; name: string } & (
   | { people: number; joined: number; left: number }
   /** Nothing changed: the rule is of a plugin that is off, or another update is busy with it. */
   | { problem: 'unknown-rule'; rule: string }
   | { problem: 'busy' }
-)
+);
 
 /**
  * Finds out for each segment who is in it now, and writes in the timelines who joined and who left. A
@@ -23,9 +26,11 @@ export async function* updateAll(
   only?: string,
 ): AsyncGenerator<Updated> {
   for (const { id, name } of await inOrder(db, only)) {
-    const result = await withRetry(() => update(db, plugins, timeZone, id))
+    const result = await withRetry(() => update(db, plugins, timeZone, id));
     // Someone deleted it since the start.
-    if (result) yield { id, name, ...result }
+    if (result) {
+      yield { id, name, ...result };
+    }
   }
 }
 
@@ -34,22 +39,27 @@ async function inOrder(db: Kysely<Database>, only?: string) {
     .selectFrom('segments')
     .select(['id', 'name', 'rules'])
     .orderBy((row) => row.fn('lower', ['name']))
-    .execute()
-  const order = new Map<string, { id: string; name: string }>()
-  const seen = new Set<string>()
+    .execute();
+  const order = new Map<string, { id: string; name: string }>();
+  const seen = new Set<string>();
   function add(id: string) {
-    const segment = segments.find((segment) => segment.id === id)
-    if (!segment || seen.has(id)) return
-    seen.add(id)
-    segmentsIn(segment.rules).forEach(add)
-    order.set(id, segment)
+    const segment = segments.find((segment) => segment.id === id);
+    if (!segment || seen.has(id)) {
+      return;
+    }
+    seen.add(id);
+    segmentsIn(segment.rules).forEach(add);
+    order.set(id, segment);
   }
-  if (only) add(only)
-  else segments.forEach(({ id }) => add(id))
-  return order.values()
+  if (only) {
+    add(only);
+  } else {
+    segments.forEach(({ id }) => add(id));
+  }
+  return order.values();
 }
 
-const counted = ['people', 'withEmail', 'withPhone', 'joined', 'left'] as const
+const counted = ['people', 'withEmail', 'withPhone', 'joined', 'left'] as const;
 
 const update = (db: Kysely<Database>, plugins: PluginRules, timeZone: string, id: string) =>
   db.transaction().execute(async (transaction) => {
@@ -57,33 +67,37 @@ const update = (db: Kysely<Database>, plugins: PluginRules, timeZone: string, id
     const { rows: locks } = await sql<{ free: boolean }>`
       select pg_try_advisory_xact_lock(hashtext('segments.update'), hashtext(${id})) as free`.execute(
       transaction,
-    )
-    if (!locks[0]!.free) return { problem: 'busy' as const }
+    );
+    if (!sure(locks[0]).free) {
+      return { problem: 'busy' as const };
+    }
     // Someone who is just being added by hand comes first.
     const segment = await transaction
       .selectFrom('segments')
       .select(['id', 'name', 'rules', 'people', 'updatedAt'])
       .where('id', '=', id)
       .forUpdate()
-      .executeTakeFirst()
-    if (!segment) return
-    let condition
+      .executeTakeFirst();
+    if (!segment) {
+      return;
+    }
+    let condition;
     try {
-      const subjects = await readSubjects(transaction, plugins)
-      condition = toCondition(segment.rules, subjects, plugins, timeZone)
+      const subjects = await readSubjects(transaction, plugins);
+      condition = toCondition(segment.rules, subjects, plugins, timeZone);
     } catch (error) {
       if (error instanceof UnknownRule) {
-        return { problem: 'unknown-rule' as const, rule: error.on }
+        return { problem: 'unknown-rule' as const, rule: error.on };
       }
-      throw error
+      throw error;
     }
     // The clock of the database, like for a change by hand, so their order is always right.
     const { rows: clock } = await sql<{ at: Date }>`select clock_timestamp() as at`.execute(
       transaction,
-    )
-    const { at } = clock[0]!
-    const sensitive = await sensitiveSegments(transaction, plugins)
-    const details = JSON.stringify(movedDetails(segment, sensitive, 'rules'))
+    );
+    const { at } = sure(clock[0]);
+    const sensitive = await sensitiveSegments(transaction, plugins);
+    const details = JSON.stringify(movedDetails(segment, sensitive, 'rules'));
     // One statement, so everything in it looks at the same moment.
     const { rows } = await sql<Record<(typeof counted)[number], string>>`
       with wanted as materialized (
@@ -119,33 +133,39 @@ const update = (db: Kysely<Database>, plugins: PluginRules, timeZone: string, id
       )
       select count(*) as people, count(email) as with_email, count(phone) as with_phone,
         (select count(*) from added) as joined, (select count(*) from gone) as "left"
-      from wanted`.execute(transaction)
+      from wanted`.execute(transaction);
     const [people, withEmail, withPhone, joined, left] = counted.map((name) =>
-      Number(rows[0]![name]),
-    ) as [number, number, number, number, number]
+      Number(sure(rows[0])[name]),
+    ) as [number, number, number, number, number];
     await transaction
       .updateTable('segments')
       .set({ updatedAt: at, people, withEmail, withPhone, joined, left })
       .where('id', '=', id)
-      .execute()
-    if (joined) await startJoined(transaction, id, { at })
-    if (left) await endLeft(transaction, id)
+      .execute();
+    if (joined) {
+      await startJoined(transaction, id, { at });
+    }
+    if (left) {
+      await endLeft(transaction, id);
+    }
     // A line in the graph stays flat by itself, so only a change is worth a point.
     if (!segment.updatedAt || people !== segment.people || joined || left) {
       await transaction
         .insertInto('segmentCounts')
         .values({ segmentId: id, at, people, joined, left })
-        .execute()
+        .execute();
     }
-    return { people, joined, left }
-  })
+    return { people, joined, left };
+  });
 
 /** A contact that someone deletes at the same moment can no longer join, so it looks again. */
 async function withRetry<Result>(work: () => Promise<Result>, left = 5): Promise<Result> {
   try {
-    return await work()
+    return await work();
   } catch (error) {
-    if ((error as { code?: string }).code !== '23503' || !left) throw error
-    return withRetry(work, left - 1)
+    if ((error as { code?: string }).code !== '23503' || !left) {
+      throw error;
+    }
+    return withRetry(work, left - 1);
   }
 }

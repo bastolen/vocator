@@ -1,53 +1,56 @@
-import { CaretDownIcon, CalendarBlankIcon, StarIcon } from '@phosphor-icons/react'
-import { cx, Glyph, useLanguage, useWords } from '@vocator/ui-kit'
-import type { ReactNode } from 'react'
-import type {
-  FormLine,
-  PluginQuestion,
-  Question,
-  QuestionType,
-} from '../../../server/src/form-content.ts'
-import { ErrorBoundary } from '../error-boundary.tsx'
-import { usePluginQuestions } from './plugin-questions.tsx'
-import { useCountryName } from './use-country-name.ts'
-import { formWords } from './words.ts'
+import { CaretDownIcon, CalendarBlankIcon, StarIcon } from '@phosphor-icons/react';
+import type { ReactNode } from 'react';
+
+import { cx, Glyph, useLanguage, useWords } from '@vocator/ui-kit';
+
+import type { PluginQuestion, Question, QuestionType } from '../../../server/src/form-content.ts';
+import { ErrorBoundary } from '../error-boundary.tsx';
+import { usePluginQuestions } from './plugin-questions.tsx';
+import { useCountryName } from './use-country-name.ts';
+import { formWords } from './words.ts';
 
 /**
  * How a form looks. The colors are those of its theme, so they stay the same when Vocator is dark. Nothing here can be filled in: it is a picture of the question.
  */
 
 export const box =
-  'flex min-h-11 w-full items-center gap-2 rounded-(--vf-field-corner) border border-(--vf-field-line) bg-(--vf-field-paper) px-3 py-2 text-(--vf-field-text)'
-export const soft = 'text-(--vf-muted)'
+  'flex min-h-11 w-full items-center gap-2 rounded-(--vf-field-corner) border border-(--vf-field-line) bg-(--vf-field-paper) px-3 py-2 text-(--vf-field-text)';
+export const soft = 'text-(--vf-muted)';
 
 /** What is in a field at the start, or else its placeholder. */
 function Filled({ value, placeholder }: { value?: string | number; placeholder?: string }) {
-  const isEmpty = value === undefined || value === ''
+  const isEmpty = value === undefined || value === '';
   return (
     <bdi className={cx('min-w-0 grow truncate', isEmpty && soft)}>
       {isEmpty ? placeholder || '\u00a0' : value}
     </bdi>
-  )
+  );
 }
 
-export const Tick = ({ round, on }: { round?: boolean; on?: boolean }) => (
-  <span
-    aria-hidden
-    className={cx(
-      'mt-0.5 grid size-5 shrink-0 place-items-center border-[1.5px] bg-(--vf-field-paper)',
-      round ? 'rounded-full' : 'rounded-[5px]',
-      on ? 'border-(--vf-accent)' : 'border-(--vf-field-line)',
-    )}
-  >
-    {on && <span className={cx('size-2.5 bg-(--vf-accent)', round ? 'rounded-full' : 'rounded-[2px]')} />}
-  </span>
-)
+export function Tick({ round, on }: { round?: boolean; on?: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={cx(
+        'mt-0.5 grid size-5 shrink-0 place-items-center border-[1.5px] bg-(--vf-field-paper)',
+        round ? 'rounded-full' : 'rounded-[5px]',
+        on ? 'border-(--vf-accent)' : 'border-(--vf-field-line)',
+      )}
+    >
+      {on && (
+        <span
+          className={cx('size-2.5 bg-(--vf-accent)', round ? 'rounded-full' : 'rounded-[2px]')}
+        />
+      )}
+    </span>
+  );
+}
 
 /** The part of each kind of question below its title. */
 const parts: {
   [Type in Exclude<QuestionType, 'plugin' | 'checkbox' | 'consent' | 'hidden'>]: (props: {
-    block: Extract<Question, { type: Type }>
-  }) => ReactNode
+    block: Extract<Question, { type: Type }>;
+  }) => ReactNode;
 } = {
   text: ({ block }) => <TypedLook {...block} value={block.default} />,
   email: ({ block }) => <TypedLook {...block} value={block.default} />,
@@ -80,45 +83,45 @@ const parts: {
       <bdi>{most}</bdi>
     </span>
   ),
-}
+};
 
 function TypedLook({ value, placeholder }: { value?: string | number; placeholder?: string }) {
   return (
     <span className={box}>
       <Filled value={value} placeholder={placeholder} />
     </span>
-  )
+  );
 }
 
 function DateLook({ block: { default: value } }: { block: Extract<Question, { type: 'date' }> }) {
-  const { date } = useLanguage()
-  const isDate = value && !Number.isNaN(Date.parse(value))
+  const { date } = useLanguage();
+  const isDate = value && !Number.isNaN(Date.parse(value));
   return (
     <span className={box}>
       <Filled value={isDate ? date(value, { dateStyle: 'long', timeZone: 'UTC' }) : ''} />
       <Glyph icon={CalendarBlankIcon} size={18} className={soft} />
     </span>
-  )
+  );
 }
 
 function CountryLook({
   block: { default: value },
 }: {
-  block: Extract<Question, { type: 'country' }>
+  block: Extract<Question, { type: 'country' }>;
 }) {
-  const text = useWords(formWords)
-  const countryName = useCountryName()
+  const text = useWords(formWords);
+  const countryName = useCountryName();
   return (
     <span className={box}>
       <Filled value={value && countryName(value)} placeholder={text.choose} />
       <Glyph icon={CaretDownIcon} size={16} className={soft} />
     </span>
-  )
+  );
 }
 
 function DropdownLook({ block }: { block: Extract<Question, { type: 'dropdown' }> }) {
-  const text = useWords(formWords)
-  const { options, default: value, placeholder } = block
+  const text = useWords(formWords);
+  const { options, default: value, placeholder } = block;
   return (
     <span className={box}>
       <Filled
@@ -127,13 +130,13 @@ function DropdownLook({ block }: { block: Extract<Question, { type: 'dropdown' }
       />
       <Glyph icon={CaretDownIcon} size={16} className={soft} />
     </span>
-  )
+  );
 }
 
 function RatingLook({ block }: { block: Extract<Question, { type: 'rating' }> }) {
-  const text = useWords(formWords)
-  const { number } = useLanguage()
-  const { most, default: value = 0 } = block
+  const text = useWords(formWords);
+  const { number } = useLanguage();
+  const { most, default: value = 0 } = block;
   return (
     <span role="img" aria-label={text.stars(number(most))} className="flex flex-wrap gap-1.5">
       {Array.from({ length: most }, (_, index) => (
@@ -146,24 +149,26 @@ function RatingLook({ block }: { block: Extract<Question, { type: 'rating' }> })
         />
       ))}
     </span>
-  )
+  );
 }
 
 function PluginLook({ block }: { block: PluginQuestion }) {
-  const text = useWords(formWords)
-  const known = usePluginQuestions().find(block)
-  const pluginName = known?.pluginName ?? (block.pluginName || block.plugin)
-  const note = (words: string) => <span className={soft}>{words}</span>
-  if (!known) return note(text.pluginGone(pluginName))
-  if (!known.screen) {
-    return note(known.state === 'loading' ? text.pluginLoading : text.pluginFailed(pluginName))
+  const text = useWords(formWords);
+  const known = usePluginQuestions().find(block);
+  const pluginName = known?.pluginName ?? (block.pluginName || block.plugin);
+  const note = (words: string) => <span className={soft}>{words}</span>;
+  if (!known) {
+    return note(text.pluginGone(pluginName));
   }
-  const { Show } = known.screen
+  if (!known.screen) {
+    return note(known.state === 'loading' ? text.pluginLoading : text.pluginFailed(pluginName));
+  }
+  const { Show } = known.screen;
   return (
     <ErrorBoundary retryOn={block.settings} instead={note(text.pluginFailed(pluginName))}>
       <Show settings={block.settings} />
     </ErrorBoundary>
-  )
+  );
 }
 
 /** A question. The builder gives a `title` and `options` that someone can type in. */
@@ -172,12 +177,12 @@ export function QuestionLook({
   title,
   options,
 }: {
-  block: Question
-  title: ReactNode
-  options?: ReactNode
+  block: Question;
+  title: ReactNode;
+  options?: ReactNode;
 }) {
-  const text = useWords(formWords)
-  const isRequired = block.type !== 'hidden' && block.required
+  const text = useWords(formWords);
+  const isRequired = block.type !== 'hidden' && block.required;
   const mark = isRequired && (
     <>
       <span aria-hidden className="text-(--vf-error)">
@@ -185,20 +190,20 @@ export function QuestionLook({
       </span>
       <span className="sr-only">({text.isRequired})</span>
     </>
-  )
+  );
   const help = block.type !== 'hidden' && block.help && (
-    <p className={cx('text-[14px] whitespace-pre-wrap wrap-anywhere', soft)}>{block.help}</p>
-  )
+    <p className={cx('text-[14px] wrap-anywhere whitespace-pre-wrap', soft)}>{block.help}</p>
+  );
   if (block.type === 'hidden') {
     return (
       <div className="flex flex-col gap-1 rounded-[8px] border-[1.5px] border-dashed border-(--vf-field-line) p-3">
         <div className="font-semibold">{title}</div>
         <p className={cx('text-[14px]', soft)}>{text.isHidden}</p>
       </div>
-    )
+    );
   }
   if (block.type === 'checkbox' || block.type === 'consent') {
-    const linkText = block.type === 'consent' && block.linkText?.trim()
+    const linkText = block.type === 'consent' && block.linkText?.trim();
     return (
       <div className="flex items-start gap-2.5">
         <Tick on={block.checked} />
@@ -211,9 +216,9 @@ export function QuestionLook({
           {help}
         </div>
       </div>
-    )
+    );
   }
-  const Part = block.type === 'plugin' ? PluginLook : parts[block.type]
+  const Part = block.type === 'plugin' ? PluginLook : parts[block.type];
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-start gap-1 font-semibold">
@@ -225,7 +230,7 @@ export function QuestionLook({
       {options}
       {help}
     </div>
-  )
+  );
 }
 
 export const headingSizes = [
@@ -235,8 +240,9 @@ export const headingSizes = [
   'text-[18px] leading-[26px]',
   'text-[16px] leading-[24px]',
   'text-[14px] leading-[22px]',
-]
-export const headingLook = '[font-family:var(--vf-heading-font)] font-semibold text-(--vf-heading-color) wrap-anywhere'
-export const textLook = 'flex flex-col gap-3 wrap-anywhere'
+];
+export const headingLook =
+  '[font-family:var(--vf-heading-font)] font-semibold text-(--vf-heading-color) wrap-anywhere';
+export const textLook = 'flex flex-col gap-3 wrap-anywhere';
 export const submitLook =
-  'min-h-12 rounded-(--vf-button-corner) bg-(--vf-button-paper) px-5 py-3 text-center [font-family:var(--vf-button-font)] font-semibold text-(--vf-button-text)'
+  'min-h-12 rounded-(--vf-button-corner) bg-(--vf-button-paper) px-5 py-3 text-center [font-family:var(--vf-button-font)] font-semibold text-(--vf-button-text)';

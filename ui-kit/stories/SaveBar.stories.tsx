@@ -1,6 +1,8 @@
-import { SaveBar, toast } from '@vocator/ui-kit'
-import { useState } from 'react'
-import preview from '../.storybook/preview.tsx'
+import { useState } from 'react';
+
+import { SaveBar, toast } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * Stays at the bottom of a long form while there is something to save.
@@ -16,13 +18,13 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Forms/SaveBar',
   component: SaveBar,
-})
+});
 
 export const Examples = meta.story(function Example() {
-  const [changed, setChanged] = useState(true)
+  const [changed, setChanged] = useState(true);
   function save() {
-    setChanged(false)
-    toast({ title: 'Settings saved', action: { label: 'Undo', onClick: () => setChanged(true) } })
+    setChanged(false);
+    toast({ title: 'Settings saved', action: { label: 'Undo', onClick: () => setChanged(true) } });
   }
-  return <SaveBar changed={changed} onSave={save} onUndo={() => setChanged(false)} />
-})
+  return <SaveBar changed={changed} onSave={save} onUndo={() => setChanged(false)} />;
+});

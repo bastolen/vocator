@@ -1,5 +1,8 @@
-import { ArrowsMergeIcon, CopyIcon } from '@phosphor-icons/react'
-import { api } from '@vocator/plugin-kit/screen'
+import { ArrowsMergeIcon, CopyIcon } from '@phosphor-icons/react';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { useSearchParams } from 'react-router';
+
+import { api } from '@vocator/plugin-kit/screen';
 import {
   Avatar,
   Button,
@@ -14,44 +17,50 @@ import {
   toast,
   useLanguage,
   useWords,
-} from '@vocator/ui-kit'
-import { useEffect, useRef, type ReactNode } from 'react'
-import { useSearchParams } from 'react-router'
-import { Tags } from '../contacts/columns.tsx'
-import { useAboutContacts, useNameOf, type AboutContacts } from '../contacts/use-contacts.ts'
-import { contactWords } from '../contacts/words.ts'
-import { ShownValue } from '../fields/field-value.tsx'
-import { useQuickTask } from '../use-task.ts'
-import { words } from '../words.ts'
+} from '@vocator/ui-kit';
+
+import { Tags } from '../contacts/columns.tsx';
+import { useAboutContacts, useNameOf, type AboutContacts } from '../contacts/use-contacts.ts';
+import { contactWords } from '../contacts/words.ts';
+import { ShownValue } from '../fields/field-value.tsx';
+import { useNewest } from '../use-newest.ts';
+import { useQuickTask } from '../use-task.ts';
+import { words } from '../words.ts';
 import {
   usePossibleDuplicates,
   useReasons,
   type PossibleContact,
   type PossiblePair,
-} from './use-duplicates.ts'
-import { duplicateWords } from './words.ts'
+} from './use-duplicates.ts';
+import { duplicateWords } from './words.ts';
 
 /** The pairs of contacts that may be the same person. */
 export function DuplicatesPage() {
-  const text = useWords(duplicateWords)
-  const { number } = useLanguage()
-  const [values, setValues] = useSearchParams()
-  const contactId = values.get('contact') ?? undefined
-  const page = Math.max(1, Math.trunc(Number(values.get('page'))) || 1)
-  const about = useAboutContacts().data
-  const { data, state, current, reload } = usePossibleDuplicates(page, contactId)
-  const top = useRef<HTMLDivElement>(null)
+  const text = useWords(duplicateWords);
+  const { number } = useLanguage();
+  const [values, setValues] = useSearchParams();
+  const contactId = values.get('contact') ?? undefined;
+  const page = Math.max(1, Math.trunc(Number(values.get('page'))) || 1);
+  const about = useAboutContacts().data;
+  const { data, state, current, reload } = usePossibleDuplicates(page, contactId);
+  const top = useRef<HTMLDivElement>(null);
   const goTo = (page: number, replace = false) => {
-    const next = new URLSearchParams(values)
-    if (page > 1) next.set('page', String(page))
-    else next.delete('page')
-    setValues(next, { replace })
-  }
+    const next = new URLSearchParams(values);
+    if (page > 1) {
+      next.set('page', String(page));
+    } else {
+      next.delete('page');
+    }
+    setValues(next, { replace });
+  };
   // The last pair of the last page is gone.
-  const last = data && Math.max(1, Math.ceil(data.total / data.pageSize))
+  const last = data && Math.max(1, Math.ceil(data.total / data.pageSize));
+  const goNow = useNewest(goTo);
   useEffect(() => {
-    if (current && last && page > last) goTo(last, true)
-  }, [current, last, page])
+    if (current && last && page > last) {
+      goNow.current(last, true);
+    }
+  }, [current, last, page, goNow]);
   return (
     <Page
       title={text.possible}
@@ -98,7 +107,7 @@ export function DuplicatesPage() {
         </Content>
       </div>
     </Page>
-  )
+  );
 }
 
 function Pair({
@@ -107,30 +116,32 @@ function Pair({
   reload,
   onGone,
 }: {
-  pair: PossiblePair
-  about?: AboutContacts
-  reload: () => void
-  onGone: () => void
+  pair: PossiblePair;
+  about?: AboutContacts;
+  reload: () => void;
+  onGone: () => void;
 }) {
-  const text = useWords(duplicateWords)
-  const nameOf = useNameOf()
-  const explain = useReasons(about?.fields)
-  const quickly = useQuickTask()
-  const names = contacts.map((contact) => `\u2068${nameOf(contact)}\u2069`) as [string, string]
+  const text = useWords(duplicateWords);
+  const nameOf = useNameOf();
+  const explain = useReasons(about?.fields);
+  const quickly = useQuickTask();
+  const names = contacts.map((contact) => `\u2068${nameOf(contact)}\u2069`) as [string, string];
   const decide = (different: boolean) =>
     quickly(async () => {
-      const json = { ids: contacts.map(({ id }) => id), different }
-      await api('/duplicates/different', { method: 'PUT', json })
-      reload()
-      if (!different) return
+      const json = { ids: contacts.map(({ id }) => id), different };
+      await api('/duplicates/different', { method: 'PUT', json });
+      reload();
+      if (!different) {
+        return;
+      }
       // The button goes away with the pair, so go on from the top of the list.
-      onGone()
+      onGone();
       toast({
         ...{ title: text.differentFor(...names), detail: text.leftList },
         action: { label: text.undo, onClick: () => void decide(false) },
-      })
-    })
-  const compared = reasons.flatMap(({ fields }) => fields.map(({ name }) => name))
+      });
+    });
+  const compared = reasons.flatMap(({ fields }) => fields.map(({ name }) => name));
   return (
     <Card role="group" aria-label={names.join(', ')}>
       <Row className="mb-4 justify-between gap-3">
@@ -170,7 +181,7 @@ function Pair({
         ))}
       </div>
     </Card>
-  )
+  );
 }
 
 /** One of the two, with what helps to see whether they are the same. */
@@ -180,17 +191,17 @@ function Side({
   hasAny,
   compared,
 }: {
-  contact: PossibleContact
-  about?: AboutContacts
-  hasAny: (value: (contact: PossibleContact) => unknown) => boolean
-  compared: string[]
+  contact: PossibleContact;
+  about?: AboutContacts;
+  hasAny: (value: (contact: PossibleContact) => unknown) => boolean;
+  compared: string[];
 }) {
-  const text = useWords(contactWords)
-  const own = useWords(words)
-  const { date } = useLanguage()
-  const nameOf = useNameOf()
-  const empty = <span className="text-text-muted">{text.empty}</span>
-  const plain = (value: string | null) => (value ? <bdi dir="ltr">{value}</bdi> : empty)
+  const text = useWords(contactWords);
+  const own = useWords(words);
+  const { date } = useLanguage();
+  const nameOf = useNameOf();
+  const empty = <span className="text-text-muted">{text.empty}</span>;
+  const plain = (value: string | null) => (value ? <bdi dir="ltr">{value}</bdi> : empty);
   const lines: [string, ReactNode, boolean?][] = [
     [own.email, plain(contact.email), hasAny(({ email }) => email)],
     [text.phone, plain(contact.phone), hasAny(({ phone }) => phone)],
@@ -198,8 +209,8 @@ function Side({
     ...(about?.fields ?? [])
       .filter(({ name }) => compared.includes(name))
       .map((field): [string, ReactNode] => {
-        const value = contact.fields[field.name]
-        return [field.title, value === undefined ? empty : <ShownValue {...{ field, value }} />]
+        const value = contact.fields[field.name];
+        return [field.title, value === undefined ? empty : <ShownValue {...{ field, value }} />];
       }),
     [
       text.tags,
@@ -211,7 +222,7 @@ function Side({
       hasAny(({ tags }) => tags.length),
     ],
     [text.contactSince, date(contact.createdAt, { dateStyle: 'long' })],
-  ]
+  ];
   return (
     <div className="min-w-0">
       <div className="mb-3 flex items-center gap-3">
@@ -219,7 +230,7 @@ function Side({
         <TextLink
           alone
           to={`/contacts/${contact.id}`}
-          className="min-w-0 text-[15px] text-text wrap-anywhere"
+          className="min-w-0 text-[15px] wrap-anywhere text-text"
         >
           <bdi>{nameOf(contact)}</bdi>
         </TextLink>
@@ -236,5 +247,5 @@ function Side({
         )}
       </dl>
     </div>
-  )
+  );
 }

@@ -1,4 +1,4 @@
-import { sql, type Kysely } from 'kysely'
+import { sql, type Kysely } from 'kysely';
 
 export async function campaignDeleted(db: Kysely<unknown>) {
   // How many runs did each step before a step of the campaign deleted the contact. Their runs are gone
@@ -11,5 +11,5 @@ export async function campaignDeleted(db: Kysely<unknown>) {
       path text not null default '',
       runs integer not null,
       primary key (version_id, step, path)
-    )`.execute(db)
+    )`.execute(db);
 }
