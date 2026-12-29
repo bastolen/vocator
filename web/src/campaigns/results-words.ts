@@ -13,6 +13,7 @@ const en = {
   numbers: {
     done: 'did this step',
     waiting: 'waiting here',
+    full: 'waiting, because they reached the frequency limit',
     failed: 'stay here, because it does not work',
     sent: 'sent',
     notSent: 'not sent',
@@ -23,6 +24,7 @@ const en = {
   whoIsHere: 'Who is here now',
   nobodyHere: 'Nobody waits here now.',
   until: (when: string) => `Until ${when}`,
+  fullUntil: (when: string) => `Reached the frequency limit, so waits until ${when}`,
   since: (when: string) => `Since ${when}`,
   soon: 'Goes on soon',
   stuck: 'The step does not work',
@@ -70,6 +72,7 @@ const nl: ResultWords = {
   numbers: {
     done: 'deden deze stap',
     waiting: 'wachten hier',
+    full: 'wachten, omdat ze de frequentielimiet bereikten',
     failed: 'blijven hier, omdat het niet werkt',
     sent: 'verstuurd',
     notSent: 'niet verstuurd',
@@ -80,6 +83,7 @@ const nl: ResultWords = {
   whoIsHere: 'Wie hier nu is',
   nobodyHere: 'Er wacht hier nu niemand.',
   until: (when) => `Tot ${when}`,
+  fullUntil: (when) => `Bereikte de frequentielimiet, dus wacht tot ${when}`,
   since: (when) => `Sinds ${when}`,
   soon: 'Gaat zo verder',
   stuck: 'De stap werkt niet',

@@ -124,8 +124,9 @@ limit is off at first.
   1 email in 7 days, a newsletter that goes out every Monday always goes to everyone.
 - All marketing emails count, also the ones to one contact and from plugins. [Service emails](emails.md#marketing-or-service)
   do not count, and always go out.
-- Only broadcasts skip someone. An email that you send to one contact yourself goes out, also above the limit.
-- Before sending you see how many people reached the limit, and afterwards how many were skipped. They do not get the
+- [Campaigns](campaigns.md#email) skip nobody. Someone waits at the email until they can get one again.
+- An email that you send to one contact yourself goes out, also above the limit. So do emails from plugins and apps.
+- Before sending a broadcast you see how many people reached the limit, and afterwards how many were skipped. They do not get the
   email later.
 
 ## Opens and clicks

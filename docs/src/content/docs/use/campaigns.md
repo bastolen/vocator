@@ -65,6 +65,10 @@ Choose an email, or make one with **New email**. When you open the email from th
 [merge tags](emails.md#merge-tags) also has what comes with the start, such as `{{entry:course}}` for an answer of the form
 or `{{segment:name}}`.
 
+Someone who reached the [frequency limit](email.md#frequency-limit) waits at a marketing email until they can get one again, and
+then goes on. The days and hours of the step count then too. The [results](#see-the-results) of the step say how many people
+wait for this. Service emails never wait.
+
 ### Wait
 
 - **For a while**: minutes, hours, days, weeks or months. From a day on, you can choose the time of the day.

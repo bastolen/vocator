@@ -65,10 +65,11 @@ export function createStepRuns({ sending, mail, publicUrl, vault, hosts, ...tool
     ...Object.fromEntries(changes),
     async email({ email }: EmailSettings, { db, run, key, campaign, contactId }) {
       if (!email) throw new CannotGoOn('No email was chosen.')
-      const { id, status, problem } = await sending.send({
+      const { id, status, problem, fullUntil } = await sending.send({
         ...{ contactId, emailId: email, once: `campaign:${key}` },
         source: { type: 'campaign', ...campaign, run },
       })
+      if (fullUntil) return { fullUntil }
       if (status === 'waiting' || status === 'sending') {
         const { tryAt } = await db
           .selectFrom('sentEmails')
