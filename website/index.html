@@ -1,0 +1,989 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Vocator: marketing automation you can call your own</title>
+    <meta
+      name="description"
+      content="Open source marketing automation on your own server. Landing pages, forms, emails and campaigns that work together."
+    />
+    <link rel="canonical" href="https://vocator.app/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://vocator.app/" />
+    <meta property="og:title" content="Vocator: marketing automation you can call your own" />
+    <meta
+      property="og:description"
+      content="Open source marketing automation on your own server. Landing pages, forms, emails and campaigns that work together."
+    />
+    <meta property="og:image" content="https://vocator.app/preview.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Vocator. Marketing automation you can call your own." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#4a0d2b" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link
+      rel="preload"
+      href="/fonts/ysabeau-office-latin-wght-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="/fonts/hanken-grotesk-latin-wght-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body class="site">
+    <div class="wine">
+      <a class="skip" href="#main">Skip to the content</a>
+      <header class="head w">
+        <svg viewBox="4 7 405.7 84.6" height="30" role="img" aria-label="Vocator" class="logo">
+          <path fill="#fbefec" d="M4 10H35L53.75 60 61 40H82L64 90H34Z"></path>
+          <circle cx="78.5" cy="21" r="14" fill="#ff6f59"></circle>
+          <path
+            fill="#fbefec"
+            d="M110.42 91.65Q102.51 91.65 96.37 88.35Q90.24 85.04 86.76 79.2Q83.28 73.36 83.28 65.93Q83.28 57.79 87.17 51.59Q91.06 45.4 97.73 41.86Q104.4 38.32 112.89 38.32Q120.68 38.32 126.76 41.56Q132.84 44.81 136.38 50.59Q139.92 56.37 139.92 63.92Q139.92 71.83 136.08 78.14Q132.25 84.45 125.64 88.05Q119.03 91.65 110.42 91.65ZM112.42 80.56Q115.84 80.56 117.97 78.55Q120.09 76.55 121.04 73.13Q121.98 69.7 121.98 65.46Q121.98 60.03 120.56 56.49Q119.15 52.95 116.73 51.24Q114.31 49.53 111.12 49.53Q107.7 49.53 105.52 51.41Q103.34 53.3 102.39 56.61Q101.45 59.91 101.45 64.51Q101.45 69.94 102.86 73.48Q104.28 77.02 106.76 78.79Q109.24 80.56 112.42 80.56ZM173.66 91.65Q165.76 91.65 159.74 88.35Q153.72 85.04 150.36 79.26Q147 73.48 147 66.05Q147 57.9 150.89 51.65Q154.78 45.4 161.51 41.86Q168.24 38.32 176.73 38.32Q181.92 38.32 186.11 39.73Q190.3 41.15 193.84 43.86L187.59 56.37Q184.99 53.54 181.98 51.71Q178.97 49.88 175.43 49.88Q172.01 49.88 169.59 51.71Q167.17 53.54 165.99 56.72Q164.81 59.91 164.81 63.92Q164.81 68.52 166.52 72Q168.24 75.49 171.42 77.37Q174.61 79.26 178.74 79.26Q181.69 79.26 184.46 78.14Q187.23 77.02 189.95 74.9L194.43 83.39Q191.01 86.7 187.29 88.47Q183.58 90.24 180.15 90.94Q176.73 91.65 173.66 91.65ZM241.16 91.3Q235.02 91.3 232.01 87.17Q229.01 83.04 229.12 75.49L229.24 56.61Q229.36 54.13 228.95 52.36Q228.53 50.59 227.47 49.59Q226.41 48.58 224.64 48.58Q222.87 48.58 221.16 49.41Q219.45 50.23 218.21 52.18Q216.97 54.13 216.62 57.08L201.39 55.43Q202.22 51.53 204.64 48.41Q207.06 45.28 210.66 43.04Q214.26 40.79 218.56 39.61Q222.87 38.43 227.35 38.43Q236.56 38.43 240.63 42.68Q244.7 46.93 244.58 54.13L244.46 77.73Q244.46 79.14 245.11 79.91Q245.76 80.68 246.71 80.68Q247.65 80.68 248.53 80.38Q249.42 80.09 250.36 79.5L253.79 86.46Q251.66 88.47 248.42 89.88Q245.17 91.3 241.16 91.3ZM214.49 91.3Q207.88 91.3 204.05 87.82Q200.21 84.34 200.21 78.67Q200.21 74.9 201.93 72.06Q203.64 69.23 207.35 67.23Q211.07 65.22 216.97 63.92L236.32 59.2L236.91 66.05L221.57 71Q218.74 71.83 217.5 73.24Q216.26 74.66 216.26 76.31Q216.26 78.08 217.5 79.14Q218.74 80.21 220.86 80.21Q223.46 80.21 227.06 78.5Q230.66 76.78 235.02 74.42L236.09 79.73Q230.89 84.93 225.58 88.11Q220.27 91.3 214.49 91.3ZM281.04 90.94Q275.73 90.94 271.72 89.06Q267.71 87.17 265.47 83.39Q263.23 79.62 263.23 74.19V42.45L269.01 29.11L279.98 27.11V70.77Q279.98 74.9 281.81 76.78Q283.64 78.67 286.59 78.67Q288.36 78.67 290.54 78.08Q292.73 77.49 294.61 76.31L298.63 83.39Q295.09 87.29 290.48 89.12Q285.88 90.94 281.04 90.94ZM294.97 51.53 254.97 50.94 255.91 41.03 296.03 39.97ZM330.25 91.65Q322.34 91.65 316.21 88.35Q310.07 85.04 306.59 79.2Q303.11 73.36 303.11 65.93Q303.11 57.79 307 51.59Q310.9 45.4 317.57 41.86Q324.23 38.32 332.73 38.32Q340.52 38.32 346.59 41.56Q352.67 44.81 356.21 50.59Q359.75 56.37 359.75 63.92Q359.75 71.83 355.91 78.14Q352.08 84.45 345.47 88.05Q338.86 91.65 330.25 91.65ZM332.26 80.56Q335.68 80.56 337.8 78.55Q339.93 76.55 340.87 73.13Q341.81 69.7 341.81 65.46Q341.81 60.03 340.4 56.49Q338.98 52.95 336.56 51.24Q334.14 49.53 330.96 49.53Q327.54 49.53 325.35 51.41Q323.17 53.3 322.23 56.61Q321.28 59.91 321.28 64.51Q321.28 69.94 322.7 73.48Q324.11 77.02 326.59 78.79Q329.07 80.56 332.26 80.56ZM369.66 90V41.27L383.47 38.55L386.65 48.7V90ZM383.23 59.91 380.4 56.25Q384.29 48.23 389.31 43.57Q394.32 38.91 400.7 38.91Q403.29 38.91 405.59 39.56Q407.89 40.2 409.66 41.5L403.88 55.9Q402.35 54.72 400.34 54.07Q398.34 53.42 396.09 53.42Q392.32 53.42 388.9 55.01Q385.47 56.61 383.23 59.91Z"
+          ></path>
+        </svg>
+        <nav aria-label="Main">
+          <a href="https://docs.vocator.app">Docs</a
+          ><a href="https://github.com/bastolen/vocator">GitHub</a>
+        </nav>
+      </header>
+    </div>
+    <main id="main" tabindex="-1">
+      <div class="wine">
+        <section class="open w">
+          <h1>Marketing automation you can call your&nbsp;own</h1>
+          <div class="under">
+            <p>
+              Win new people, get to know them, and write to them at the right moment. With landing
+              pages, forms, emails and campaigns that work together.
+            </p>
+            <div class="btns">
+              <a class="btn main" href="https://docs.vocator.app/install/quick-start/"
+                >Install Vocator</a
+              ><a class="btn" href="https://github.com/bastolen/vocator">See the code</a>
+            </div>
+          </div>
+        </section>
+        <div class="flow w">
+          <p class="note">An example campaign. A line is as thick as the number of people on it.</p>
+          <svg
+            class="flow-wide"
+            width="2600"
+            height="410"
+            viewBox="0 0 2600 410"
+            role="img"
+            aria-label="An example campaign. 131 people ask for a brochure and get it by email. After 3 days the path splits: 52 clicked, 39 opened the email, and 26 did neither. Each group goes on in its own way."
+          >
+            <path d="M100 214H550" fill="none" stroke="#a93a6c" stroke-width="40"></path>
+            <path d="M550 214H740" fill="none" stroke="#a93a6c" stroke-width="35"></path>
+            <path
+              d="M838 214C895 214 890 72 948 72H1240"
+              fill="none"
+              stroke="#a93a6c"
+              stroke-width="16"
+            ></path>
+            <path
+              d="M838 214C895 214 890 214 948 214H1240"
+              fill="none"
+              stroke="#a93a6c"
+              stroke-width="12"
+            ></path>
+            <path
+              d="M838 214C895 214 890 356 948 356H1240"
+              fill="none"
+              stroke="#a93a6c"
+              stroke-width="8"
+            ></path>
+            <path
+              d="M1300 72C1360 72 1370 34 1430 34H2600"
+              fill="none"
+              stroke="#a93a6c"
+              stroke-width="6"
+            ></path>
+            <path
+              d="M1300 72C1360 72 1370 110 1430 110H2600"
+              fill="none"
+              stroke="#a93a6c"
+              stroke-width="6"
+            ></path>
+            <path d="M1300 214H2600" fill="none" stroke="#a93a6c" stroke-width="12"></path>
+            <path d="M1300 356H2600" fill="none" stroke="#a93a6c" stroke-width="8"></path>
+            <circle class="guest" r="10" fill="#ff6f59" data-path="wide"></circle>
+            <rect x="0" y="170" width="196" height="88" rx="12" fill="#fff"></rect>
+            <text
+              x="16"
+              y="196"
+              fill="#6f4a5a"
+              font-size="13"
+              font-weight="400"
+              text-anchor="start"
+            >
+              Form sent
+            </text>
+            <text
+              x="16"
+              y="217"
+              fill="#2a0718"
+              font-size="15"
+              font-weight="600"
+              text-anchor="start"
+            >
+              Asks for a brochure
+            </text>
+            <text
+              x="16"
+              y="240"
+              fill="#6f4a5a"
+              font-size="13"
+              font-weight="400"
+              text-anchor="start"
+            >
+              131 people
+            </text>
+            <rect x="246" y="170" width="196" height="88" rx="12" fill="#fff"></rect>
+            <text
+              x="262"
+              y="196"
+              fill="#6f4a5a"
+              font-size="13"
+              font-weight="400"
+              text-anchor="start"
+            >
+              Email
+            </text>
+            <text
+              x="262"
+              y="217"
+              fill="#2a0718"
+              font-size="15"
+              font-weight="600"
+              text-anchor="start"
+            >
+              Your brochure
+            </text>
+            <text
+              x="262"
+              y="240"
+              fill="#6f4a5a"
+              font-size="13"
+              font-weight="400"
+              text-anchor="start"
+            >
+              60% opened it
+            </text>
+            <rect x="492" y="178" width="116" height="72" rx="12" fill="#722048"></rect>
+            <text
+              x="550"
+              y="220"
+              fill="#fbefec"
+              font-size="15"
+              font-weight="600"
+              text-anchor="middle"
+            >
+              3 days
+            </text>
+            <circle cx="517" cy="266" r="4" fill="#f8cfc6"></circle>
+            <circle cx="528" cy="266" r="4" fill="#f8cfc6"></circle>
+            <circle cx="539" cy="266" r="4" fill="#f8cfc6"></circle>
+            <circle cx="550" cy="266" r="4" fill="#f8cfc6"></circle>
+            <circle cx="561" cy="266" r="4" fill="#f8cfc6"></circle>
+            <circle cx="572" cy="266" r="4" fill="#f8cfc6"></circle>
+            <circle cx="583" cy="266" r="4" fill="#f8cfc6"></circle>
+            <circle cx="517" cy="277" r="4" fill="#f8cfc6"></circle>
+            <circle cx="528" cy="277" r="4" fill="#f8cfc6"></circle>
+            <circle cx="539" cy="277" r="4" fill="#f8cfc6"></circle>
+            <circle cx="550" cy="277" r="4" fill="#f8cfc6"></circle>
+            <circle cx="561" cy="277" r="4" fill="#f8cfc6"></circle>
+            <circle cx="572" cy="277" r="4" fill="#f8cfc6"></circle>
+            <circle cx="583" cy="277" r="4" fill="#f8cfc6"></circle>
+            <text
+              x="550"
+              y="306"
+              fill="#fbefec"
+              font-size="13"
+              font-weight="400"
+              text-anchor="middle"
+            >
+              14 waiting
+            </text>
+            <rect x="658" y="170" width="180" height="88" rx="12" fill="#fff"></rect>
+            <text
+              x="674"
+              y="196"
+              fill="#6f4a5a"
+              font-size="13"
+              font-weight="400"
+              text-anchor="start"
+            >
+              Split on an email
+            </text>
+            <text
+              x="674"
+              y="217"
+              fill="#2a0718"
+              font-size="15"
+              font-weight="600"
+              text-anchor="start"
+            >
+              Your brochure
+            </text>
+            <text
+              x="674"
+              y="240"
+              fill="#6f4a5a"
+              font-size="13"
+              font-weight="400"
+              text-anchor="start"
+            >
+              117 people
+            </text>
+            <rect x="948" y="55" width="120" height="34" rx="7" fill="#fff"></rect>
+            <text
+              x="960"
+              y="77"
+              fill="#2a0718"
+              font-size="14"
+              font-weight="600"
+              text-anchor="start"
+            >
+              Clicked
+            </text>
+            <text x="1056" y="77" fill="#6f4a5a" font-size="14" font-weight="400" text-anchor="end">
+              52
+            </text>
+            <rect x="948" y="197" width="120" height="34" rx="7" fill="#fff"></rect>
+            <text
+              x="960"
+              y="219"
+              fill="#2a0718"
+              font-size="14"
+              font-weight="600"
+              text-anchor="start"
+            >
+              Opened
+            </text>
+            <text
+              x="1056"
+              y="219"
+              fill="#6f4a5a"
+              font-size="14"
+              font-weight="400"
+              text-anchor="end"
+            >
+              39
+            </text>
+            <rect x="948" y="339" width="146" height="34" rx="7" fill="#fff"></rect>
+            <text
+              x="960"
+              y="361"
+              fill="#2a0718"
+              font-size="14"
+              font-weight="600"
+              text-anchor="start"
+            >
+              Everyone else
+            </text>
+            <text
+              x="1082"
+              y="361"
+              fill="#6f4a5a"
+              font-size="14"
+              font-weight="400"
+              text-anchor="end"
+            >
+              26
+            </text>
+            <rect x="1126" y="28" width="196" height="88" rx="12" fill="#fff"></rect>
+            <text
+              x="1142"
+              y="54"
+              fill="#6f4a5a"
+              font-size="13"
+              font-weight="400"
+              text-anchor="start"
+            >
+              Wait until
+            </text>
+            <text
+              x="1142"
+              y="75"
+              fill="#2a0718"
+              font-size="15"
+              font-weight="600"
+              text-anchor="start"
+            >
+              Signs up for a course
+            </text>
+            <text
+              x="1142"
+              y="98"
+              fill="#6f4a5a"
+              font-size="13"
+              font-weight="400"
+              text-anchor="start"
+            >
+              20 waiting
+            </text>
+            <rect x="1126" y="170" width="196" height="88" rx="12" fill="#fff"></rect>
+            <text
+              x="1142"
+              y="196"
+              fill="#6f4a5a"
+              font-size="13"
+              font-weight="400"
+              text-anchor="start"
+            >
+              Email
+            </text>
+            <text
+              x="1142"
+              y="217"
+              fill="#2a0718"
+              font-size="15"
+              font-weight="600"
+              text-anchor="start"
+            >
+              Meet your teacher
+            </text>
+            <text
+              x="1142"
+              y="240"
+              fill="#6f4a5a"
+              font-size="13"
+              font-weight="400"
+              text-anchor="start"
+            >
+              39 people
+            </text>
+            <rect x="1146" y="312" width="196" height="88" rx="12" fill="#fff"></rect>
+            <text
+              x="1162"
+              y="338"
+              fill="#6f4a5a"
+              font-size="13"
+              font-weight="400"
+              text-anchor="start"
+            >
+              Email
+            </text>
+            <text
+              x="1162"
+              y="359"
+              fill="#2a0718"
+              font-size="15"
+              font-weight="600"
+              text-anchor="start"
+            >
+              Still thinking it over?
+            </text>
+            <text
+              x="1162"
+              y="382"
+              fill="#6f4a5a"
+              font-size="13"
+              font-weight="400"
+              text-anchor="start"
+            >
+              26 people
+            </text></svg
+          ><svg
+            class="flow-phone"
+            viewBox="0 0 342 640"
+            role="img"
+            aria-label="An example campaign. 131 people ask for a brochure and get it by email. After 3 days the path splits: 52 clicked, 39 opened the email, and 26 did neither."
+          >
+            <path d="M171 40V240" fill="none" stroke="#a93a6c" stroke-width="36"></path>
+            <path d="M171 240V330" fill="none" stroke="#a93a6c" stroke-width="32"></path>
+            <path
+              d="M171 380C171 410 56 400 56 432V640"
+              fill="none"
+              stroke="#a93a6c"
+              stroke-width="15"
+            ></path>
+            <path d="M171 380V432V640" fill="none" stroke="#a93a6c" stroke-width="11"></path>
+            <path
+              d="M171 380C171 410 286 400 286 432V640"
+              fill="none"
+              stroke="#a93a6c"
+              stroke-width="8"
+            ></path>
+            <circle class="guest" r="9" fill="#ff6f59" data-path="phone"></circle>
+            <rect x="71" y="0" width="200" height="88" rx="12" fill="#fff"></rect>
+            <text x="87" y="26" fill="#6f4a5a" font-size="13" font-weight="400" text-anchor="start">
+              Form sent
+            </text>
+            <text x="87" y="47" fill="#2a0718" font-size="15" font-weight="600" text-anchor="start">
+              Asks for a brochure
+            </text>
+            <text x="87" y="70" fill="#6f4a5a" font-size="13" font-weight="400" text-anchor="start">
+              131 people
+            </text>
+            <rect x="71" y="114" width="200" height="88" rx="12" fill="#fff"></rect>
+            <text
+              x="87"
+              y="140"
+              fill="#6f4a5a"
+              font-size="13"
+              font-weight="400"
+              text-anchor="start"
+            >
+              Email
+            </text>
+            <text
+              x="87"
+              y="161"
+              fill="#2a0718"
+              font-size="15"
+              font-weight="600"
+              text-anchor="start"
+            >
+              Your brochure
+            </text>
+            <text
+              x="87"
+              y="184"
+              fill="#6f4a5a"
+              font-size="13"
+              font-weight="400"
+              text-anchor="start"
+            >
+              60% opened it
+            </text>
+            <rect x="113" y="228" width="116" height="56" rx="12" fill="#722048"></rect>
+            <text
+              x="171"
+              y="261"
+              fill="#fbefec"
+              font-size="15"
+              font-weight="600"
+              text-anchor="middle"
+            >
+              3 days
+            </text>
+            <circle cx="249" cy="244" r="4" fill="#f8cfc6"></circle>
+            <circle cx="260" cy="244" r="4" fill="#f8cfc6"></circle>
+            <circle cx="271" cy="244" r="4" fill="#f8cfc6"></circle>
+            <circle cx="282" cy="244" r="4" fill="#f8cfc6"></circle>
+            <circle cx="293" cy="244" r="4" fill="#f8cfc6"></circle>
+            <circle cx="304" cy="244" r="4" fill="#f8cfc6"></circle>
+            <circle cx="315" cy="244" r="4" fill="#f8cfc6"></circle>
+            <circle cx="249" cy="255" r="4" fill="#f8cfc6"></circle>
+            <circle cx="260" cy="255" r="4" fill="#f8cfc6"></circle>
+            <circle cx="271" cy="255" r="4" fill="#f8cfc6"></circle>
+            <circle cx="282" cy="255" r="4" fill="#f8cfc6"></circle>
+            <circle cx="293" cy="255" r="4" fill="#f8cfc6"></circle>
+            <circle cx="304" cy="255" r="4" fill="#f8cfc6"></circle>
+            <circle cx="315" cy="255" r="4" fill="#f8cfc6"></circle>
+            <text
+              x="245"
+              y="276"
+              fill="#fbefec"
+              font-size="13"
+              font-weight="400"
+              text-anchor="start"
+            >
+              14 waiting
+            </text>
+            <rect x="71" y="310" width="200" height="82" rx="12" fill="#fff"></rect>
+            <text
+              x="87"
+              y="336"
+              fill="#6f4a5a"
+              font-size="13"
+              font-weight="400"
+              text-anchor="start"
+            >
+              Split on an email
+            </text>
+            <text
+              x="87"
+              y="357"
+              fill="#2a0718"
+              font-size="15"
+              font-weight="600"
+              text-anchor="start"
+            >
+              Your brochure
+            </text>
+            <text
+              x="87"
+              y="380"
+              fill="#6f4a5a"
+              font-size="13"
+              font-weight="400"
+              text-anchor="start"
+            >
+              117 people
+            </text>
+            <rect x="4" y="432" width="104" height="34" rx="7" fill="#fff"></rect>
+            <text
+              x="16"
+              y="454"
+              fill="#2a0718"
+              font-size="14"
+              font-weight="600"
+              text-anchor="start"
+            >
+              Clicked
+            </text>
+            <text x="96" y="454" fill="#6f4a5a" font-size="14" font-weight="400" text-anchor="end">
+              52
+            </text>
+            <rect x="119" y="432" width="104" height="34" rx="7" fill="#fff"></rect>
+            <text
+              x="131"
+              y="454"
+              fill="#2a0718"
+              font-size="14"
+              font-weight="600"
+              text-anchor="start"
+            >
+              Opened
+            </text>
+            <text x="211" y="454" fill="#6f4a5a" font-size="14" font-weight="400" text-anchor="end">
+              39
+            </text>
+            <rect x="234" y="432" width="104" height="34" rx="7" fill="#fff"></rect>
+            <text
+              x="246"
+              y="454"
+              fill="#2a0718"
+              font-size="14"
+              font-weight="600"
+              text-anchor="start"
+            >
+              The rest
+            </text>
+            <text x="326" y="454" fill="#6f4a5a" font-size="14" font-weight="400" text-anchor="end">
+              26
+            </text>
+            <rect x="4" y="522" width="104" height="66" rx="12" fill="#722048"></rect>
+            <text
+              x="56"
+              y="550"
+              fill="#fbefec"
+              font-size="13"
+              font-weight="400"
+              text-anchor="middle"
+            >
+              Waits until
+            </text>
+            <text
+              x="56"
+              y="570"
+              fill="#fbefec"
+              font-size="14"
+              font-weight="600"
+              text-anchor="middle"
+            >
+              sign-up
+            </text>
+          </svg>
+        </div>
+      </div>
+      <section class="sec w">
+        <h2>Follow one person through it</h2>
+        <p class="lead">
+          From a first form to the right email, everything happens in one place. So you always know
+          who you are talking to.
+        </p>
+        <ol class="steps">
+          <li class="step">
+            <div class="step-text">
+              <h3>Someone fills in a form</h3>
+              <p>
+                Make the landing page and the form in Vocator, in your own look. Or put the form on
+                the website you already have.
+              </p>
+            </div>
+            <picture class="shot"
+              ><source
+                media="(max-width: 640px)"
+                srcset="/screens/form-phone.webp"
+                width="1030"
+                height="824" />
+              <img
+                src="/screens/form.webp"
+                width="1470"
+                height="980"
+                loading="lazy"
+                decoding="async"
+                alt="A landing page of a pottery studio, with a form to sign up for its open day."
+            /></picture>
+          </li>
+          <li class="step">
+            <div class="step-text">
+              <h3>You see what happened, and why</h3>
+              <p>
+                Every contact has one timeline, with forms, emails, visits, notes and changes. Next
+                to each line is what caused it: a colleague, a form, an import or a campaign.
+              </p>
+            </div>
+            <picture class="shot"
+              ><source
+                media="(max-width: 640px) and (prefers-color-scheme: dark)"
+                srcset="/screens/timeline-phone-dark.webp"
+                width="1030"
+                height="824" />
+              <source
+                media="(max-width: 640px)"
+                srcset="/screens/timeline-phone-light.webp"
+                width="1030"
+                height="824" />
+              <source
+                media="(prefers-color-scheme: dark)"
+                srcset="/screens/timeline-dark.webp"
+                width="1470"
+                height="980" />
+              <img
+                src="/screens/timeline-light.webp"
+                width="1470"
+                height="980"
+                loading="lazy"
+                decoding="async"
+                alt="The timeline of a contact who joined a segment, got an email about the open day, opened it and visited the website."
+            /></picture>
+          </li>
+          <li class="step">
+            <div class="step-text">
+              <h3>They join the right segment</h3>
+              <p>
+                Write rules about anything you know: a field, a tag, a click, a page they visited.
+                People join when they fit, and leave when they no longer do.
+              </p>
+            </div>
+            <picture class="shot"
+              ><source
+                media="(max-width: 640px) and (prefers-color-scheme: dark)"
+                srcset="/screens/segment-phone-dark.webp"
+                width="1030"
+                height="824" />
+              <source
+                media="(max-width: 640px)"
+                srcset="/screens/segment-phone-light.webp"
+                width="1030"
+                height="824" />
+              <source
+                media="(prefers-color-scheme: dark)"
+                srcset="/screens/segment-dark.webp"
+                width="1470"
+                height="980" />
+              <img
+                src="/screens/segment-light.webp"
+                width="1470"
+                height="980"
+                loading="lazy"
+                decoding="async"
+                alt="The rules of a segment: people who like ceramics, and live in Utrecht, Zeist or Houten."
+            /></picture>
+          </li>
+          <li class="step">
+            <div class="step-text">
+              <h3>They get the email you wrote</h3>
+              <p>
+                Build it from blocks, with their own name and details filled in. Send it to a whole
+                segment, or let a campaign send it at the right moment.
+              </p>
+            </div>
+            <picture class="shot"
+              ><source
+                media="(max-width: 640px) and (prefers-color-scheme: dark)"
+                srcset="/screens/email-phone-dark.webp"
+                width="1030"
+                height="824" />
+              <source
+                media="(max-width: 640px)"
+                srcset="/screens/email-phone-light.webp"
+                width="1030"
+                height="824" />
+              <source
+                media="(prefers-color-scheme: dark)"
+                srcset="/screens/email-dark.webp"
+                width="1470"
+                height="980" />
+              <img
+                src="/screens/email-light.webp"
+                width="1470"
+                height="980"
+                loading="lazy"
+                decoding="async"
+                alt="The email editor, with an email about the spring courses of a pottery studio. The first name of the reader gets filled in."
+            /></picture>
+          </li>
+          <li class="step">
+            <div class="step-text">
+              <h3>The campaign takes it from there</h3>
+              <p>
+                Draw the path on a canvas: wait, split, send, ask a colleague to call. Once it is
+                live, you see how many people pass each step, and who is waiting there.
+              </p>
+            </div>
+            <picture class="shot"
+              ><source
+                media="(max-width: 640px) and (prefers-color-scheme: dark)"
+                srcset="/screens/campaign-phone-dark.webp"
+                width="1030"
+                height="824" />
+              <source
+                media="(max-width: 640px)"
+                srcset="/screens/campaign-phone-light.webp"
+                width="1030"
+                height="824" />
+              <source
+                media="(prefers-color-scheme: dark)"
+                srcset="/screens/campaign-dark.webp"
+                width="1470"
+                height="980" />
+              <img
+                src="/screens/campaign-light.webp"
+                width="1470"
+                height="980"
+                loading="lazy"
+                decoding="async"
+                alt="A live campaign for an open day. 62 people wait until 21 January for the next email."
+            /></picture>
+          </li>
+        </ol>
+      </section>
+      <section class="tint">
+        <div class="sec w">
+          <h2>Now let it work for everyone</h2>
+          <p class="lead">
+            Six ideas to start with. Each one is a campaign that you draw once, and that runs by
+            itself.
+          </p>
+          <ul class="plays">
+            <li class="play">
+              <ol class="path">
+                <li><span>Sends a form</span></li>
+                <li><span>Gets a welcome</span></li>
+                <li><span>After 3 days, a tip</span></li>
+              </ol>
+              <h3>Welcome new people</h3>
+              <p>Say hello while you are still on their mind. The next email follows by itself.</p>
+            </li>
+            <li class="play">
+              <ol class="path">
+                <li><span>Gets a brochure</span></li>
+                <li><span>Waits for a sign-up</span></li>
+                <li><span>No sign&#8209;up? Call</span></li>
+              </ol>
+              <h3>Follow up on interest</h3>
+              <p>
+                Vocator waits for the sign-up. When it does not come, a colleague gets a message to
+                call.
+              </p>
+            </li>
+            <li class="play">
+              <ol class="path">
+                <li><span>No click in 90 days</span></li>
+                <li><span>Gets an offer</span></li>
+                <li><span>Still quiet? Stop</span></li>
+              </ol>
+              <h3>Win people back</h3>
+              <p>
+                Find who has not clicked in months, and try once more. Then leave them in peace.
+              </p>
+            </li>
+            <li class="play">
+              <ol class="path">
+                <li><span>Books a course</span></li>
+                <li><span>3 days before</span></li>
+                <li><span>Gets a reminder</span></li>
+              </ol>
+              <h3>Remind people in time</h3>
+              <p>
+                Count back from any date you know, such as the first lesson or the end of a
+                contract.
+              </p>
+            </li>
+            <li class="play">
+              <ol class="path">
+                <li><span>Orders in your shop</span></li>
+                <li><span>Gets a thank you</span></li>
+                <li><span>After 2 weeks, a question</span></li>
+              </ol>
+              <h3>Thank your customers</h3>
+              <p>Your shop tells Vocator about an order, and the order number is in the email.</p>
+            </li>
+            <li class="play">
+              <ol class="path">
+                <li><span>Has a birthday</span></li>
+                <li><span>Gets a wish</span></li>
+                <li><span>Again next year</span></li>
+              </ol>
+              <h3>Remember birthdays</h3>
+              <p>Set it up once. It works for everyone whose birthday you know, every year.</p>
+            </li>
+          </ul>
+        </div>
+      </section>
+      <section class="sec w">
+        <h2>All of this is in it</h2>
+        <p class="lead">
+          No bigger plan to upgrade to. Everyone who installs Vocator gets all of it.
+        </p>
+        <div class="kinds">
+          <div class="kind">
+            <h3>Attract</h3>
+            <ul>
+              <li>Landing pages on your own domain</li>
+              <li>A small website, with a menu and a home page</li>
+              <li>Forms with steps and conditions</li>
+              <li>Forms on the website you already have</li>
+              <li>Suspected spam kept apart</li>
+              <li>Emails that go out after a form</li>
+            </ul>
+          </div>
+          <div class="kind">
+            <h3>Get to know</h3>
+            <ul>
+              <li>One timeline for each contact</li>
+              <li>Your own contact fields and tags</li>
+              <li>Segments that keep themselves up to date</li>
+              <li>Visits to your website</li>
+              <li>Import from a spreadsheet</li>
+              <li>Duplicates found and merged</li>
+            </ul>
+          </div>
+          <div class="kind">
+            <h3>Write</h3>
+            <ul>
+              <li>An email editor with blocks</li>
+              <li>Themes and templates in your brand</li>
+              <li>Parts you reuse and change in one place</li>
+              <li>Personal details in emails and pages</li>
+              <li>Send to segments, now or later</li>
+              <li>UTM tags on every link</li>
+            </ul>
+          </div>
+          <div class="kind">
+            <h3>Automate</h3>
+            <ul>
+              <li>Start with a form, a segment or your shop</li>
+              <li>Wait for a date, or for what someone does</li>
+              <li>Split on data, on an email or at random</li>
+              <li>Tell a colleague or another system</li>
+              <li>Test it with one person first</li>
+              <li>A limit on emails per person</li>
+            </ul>
+          </div>
+          <div class="kind">
+            <h3>Measure</h3>
+            <ul>
+              <li>Opens, clicks and unsubscribes</li>
+              <li>Which links people choose</li>
+              <li>How many people take each path</li>
+              <li>Who is waiting, and where</li>
+              <li>Views and results of pages and forms</li>
+              <li>A dashboard with what needs attention</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+      <section class="wine">
+        <div class="w private">
+          <h2>It gets personal.<br />It stays private.</h2>
+          <p>
+            What you know about people stays in your own database, on your own server. Nothing is
+            reported back to us, website tracking starts without cookies, and deleting someone
+            really deletes them. The code is open, so anyone can check that.
+          </p>
+        </div>
+      </section>
+      <section class="sec w two">
+        <div>
+          <h2>For whoever installs it</h2>
+          <p class="lead">
+            You need a server with Docker. The script asks a few questions and writes your settings.
+            Then it shows the commands that start Vocator.
+          </p>
+          <pre><code>curl -fsSL https://raw.githubusercontent.com/<wbr>bastolen/vocator/<wbr>production/install.sh | sh</code></pre>
+          <p class="more">
+            <a href="https://docs.vocator.app/install/quick-start/">Read the quick start</a>
+          </p>
+        </div>
+        <dl class="facts">
+          <div>
+            <dt>Built with</dt>
+            <dd>TypeScript and React. PostgreSQL is the only other service it needs.</dd>
+          </div>
+          <div>
+            <dt>Sends through</dt>
+            <dd>Your own mail server, Amazon SES or Mailjet.</dd>
+          </div>
+          <div>
+            <dt>Plugins</dt>
+            <dd>
+              Add screens, blocks, campaign steps, segment rules and mail services.
+              <a href="https://docs.vocator.app/plugins/make/">Make a plugin</a>
+            </dd>
+          </div>
+          <div>
+            <dt>API</dt>
+            <dd>
+              Let your shop or your own script add contacts and start campaigns.
+              <a href="https://docs.vocator.app/api/start/">Start with the API</a>
+            </dd>
+          </div>
+          <div>
+            <dt>Works with</dt>
+            <dd>
+              A phone, a computer, or only a keyboard. In light and dark, in English and Dutch.
+            </dd>
+          </div>
+          <div>
+            <dt>If you leave</dt>
+            <dd>
+              Download your contacts whenever you like. The code is open under the GPL, so your
+              Vocator keeps working.
+            </dd>
+          </div>
+          <div>
+            <dt>New</dt>
+            <dd>
+              0.1.0 is the first release. Webhooks, A/B testing, points and search across the whole
+              app are not in it yet.
+            </dd>
+          </div>
+        </dl>
+      </section>
+      <div class="wine">
+        <section class="w close">
+          <h2>Look around first</h2>
+          <p class="lead">
+            The documentation covers every screen, setting and command. When you like what you read,
+            install it.
+          </p>
+          <div class="btns">
+            <a class="btn main" href="https://docs.vocator.app/install/quick-start/"
+              >Install Vocator</a
+            ><a class="btn" href="https://docs.vocator.app">Read the docs</a>
+          </div>
+        </section>
+      </div>
+    </main>
+    <div class="wine">
+      <footer class="foot w">
+        <p class="note">Free software under the GPL. This website sets no cookies.</p>
+        <nav aria-label="Footer">
+          <a href="https://docs.vocator.app">Docs</a
+          ><a href="https://github.com/bastolen/vocator">GitHub</a
+          ><a href="https://github.com/bastolen/vocator/blob/main/LICENSE">Licence</a
+          ><a href="https://github.com/bastolen/vocator/security/policy">Security</a>
+        </nav>
+      </footer>
+    </div>
+  </body>
+</html>
