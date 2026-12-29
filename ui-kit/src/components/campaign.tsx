@@ -1,4 +1,4 @@
-import { ClockIcon, PlusIcon, WarningOctagonIcon } from '@phosphor-icons/react'
+import { ClockIcon, PlusIcon, WarningIcon, WarningOctagonIcon } from '@phosphor-icons/react'
 import type { ComponentProps, ReactNode } from 'react'
 import { cx, Glyph, type Icon } from './base.tsx'
 import { useLanguage, useText } from './language.tsx'
@@ -16,6 +16,8 @@ export interface StepCardProps extends Omit<ComponentProps<'button'>, 'title' | 
   selected?: boolean
   /** What is missing or wrong. It is read aloud, and the step gets a mark. */
   problem?: string
+  /** What someone has to know about a step that is right, such as "Can't be undone". */
+  warning?: string
 }
 
 // Not an outline: that shows where the keyboard is.
@@ -55,6 +57,7 @@ export function StepCard({
   result,
   selected,
   problem,
+  warning,
   className,
   ...props
 }: StepCardProps) {
@@ -79,6 +82,12 @@ export function StepCard({
         <bdi>{title}</bdi>
       </span>
       <When>{when}</When>
+      {warning && (
+        <span className="mt-1.5 flex items-start gap-1.5 text-small leading-[17px] font-medium text-danger">
+          <Glyph icon={WarningIcon} size={14} className="mt-px shrink-0" />
+          <span className="min-w-0 wrap-anywhere">{warning}</span>
+        </span>
+      )}
       {result && <span className="mt-auto pt-0.5 text-small text-text-muted">{result}</span>}
       <Problem>{problem}</Problem>
     </button>
@@ -114,7 +123,7 @@ export function StepTile({
   problem,
   className,
   ...props
-}: Omit<StepCardProps, 'kind' | 'result'> & {
+}: Omit<StepCardProps, 'kind' | 'result' | 'warning'> & {
   /** What kind of step it is, for who cannot see the icon. */
   kind?: string
   /** How many people wait here now. */

@@ -7,6 +7,7 @@ import {
   PencilSimpleIcon,
   SignOutIcon,
   TagIcon,
+  TrashIcon,
   UserCircleIcon,
   UserMinusIcon,
 } from '@phosphor-icons/react'
@@ -28,6 +29,7 @@ import { actionWords as formWords } from '../forms/action-words.ts'
 import {
   ChangeFields,
   ColleagueFields,
+  DeleteFields,
   LeaveFields,
   NoteFields,
   OwnerFields,
@@ -159,6 +161,8 @@ const start: Screen<OtherSettings> = {
   Settings: StartFields,
 }
 
+export const deletes: Screen<object> = { icon: TrashIcon, start: {}, Settings: DeleteFields }
+
 export const leave: Screen<OtherSettings> = {
   icon: SignOutIcon,
   start: {},
@@ -179,6 +183,7 @@ export const actionSteps = (language: string) =>
     ['subscription', subscription, 'contacts.edit'],
     ['note', note, 'contacts.edit'],
     ['start', start],
+    ['delete', deletes],
   ] as const satisfies [keyof typeof actionWords.en.kinds, Screen<any>, string?][]
 
 export const isAction = (type: string) => type === 'leave' || type in actionWords.en.kinds

@@ -13,6 +13,7 @@ import { findUser } from './permissions.ts'
 import { changeProblems, hasText, say, tagsIn } from './campaign-changes.ts'
 import {
   ColleagueSettings,
+  DeleteSettings,
   OtherSettings,
   EmailSettings,
   FieldsSettings,
@@ -89,6 +90,7 @@ export function createCampaignSteps(runs: Record<string, StepRun> = {}): Campaig
     ['response', response as StepWork<any>],
     ['until', until as StepWork<any>],
     ['leave', other],
+    ['delete', { settings: DeleteSettings }],
     ['start', other],
     ['colleague', colleague],
     ['system', system as StepWork<any>],

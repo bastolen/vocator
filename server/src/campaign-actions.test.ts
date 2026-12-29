@@ -3,6 +3,7 @@ import { sql } from 'kysely'
 import type { Permissions } from '@vocator/plugin-kit/server'
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import { runBackground } from './background-commands.ts'
+import { deleteInRun } from './campaign-changes.ts'
 import type { CampaignContent, CampaignStep } from './campaign-content.ts'
 import type { Content } from './email-content.ts'
 import { formAfter, formTexts, type FormBlock } from './form-content.ts'
@@ -524,4 +525,65 @@ test('a campaign that puts someone back in its own segment stops too', async () 
   await addByHand(id, await addPerson())
   for (let time = 0; time < 13; time++) await run()
   expect(await runs(id)).toHaveLength(10)
+})
+
+test('a step deletes the contact with every run, and the results keep the numbers', async () => {
+  const other = await start([step('wait', 'wait', hour)])
+  const { id, form } = await start(
+    [step('tag', 'tags', { add: ['Old'], remove: [] }), step('gone', 'delete')],
+    { form: other.form },
+  )
+  const [email, stays] = [newPerson(), await addPerson()]
+  await fillIn(form, { email })
+  const contactOf = () =>
+    db.selectFrom('contacts').select('id').where('email', '=', email).executeTakeFirst()
+  expect(await contactOf()).toBeDefined()
+  expect(await run()).toBe(true)
+  expect(await contactOf()).toBeUndefined()
+  expect(await runs(id)).toEqual([])
+  expect(await runs(other.id)).toEqual([])
+  expect(await db.selectFrom('contacts').select('id').where('id', '=', stays).execute()).toHaveLength(1)
+
+  const found = await answer(admin(`${path}/${id}/results`))
+  expect(found).toMatchObject({ runs: 1, people: 1, runsNow: 0 })
+  expect(found.steps).toMatchObject({ tag: { done: 1, waiting: 0 }, gone: { done: 1, waiting: 0 } })
+  const entry = await db
+    .selectFrom('activity')
+    .select(['userName', 'subjectName', 'details'])
+    .where('kind', '=', 'contact.deleted')
+    .orderBy('at', 'desc')
+    .executeTakeFirstOrThrow()
+  expect(entry).toMatchObject({ userName: null, subjectName: null })
+  expect(entry.details).toMatchObject({ contacts: 1, campaign: expect.any(String) })
+  // It says nothing about who it was.
+  expect(JSON.stringify(entry)).not.toContain(email)
+})
+
+test('nobody is deleted when the run ended just before it', async () => {
+  const { id, form } = await start([step('gone', 'delete')])
+  const email = newPerson()
+  await fillIn(form, { email })
+  const [first] = await runs(id)
+  const { id: one, contactId } = first as { id: string; contactId: string }
+  await answer(admin(`${path}/${id}/stop`, { json: { endRuns: true } }))
+  const about = { run: one, step: 'gone', campaign: { id, name: 'A' } }
+  await expect(
+    db.transaction().execute((transaction) => deleteInRun(transaction, contactId, about)),
+  ).rejects.toThrow()
+  expect(
+    await db.selectFrom('contacts').select('id').where('id', '=', contactId).execute(),
+  ).toHaveLength(1)
+})
+
+test('deleting ends a path, and only needs the permission to run campaigns', async () => {
+  const editor = await vocator.logInWithRole({
+    ...{ 'campaigns.view': 'all', 'campaigns.edit': 'all', 'campaigns.run': 'all' },
+  })
+  const { id, form } = await start([step('a', 'wait', hour)])
+  const wrong = [step('b', 'delete'), step('c', 'wait', hour)]
+  await save(id, wrong, { form })
+  const { problems } = await answer(admin(`${path}/${id}`))
+  expect(problems).toMatchObject([{ at: 'c', problem: 'after-leave' }])
+  const revision = await save(id, [step('b', 'delete')], { form })
+  await answer(goLive(id, revision, {}, editor))
 })

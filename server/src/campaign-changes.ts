@@ -10,7 +10,7 @@ import {
   type SubscriptionSettings,
   type TagsSettings,
 } from './campaign-content.ts'
-import { CannotGoOn, valuesOf, type Context, type RunTools } from './campaign-runs.ts'
+import { CannotGoOn, RunGone, valuesOf, type Context, type RunTools } from './campaign-runs.ts'
 import { addEvent } from './contact-events.ts'
 import {
   maySeeSensitive,
@@ -18,7 +18,7 @@ import {
   type ContactField,
   type FieldTypes,
 } from './contact-fields.ts'
-import { Change as ContactChange, changeContact, possibleOwners } from './contacts.ts'
+import { Change as ContactChange, changeContact, deleteContact, possibleOwners } from './contacts.ts'
 import type { PluginWays } from './duplicates.ts'
 import { fieldsIn, fill } from './email-render.ts'
 import type { FieldValue } from './field-types.ts'
@@ -36,6 +36,13 @@ import { setContactable } from './unsubscribing.ts'
 declare module '@vocator/plugin-kit/server' {
   interface Database {
     campaignTurns: { campaignId: string; step: string; userId: string }
+    campaignDeletedSteps: {
+      versionId: string
+      step: string
+      /** Empty for a step without paths. */
+      path: string
+      runs: number
+    }
   }
 }
 
@@ -163,6 +170,38 @@ export function createContactSteps(tools: ChangeTools): Record<string, Change> {
       await addEvent(db, { contactId, kind: 'note', note, details })
     },
   }
+}
+
+/**
+ * Deletes the contact of a run for good, and with that every run of this person. Of this run, only how
+ * many did each step stays.
+ */
+export async function deleteInRun(
+  db: Kysely<Database>,
+  contactId: string,
+  { run, step, campaign }: Pick<RunTools, 'run' | 'step' | 'campaign'>,
+) {
+  // First the contact and then the run, as everywhere.
+  await db.selectFrom('contacts').select('id').where('id', '=', contactId).forUpdate().execute()
+  const now = await db
+    .selectFrom('campaignRuns')
+    .select(['versionId', 'contactId'])
+    .where('id', '=', run)
+    .where('step', '=', step)
+    .where('endedAt', 'is', null)
+    .forUpdate()
+    .executeTakeFirst()
+  // Someone ended it meanwhile, or this contact became one with another. Then nobody is deleted.
+  if (now?.contactId !== contactId) throw new RunGone()
+  await sql`
+    insert into campaign_deleted_steps (version_id, step, path, runs)
+    select ${now.versionId}::uuid, step, coalesce(path, ''), 1
+    from campaign_run_steps where run_id = ${run}
+    union all select ${now.versionId}::uuid, ${step}, '', 1
+    order by step
+    on conflict (version_id, step, path)
+      do update set runs = campaign_deleted_steps.runs + 1`.execute(db)
+  await deleteContact(db, contactId, { user: campaignItself, campaign: { ...campaign, run } })
 }
 
 const notYours = () =>

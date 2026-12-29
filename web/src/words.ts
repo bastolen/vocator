@@ -22,6 +22,7 @@ const en = {
   moreFor: (name: string) => `More for ${name}`,
   /** An app of the API that did something, at the start of a sentence. */
   theApp: (name: string) => `The app ${name}`,
+  theCampaign: (name: string) => `The campaign ${name}`,
 
   // Allowing another app
   connectTitle: (app: string) => `Allow ${app}?`,
@@ -837,6 +838,7 @@ const nl: typeof en = {
   deleteQuestion: (name) => `${name} verwijderen?`,
   moreFor: (name) => `Meer voor ${name}`,
   theApp: (name) => `De app ${name}`,
+  theCampaign: (name) => `De campagne ${name}`,
 
   connectTitle: (app) => `${app} toestaan?`,
   connectText: 'Deze app wil in Vocator voor je werken.',

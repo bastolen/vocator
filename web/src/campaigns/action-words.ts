@@ -10,6 +10,7 @@ const en = {
     colleague: 'Tell a colleague',
     system: 'Tell a system',
     start: 'Start campaign',
+    delete: 'Delete contact',
   },
   choose: 'Choose',
 
@@ -82,6 +83,13 @@ const en = {
   again: 'This campaign again',
   goneCampaign: 'A campaign that was deleted',
 
+  // Delete
+  deleteText:
+    'This deletes the contact for good, with the timeline, the notes and the forms they sent. All their runs in other campaigns end too. You can’t undo it.',
+  cannotUndo: 'Can’t be undone',
+  deletesLive:
+    'This campaign deletes contacts for good, with everything about them. You can’t undo that.',
+
   /** What a step did, in the timeline. */
   started: {
     started: 'Started',
@@ -106,6 +114,7 @@ const nl: typeof en = {
     colleague: 'Een collega inlichten',
     system: 'Een systeem inlichten',
     start: 'Campagne starten',
+    delete: 'Contact verwijderen',
   },
   choose: 'Kies',
 
@@ -172,6 +181,12 @@ const nl: typeof en = {
   leaveOther: 'Elke doorloop van deze persoon in die campagne eindigt. Deze gaat verder.',
   again: 'Deze campagne opnieuw',
   goneCampaign: 'Een verwijderde campagne',
+
+  deleteText:
+    'Dit verwijdert het contact voorgoed, met de tijdlijn, de notities en de formulieren die deze persoon stuurde. Ook elke doorloop in andere campagnes eindigt. Je kunt dit niet ongedaan maken.',
+  cannotUndo: 'Kan niet ongedaan worden gemaakt',
+  deletesLive:
+    'Deze campagne verwijdert contacten voorgoed, met alles over hen. Je kunt dat niet ongedaan maken.',
 
   started: {
     started: 'Gestart',

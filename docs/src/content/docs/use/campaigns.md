@@ -49,6 +49,7 @@ You never have to line up anything, because Vocator places the steps itself.
 | **Change subscription** | Unsubscribes the contact from marketing emails, or subscribes them again |
 | **Add a note** | Writes a note in the timeline |
 | **Start campaign** | Starts another campaign for this person, or this one again |
+| **Delete contact** | Deletes the contact for good |
 | **Leave campaign** | Ends this campaign or another one for this person |
 
 [Plugins](../plugins/campaign-steps.md) can add more.
@@ -233,6 +234,18 @@ run that they are in ends first.
 
 Campaigns can start each other. Vocator stops after ten times in a row within a day, so nobody gets emails without end. For the
 same reason, joining a segment starts a campaign at most ten times a day for the same person.
+
+### Delete contact
+
+This step deletes the contact for good, just like [**Delete contact**](contacts.md#delete-a-contact) in the menu of a contact. Everything about
+the person goes: the timeline, the notes, the entries of forms and all their runs in every campaign. You cannot undo it, so the
+step has a warning, and Vocator warns again when you put the campaign live. You need only the permission **Run** for campaigns, also
+when your role cannot delete contacts.
+
+It is always the last step of a path. To give people some time first, choose when the step happens, such as after 30 days.
+
+The [results](#see-the-results) still count these people at every step that they did, but not what they did with the emails. The
+[activity log](activity.md) says which campaign deleted a contact, but not who it was.
 
 ### Leave campaign
 
@@ -469,7 +482,8 @@ that started in the last 7 or 30 days. For another version, open it from **Versi
 
 To see names you need **View** for contacts, and you only see the contacts that you may see. When a step gives the value of
 a sensitive field away, people who may not see that field do not see who is there. When a contact is deleted, their runs
-stay in the total for **All time**, but not at the steps.
+stay in the total for **All time**, but not at the steps. Only when a step of this campaign [deleted them](#delete-contact), the steps
+still count them.
 
 ### When something goes wrong
 

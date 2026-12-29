@@ -213,6 +213,17 @@ test('a test goes through the steps with the last answers, and leaves nothing be
   expect(await traces()).toEqual({ runs: [], sent: [], events: [] })
 })
 
+test('a test ends at the step that deletes the contact, and the contact stays', async () => {
+  const form = await addForm()
+  const contact = await addPerson()
+  const { id, revision } = await make([step('gone', 'delete')], { form })
+  expect(await walker(id, revision, contact)('gone')).toMatchObject({
+    ...{ done: { step: 'gone', isChange: true }, ended: 'leave' },
+  })
+  const found = await db.selectFrom('contacts').select('id').where('id', '=', contact).execute()
+  expect(found).toHaveLength(1)
+})
+
 test('an email of a test only goes to whoever tests', async () => {
   const [form, email] = [await addForm(), await addEmail()]
   const contact = await addPerson()

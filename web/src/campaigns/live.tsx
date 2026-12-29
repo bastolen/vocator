@@ -21,6 +21,7 @@ import type { CampaignStart } from '../../../server/src/campaign-content.ts'
 import type { CampaignState, RunCounts, VersionRow } from '../../../server/src/campaign-live.ts'
 import { useTask } from '../use-task.ts'
 import { words } from '../words.ts'
+import { actionWords } from './action-words.ts'
 import { useCampaign } from './context.ts'
 import { MomentFields } from './time-fields.tsx'
 import { eventWords } from './event-words.ts'
@@ -81,6 +82,7 @@ export function GoLive({
   state,
   revision,
   startsWith,
+  deletes,
   onClose,
   onDone,
 }: {
@@ -88,12 +90,15 @@ export function GoLive({
   state: State
   revision: string
   startsWith: CampaignStart['type']
+  /** Whether a step in it deletes contacts. */
+  deletes: boolean
   onClose: () => void
   onDone: (version: number) => void
 }) {
   const text = useWords(campaignWords)
   const event = useWords(eventWords)
   const own = useWords(words)
+  const actions = useWords(actionWords)
   const { number, date } = useLanguage()
   const { busy, run, problem } = useTask()
   const [older, setOlder] = useState<EndOrFinish>('finish')
@@ -146,6 +151,7 @@ export function GoLive({
     >
       <Stack>
         {problem && <Notice tone="bad">{problem}</Notice>}
+        {deletes && <Notice tone="bad">{actions.deletesLive}</Notice>}
         {state.pause && <Notice>{text.livePaused}</Notice>}
         {state.plan && <Notice>{text.replacesPlan(date(state.plan.at, planned))}</Notice>}
         {isSegment && <WhoStarts id={id} later={Boolean(at)} />}

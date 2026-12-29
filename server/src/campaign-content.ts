@@ -241,6 +241,9 @@ export const OtherSettings = z.object({
 })
 export type OtherSettings = z.infer<typeof OtherSettings>
 
+/** Deleting a contact needs nothing. */
+export const DeleteSettings = z.strictObject({})
+
 /** The ids of the paths of a step of Vocator. */
 export const pathsOf = {
   split: ({ paths }: SplitSettings) => [...paths.map(({ id }) => id), elsePath],
@@ -253,7 +256,7 @@ export const pathsOf = {
 const StepType = z.union([
   z.enum([
     ...(['email', 'wait', 'until', 'split', 'random', 'response', 'leave'] as const),
-    ...(['fields', 'tags', 'owner', 'segment', 'subscription', 'note'] as const),
+    ...(['fields', 'tags', 'owner', 'segment', 'subscription', 'note', 'delete'] as const),
     ...(['colleague', 'system', 'start'] as const),
   ]),
   z.string().regex(/^[a-z][a-z0-9-]{0,99}:[a-z][\w-]{0,99}$/i),
@@ -264,6 +267,7 @@ const ownSettings: Record<string, z.ZodType> = {
   ...{ response: ResponseSettings, until: UntilSettings },
   ...{ fields: FieldsSettings, tags: TagsSettings, owner: OwnerSettings },
   ...{ segment: SegmentSettings, subscription: SubscriptionSettings, note: NoteSettings },
+  delete: DeleteSettings,
   ...{ colleague: ColleagueSettings, system: SystemSettings, start: OtherSettings },
 }
 
