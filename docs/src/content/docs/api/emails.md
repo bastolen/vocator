@@ -83,7 +83,7 @@ curl https://vocator.example.com/api/v1/broadcasts \
 ```
 
 Without `startAt` it starts now. The command [`email:send`](../install/commands.md#send-emails-that-wait) starts and sends it, so it has to
-run every minute on the server.
+run on a schedule on the server.
 
 A broadcast of an app works as [one of a person](../use/emails.md#send-it-to-segments). It leaves out the same people, the frequency limit counts, and you
 see it on the page of the email.

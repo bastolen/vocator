@@ -1,0 +1,22 @@
+---
+import { Icon } from '@astrojs/starlight/components';
+import type { ComponentProps } from 'astro/types';
+
+interface Props {
+  title: string;
+  href: string;
+  icon: ComponentProps<typeof Icon>['name'];
+}
+
+const { title, href, icon } = Astro.props;
+---
+
+<li class="start-card">
+  <Icon name={icon} size="1.5rem" />
+  <div>
+    <a href={href}>{title}</a>
+    <p>
+      <slot />
+    </p>
+  </div>
+</li>

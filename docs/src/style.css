@@ -93,3 +93,79 @@ header.header dialog {
 .sl-markdown-content td code {
   overflow-wrap: anywhere;
 }
+
+/* The first page: a smaller logo than Starlight has. */
+.hero > img {
+  width: 9rem;
+}
+
+.hero .tagline {
+  text-wrap: balance;
+}
+
+/* The whole card is the link: the link in it is as large as the card. */
+.start-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  gap: 1rem;
+  margin: 0 0 2rem;
+  padding: 0;
+  list-style: none;
+}
+
+.start-card {
+  display: flex;
+  position: relative;
+  gap: 1rem;
+  border: 1px solid var(--color-line);
+  border-radius: 1rem;
+  padding: 1.25rem;
+}
+
+.start-card:hover {
+  border-color: var(--color-action);
+  background-color: var(--color-selected);
+}
+
+.start-card svg {
+  flex-shrink: 0;
+  margin-block-start: 0.125rem;
+  color: var(--color-link);
+}
+
+.start-card a {
+  color: var(--color-text);
+  font-weight: 600;
+  font-size: var(--sl-text-lg);
+  text-decoration: none;
+}
+
+.start-card a::after {
+  position: absolute;
+  border-radius: 1rem;
+  content: '';
+  inset: 0;
+}
+
+.start-card a:focus-visible {
+  outline: none;
+}
+
+.start-card a:focus-visible::after {
+  outline: 2px solid var(--color-action);
+  outline-offset: 2px;
+}
+
+.start-card p {
+  margin: 0.25rem 0 0;
+}
+
+@media (width >= 50rem) {
+  .hero {
+    padding-block: 3.5rem;
+  }
+
+  .hero > img {
+    width: 16rem;
+  }
+}

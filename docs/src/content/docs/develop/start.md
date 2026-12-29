@@ -52,11 +52,11 @@ folder:
 
 ```bash
 DEV_DATABASE=vocator_contacts
-DEV_PORT=4110
+DEV_PORT=4120
 ```
 
 `pnpm dev` then makes that database when it is not there yet, and opens Vocator at
-http://localhost:4110. The server uses the port after it. The other commands use the same database, so
+http://localhost:4120. The server uses the port after it. The other commands use the same database, so
 `pnpm dev:reset` leaves those of your other folders alone.
 
 Each folder has its own cookies, so being signed in at one does not sign you out at another.

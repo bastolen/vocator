@@ -25,8 +25,6 @@ export default defineConfig({
       social: [{ icon: 'github', label: 'GitHub', href: repository }],
       editLink: { baseUrl: `${repository}/edit/main/docs/` },
       customCss: ['./src/style.css'],
-      // Only the first page has `hero` in its front matter.
-      components: { Hero: './src/components/Landing.astro' },
       // A new page in one of these folders appears by itself, in the order of its front matter.
       sidebar: [
         { label: 'Welcome', link: '/' },
@@ -47,7 +45,7 @@ export default defineConfig({
             sidebar: { label: 'Requests', collapsed: false },
           },
         ]),
-        linksValidator({ errorOnLocalLinks: false }),
+        linksValidator({ errorOnLocalLinks: false, components: [['StartCard', 'href']] }),
       ],
     }),
   ],

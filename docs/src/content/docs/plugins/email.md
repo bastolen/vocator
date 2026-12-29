@@ -34,7 +34,7 @@ const { id, status } = await sendEmail({
 ## Hold an email back
 
 `holdBackEmails` looks at every email to a contact right before it goes out, whoever sends it. Give a reason to stop it.
-`source` is `user`, `broadcast`, `app` for one that [an app](../api/emails.md) sends, `form`, or `plugin:` with an id:
+`source` is `user`, `broadcast`, `app` for one that [an app](../api/emails.md) sends, `form`, `campaign`, or `plugin:` with an id:
 
 ```ts title="src/server.ts"
 holdBackEmails(async (db, { contactId, emailId, name, version, source }) => {

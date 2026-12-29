@@ -1,10 +1,53 @@
 ---
-title: Vocator
+title: Vocator documentation
 description: How to install, use and extend Vocator, open source marketing automation.
 template: splash
-# The page itself is in src/components/Landing.astro.
-hero: {}
 editUrl: false
 prev: false
 next: false
+hero:
+  tagline: Install Vocator on your own server, work with it, and build on it.
+  image:
+    file: ../../../../web/public/assets/favicon.svg
+  actions:
+    - text: Get started
+      link: /install/quick-start/
+      icon: right-arrow
+    - text: API
+      link: /api/start/
+      variant: minimal
 ---
+
+import StartCard from '../../components/StartCard.astro';
+
+<ul class="start-cards not-content" role="list">
+  <StartCard title="Install" icon="rocket" href="/install/quick-start/">
+    <>Run Vocator on your own server, and keep it up to date.</>
+  </StartCard>
+  <StartCard title="Contacts" icon="open-book" href="/use/contacts/">
+    <>The people you know, with their details, notes and timeline.</>
+  </StartCard>
+  <StartCard title="Segments" icon="list-format" href="/use/segments/">
+    <>Group people by rules, by hand, or both.</>
+  </StartCard>
+  <StartCard title="Emails" icon="email" href="/use/emails/">
+    <>Write an email, send it, and see what came of it.</>
+  </StartCard>
+  <StartCard title="Campaigns" icon="random" href="/use/campaigns/">
+    <>Send the right emails by themselves, with waits and paths.</>
+  </StartCard>
+  <StartCard title="Forms" icon="pencil" href="/use/forms/">
+    <>Ask people for their details, also on your own website.</>
+  </StartCard>
+  <StartCard title="Landing pages" icon="window" href="/use/pages/">
+    <>Make pages, and publish them at your own address.</>
+  </StartCard>
+  <StartCard title="Website tracking" icon="analytics" href="/use/website-tracking/">
+    <>See which pages people open, and follow visitors who agree.</>
+  </StartCard>
+  <StartCard title="Plugins" icon="puzzle" href="/plugins/add/">
+    <>Add a plugin, or make one with your own screens and blocks.</>
+  </StartCard>
+</ul>
+
+For developers: connect another system with the [API](api/start.md), or [work on Vocator itself](develop/start.md).

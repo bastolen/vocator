@@ -202,7 +202,8 @@ nothing. It never sends faster than the [sending speed](../use/email.md#sending-
 
 Vocator sends an email to one contact right away, also one through the [API](../api/emails.md). When the mail service does not answer or takes no more emails for now,
 the email waits. The command tries again after 1, 5, 15 and 30 minutes, and then less and less often, for a day. So run
-it every minute. It goes on until everything that has to go now is sent.
+it often: the install script does it every 5 minutes, and every minute is fine too. It goes on until everything that has to go
+now is sent.
 
 When a server stops in the middle of sending an email, nobody knows whether it went out. The timeline of the contact then
 says so, and Vocator does not send it again.
@@ -219,7 +220,7 @@ docker compose exec app vocator campaign:run
 Does every step of a [campaign](../use/campaigns.md) whose time has come, such as sending an email or choosing a path. It also
 ends the campaign for [who leaves early](../use/campaigns.md#who-leaves-early),
 puts planned versions live, ends campaigns after their end date, and tells people about a campaign that paused by itself. Run
-it every minute. It goes on until nothing is due any more, so after a pause it catches up. A step that fails is tried
+it often: the install script does it every 5 minutes, and every minute is fine too. It goes on until nothing is due any more, so after a pause it catches up. A step that fails is tried
 again after 1, 5, 15 and 30 minutes, and then less and less often, for a day.
 
 When a server stops in the middle of a step, the next run does that step again. An email never goes out twice.
@@ -330,7 +331,7 @@ docker compose exec app vocator bounce:read
 ```
 
 It reads every [mailbox for bounces](../use/email.md#with-smtp-a-mailbox-for-bounces) and finds out which emails came back.
-Every 15 minutes is a good start. You only need it with SMTP. Without a mailbox, it does nothing.
+Every 5 to 15 minutes is often enough. You only need it with SMTP. Without a mailbox, it does nothing.
 
 It ends with exit code 1 when it cannot read a mailbox. The page of the mail service then says why.
 

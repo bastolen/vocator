@@ -141,7 +141,7 @@ When someone removes your plugin, emails keep the tag, and people read the words
 Your server says what they are for a contact:
 
 ```ts title="src/server.ts"
-addMergeValues('event', async (db, contactId) => {
+addMergeValues('workshop', async (db, contactId) => {
   const event = await db
     .selectFrom('eventsVisitors')
     .select('title')

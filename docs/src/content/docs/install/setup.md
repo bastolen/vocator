@@ -10,7 +10,7 @@ After [installing Vocator](quick-start.md), open its address. These steps follow
 | Step           | What you do                                                                                                                |
 | -------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | Your account   | Fill in your name, email address and password. You are the first administrator, and signed in right away                   |
-| Two-step login | Add a [passkey or an app](../use/sign-in.md), which every administrator needs                                              |
+| Two-step login | Add a [passkey or an app](../use/security.md), which every administrator needs                                             |
 | Basics         | Choose the [time zone](../use/segments.md#time-zone) and the default country for phone numbers. Your browser fills in both |
 | Email          | Choose the [mail service](../use/email.md) and the first sender. You can skip this                                         |
 | Website        | Switch on [website tracking](../use/website-tracking.md) and copy the code for your website. You can skip this             |

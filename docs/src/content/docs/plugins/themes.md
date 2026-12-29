@@ -1,6 +1,8 @@
 ---
 title: Themes
 description: Bring themes with their templates in a plugin.
+sidebar:
+  order: 7
 ---
 
 A plugin can bring [themes](../use/themes.md), with templates, patterns and pictures. It needs no code for that, so a

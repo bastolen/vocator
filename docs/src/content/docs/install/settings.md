@@ -5,8 +5,8 @@ sidebar:
   order: 2
 ---
 
-Administrators set how Vocator [sends email](../use/email.md) in Vocator, under **Settings**. You can
-also put it in `.env`. **What is in `.env` always wins.** Vocator then shows it, but nobody can change
+Administrators choose most settings in Vocator, under **Settings**, such as how it [sends email](../use/email.md). You can
+also put them in `.env`. The last column of the table says which ones are in both. **What is in `.env` always wins.** Vocator then shows it, but nobody can change
 it there. What was saved in Vocator stays, and counts again after you take the line out of `.env`.
 
 The settings of the server are in the file `.env`, which the [install script](quick-start.md) makes. After a change, run:

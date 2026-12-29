@@ -6,15 +6,22 @@
 [![CI](https://github.com/bastolen/vocator/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/bastolen/vocator/actions/workflows/ci.yml)
 [![Licence: GPL-3.0-or-later](https://img.shields.io/badge/licence-GPL--3.0--or--later-8e1b4f.svg)](LICENSE)
 
-**Open source marketing automation that you install yourself.** Your contacts and campaigns stay on
-your own server.
+**Marketing automation you can call your own.** Open source, on your own server.
 
-Vocator is still being built. It now has contacts, segments, an editor for emails, plugins, and
-users with roles. Sending emails to contacts and campaigns come next.
+- **Contacts** with your own fields, a timeline, import and export, and rules that find duplicates
+- **Segments** that keep themselves up to date
+- **Emails** in an editor with blocks, themes and patterns, to one person or to whole segments
+- **Campaigns** that send emails, wait, split and change contacts by themselves
+- **Forms and landing pages**, at your own address or on your website
+- **Website tracking** that you host yourself
+- **Users** with roles, passkeys and a two-step login
+- **An API** with OAuth, and **plugins** that add screens, blocks, steps and more
+
+Vocator is in English and Dutch.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/src/assets/users-dark.png" />
-  <img src="docs/src/assets/users-light.png" width="880" alt="The page Users in Vocator, with the name, role and status of six people." />
+  <source media="(prefers-color-scheme: dark)" srcset="website/screens/campaign-dark.webp" />
+  <img src="website/screens/campaign-light.webp" width="880" alt="A live campaign for an open day. 62 people wait until 21 January for the next email." />
 </picture>
 
 ## Install
@@ -29,23 +36,16 @@ docker compose up --detach --wait
 ```
 
 Open http://localhost:4000 and make your own account right away, because the first visitor becomes the
-administrator.
+administrator. Then add the lines in `crontab.txt` to your crontab, or segments, campaigns and broadcasts do not run by
+themselves. The [quick start](docs/src/content/docs/install/quick-start.md) explains every step.
 
 ## Documentation
 
-- **Install:** [quick start](docs/src/content/docs/install/quick-start.md),
-  [settings](docs/src/content/docs/install/settings.md),
-  [commands](docs/src/content/docs/install/commands.md),
-  [your own domain](docs/src/content/docs/install/domain.md),
-  [upgrading](docs/src/content/docs/install/upgrade.md) and
-  [backups](docs/src/content/docs/install/backup.md)
-- **Use:** [contacts](docs/src/content/docs/use/contacts.md),
-  [segments](docs/src/content/docs/use/segments.md), [emails](docs/src/content/docs/use/emails.md),
-  [users](docs/src/content/docs/use/users.md) and [roles](docs/src/content/docs/use/roles.md)
-- **Plugins:** [add one](docs/src/content/docs/plugins/add.md) or
-  [make your own](docs/src/content/docs/plugins/make.md)
-- **Develop:** [run the code](docs/src/content/docs/develop/start.md) and
-  [find your way in it](docs/src/content/docs/develop/structure.md)
+- **Install:** [quick start](docs/src/content/docs/install/quick-start.md), [setup](docs/src/content/docs/install/setup.md), [settings](docs/src/content/docs/install/settings.md), [commands](docs/src/content/docs/install/commands.md), [your own domain](docs/src/content/docs/install/domain.md), [upgrading](docs/src/content/docs/install/upgrade.md) and [backups](docs/src/content/docs/install/backup.md)
+- **Use:** [contacts](docs/src/content/docs/use/contacts.md), [segments](docs/src/content/docs/use/segments.md), [emails](docs/src/content/docs/use/emails.md), [campaigns](docs/src/content/docs/use/campaigns.md), [forms](docs/src/content/docs/use/forms.md), [landing pages](docs/src/content/docs/use/pages.md), [website tracking](docs/src/content/docs/use/website-tracking.md), [users](docs/src/content/docs/use/users.md) and [roles](docs/src/content/docs/use/roles.md)
+- **API:** [start with the API](docs/src/content/docs/api/start.md) and [OAuth](docs/src/content/docs/api/oauth.md)
+- **Plugins:** [add one](docs/src/content/docs/plugins/add.md) and [make your own](docs/src/content/docs/plugins/make.md)
+- **Develop:** [run the code](docs/src/content/docs/develop/start.md) and [find your way in it](docs/src/content/docs/develop/structure.md)
 
 `pnpm run docs` shows all of it as a website, with search.
 
