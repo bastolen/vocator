@@ -27,6 +27,7 @@ import { useNameOf } from '../contacts/use-contacts.ts';
 import { useKeepTyped } from '../form-screen.tsx';
 import { lastAddress } from '../list-address.ts';
 import { sure } from '../sure.ts';
+import { useCommand } from '../terminal.ts';
 import { usePhone } from '../use-phone.ts';
 import { useTask } from '../use-task.ts';
 import { useWhen } from '../when.ts';
@@ -240,6 +241,7 @@ function Numbers({ segment }: { segment: Segment }) {
   const text = useWords(segmentWords);
   const { number } = useLanguage();
   const when = useWhen();
+  const whole = useCommand();
   const { people, withEmail, withPhone, all, joined, left, updatedAt, rulesChangedAt } = segment;
   const dot = dotOf(all);
   // Someone in it always has a dot, and so has someone who is not.
@@ -289,7 +291,7 @@ function Numbers({ segment }: { segment: Segment }) {
           <div className="flex flex-col gap-2.5">
             <h2 className="font-semibold">{text.neverTitle}</h2>
             <p className="text-text-muted">{text.neverText}</p>
-            <Code>vocator segment:update</Code>
+            <Code>{whole('segment:update')}</Code>
           </div>
         )
       )}

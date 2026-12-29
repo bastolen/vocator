@@ -5,11 +5,13 @@ sidebar:
   order: 1
 ---
 
-A plugin adds screens and features to Vocator. Add one on the server, and restart Vocator:
+A plugin adds screens and features to Vocator. Add one on the server, update the tables, and
+restart Vocator:
 
 ```bash
-docker compose exec vocator vocator plugin:add <npm package or URL>
-docker compose restart vocator
+docker compose exec app vocator plugin:add <npm package or URL>
+docker compose exec app vocator database:migrate
+docker compose restart app
 ```
 
 It is then in the menu, usually under **Plugins**, and in **Settings** under **Plugins**. Its permissions are under **Roles**.
@@ -22,16 +24,17 @@ A plugin can do everything Vocator can, with all your data. Only install plugins
 ## Remove a plugin
 
 ```bash
-docker compose exec vocator vocator plugin:remove <package name>
-docker compose restart vocator
+docker compose exec app vocator plugin:remove <package name>
+docker compose restart app
 ```
 
 The tables it made stay in the database, so its data is back when you add it again.
 
 ## A plugin that did not start
 
-Vocator starts without it, and shows it under **Plugins** as **Did not start**. The log says why:
+Vocator starts without it, and shows it under **Plugins** as **Did not start**, with the
+reason. If its tables are not up to date, run `database:migrate` as above. The log says more:
 
 ```bash
-docker compose logs vocator
+docker compose logs app
 ```

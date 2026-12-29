@@ -5,29 +5,38 @@ sidebar:
   order: 5
 ---
 
-Run these in the folder of Vocator, while it runs. Put `docker compose exec vocator` in front of each command, as in
-the examples below.
+Run these in the folder of Vocator, while it runs. With Docker, put `docker compose exec app` in front of each
+command, as in the examples below. With your own Node.js, write `pnpm` instead of `vocator`:
 
-| Command                                                             | What it does                                                                              | When                                                     |
-| ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| [`vocator start`](#start-vocator)                                   | Starts Vocator                                                                            | Never by hand with Docker                                |
-| [`vocator admin:create`](#make-an-administrator)                    | Makes an administrator                                                                    | When no administrator can sign in                        |
-| [`vocator user:two-step:reset`](#take-away-a-second-step)           | Takes away the second step of someone                                                     | When someone lost their phone, passkeys and backup codes |
-| [`vocator ip-list:disable`](#let-every-ip-address-in)               | Switches the list of IP addresses off                                                     | When nobody can open Vocator                             |
-| [`vocator email:send`](#send-emails-that-wait)                      | Sends [broadcasts](../use/emails.md#send-it-to-segments) and emails to contacts that wait | [On a schedule](#run-commands-on-a-schedule)             |
-| [`vocator campaign:run`](#do-the-steps-of-campaigns)                | Does the steps of campaigns whose time has come                                           | On a schedule                                            |
-| [`vocator segment:update`](#update-segments)                        | Finds out who is in each segment                                                          | On a schedule                                            |
-| [`vocator bulk-change:run`](#change-many-contacts)                  | Changes many contacts at once                                                             | On a schedule                                            |
-| [`vocator import:run`](#import-large-files)                         | Checks and imports large files                                                            | On a schedule                                            |
-| [`vocator duplicate:find`](#find-duplicates)                        | Looks for possible duplicates                                                             | On a schedule                                            |
-| [`vocator form:entry:retry`](#try-form-actions-again)               | Tries again what failed after people sent a form                                          | On a schedule                                            |
-| [`vocator form:entry:clean-up`](#clean-up-form-entries)             | Deletes old form entries and suspected spam                                               | On a schedule                                            |
-| [`vocator visit:clean-up`](#clean-up-visits)                        | Deletes old visits of websites and anonymous visitors                                     | On a schedule                                            |
-| [`vocator api:app:notify`](#warn-about-apps)                        | Emails people about apps that stop soon                                                   | On a schedule                                            |
-| [`vocator bounce:read`](#read-the-mailbox-for-bounces)              | Reads which emails came back, with SMTP                                                   | On a schedule                                            |
-| [`vocator domain:check`](#check-the-domain)                         | Checks SPF, DKIM and DMARC of your senders                                                | On a schedule                                            |
-| [`vocator cleanup:run`](#clean-up)                                  | Deletes what is too old                                                                   | On a schedule                                            |
-| [`vocator plugin:add`, `plugin:list` and `plugin:remove`](#plugins) | Installs, shows and removes plugins                                                       | When you want another plugin                             |
+| Where                 | For example                                    |
+| --------------------- | ---------------------------------------------- |
+| With Docker           | `docker compose exec app vocator admin:create` |
+| With your own Node.js | `pnpm admin:create`                            |
+
+Both do the same, and `pnpm` works inside Docker too. A command works on the Vocator of the folder that you are in, so
+several of them on one server do not get in each other's way.
+
+| Command                                                             | What it does                                                                              | When                                                               |
+| ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| [`vocator start`](#start-vocator)                                   | Starts Vocator                                                                            | Never by hand with Docker                                          |
+| [`vocator admin:create`](#make-an-administrator)                    | Makes an administrator                                                                    | When no administrator can sign in                                  |
+| [`vocator user:two-step:reset`](#take-away-a-second-step)           | Takes away the second step of someone                                                     | When someone lost their phone, passkeys and backup codes           |
+| [`vocator ip-list:disable`](#let-every-ip-address-in)               | Switches the list of IP addresses off                                                     | When nobody can open Vocator                                       |
+| [`vocator database:migrate`](#update-the-tables)                    | Updates the tables in the database                                                        | Before the first start, after an upgrade and after adding a plugin |
+| [`vocator email:send`](#send-emails-that-wait)                      | Sends [broadcasts](../use/emails.md#send-it-to-segments) and emails to contacts that wait | [On a schedule](#run-commands-on-a-schedule)                       |
+| [`vocator campaign:run`](#do-the-steps-of-campaigns)                | Does the steps of campaigns whose time has come                                           | On a schedule                                                      |
+| [`vocator segment:update`](#update-segments)                        | Finds out who is in each segment                                                          | On a schedule                                                      |
+| [`vocator bulk-change:run`](#change-many-contacts)                  | Changes many contacts at once                                                             | On a schedule                                                      |
+| [`vocator import:run`](#import-large-files)                         | Checks and imports large files                                                            | On a schedule                                                      |
+| [`vocator duplicate:find`](#find-duplicates)                        | Looks for possible duplicates                                                             | On a schedule                                                      |
+| [`vocator form:entry:retry`](#try-form-actions-again)               | Tries again what failed after people sent a form                                          | On a schedule                                                      |
+| [`vocator form:entry:clean-up`](#clean-up-form-entries)             | Deletes old form entries and suspected spam                                               | On a schedule                                                      |
+| [`vocator visit:clean-up`](#clean-up-visits)                        | Deletes old visits of websites and anonymous visitors                                     | On a schedule                                                      |
+| [`vocator api:app:notify`](#warn-about-apps)                        | Emails people about apps that stop soon                                                   | On a schedule                                                      |
+| [`vocator bounce:read`](#read-the-mailbox-for-bounces)              | Reads which emails came back, with SMTP                                                   | On a schedule                                                      |
+| [`vocator domain:check`](#check-the-domain)                         | Checks SPF, DKIM and DMARC of your senders                                                | On a schedule                                                      |
+| [`vocator cleanup:run`](#clean-up)                                  | Deletes what is too old                                                                   | On a schedule                                                      |
+| [`vocator plugin:add`, `plugin:list` and `plugin:remove`](#plugins) | Installs, shows and removes plugins                                                       | When you want another plugin                                       |
 
 `--help` after a command explains it. **Settings → Commands** in Vocator shows the same commands, when each one ran last
 and how long that took. To work on Vocator itself, there are
@@ -39,32 +48,33 @@ Vocator never starts these commands by itself. You choose which ones you need an
 with cron. Run `crontab -e` on the server and add a line for each command:
 
 ```bash
-* * * * * cd /path/to/vocator && docker compose exec -T vocator vocator email:send > /dev/null
-* * * * * cd /path/to/vocator && docker compose exec -T vocator vocator campaign:run > /dev/null
-*/15 * * * * cd /path/to/vocator && docker compose exec -T vocator vocator segment:update > /dev/null
-* * * * * cd /path/to/vocator && docker compose exec -T vocator vocator bulk-change:run > /dev/null
-* * * * * cd /path/to/vocator && docker compose exec -T vocator vocator import:run > /dev/null
-*/5 * * * * cd /path/to/vocator && docker compose exec -T vocator vocator duplicate:find > /dev/null
-*/5 * * * * cd /path/to/vocator && docker compose exec -T vocator vocator form:entry:retry > /dev/null
-30 3 * * * cd /path/to/vocator && docker compose exec -T vocator vocator form:entry:clean-up > /dev/null
-45 3 * * * cd /path/to/vocator && docker compose exec -T vocator vocator visit:clean-up > /dev/null
-0 8 * * * cd /path/to/vocator && docker compose exec -T vocator vocator api:app:notify > /dev/null
-*/15 * * * * cd /path/to/vocator && docker compose exec -T vocator vocator bounce:read > /dev/null
-30 7 * * * cd /path/to/vocator && docker compose exec -T vocator vocator domain:check > /dev/null
-0 3 * * * cd /path/to/vocator && docker compose exec -T vocator vocator cleanup:run > /dev/null
+* * * * * cd /path/to/vocator && docker compose exec -T app vocator email:send > /dev/null
+* * * * * cd /path/to/vocator && docker compose exec -T app vocator campaign:run > /dev/null
+*/15 * * * * cd /path/to/vocator && docker compose exec -T app vocator segment:update > /dev/null
+* * * * * cd /path/to/vocator && docker compose exec -T app vocator bulk-change:run > /dev/null
+* * * * * cd /path/to/vocator && docker compose exec -T app vocator import:run > /dev/null
+*/5 * * * * cd /path/to/vocator && docker compose exec -T app vocator duplicate:find > /dev/null
+*/5 * * * * cd /path/to/vocator && docker compose exec -T app vocator form:entry:retry > /dev/null
+30 3 * * * cd /path/to/vocator && docker compose exec -T app vocator form:entry:clean-up > /dev/null
+45 3 * * * cd /path/to/vocator && docker compose exec -T app vocator visit:clean-up > /dev/null
+0 8 * * * cd /path/to/vocator && docker compose exec -T app vocator api:app:notify > /dev/null
+*/15 * * * * cd /path/to/vocator && docker compose exec -T app vocator bounce:read > /dev/null
+30 7 * * * cd /path/to/vocator && docker compose exec -T app vocator domain:check > /dev/null
+0 3 * * * cd /path/to/vocator && docker compose exec -T app vocator cleanup:run > /dev/null
 ```
 
 Without Docker, the lines look like this:
 
 ```bash
-*/15 * * * * cd /path/to/vocator && node server/src/cli.ts segment:update > /dev/null
+*/15 * * * * cd /path/to/vocator && pnpm segment:update > /dev/null
 ```
 
-Cron looks for programs in only a few folders. If it cannot find `docker` or `node`, write the whole path, which
-`which docker` or `which node` shows.
+Cron looks for programs in only a few folders. If it cannot find `docker`, write the whole path, which
+`which docker` shows. For `pnpm` and `node`, add a line above the others with their folders, such as
+`PATH=/usr/local/bin:/usr/bin:/bin`.
 
-These times are examples: every minute, every 15 minutes, every 5 minutes, every morning at 8, and every night at 3 and
-at half past 3. `> /dev/null` leaves
+These times are examples: every minute, every 15 minutes, every 5 minutes, every morning at 8, and every night at 3,
+half past 3 and a quarter to 4. `> /dev/null` leaves
 out what a command says when all is well, so cron only sends an email about an error. A command that could not do
 everything ends with exit code 1.
 
@@ -73,7 +83,8 @@ same database, the second one says so and stops. Only `segment:update` does that
 between two runs does no harm. When a command is interrupted, or the server stops, the next run goes on after the last
 part that was saved.
 
-**Settings → Commands** shows when each command ran last, how long that took and whether it failed. While one runs, it
+**Settings → Commands** copies the whole command for your installation, with or without Docker. It also shows when each
+command ran last, how long that took and whether it failed. While one runs, it
 says since when, so you can find one that hangs. A run that stopped because another one was busy does not count.
 Vocator keeps only the last run, and never what you typed after the name of a command. You need permission to see the
 general settings for this page, and nobody can start a command there.
@@ -105,13 +116,28 @@ do not want to keep longer than needed.
 commands of its own. Docker
 does this each time Vocator starts, so you never need it there.
 
-First it makes everything ready. It brings the tables in the database up to date, so an update needs nothing else, and
-loads the plugins.
+It never changes the tables in the database. When those are of another version of Vocator, it stops, and its log says
+what to do. With your own Node.js, `pnpm start` does the same.
+
+## Update the tables
+
+```bash
+docker compose run --rm app vocator database:migrate
+```
+
+Run it before the first start, after an [upgrade](upgrade.md) and after [adding a plugin](../plugins/add.md). It
+updates the tables of Vocator and of its plugins, and says how many changes that took. When there is nothing to change,
+it changes nothing. When a change does not work, it says why, leaves nothing of it behind, and ends with exit code 1.
+
+This one starts with `docker compose run --rm`, which also works while Vocator does not run.
+
+Until the tables of Vocator are up to date, it does not start, and the other commands stop too. They all name this
+command. When only the tables of a plugin are not up to date, Vocator starts without that plugin.
 
 ## Make an administrator
 
 ```bash
-docker compose exec vocator vocator admin:create
+docker compose exec app vocator admin:create
 ```
 
 It asks for an email address, a name and a password. Use it when no administrator can sign in any
@@ -120,13 +146,13 @@ more. Someone who already has an account becomes an administrator and gets the n
 In a script, use `--link`. It prints a link to choose a password, which works once, for 48 hours:
 
 ```bash
-docker compose exec -T vocator vocator admin:create --email you@example.com --name "Your Name" --link
+docker compose exec -T app vocator admin:create --email you@example.com --name "Your Name" --link
 ```
 
 ## Take away a second step
 
 ```bash
-docker compose exec vocator vocator user:two-step:reset --email you@example.com
+docker compose exec app vocator user:two-step:reset --email you@example.com
 ```
 
 For someone who lost their phone, passkeys and backup codes. It signs them out everywhere, and after
@@ -136,7 +162,7 @@ that their password is enough to sign in. An administrator then first adds a new
 ## Let every IP address in
 
 ```bash
-docker compose exec vocator vocator ip-list:disable
+docker compose exec app vocator ip-list:disable
 ```
 
 For when nobody on [the list of IP addresses](ip-addresses.md) can open Vocator any more. It switches the
@@ -146,7 +172,7 @@ itself stays, so you can correct it and switch it on again.
 ## Send emails that wait
 
 ```bash
-docker compose exec vocator vocator email:send
+docker compose exec app vocator email:send
 ```
 
 This command starts the planned [broadcasts](../use/emails.md#send-it-to-segments) whose moment came, and sends the emails
@@ -166,7 +192,7 @@ someone can continue it on the page of the email.
 ## Do the steps of campaigns
 
 ```bash
-docker compose exec vocator vocator campaign:run
+docker compose exec app vocator campaign:run
 ```
 
 Does every step of a [campaign](../use/campaigns.md) whose time has come, such as sending an email or choosing a path. It also
@@ -180,7 +206,7 @@ When a server stops in the middle of a step, the next run does that step again. 
 ## Update segments
 
 ```bash
-docker compose exec vocator vocator segment:update
+docker compose exec app vocator segment:update
 ```
 
 It finds out who fits the rules of each [segment](../use/segments.md) now, and says how many people joined and left.
@@ -199,7 +225,7 @@ Rules such as **is today** follow the [time zone](../use/segments.md#time-zone) 
 ## Change many contacts
 
 ```bash
-docker compose exec vocator vocator bulk-change:run
+docker compose exec app vocator bulk-change:run
 ```
 
 It does the [changes of many contacts](../use/contacts.md#change-many-contacts-at-once) that people started. Vocator
@@ -209,7 +235,7 @@ contacts at a time, so a small one is ready soon.
 ## Import large files
 
 ```bash
-docker compose exec vocator vocator import:run
+docker compose exec app vocator import:run
 ```
 
 It checks and [imports](../use/import.md#large-files) files with more than 500 rows, and sends an email to who started an
@@ -221,7 +247,7 @@ that were saved, and never does a row twice. It ends with exit code 1 when an im
 ## Find duplicates
 
 ```bash
-docker compose exec vocator vocator duplicate:find
+docker compose exec app vocator duplicate:find
 ```
 
 It compares contacts for [possible duplicates](../use/duplicates.md): with a rule that is new or different, after
@@ -231,7 +257,7 @@ someone adds or changes one contact, Vocator always looks for duplicates of that
 ## Try form actions again
 
 ```bash
-docker compose exec vocator vocator form:entry:retry
+docker compose exec app vocator form:entry:retry
 ```
 
 Vocator runs the [actions of a form](../use/forms.md#actions) right after someone sent it. This command tries again what
@@ -243,7 +269,7 @@ It ends with exit code 1 when something still fails. The entry says why.
 ## Clean up form entries
 
 ```bash
-docker compose exec vocator vocator form:entry:clean-up
+docker compose exec app vocator form:entry:clean-up
 ```
 
 It deletes for good:
@@ -256,7 +282,7 @@ The contacts stay as they are.
 ## Clean up visits
 
 ```bash
-docker compose exec vocator vocator visit:clean-up
+docker compose exec app vocator visit:clean-up
 ```
 
 It deletes for good what is older than [the days that you chose](../use/website-tracking.md#how-long-visits-stay):
@@ -270,7 +296,7 @@ The contacts with a name or email address stay, and so do the views per page.
 ## Warn about apps
 
 ```bash
-docker compose exec vocator vocator api:app:notify
+docker compose exec app vocator api:app:notify
 ```
 
 It sends an email 14 days and 1 day before the last day of an [app for the API](../use/apps.md#before-the-last-day), to
@@ -279,7 +305,7 @@ who made it. Run it once a day. It never sends the same warning twice.
 ## Read the mailbox for bounces
 
 ```bash
-docker compose exec vocator vocator bounce:read
+docker compose exec app vocator bounce:read
 ```
 
 It reads every [mailbox for bounces](../use/email.md#with-smtp-a-mailbox-for-bounces) and finds out which emails came back.
@@ -290,7 +316,7 @@ It ends with exit code 1 when it cannot read a mailbox. The page of the mail ser
 ## Check the domain
 
 ```bash
-docker compose exec vocator vocator domain:check
+docker compose exec app vocator domain:check
 ```
 
 It does the [domain check](../use/email.md#domain-check) of every sender again, without sending an email. When something is
@@ -301,7 +327,7 @@ It ends with exit code 0, also when the domain is not right, because that never 
 ## Clean up
 
 ```bash
-docker compose exec vocator vocator cleanup:run
+docker compose exec app vocator cleanup:run
 ```
 
 It deletes for good:
@@ -319,9 +345,9 @@ It deletes for good:
 ## Plugins
 
 ```bash
-docker compose exec vocator vocator plugin:add <npm package or URL>
-docker compose exec vocator vocator plugin:list
-docker compose exec vocator vocator plugin:remove <package name>
+docker compose exec app vocator plugin:add <npm package or URL>
+docker compose exec app vocator plugin:list
+docker compose exec app vocator plugin:remove <package name>
 ```
 
-Restart Vocator after adding or removing one. See [Add a plugin](../plugins/add.md).
+After adding one, [update the tables](#update-the-tables). Restart Vocator after adding or removing one. See [Add a plugin](../plugins/add.md).

@@ -60,6 +60,20 @@ http://localhost:4110. The server uses the port after it. The other commands use
 
 Each folder has its own cookies, so being signed in at one does not sign you out at another.
 
+## Commands with and without dev
+
+Every [command of Vocator](../install/commands.md) has two versions here. With `dev:` in front it works on the
+development database of this folder, and without it on a real Vocator:
+
+```bash
+pnpm dev:admin:create
+pnpm admin:create
+```
+
+The second one needs `DATABASE_URL` in `.env`, so it never touches the development database by accident. `pnpm dev` and
+the commands with `dev:` update the tables by themselves. A new command goes in `package.json` twice, and a test checks
+that.
+
 ## Developer tools
 
 `pnpm dev` shows a small button with a wrench at the bottom left of every page. **Ctrl** + **.** opens it too,
@@ -152,25 +166,23 @@ when you save it.
 
 Run these in the folder of the project.
 
-| Command                                                                                                                                                 | What it does                                                                                                                                   |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm dev`                                                                                                                                              | Starts the database, the inbox and Vocator                                                                                                     |
-| `pnpm dev:examples`                                                                                                                                     | Adds a few example people, roles and contacts to an empty database                                                                             |
-| `pnpm dev:reset`                                                                                                                                        | **Deletes the database of this folder**, so the next `pnpm dev` begins empty                                                                   |
-| `pnpm admin:create`                                                                                                                                     | Makes an administrator in the database of this folder                                                                                          |
-| `pnpm email:send`                                                                                                                                       | Sends the [emails to contacts that wait](../install/commands.md#send-emails-that-wait), to the inbox of `pnpm dev`                             |
-| `pnpm campaign:run`                                                                                                                                     | Does the [steps of campaigns](../install/commands.md#do-the-steps-of-campaigns) whose time has come                                            |
-| `pnpm segment:update`                                                                                                                                   | Finds out who is in each [segment](../use/segments.md) in the database of this folder                                                          |
-| `pnpm bulk-change:run`, `pnpm import:run`, `pnpm duplicate:find`, `pnpm api:app:notify`, `pnpm bounce:read`, `pnpm domain:check` and `pnpm cleanup:run` | Do the [work that waits](../install/commands.md#run-commands-on-a-schedule) in the database of this folder                                     |
-| `pnpm typecheck`                                                                                                                                        | Checks the types                                                                                                                               |
-| `pnpm lint`                                                                                                                                             | Checks the code and the CSS                                                                                                                    |
-| `pnpm lint:fix`                                                                                                                                         | Checks them, and repairs what it can                                                                                                           |
-| `pnpm format`                                                                                                                                           | Formats all files                                                                                                                              |
-| `pnpm format:check`                                                                                                                                     | Checks that all files are formatted                                                                                                            |
-| `pnpm test`                                                                                                                                             | Runs all tests                                                                                                                                 |
-| `pnpm build`                                                                                                                                            | Builds the screens and the emails                                                                                                              |
-| `pnpm run docs`                                                                                                                                         | Shows [this site](documentation.md) at http://localhost:4110                                                                                   |
-| `pnpm docs:build`                                                                                                                                       | Builds this site, in `docs/dist`                                                                                                               |
-| `pnpm storybook`                                                                                                                                        | Shows the [components](components.mdx) at http://localhost:6006                                                                                |
-| `pnpm storybook:build`                                                                                                                                  | Builds Storybook, in `ui-kit/dist`                                                                                                             |
-| `pnpm vocator`                                                                                                                                          | Runs the [commands of a server](../install/commands.md) without Docker, such as `pnpm vocator plugin:list`. Most need `DATABASE_URL` in `.env` |
+| Command                           | What it does                                                                                                                                                                                |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm dev`                        | Starts the database, the inbox and Vocator                                                                                                                                                  |
+| `pnpm dev:examples`               | Adds a few example people, roles and contacts to an empty database                                                                                                                          |
+| `pnpm dev:reset`                  | **Deletes the database of this folder**, so the next `pnpm dev` begins empty                                                                                                                |
+| `pnpm dev:admin:create`           | Makes an administrator in the database of this folder                                                                                                                                       |
+| `pnpm dev:email:send`             | Sends the [emails to contacts that wait](../install/commands.md#send-emails-that-wait), to the inbox of `pnpm dev`                                                                          |
+| `pnpm dev:<command>`              | Runs any other [command](../install/commands.md) in the database of this folder, such as `pnpm dev:segment:update`                                                                          |
+| `pnpm typecheck`                  | Checks the types                                                                                                                                                                            |
+| `pnpm lint`                       | Checks the code and the CSS                                                                                                                                                                 |
+| `pnpm lint:fix`                   | Checks them, and repairs what it can                                                                                                                                                        |
+| `pnpm format`                     | Formats all files                                                                                                                                                                           |
+| `pnpm format:check`               | Checks that all files are formatted                                                                                                                                                         |
+| `pnpm test`                       | Runs all tests                                                                                                                                                                              |
+| `pnpm build`                      | Builds the screens and the emails                                                                                                                                                           |
+| `pnpm run docs`                   | Shows [this site](documentation.md) at http://localhost:4110                                                                                                                                |
+| `pnpm docs:build`                 | Builds this site, in `docs/dist`                                                                                                                                                            |
+| `pnpm storybook`                  | Shows the [components](components.mdx) at http://localhost:6006                                                                                                                             |
+| `pnpm storybook:build`            | Builds Storybook, in `ui-kit/dist`                                                                                                                                                          |
+| `pnpm start` and `pnpm <command>` | Run a [real Vocator](../install/settings.md#the-database) and its [commands](../install/commands.md) with your own Node.js, such as `pnpm admin:create`. They need `DATABASE_URL` in `.env` |

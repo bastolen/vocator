@@ -9,6 +9,24 @@ if (existsSync(file)) {
   process.loadEnvFile(file);
 }
 
+/** How people run commands, which Vocator shows them. */
+export interface Terminal {
+  /** What goes in front of the name of a command. */
+  start: string;
+  /** The same for a Vocator that does not run. */
+  startStopped: string;
+  /** Restarts Vocator. Nothing when that depends on the server. */
+  restart: string | null;
+}
+
+const terminal: Terminal = process.env.IN_DOCKER
+  ? {
+      start: 'docker compose exec app vocator ',
+      startStopped: 'docker compose run --rm app vocator ',
+      restart: 'docker compose restart app',
+    }
+  : { start: 'pnpm ', startStopped: 'pnpm ', restart: null };
+
 const port = Number(process.env.PORT || 4000);
 
 export const config = {
@@ -26,6 +44,11 @@ export const config = {
   activityDays: Number(process.env.ACTIVITY_DAYS || 31),
   // Docker Compose sets this. Without Docker it has to be in the file.
   databaseUrl: process.env.DATABASE_URL,
+  // Only while someone works on Vocator, see development-database.ts. An installation has the command
+  // `database:migrate` for it, so a restart never changes the database.
+  updateTables: false,
+  // The Dockerfile sets IN_DOCKER.
+  terminal,
   pluginsDir: resolve(process.env.PLUGINS_DIR ?? `${root}/plugins`),
   webDir: `${root}/web/dist`,
 };

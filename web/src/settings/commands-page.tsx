@@ -14,6 +14,7 @@ import {
   type Column,
 } from '@vocator/ui-kit';
 
+import { useCommand } from '../terminal.ts';
 import { useWide } from '../use-phone.ts';
 import { useWhen } from '../when.ts';
 import { words } from '../words.ts';
@@ -108,7 +109,7 @@ function CommandTable({ label, commands }: { label: string; commands: Command[] 
 
 function CommandName({ name }: { name: string }) {
   const text = useWords(words);
-  const command = `vocator ${name}`;
+  const command = useCommand()(name);
   async function copy() {
     await navigator.clipboard.writeText(command);
     toast({ title: text.commandCopied, detail: command });

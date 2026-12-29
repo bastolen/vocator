@@ -138,8 +138,15 @@ Nothing outside Docker can reach the database. To look inside:
 docker compose exec db psql -U vocator
 ```
 
-When you run Vocator without Docker, set `DATABASE_URL` in `.env` to the address of your own
-PostgreSQL.
+When you run Vocator with your own Node.js, set `DATABASE_URL` in `.env` to the address of your own
+PostgreSQL. Then make it ready and start it:
+
+```bash
+pnpm install
+pnpm build
+pnpm database:migrate
+pnpm start
+```
 
 ## Change the database password
 

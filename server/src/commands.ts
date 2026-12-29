@@ -130,14 +130,21 @@ export const commands = [
     },
   },
   {
+    ...{ name: 'database:migrate', scheduled: false },
+    description: 'Updates the tables in the database, of Vocator and of its plugins.',
+    descriptions: { nl: 'Werkt de tabellen in de database bij, van Vocator en van de plugins.' },
+  },
+  {
     ...{ name: 'plugin:list', scheduled: false },
     description: 'Shows the plugins that are installed.',
     descriptions: { nl: 'Toont de plugins die geïnstalleerd zijn.' },
   },
   {
     ...{ name: 'plugin:add', scheduled: false },
-    description: 'Installs a plugin. Restart Vocator after it.',
-    descriptions: { nl: 'Installeert een plugin. Herstart Vocator daarna.' },
+    description: 'Installs a plugin. Run database:migrate after it, and restart Vocator.',
+    descriptions: {
+      nl: 'Installeert een plugin. Voer daarna database:migrate uit en herstart Vocator.',
+    },
   },
   {
     ...{ name: 'plugin:remove', scheduled: false },

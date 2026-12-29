@@ -171,7 +171,7 @@ test('a change that waits says which command does it', async () => {
   await userEvent.keyboard('New{Enter}');
   await button('Change 1 contact').click();
   await expect.element(page.getByText('Waiting', { exact: true })).toBeVisible();
-  await expect.element(page.getByText('vocator bulk-change:run')).toBeVisible();
+  await expect.element(page.getByText('pnpm bulk-change:run')).toBeVisible();
   // Nothing moves yet.
   await expect.element(page.getByRole('progressbar')).not.toBeInTheDocument();
   await expect.element(button('Stop: Changing 120 contacts')).toBeVisible();

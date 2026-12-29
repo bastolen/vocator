@@ -15,13 +15,19 @@ You need [Docker](https://docs.docker.com/get-started/get-docker/) with Compose,
    ./setup.sh
    ```
 
-2. Start it. The first time takes a few minutes.
+2. Make the tables in the database. The first time takes a few minutes, because this also builds Vocator.
 
    ```bash
-   docker compose up --detach --build
+   docker compose run --rm app vocator database:migrate
    ```
 
-3. Open http://localhost:4000 and make your own account. You are the first administrator.
+3. Start it. This waits until Vocator works.
+
+   ```bash
+   docker compose up --detach --wait
+   ```
+
+4. Open http://localhost:4000 and make your own account. You are the first administrator.
 
 :::caution
 Make your account right away. Until there is one, anyone who can open the address can become the

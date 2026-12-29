@@ -221,7 +221,7 @@ test('waits for the command with a large file, and gives a report', async () => 
   const waiting = { ...large, status: 'running', waiting: true, done: 0, total: 7200 };
   const sent = await open(large, waiting, done);
   await page.getByRole('button', { name: 'Run in background' }).click();
-  await expect.element(page.getByText('vocator import:run')).toBeVisible();
+  await expect.element(page.getByText('pnpm import:run')).toBeVisible();
   // The next answer comes after something is sent.
   await page.getByRole('button', { name: 'Stop' }).click();
   await expect.element(page.getByText('1 hour, 1 minute, 1 second')).toBeVisible();

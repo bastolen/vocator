@@ -46,12 +46,13 @@ import { createCampaignSteps } from './campaign-steps.ts';
 import { createStepRuns } from './campaign-work.ts';
 import { campaignsRouter, startSources } from './campaigns.ts';
 import { commandsRouter } from './commands-routes.ts';
+import type { Terminal } from './config.ts';
 import { addEvent } from './contact-events.ts';
 import { addPluginField, contactFieldsRouter, type FieldTypes } from './contact-fields.ts';
 import { contactsRouter, contactWasActive, currentId } from './contacts.ts';
 import { coreAttention, coreParts } from './dashboard-parts.ts';
 import { createDashboard, type Source } from './dashboard.ts';
-import { migrate } from './database.ts';
+import { compareTables, migrate, sayChanges } from './database.ts';
 import { openCountry } from './default-country.ts';
 import { openDevices } from './devices.ts';
 import { findTxt as askDns, type FindTxt } from './dns.ts';
@@ -157,6 +158,10 @@ interface Options {
   /** Sees every request first. */
   log?: RequestHandler;
   pluginsDir: string;
+  /** Whether plugins may change their tables. Without it, one that needs to does not start. */
+  updateTables?: boolean;
+  /** How people run commands on this server, for the screens. */
+  terminal?: Pick<Terminal, 'start' | 'restart'>;
   webDir: string;
   /** After how many days an entry of the activity log is deleted. */
   activityDays: number;
@@ -211,6 +216,8 @@ export async function createApp({
   sender,
   log,
   pluginsDir,
+  updateTables = false,
+  terminal = { start: 'pnpm ', restart: null },
   webDir,
   activityDays,
   rules = new Map(),
@@ -336,6 +343,7 @@ export async function createApp({
       mode,
       needsSetup,
       canEmail: await mail.canSend(),
+      terminal: user && { start: terminal.start, restart: terminal.restart },
     });
   });
 
@@ -738,8 +746,25 @@ export async function createApp({
             }
             await record(db, { ...entry, kind });
           },
-          migrate: (migrations) =>
-            migrate(db, `plugin_${id.replaceAll('-', '_')}_migrations`, migrations),
+          async migrate(migrations) {
+            const table = `plugin_${id.replaceAll('-', '_')}_migrations`;
+            const tables = await compareTables(db, table, migrations);
+            if (tables === 'newer') {
+              throw new Error(
+                'Its tables are of a newer version of this plugin. Add that version.',
+              );
+            }
+            if (updateTables) {
+              const changes = await migrate(db, table, migrations);
+              if (changes) {
+                console.log(`Updated the tables of the plugin ${title}: ${sayChanges(changes)}.`);
+              }
+            } else if (tables !== 'same') {
+              throw new Error(
+                `Its tables are not up to date. Run this command, and then restart Vocator: ${terminal.start}database:migrate`,
+              );
+            }
+          },
           addDashboardPart(key, source) {
             const part = parts.find(
               (known) => known.key === key && known.place === 'dashboard.part',
@@ -1006,6 +1031,8 @@ export async function createApp({
   app.use(handleError);
 
   return Object.assign(app, {
+    /** The names of the plugins that did not start. */
+    brokenPlugins: plugins.filter(({ error }) => error).map(({ packageName }) => packageName),
     /** Changes of many contacts, for the command `bulk-change:run`. */
     bulk,
     /** Does a part of the search for duplicates that waits, for the command `duplicate:find`. */

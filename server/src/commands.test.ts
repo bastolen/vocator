@@ -33,6 +33,12 @@ function run(args: string[], databaseUrl = url) {
   );
 }
 
+test('tells only users how to run a command here', async () => {
+  const terminal = async (send: Send) => (await (await send('/auth/api/session')).json()).terminal;
+  expect(await terminal(admin)).toEqual({ start: 'pnpm ', restart: null });
+  expect(await terminal(vocator.visitor)).toBe(null);
+});
+
 const read = async () => {
   const all: { name: string; last: object | null }[] = await (
     await admin('/auth/api/commands')

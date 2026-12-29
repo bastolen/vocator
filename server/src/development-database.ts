@@ -1,4 +1,7 @@
-/** Makes the database of this folder when it is not there yet. Load it before the database is used. */
+/**
+ * Makes the database of this folder when it is not there yet, and lets Vocator update its tables by itself.
+ * Load it before the database is used.
+ */
 import { sql } from 'kysely';
 
 import { connect } from './database.ts';
@@ -11,5 +14,10 @@ if (!rows.length) {
   console.log(`Made the database ${name}.`);
 }
 await main.destroy();
+
+// Not at the top, because development.ts has to set everything before config.ts reads it.
+const { config } = await import('./config.ts');
+config.updateTables = true;
+config.terminal = { start: 'pnpm dev:', startStopped: 'pnpm dev:', restart: null };
 
 export { developmentDatabase };

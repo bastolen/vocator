@@ -15,3 +15,14 @@
 server/src/dev.ts
 server/src/dev-tools
 web/src/dev-tools
+# The build of the screens reads development-place.ts, so that one stays.
+server/src/containers.ts
+server/src/development.ts
+server/src/development-database.ts
+server/src/examples.ts
+server/src/reset.ts
+# Tests, and what only they use.
+**/*.test.ts
+**/*.test.tsx
+server/src/testing*.ts
+server/src/fixtures

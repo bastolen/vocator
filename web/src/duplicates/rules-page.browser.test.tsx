@@ -39,7 +39,7 @@ async function open(rule: object, checking: boolean) {
 }
 
 const line = page.getByRole('listitem');
-const command = page.getByText('vocator duplicate:find');
+const command = page.getByText('pnpm duplicate:find');
 
 test('a new rule waits for the command', async () => {
   await open({ checked: false }, false);

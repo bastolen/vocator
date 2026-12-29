@@ -92,6 +92,7 @@ import { ThemesPage } from './settings/themes-page.tsx';
 import { TrackingPage } from './settings/tracking-page.tsx';
 import { UsersPage } from './settings/users-page.tsx';
 import { sure } from './sure.ts';
+import { otherwise, TerminalContext } from './terminal.ts';
 import { useLogOut } from './use-log-out.ts';
 import { isOneScreen, useMenu } from './use-menu.ts';
 import { usePhone } from './use-phone.ts';
@@ -129,17 +130,19 @@ export interface Plugin {
 export function App() {
   return (
     <WithSession>
-      {({ user, mode, canEmail }, reload) =>
+      {({ user, mode, canEmail, terminal }, reload) =>
         user ? (
           <UserContext value={{ ...user, may: (key) => user.admin || key in user.permissions }}>
-            <Routes>
-              {/* Someone comes from another app here, so there is no menu to wander off with. */}
-              <Route path="/connect" element={<ConnectPage />} />
-              <Route
-                path="*"
-                element={<Workspace mode={mode} canEmail={canEmail} reload={reload} />}
-              />
-            </Routes>
+            <TerminalContext value={terminal ?? otherwise}>
+              <Routes>
+                {/* Someone comes from another app here, so there is no menu to wander off with. */}
+                <Route path="/connect" element={<ConnectPage />} />
+                <Route
+                  path="*"
+                  element={<Workspace mode={mode} canEmail={canEmail} reload={reload} />}
+                />
+              </Routes>
+            </TerminalContext>
           </UserContext>
         ) : (
           <Leave to={loginAddress()} />
