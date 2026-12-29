@@ -138,6 +138,13 @@ When a rule does not fit in one place, turn it off for that line and say why:
 // eslint-disable-next-line react/no-array-index-key -- The same one can be there twice, and it has no state.
 ```
 
+One commit only changed the format of all code. GitHub skips it when it shows who last changed a line. Let `git blame` do
+the same:
+
+```bash
+git config blame.ignoreRevsFile .git-blame-ignore-revs
+```
+
 VS Code offers to install the extensions for all this when you open the project. It then formats a file
 when you save it.
 

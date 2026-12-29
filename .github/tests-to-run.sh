@@ -17,7 +17,7 @@ while IFS= read -r file; do
   case "$file" in
     docs/* | README.md | CONTRIBUTING.md | CODE_OF_CONDUCT.md | SECURITY.md) ;;
     .husky/* | .vscode/* | eslint.config.mjs | eslint.logic-comments.mjs) ;;
-    lint-staged.config.mjs | prettier.config.mjs | .prettierignore | stylelint.config.mjs) ;;
+    lint-staged.config.mjs | prettier.config.mjs | .prettierignore | .git-blame-ignore-revs | stylelint.config.mjs) ;;
     server/* | web/* | emails/* | plugin-kit/* | examples/*) tests=true ;;
     *)
       tests=true

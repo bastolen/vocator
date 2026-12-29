@@ -1,0 +1,5 @@
+# Commits that only changed the format of the code. `git blame` skips them with:
+# git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# style: lint and format all code (#95)
+d08fe0608e9d99a48fc3236158128438729bd43b
