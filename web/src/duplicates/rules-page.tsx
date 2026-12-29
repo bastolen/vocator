@@ -21,7 +21,6 @@ import {
   ListItem,
   Menu,
   Notice,
-  Page,
   Stack,
   toast,
   useLanguage,
@@ -29,6 +28,7 @@ import {
 } from '@vocator/ui-kit';
 
 import { fieldWords } from '../fields/words.ts';
+import { SettingsPage } from '../settings/settings-pages.tsx';
 import { useQuickTask, useTask } from '../use-task.ts';
 import { WaitsFor } from '../waits-for.tsx';
 import { words } from '../words.ts';
@@ -84,7 +84,7 @@ export function DuplicateRulesPage() {
   const chosen = typeof open === 'object' ? open : undefined;
   const rule = rules.find(({ id }) => id === chosen?.id);
   return (
-    <Page title={text.title} intro={text.intro} actions={rules.length > 0 && add}>
+    <SettingsPage of="contacts" intro={text.intro} actions={rules.length > 0 && add}>
       <Content {...answer}>
         {({ rules, checking }) =>
           rules.length ? (
@@ -131,7 +131,7 @@ export function DuplicateRulesPage() {
       {chosen?.kind === 'delete' && rule && (
         <DeleteRule rule={rule} name={nameOf(rule)} onClose={close} reload={reload} />
       )}
-    </Page>
+    </SettingsPage>
   );
 }
 

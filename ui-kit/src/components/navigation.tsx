@@ -259,6 +259,34 @@ function Errors({ count }: { count: number }) {
   );
 }
 
+export interface LinkTabsProps {
+  label: string;
+  tabs: {
+    to: string;
+    title: string;
+    /** Stays marked on the screens below this one. */
+    withBelow?: boolean;
+  }[];
+}
+
+/** The screens of one page, each with an address of its own. For parts of one screen, use `Tabs`. */
+export function LinkTabs({ label, tabs }: LinkTabsProps) {
+  return (
+    <nav aria-label={label} className="flex gap-6 overflow-x-auto border-b border-line">
+      {tabs.map(({ to, title, withBelow }) => (
+        <NavLink
+          key={to}
+          to={to}
+          end={!withBelow}
+          className="flex min-h-10 shrink-0 items-center px-0.5 font-semibold whitespace-nowrap text-text-muted no-underline outline-offset-[-2px] hover:text-text aria-[current=page]:text-text aria-[current=page]:shadow-[inset_0_-2px_0_var(--color-link)] max-sm:min-h-11"
+        >
+          <bdi>{title}</bdi>
+        </NavLink>
+      ))}
+    </nav>
+  );
+}
+
 export interface SideMenuItem {
   to: string;
   title: string;

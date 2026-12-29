@@ -20,7 +20,6 @@ import {
   List,
   ListItem,
   Menu,
-  Page,
   Section,
   Status,
   Table,
@@ -32,6 +31,7 @@ import {
 } from '@vocator/ui-kit';
 
 import type { Group } from '../settings/roles-page.tsx';
+import { SettingsPage } from '../settings/settings-pages.tsx';
 import { useWide } from '../use-phone.ts';
 import { useWhen } from '../when.ts';
 import { useDay, useSummary, type App } from './apps.ts';
@@ -63,7 +63,7 @@ export function AppsPage() {
     </Button>
   );
   return (
-    <Page title={text.title} intro={text.intro} actions={!isEmpty && add}>
+    <SettingsPage of="api" intro={text.intro} actions={!isEmpty && add}>
       <Content
         {...answer}
         state={isEmpty ? 'empty' : answer.state}
@@ -89,7 +89,7 @@ export function AppsPage() {
           </div>
         </Section>
       )}
-    </Page>
+    </SettingsPage>
   );
 }
 

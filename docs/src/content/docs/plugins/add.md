@@ -14,7 +14,7 @@ docker compose exec app vocator database:migrate
 docker compose restart app
 ```
 
-It is then in the menu, usually under **Plugins**, and in **Settings** under **Plugins**. Its permissions are under **Roles**.
+It is then in the menu, usually under **Plugins**, and in **Settings** under **Plugins**. Its permissions are under **Users and roles**, on the tab **Roles**.
 Until you give them to a role, only administrators have them.
 
 :::caution

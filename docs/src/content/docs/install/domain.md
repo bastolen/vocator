@@ -73,7 +73,7 @@ rest.
 
 With one more service in front of your web server, such as Cloudflare, the last address is the one of
 that service, and visitors then share the limit. Choose the header of that service in **Settings**,
-under **IP addresses**. See
+under **Server**, on the tab **Network**. See
 [where Vocator reads the address](ip-addresses.md#where-vocator-reads-the-address).
 
 On the same page you can let only [some IP addresses](ip-addresses.md) open Vocator.

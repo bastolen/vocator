@@ -36,7 +36,7 @@ sender**. Several senders can use the same mail service, which has to allow each
 its [domain check](#domain-check). Every change of a sender sends a test email first.
 
 An email chooses its sender in its [details](emails.md#details-of-an-email). One that does not choose comes from a default
-sender. With more than one sender, choose them under **Default senders**:
+sender. With more than one sender, choose them on the tab **Defaults**, under **Default senders**:
 
 - **For marketing emails**
 - **For service emails**, which are also the invitations, codes to sign in and other emails of Vocator itself.
@@ -103,7 +103,7 @@ that server: the header `DKIM-Signature` has `s=mail` and `d=example.com`, and t
 
 ## Sending speed
 
-**Most emails per second** says how fast emails to contacts go out, for all [broadcasts](emails.md#send-it-to-segments)
+On the tab **Defaults**, **Sending speed** says how fast emails to contacts go out, for all [broadcasts](emails.md#send-it-to-segments)
 together. It starts at 10, and can be from 1 to 1,000. Your mail service says how many it takes. Amazon SES shows it as
 the maximum send rate.
 
@@ -116,7 +116,7 @@ Inboxes do not know a new domain yet, and can put many emails at once from it in
 
 ## Frequency limit
 
-With **Limit marketing emails per person**, nobody gets too many. You choose the most emails, and in how many days. With 2
+With a **Frequency limit** on the tab **Defaults**, nobody gets too many marketing emails. You choose the most emails, and in how many days. With 2
 emails in 7 days, a third [broadcast](emails.md#send-it-to-segments) skips someone who already got two in those days. The
 limit is off at first.
 
@@ -131,12 +131,12 @@ limit is off at first.
 
 ## Opens and clicks
 
-What Vocator counts in emails to contacts. [Results](emails.md#results) says how it does that.
+On the tab **Defaults** you choose what Vocator counts in emails to contacts. [Results](emails.md#results) says how it does that.
 
 - **Opens:** **Per person** says in the [timeline](contacts.md#timeline-and-notes) of a contact when they opened an
   email. **Only totals** says how many people did, but not who. That is how Vocator starts. With **Off**, emails have
   nothing in them that counts opens.
-- **Follow clicks in new emails:** whether a new email starts with following clicks. A change does not touch the emails
+- **Clicks in new emails:** whether a new email starts with following clicks. A change does not touch the emails
   that are there already.
 
 An email can differ from both, under **Advanced** in its [details](emails.md#details-of-an-email). In some countries you

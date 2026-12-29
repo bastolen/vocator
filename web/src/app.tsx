@@ -77,17 +77,20 @@ import { SegmentsPage } from './segments/segments-page.tsx';
 import { Leave, loginAddress, WithSession } from './session.tsx';
 import { AccountPage } from './settings/account-page.tsx';
 import { ActivityPage } from './settings/activity-page.tsx';
-import { AddressesPage } from './settings/addresses-page.tsx';
 import { CommandsPage } from './settings/commands-page.tsx';
 import { FieldsPage } from './settings/fields-page.tsx';
+import { FormSettingsPage } from './settings/form-settings-page.tsx';
 import { GeneralPage } from './settings/general-page.tsx';
+import { MailDefaultsPage } from './settings/mail-defaults-page.tsx';
 import { MailPage } from './settings/mail-page.tsx';
 import { NewSenderPage, SenderPage } from './settings/mail-sender-page.tsx';
 import { NewServicePage, ServicePage } from './settings/mail-service-page.tsx';
+import { NetworkPage } from './settings/network-page.tsx';
 import { PluginsPage } from './settings/plugins-page.tsx';
 import { RolePage, RolesPage } from './settings/roles-page.tsx';
 import { SecurityPage } from './settings/security-page.tsx';
-import { SettingsMenu } from './settings/settings-menu.tsx';
+import { SettingsIndex, SettingsMenu } from './settings/settings-menu.tsx';
+import { Moved, movedSettings, useSettings } from './settings/settings-pages.tsx';
 import { ThemesPage } from './settings/themes-page.tsx';
 import { TrackingPage } from './settings/tracking-page.tsx';
 import { UsersPage } from './settings/users-page.tsx';
@@ -192,6 +195,7 @@ function Workspace({
   }, [pathname]);
 
   const settings = user.may('users.view') ? '/settings/users' : '/settings/account';
+  const settingsPages = useSettings().flatMap(({ pages }) => pages);
   const menu = useMenu(withScreen);
   return (
     <div data-app className="flex min-h-screen flex-col">
@@ -229,9 +233,28 @@ function Workspace({
                     <Covered value={isOver}>
                       <Routes location={page}>
                         <Route index element={<DashboardPage account={<AccountMenu />} />} />
-                        <Route path="/settings" element={<Navigate to={settings} replace />} />
+                        <Route
+                          path="/settings"
+                          element={phone ? <SettingsIndex /> : <Navigate to={settings} replace />}
+                        />
+                        {settingsPages
+                          .filter(({ to, tabs }) => tabs.every((tab) => tab.to !== to))
+                          .map(({ to, tabs }) => (
+                            <Route
+                              key={to}
+                              path={to}
+                              element={<Navigate to={sure(tabs[0]).to} replace />}
+                            />
+                          ))}
+                        {Object.entries(movedSettings).map(([from, to]) => (
+                          <Route
+                            key={from}
+                            path={`/settings/${from}/*`}
+                            element={<Moved to={to} />}
+                          />
+                        ))}
                         <Route path="/settings/account" element={<AccountPage reload={reload} />} />
-                        <Route path="/settings/security" element={<SecurityPage />} />
+                        <Route path="/settings/account/security" element={<SecurityPage />} />
                         {user.may('contacts.view') && (
                           <>
                             <Route path="/contacts" element={<ContactsPage />} />
@@ -306,19 +329,18 @@ function Workspace({
                         {user.admin && (
                           <>
                             <Route
-                              path="/settings/roles"
+                              path="/settings/users/roles"
                               element={phone ? <RolesPage /> : <RolePage />}
                             />
-                            <Route path="/settings/roles/:id" element={<RolePage />} />
-                            <Route path="/settings/ip-addresses" element={<AddressesPage />} />
+                            <Route path="/settings/users/roles/:id" element={<RolePage />} />
                           </>
                         )}
                         {user.may('fields.view') && (
-                          <Route path="/settings/contact-fields" element={<FieldsPage />} />
+                          <Route path="/settings/contacts" element={<FieldsPage />} />
                         )}
                         {user.may('duplicates.view') && (
                           <Route
-                            path="/settings/duplicate-rules"
+                            path="/settings/contacts/duplicate-rules"
                             element={<DuplicateRulesPage />}
                           />
                         )}
@@ -328,9 +350,16 @@ function Workspace({
                         {user.may('general.view') && (
                           <>
                             <Route path="/settings/general" element={<GeneralPage />} />
-                            <Route path="/settings/tracking" element={<TrackingPage />} />
-                            <Route path="/settings/commands" element={<CommandsPage />} />
+                            <Route path="/settings/websites" element={<TrackingPage />} />
+                            <Route path="/settings/websites/forms" element={<FormSettingsPage />} />
+                            <Route path="/settings/server/commands" element={<CommandsPage />} />
                           </>
+                        )}
+                        {(user.admin || user.may('general.view')) && (
+                          <Route path="/settings/server/network" element={<NetworkPage />} />
+                        )}
+                        {(user.may('mail.view') || user.may('general.view')) && (
+                          <Route path="/settings/email/defaults" element={<MailDefaultsPage />} />
                         )}
                         {user.may('mail.view') && (
                           <>

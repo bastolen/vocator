@@ -1,116 +1,76 @@
-import {
-  ChartBarIcon,
-  ClockCounterClockwiseIcon,
-  CopyIcon,
-  EnvelopeSimpleIcon,
-  GlobeIcon,
-  KeyIcon,
-  NetworkIcon,
-  PaletteIcon,
-  WebhooksLogoIcon,
-  PuzzlePieceIcon,
-  ShieldCheckIcon,
-  TerminalWindowIcon,
-  TextboxIcon,
-  UsersIcon,
-} from '@phosphor-icons/react';
+import { CaretRightIcon } from '@phosphor-icons/react';
+import { Link, Navigate } from 'react-router';
 
-import { useUser } from '@vocator/plugin-kit/screen';
-import { Avatar, SideMenu, useWords } from '@vocator/ui-kit';
+import { useApi, useUser } from '@vocator/plugin-kit/screen';
+import { Avatar, Glyph, Page, SideMenu, useLanguage, useWords } from '@vocator/ui-kit';
 
-import { appWords } from '../apps/words.ts';
-import { duplicateWords } from '../duplicates/words.ts';
-import { fieldWords } from '../fields/words.ts';
 import { words } from '../words.ts';
-import { trackingWords } from './tracking-words.ts';
-
-/** For everyone, next to their account. */
-export function useSecurityItem() {
-  const text = useWords(words);
-  return { to: '/settings/security', title: text.security, icon: ShieldCheckIcon };
-}
-
-/** The screens of the settings that this person may open. */
-export function useSettings() {
-  const text = useWords(words);
-  const fields = useWords(fieldWords);
-  const duplicates = useWords(duplicateWords);
-  const apps = useWords(appWords);
-  const tracking = useWords(trackingWords);
-  const { admin, may } = useUser();
-  return [
-    {
-      title: text.people,
-      items: [
-        may('users.view') && { to: '/settings/users', title: text.users, icon: UsersIcon },
-        admin && { to: '/settings/roles', title: text.roles, icon: KeyIcon, withBelow: true },
-      ].filter((item) => item !== false),
-    },
-    {
-      title: text.thisVocator,
-      items: [
-        may('general.view') && { to: '/settings/general', title: text.general, icon: GlobeIcon },
-        may('fields.view') && {
-          to: '/settings/contact-fields',
-          title: fields.title,
-          icon: TextboxIcon,
-        },
-        may('duplicates.view') && {
-          to: '/settings/duplicate-rules',
-          title: duplicates.title,
-          icon: CopyIcon,
-        },
-        may('themes.manage') && { to: '/settings/themes', title: text.themes, icon: PaletteIcon },
-        may('mail.view') && {
-          to: '/settings/email',
-          title: text.mail,
-          icon: EnvelopeSimpleIcon,
-          withBelow: true,
-        },
-        may('general.view') && {
-          to: '/settings/tracking',
-          title: tracking.title,
-          icon: ChartBarIcon,
-        },
-        may('plugins.view') && {
-          to: '/settings/plugins',
-          title: text.plugins,
-          icon: PuzzlePieceIcon,
-        },
-        may('apps.view') && {
-          to: '/settings/api',
-          title: apps.title,
-          icon: WebhooksLogoIcon,
-          withBelow: true,
-        },
-        admin && { to: '/settings/ip-addresses', title: text.addresses, icon: NetworkIcon },
-        may('general.view') && {
-          to: '/settings/commands',
-          title: text.commands,
-          icon: TerminalWindowIcon,
-        },
-        may('activity.view') && {
-          to: '/settings/activity',
-          title: text.activity,
-          icon: ClockCounterClockwiseIcon,
-        },
-      ].filter((item) => item !== false),
-    },
-  ].filter(({ items }) => items.length);
-}
+import { useAccountPage, useSettings } from './settings-pages.tsx';
 
 export function SettingsMenu() {
   const text = useWords(words);
   const user = useUser();
-  const account = {
-    to: '/settings/account',
-    title: text.yourAccount,
-    before: <Avatar name={user.name} size={22} />,
-  };
+  const { to, title } = useAccountPage();
+  const account = { to, title, withBelow: true, before: <Avatar name={user.name} size={22} /> };
   return (
     <SideMenu
       label={text.settings}
-      groups={[{ items: [account, useSecurityItem()] }, ...useSettings()]}
+      groups={[
+        { items: [account] },
+        ...useSettings().map((group) => ({
+          title: group.title,
+          items: group.pages.map((page) => ({
+            ...{ to: page.to, title: page.title, icon: page.icon },
+            withBelow: true,
+          })),
+        })),
+      ]}
     />
+  );
+}
+
+/** All settings on a phone, where the menu does not fit next to a page. */
+export function SettingsIndex() {
+  const text = useWords(words);
+  const groups = useSettings();
+  if (!groups.length) {
+    return <Navigate to="/settings/account" replace />;
+  }
+  return (
+    <Page title={text.settings}>
+      {groups.map(({ title, pages }) => (
+        <section key={title}>
+          <h2 className="text-small font-semibold text-text-muted">{title}</h2>
+          <ul className="divide-y divide-line">
+            {pages.map((page) => (
+              <li key={page.id}>
+                <Link
+                  to={page.to}
+                  className="flex min-h-[50px] items-center gap-3 rounded-control text-base font-semibold text-text no-underline"
+                >
+                  <Glyph icon={page.icon} size={20} className="text-link" />
+                  <span className="grow">{page.title}</span>
+                  {page.tabs.some(({ to }) => to === '/settings/users') && <UserCount />}
+                  <Glyph mirror icon={CaretRightIcon} size={15} className="text-text-muted" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </Page>
+  );
+}
+
+function UserCount() {
+  const text = useWords(words);
+  const { number } = useLanguage();
+  const users = useApi<unknown[]>('/users').data;
+  return (
+    users && (
+      <span className="text-small font-normal text-text-muted">
+        {text.peopleCount(users.length, number(users.length))}
+      </span>
+    )
   );
 }

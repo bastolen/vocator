@@ -1,11 +1,10 @@
-import { CaretRightIcon } from '@phosphor-icons/react';
-import type { ReactNode } from 'react';
+import { CaretRightIcon, GearSixIcon } from '@phosphor-icons/react';
 import { NavLink, useLocation, useNavigate } from 'react-router';
 
-import { useApi, useUser } from '@vocator/plugin-kit/screen';
-import { Avatar, Dialog, Glyph, TabBar, useLanguage, useWords, type Icon } from '@vocator/ui-kit';
+import { useUser } from '@vocator/plugin-kit/screen';
+import { Avatar, Dialog, Glyph, TabBar, useWords, type Icon } from '@vocator/ui-kit';
 
-import { useSecurityItem, useSettings } from './settings/settings-menu.tsx';
+import { useSettings } from './settings/settings-pages.tsx';
 import { isOneScreen, type MenuCategory } from './use-menu.ts';
 import { words } from './words.ts';
 
@@ -41,8 +40,7 @@ export function PhoneMenu({ categories }: { categories: MenuCategory[] }) {
 function MenuScreens({ categories }: { categories: MenuCategory[] }) {
   const text = useWords(words);
   const user = useUser();
-  const security = useSecurityItem();
-  const settings = useSettings().flatMap((group) => group.items);
+  const hasSettings = useSettings().length > 0;
   return (
     <nav aria-label={text.menu} className="flex flex-col gap-4">
       <NavLink
@@ -59,7 +57,6 @@ function MenuScreens({ categories }: { categories: MenuCategory[] }) {
         </span>
         <Glyph mirror icon={CaretRightIcon} size={16} className="text-text-muted" />
       </NavLink>
-      <Screens items={[security]} />
       {categories.map((category, index) => (
         // eslint-disable-next-line react/no-array-index-key -- A row has nothing of its own that stays the same while someone types.
         <section key={index}>
@@ -69,26 +66,11 @@ function MenuScreens({ categories }: { categories: MenuCategory[] }) {
           <Screens items={category.items} />
         </section>
       ))}
-      {settings.length > 0 && (
-        <section>
-          <h3 className="text-lg font-semibold">{text.settings}</h3>
-          <Screens
-            items={settings.map((item) => ({
-              ...item,
-              after: item.to === '/settings/users' && <UserCount />,
-            }))}
-          />
-        </section>
+      {hasSettings && (
+        <Screens items={[{ to: '/settings', title: text.settings, icon: GearSixIcon }]} />
       )}
     </nav>
   );
-}
-
-function UserCount() {
-  const text = useWords(words);
-  const { number } = useLanguage();
-  const users = useApi<unknown[]>('/users').data;
-  return users && text.peopleCount(users.length, number(users.length));
 }
 
 interface Screen {
@@ -97,7 +79,6 @@ interface Screen {
   icon: Icon;
   /** Without it, the address decides. */
   on?: boolean;
-  after?: ReactNode;
 }
 
 function Screens({ items }: { items: Screen[] }) {
@@ -106,7 +87,7 @@ function Screens({ items }: { items: Screen[] }) {
   }
   return (
     <ul className="divide-y divide-line">
-      {items.map(({ to, title, icon, on, after }) => (
+      {items.map(({ to, title, icon, on }) => (
         <li key={to}>
           <NavLink
             to={to}
@@ -118,7 +99,6 @@ function Screens({ items }: { items: Screen[] }) {
             <span className="grow">
               <bdi>{title}</bdi>
             </span>
-            <span className="text-small font-normal text-text-muted">{after}</span>
             <Glyph mirror icon={CaretRightIcon} size={15} className="text-text-muted" />
           </NavLink>
         </li>

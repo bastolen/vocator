@@ -24,7 +24,6 @@ import {
   ListItem,
   Menu,
   Notice,
-  Page,
   Section,
   Status,
   toast,
@@ -41,6 +40,7 @@ import { usePhone } from '../use-phone.ts';
 import { useQuickTask, useTask } from '../use-task.ts';
 import { useWhen } from '../when.ts';
 import { words } from '../words.ts';
+import { SettingsPage } from './settings-pages.tsx';
 import { themeWords } from './theme-words.ts';
 
 interface Row {
@@ -69,7 +69,6 @@ const mostBytes = 20 * 1024 * 1024;
 
 export function ThemesPage() {
   const text = useWords(themeWords);
-  const own = useWords(words);
   const found = useApi<{ themes: Row[]; saved: Saved[] }>('/themes');
   const [task, setTask] = useState<Task>();
   const close = () => setTask(undefined);
@@ -84,7 +83,7 @@ export function ThemesPage() {
   );
   const hasOwn = found.data?.themes.some(({ id, plugin }) => id && !plugin);
   return (
-    <Page title={own.themes} intro={text.intro} actions={hasOwn && upload}>
+    <SettingsPage of="themes" intro={text.intro} actions={hasOwn && upload}>
       <Content {...found}>
         {({ themes, saved }) => (
           <div className="flex flex-col gap-10">
@@ -108,7 +107,7 @@ export function ThemesPage() {
       {task?.kind === 'delete-template' && (
         <DeleteTemplate template={task.template} onClose={close} onDone={done} />
       )}
-    </Page>
+    </SettingsPage>
   );
 }
 

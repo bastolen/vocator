@@ -5,7 +5,7 @@ sidebar:
   order: 3
 ---
 
-You find this in **Settings**, under **Security**.
+You find this in **Settings**, under **Your account**, on the tab **Security**.
 
 Administrators need an authenticator app or a passkey. Vocator asks them to add one before they can go
 on. For everyone else it is optional.

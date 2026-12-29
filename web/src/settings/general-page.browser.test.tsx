@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router';
 import { expect, onTestFinished, test, vi } from 'vitest';
@@ -6,12 +7,27 @@ import { page, userEvent } from 'vitest/browser';
 import { UserContext, type CurrentUser } from '@vocator/plugin-kit/screen';
 import { LanguageProvider } from '@vocator/ui-kit';
 
+import { FormSettingsPage } from './form-settings-page.tsx';
 import { GeneralPage } from './general-page.tsx';
+import { MailDefaultsPage } from './mail-defaults-page.tsx';
+import { NetworkPage } from './network-page.tsx';
 
-async function open(user: Partial<CurrentUser> = {}) {
+const button = (name: string) => page.getByRole('button', { name, exact: true });
+const dialog = page.getByRole('dialog');
+
+async function open(
+  screen: ReactNode,
+  { user = {}, change = {} } = {} as { user?: Partial<CurrentUser>; change?: object },
+) {
   await page.viewport(1200, 1000);
   const sent = vi.fn<(body: unknown) => void>();
-  vi.spyOn(window, 'fetch').mockImplementation(async (_url, init) => {
+  vi.spyOn(window, 'fetch').mockImplementation(async (url, init) => {
+    if (String(url).endsWith('/addresses')) {
+      return Response.json({
+        ...{ version: 0, on: false, source: 'connection', allowed: [], listed: false },
+        ...{ address: '192.0.2.1', connection: '192.0.2.1' },
+      });
+    }
     if (init?.method === 'PUT') {
       sent(JSON.parse(String(init.body)));
     }
@@ -24,6 +40,7 @@ async function open(user: Partial<CurrentUser> = {}) {
       unsubscribeEn: { ...setting, value: 'Bye? [Stop]' },
       unsubscribeNl: { ...setting, value: 'Dag? [Stop]' },
       countries: ['NL'],
+      ...change,
     });
   });
   const element = document.body.appendChild(document.createElement('div'));
@@ -35,47 +52,92 @@ async function open(user: Partial<CurrentUser> = {}) {
   });
   root.render(
     <LanguageProvider>
-      <UserContext value={{ id: 'u', may: () => true, ...user } as unknown as CurrentUser}>
-        <MemoryRouter>
-          <GeneralPage />
-        </MemoryRouter>
+      <UserContext
+        value={{ id: 'u', admin: false, may: () => true, ...user } as unknown as CurrentUser}
+      >
+        <MemoryRouter>{screen}</MemoryRouter>
       </UserContext>
     </LanguageProvider>,
   );
   return sent;
 }
 
+test('shows each setting with its value, and changes one in a dialog', async () => {
+  const timeZone = { value: 'Asia/Tokyo', version: 0, inEnv: true };
+  const sent = await open(<GeneralPage />, { change: { timeZone } });
+  // What is in .env has no button.
+  await expect.element(page.getByText('Asia/Tokyo')).toBeVisible();
+  await expect.element(page.getByText('TIME_ZONE')).toBeVisible();
+  await expect.element(page.getByText('Read-only')).toBeVisible();
+  expect(button('Edit Time zone').elements()).toHaveLength(0);
+
+  const edit = button('Edit Default country for phone numbers');
+  await edit.click();
+  await expect
+    .element(dialog.getByText(/^For a number without a country code, when/))
+    .toBeVisible();
+  // Nothing has changed, so there is nothing to send.
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect.element(dialog).not.toBeInTheDocument();
+  await expect.element(edit).toHaveFocus();
+  expect(sent).not.toHaveBeenCalled();
+
+  await edit.click();
+  await dialog.getByRole('button', { name: /^Default country/ }).click();
+  await page.getByRole('option', { name: 'Netherlands' }).click();
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await vi.waitFor(() =>
+    expect(sent).toHaveBeenCalledWith({ country: { value: 'NL', version: 0 } }),
+  );
+});
+
 test('chooses the websites that may show forms', async () => {
-  const sent = await open();
-  const save = page.getByRole('button', { name: 'Save' });
-  await expect.element(page.getByLabelText('Website 1')).toHaveValue('example.com');
+  const sent = await open(<FormSettingsPage />);
+  await expect.element(page.getByText('example.com, school.test')).toBeVisible();
+  await button('Edit Websites that may show forms').click();
+  const save = dialog.getByRole('button', { name: 'Save' });
   await page.getByLabelText('Website 2').fill('not a website');
   await save.click();
   await expect.element(page.getByText('Fill in a website, such as example.com')).toBeVisible();
   expect(sent).not.toHaveBeenCalled();
-
   await page.getByRole('button', { name: /Remove .*not a website/ }).click();
   await save.click();
   await vi.waitFor(() =>
     expect(sent).toHaveBeenCalledWith({ formWebsites: { value: 'example.com', version: 0 } }),
   );
+});
 
-  const line = page.getByLabelText('Line to unsubscribe in Dutch');
-  await userEvent.fill(line, 'No link');
-  await userEvent.click(page.getByRole('button', { name: 'Save' }));
+test('the line to unsubscribe needs a link', async () => {
+  const user = { may: (key: string) => key.startsWith('general.') };
+  const sent = await open(<MailDefaultsPage />, { user });
+  await button('Edit Line to unsubscribe in Dutch').click();
+  const line = dialog.getByRole('textbox');
+  await line.fill('No link');
+  await dialog.getByRole('button', { name: 'Save' }).click();
   await expect.element(page.getByText(/^Put one link between/)).toBeVisible();
-  expect(sent).toHaveBeenCalledOnce();
-  // Someone with a role can only read this one.
+  expect(sent).not.toHaveBeenCalled();
+  await line.fill('Geen zin meer? [Stop]');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await vi.waitFor(() =>
+    expect(sent).toHaveBeenCalledWith({
+      unsubscribeNl: { value: 'Geen zin meer? [Stop]', version: 0 },
+    }),
+  );
+});
+
+test('someone with a role can only read the allowed hosts', async () => {
+  await open(<NetworkPage />);
   await expect.element(page.getByText('erp.internal, *.example.com')).toBeVisible();
-  expect(page.getByRole('button', { name: 'Add a host' }).elements()).toHaveLength(0);
+  expect(button('Edit Allowed hosts').elements()).toHaveLength(0);
+  expect(page.getByText('IP addresses').elements()).toHaveLength(0);
 });
 
 test('an administrator adds and removes allowed hosts, one in each row', async () => {
-  const sent = await open({ admin: true });
-  const save = page.getByRole('button', { name: 'Save' });
+  const sent = await open(<NetworkPage />, { user: { admin: true } });
+  await button('Edit Allowed hosts').click();
+  const save = dialog.getByRole('button', { name: 'Save' });
   const rows = page.getByRole('group', { name: 'Allowed hosts' });
   await expect.element(rows.getByLabelText('Host 2')).toHaveValue('*.example.com');
-  await expect.element(save).toBeDisabled();
   // With the keyboard: a new row gets the focus, and after removing one the next does.
   await page.getByRole('button', { name: 'Add a host' }).click();
   await expect.element(rows.getByLabelText('Host 3')).toHaveFocus();

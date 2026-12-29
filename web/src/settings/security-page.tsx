@@ -23,7 +23,6 @@ import {
   List,
   ListItem,
   Menu,
-  Page,
   Section,
   Status,
   toast,
@@ -36,6 +35,7 @@ import { addPasskey, canUsePasskeys } from '../passkeys.ts';
 import { useQuickTask, useTask } from '../use-task.ts';
 import { useWhen } from '../when.ts';
 import { words } from '../words.ts';
+import { SettingsPage } from './settings-pages.tsx';
 
 interface Passkey {
   id: string;
@@ -115,7 +115,7 @@ export function SecurityPage() {
     });
 
   return (
-    <Page title={text.security} intro={text.securityIntro}>
+    <SettingsPage of="account" intro={text.securityIntro}>
       <Content {...security}>
         {({ app, byEmail, mayUseEmail, backupCodes, passkeys, sessions }) => (
           <div className="flex max-w-[680px] flex-col gap-8 [&>*+*]:border-t [&>*+*]:border-line [&>*+*]:pt-7">
@@ -316,7 +316,7 @@ export function SecurityPage() {
           onRemoved={() => done(text.removed)}
         />
       )}
-    </Page>
+    </SettingsPage>
   );
 }
 

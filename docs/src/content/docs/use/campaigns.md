@@ -206,7 +206,7 @@ that, and an administrator decides to which hosts. In a test, sensitive values s
 #### Allowed hosts
 
 Vocator only sends data to hosts that an administrator allows, so nobody can send it somewhere else by mistake or on purpose.
-Without a list, it sends nothing. An administrator adds the hosts under **Settings**, **General**, or in
+Without a list, it sends nothing. An administrator adds the hosts under **Settings**, **Server**, on the tab **Network**, or in
 [`.env`](../install/settings.md) as `ALLOWED_HOSTS`. The list is for every campaign and every plugin.
 
 | Type                | What it allows                                                            |

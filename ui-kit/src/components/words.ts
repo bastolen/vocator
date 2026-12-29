@@ -28,6 +28,12 @@ const en = {
   wholeText: 'Show the whole text',
   lessText: 'Show less',
 
+  // Settings
+  edit: 'Edit',
+  editSetting: (name: string) => `Edit ${name}`,
+  readOnly: 'Read-only',
+  setInEnv: 'Set in .env as',
+
   // Menus and navigation
   skip: 'Go to the content',
   mainMenu: 'Main',
@@ -173,6 +179,11 @@ const nl: Words = {
   reason: 'Reden:',
   wholeText: 'Hele tekst tonen',
   lessText: 'Minder tonen',
+
+  edit: 'Bewerken',
+  editSetting: (name) => `${name} bewerken`,
+  readOnly: 'Alleen lezen',
+  setInEnv: 'Ingesteld in .env als',
 
   skip: 'Naar de inhoud',
   mainMenu: 'Hoofdmenu',

@@ -18,7 +18,9 @@ export function WaitsFor({ command }: { command: string }) {
           {whole(command)}
         </code>
       </span>
-      {may('general.view') && <TextLink to="/settings/commands">{text.allCommands}</TextLink>}
+      {may('general.view') && (
+        <TextLink to="/settings/server/commands">{text.allCommands}</TextLink>
+      )}
     </p>
   );
 }

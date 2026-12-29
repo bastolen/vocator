@@ -331,7 +331,7 @@ async function brokenCommands(
     ) work(command, waits) where waits`.execute(db);
   const waiting = rows.map(({ command }) => command);
   const page: Pick<AttentionRow, 'icon' | 'to' | 'action' | 'actions'> = {
-    ...{ icon: 'command', to: '/settings/commands' },
+    ...{ icon: 'command', to: '/settings/server/commands' },
     ...{ action: 'Open commands', actions: { nl: "Commando's openen" } },
   };
   const commands = await readCommands(db);

@@ -23,7 +23,6 @@ import {
   List,
   ListItem,
   Menu,
-  Page,
   Section,
   Stack,
   toast,
@@ -51,6 +50,7 @@ import { sure } from '../sure.ts';
 import { useQuickTask, useTask } from '../use-task.ts';
 import { useWhen } from '../when.ts';
 import { words } from '../words.ts';
+import { SettingsPage } from './settings-pages.tsx';
 import { useLayoutDrag, type Moved } from './use-layout-drag.ts';
 
 /** Where a field is used. What this person may not see is only in `total`. */
@@ -186,8 +186,8 @@ export function FieldsPage() {
   });
 
   return (
-    <Page
-      title={text.title}
+    <SettingsPage
+      of="contacts"
       intro={text.intro}
       actions={
         mayEdit && (
@@ -308,7 +308,7 @@ export function FieldsPage() {
         />
       )}
       {gone && <EraseField field={gone} onClose={close} reload={reload} />}
-    </Page>
+    </SettingsPage>
   );
 }
 
@@ -760,7 +760,7 @@ function InUse({ title, use, onClose }: { title: string; use: Use; onClose: () =
         {rules > 0 && (
           <ListItem
             title={text.usesRules(rules, number(rules))}
-            to={may('duplicates.view') ? '/settings/duplicate-rules' : undefined}
+            to={may('duplicates.view') ? '/settings/contacts/duplicate-rules' : undefined}
           />
         )}
         {segments.map(({ id, name }) => (

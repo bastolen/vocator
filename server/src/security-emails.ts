@@ -21,7 +21,7 @@ interface About {
  */
 export function createNotify({ publicUrl, mail }: Options) {
   return ({ to, language, address }: About, event: SecurityEvent) => {
-    const link = `${publicUrl}/auth/settings/security`;
+    const link = `${publicUrl}/auth/settings/account/security`;
     async function tell() {
       if (!(await mail?.canSend())) {
         return;

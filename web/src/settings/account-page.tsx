@@ -9,7 +9,6 @@ import {
   Form,
   LanguageChoice,
   ModeChoice,
-  Page,
   PasswordField,
   Section,
   toast,
@@ -22,6 +21,7 @@ import { useTask } from '../use-task.ts';
 import { words } from '../words.ts';
 import { ConnectedApps } from './connected-apps.tsx';
 import { EmailRequest, RequestDialog, useOwnRequest } from './email-request.tsx';
+import { SettingsPage } from './settings-pages.tsx';
 
 export function AccountPage({ reload }: { reload: () => void }) {
   const text = useWords(words);
@@ -29,7 +29,7 @@ export function AccountPage({ reload }: { reload: () => void }) {
   const roleName = useRoleName();
   const logOut = useLogOut();
   return (
-    <Page title={text.yourAccount}>
+    <SettingsPage of="account">
       <div className="grid gap-x-24 gap-y-8 xl:grid-cols-[minmax(0,560px)_300px]">
         <div className="flex max-w-[560px] flex-col gap-8 [&>*+*]:border-t [&>*+*]:border-line [&>*+*]:pt-7">
           <DetailsForm reload={reload} />
@@ -51,7 +51,7 @@ export function AccountPage({ reload }: { reload: () => void }) {
           </Button>
         </aside>
       </div>
-    </Page>
+    </SettingsPage>
   );
 }
 

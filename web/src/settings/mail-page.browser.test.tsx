@@ -8,6 +8,7 @@ import { LanguageProvider, Toasts } from '@vocator/ui-kit';
 
 import '../style.css';
 import type { Json } from '../../../server/src/testing-json.ts';
+import { MailDefaultsPage } from './mail-defaults-page.tsx';
 import { MailPage } from './mail-page.tsx';
 import { NewSenderPage, SenderPage } from './mail-sender-page.tsx';
 import { NewServicePage, ServicePage } from './mail-service-page.tsx';
@@ -71,10 +72,18 @@ function open(
   const base = '/settings/email';
   root.render(
     <LanguageProvider>
-      <UserContext value={{ id: 'u', may: () => may } as unknown as CurrentUser}>
+      <UserContext
+        value={
+          {
+            id: 'u',
+            may: (key: string) => may && !key.startsWith('general.'),
+          } as unknown as CurrentUser
+        }
+      >
         <MemoryRouter initialEntries={[`${base}${path}`]}>
           <Routes>
             <Route path={base} element={<MailPage {...{ reloadSession }} />} />
+            <Route path={`${base}/defaults`} element={<MailDefaultsPage />} />
             <Route
               path={`${base}/services/new`}
               element={<NewServicePage {...{ reloadSession }} />}
@@ -150,7 +159,7 @@ test('the first time, one form sets up a mail service and its sender', async () 
   await expect.element(page.getByText('Vocator cannot send email yet.')).toBeVisible();
   await page.getByLabelText('Key').fill('abc');
   await page.getByLabelText('Email address').fill('news@a.example');
-  await button('Save').first().click();
+  await button('Save').click();
   await expect
     .poll(() => asked)
     .toEqual([
@@ -173,23 +182,27 @@ test('shows the senders and services, what is wrong, and who is the default', as
       { ...shop, service: 'second' },
     ],
   };
-  const asked = open('', { change });
+  open('', { change });
   await expect.element(page.getByText('Some senders cannot send email.')).toBeVisible();
   await expect
     .element(link(/^News.*through Example.*Default for all emails.*Domain not right/))
     .toBeVisible();
   await expect.element(link(/^Shop.*through Second.*Does not work/)).toBeVisible();
   await expect.element(link(/^Second.*1 sender.*Does not work/)).toBeVisible();
-  await page.getByRole('combobox', { name: 'For marketing emails' }).click();
+});
+
+test('chooses the default senders one by one, when there is something to choose', async () => {
+  const asked = open('/defaults', { change: { senders: [news, shop] } });
+  await button('Edit For marketing emails').click();
+  await page.getByRole('combobox', { name: 'Default sender' }).click();
   await page.getByRole('option', { name: /Shop/ }).click();
-  await button('Save').first().click();
+  await button('Save').click();
   await expect
     .poll(() => asked)
     .toEqual([['PUT', '/defaults', { marketing: 'shop', service: 'news', version: 0 }]]);
   stop();
-  // With one sender there is nothing to choose.
-  open();
-  await expect.element(link(/^News/)).toBeVisible();
+  open('/defaults');
+  await expect.element(page.getByText('Frequency limit')).toBeVisible();
   expect(page.getByText('Default senders').elements()).toHaveLength(0);
 });
 
@@ -246,7 +259,8 @@ test('the frequency limit asks for numbers only when it is on', async () => {
   let wrong = true;
   const answer = () =>
     wrong ? Response.json({ code: 'bad-limit-days' }, { status: 400 }) : Response.json({});
-  const asked = open('', { answer });
+  const asked = open('/defaults', { answer });
+  await button('Edit Frequency limit').click();
   const limit = page.getByRole('checkbox', { name: 'Limit marketing emails per person' });
   await expect.element(limit).not.toBeChecked();
   expect(page.getByLabelText('Most emails per person').elements()).toHaveLength(0);
@@ -263,11 +277,33 @@ test('the frequency limit asks for numbers only when it is on', async () => {
   expect(asked.at(-1)).toEqual(['PUT', '/limit', { emails: '2', days: '14', version: 0 }]);
 });
 
-test('a frequency limit from .env can only be read', async () => {
-  open('', { change: { limit: { emails: 3, days: 7, version: 0, inEnv: true } } });
-  await expect.element(page.getByText(/^This comes from MAIL_LIMIT_EMAILS/)).toBeVisible();
-  await expect.element(page.getByText('In how many days')).toBeVisible();
-  expect(page.getByRole('checkbox', { name: /^Limit/ }).elements()).toHaveLength(0);
+test('says what is set in words, and what is in .env can only be read', async () => {
+  open('/defaults', { change: { limit: { emails: 3, days: 1, version: 0, inEnv: true } } });
+  await expect.element(page.getByText('At most 3 emails in 1 day')).toBeVisible();
+  await expect.element(page.getByText('MAIL_LIMIT_EMAILS')).toBeVisible();
+  expect(button('Edit Frequency limit').elements()).toHaveLength(0);
+  await expect.element(button('Edit Sending speed')).toBeVisible();
+});
+
+test('the sending speed and what counts change one at a time', async () => {
+  const wrong = () => Response.json({ code: 'bad-pace' }, { status: 400 });
+  let answer = wrong;
+  const asked = open('/defaults', { answer: () => answer() });
+  await button('Edit Sending speed').click();
+  await page.getByLabelText('Most emails per second').fill('0');
+  await button('Save').click();
+  await expect.element(page.getByLabelText('Most emails per second')).toBeInvalid();
+  await button('Cancel').click();
+  answer = () => Response.json({});
+  await button('Edit Opens').click();
+  await page.getByRole('radio', { name: /^Off/ }).click();
+  await button('Save').click();
+  await expect
+    .poll(() => asked.at(-1))
+    .toEqual([
+      ...['PUT', '/following'],
+      { opens: 'off', clicks: 'on', versions: { opens: 0, clicks: 0 } },
+    ]);
 });
 
 const server = {
