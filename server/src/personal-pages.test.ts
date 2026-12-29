@@ -1,10 +1,10 @@
 import { sql } from 'kysely';
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 
+import { withCode } from './address-codes.ts';
 import type { Block, Content, Part } from './email-content.ts';
 import type { SendMail } from './mail.ts';
 import type { PageContent } from './page-content.ts';
-import { withCode } from './personal-pages.ts';
 import { sure } from './sure.ts';
 import { createTestDatabase, startVocator, type Send } from './testing.ts';
 
@@ -307,6 +307,6 @@ test('a pattern with merge tags can be on a page, unless one is sensitive', asyn
 });
 
 test('the code comes before the place on the page', () => {
-  expect(withCode('https://a.nl', 'c')).toBe('https://a.nl?for=c');
-  expect(withCode('https://a.nl/b?d=1#e?f', 'c')).toBe('https://a.nl/b?d=1&for=c#e?f');
+  expect(withCode('https://a.nl', 'for', 'c')).toBe('https://a.nl?for=c');
+  expect(withCode('https://a.nl/b?d=1#e?f', 'for', 'c')).toBe('https://a.nl/b?d=1&for=c#e?f');
 });

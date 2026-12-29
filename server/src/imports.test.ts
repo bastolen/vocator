@@ -1,8 +1,12 @@
+import { readdir, rename } from 'node:fs/promises';
+import { join } from 'node:path';
+
 import { sql } from 'kysely';
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 
 import { runBackground } from './background-commands.ts';
 import { connect } from './database.ts';
+import { filesDir, removeDeletedFiles } from './files.ts';
 import { forgetOldImports, importSome } from './import-work.ts';
 import { updateAll } from './segment-updates.ts';
 import { sure } from './sure.ts';
@@ -38,7 +42,11 @@ beforeEach(async () => {
     await db.deleteFrom(table).execute();
   }
   await db.deleteFrom('contactFields').where('name', '<>', 'city').execute();
+  await removeDeletedFiles(db);
 });
+
+/** The files of imports that are still there. */
+const savedFiles = () => readdir(join(filesDir(), 'imports'));
 
 const imports = '/auth/api/imports';
 const contacts = '/auth/api/contacts';
@@ -163,7 +171,7 @@ test('adds new people and updates the ones that are there', async () => {
   const many = await admin(`${contacts}/bulk/count`, { json: { target, kind: 'tags' } });
   expect(await many.json()).toEqual({ total: 2 });
   // Nothing of the file is left.
-  expect(await db.selectFrom('contactImportFiles').selectAll().execute()).toEqual([]);
+  expect(await savedFiles()).toEqual([]);
 });
 
 test('a Vocator ID decides who is meant, so an email address can change', async () => {
@@ -585,8 +593,9 @@ test('forgets a file that nobody comes back for', async () => {
   expect((await read(id)).status).toBe('ready');
   await sql`update contact_imports set worked_at = now() - interval '25 hours'`.execute(db);
   await forgetOldImports(db);
+  await removeDeletedFiles(db);
   expect(await refusal(await admin(`${imports}/${id}`))).toEqual([404, 'no-import']);
-  expect(await db.selectFrom('contactImportFiles').selectAll().execute()).toEqual([]);
+  expect(await savedFiles()).toEqual([]);
 });
 
 test('refuses files and columns that make no sense', async () => {
@@ -774,7 +783,7 @@ test('tells who started a large import once that it is done', async () => {
     isTimed: true,
   });
   // The file is gone, and the report stays until someone deletes it.
-  expect(await db.selectFrom('contactImportFiles').selectAll().execute()).toEqual([]);
+  expect(await savedFiles()).toEqual([]);
   const other = await vocator.logInWithRole({ 'contacts.view': 'all', 'contacts.edit': 'all' });
   expect((await other(`${imports}/${id}`, { method: 'DELETE' })).status).toBe(404);
   expect((await admin(`${imports}/${id}`, { method: 'DELETE' })).status).toBe(200);
@@ -796,14 +805,15 @@ test('says nothing to someone who stops it, and stops by itself after many failu
 
   await step(id, 'start');
   const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-  await sql`alter table contact_import_files rename to away`.execute(db);
+  const folder = join(filesDir(), 'imports');
+  await rename(folder, `${folder}-away`);
   try {
     for (let n = 0; n < 5; n++) {
       expect(await importSome(db, tools)).toEqual({ id, failed: true });
     }
     expect(await importSome(db, tools)).toBeUndefined();
   } finally {
-    await sql`alter table away rename to contact_import_files`.execute(db);
+    await rename(`${folder}-away`, folder);
     log.mockRestore();
   }
   expect(await seen()).toEqual([{ seen: false, told: false }]);

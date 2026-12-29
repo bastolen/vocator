@@ -2,7 +2,7 @@
 title: IP addresses
 description: Choose from which IP addresses people can open Vocator.
 sidebar:
-  order: 6
+  order: 7
 ---
 
 You can let only some IP addresses open Vocator, such as the one of your office. This is off until you

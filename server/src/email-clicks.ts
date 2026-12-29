@@ -101,6 +101,8 @@ interface Options {
   /** Whether a colleague asks for it. What they click does not count. */
   isColleague: (request: Request, response: Response) => Promise<boolean>;
   devices: Devices;
+  /** Adds a code to the address of a website with the script, so it can say who came. */
+  forLink: (address: string, person: { contactId: string; sentId: string }) => Promise<string>;
   patience?: number;
 }
 
@@ -115,6 +117,7 @@ export function createEmailClicks({
   publicUrl,
   isColleague,
   devices,
+  forLink,
   patience = usualPatience,
 }: Options) {
   const listeners: Told[] = [];
@@ -145,7 +148,16 @@ export function createEmailClicks({
         .send(drawPage(languageOf(request), 'no-link'));
     }
     const isOwn = await isColleague(request, response).catch(() => false);
-    response.redirect(302, found.address);
+    const isFollowed = found.followsClicks && !isOwn && isPerson(request);
+    const { address, contactId, id: sentId } = found;
+    // Without the code, the link still has to work.
+    const target = isFollowed
+      ? await forLink(address, { contactId, sentId }).catch((error) => {
+          console.error('Vocator could not add who clicked to a link.', error);
+          return address;
+        })
+      : address;
+    response.redirect(302, target);
     // After the answer, so nobody waits for it and a mistake does not keep them from the page.
     if (isOwn || !found.followsClicks) {
       return;
@@ -159,6 +171,7 @@ export function createEmailClicks({
       .selectFrom('sentEmails')
       .innerJoin('emailHtml', 'emailHtml.id', 'htmlId')
       .select(['sentEmails.id', 'followsClicks', 'filled', 'html', 'plain', 'pageCode'])
+      .select('contactId')
       .where('code', '=', code)
       .executeTakeFirst();
     const link = row && linksIn(row).find((link) => link.number === number);
@@ -170,7 +183,8 @@ export function createEmailClicks({
       return;
     }
     const address = await toPersonalPage(db, publicUrl, written, row.pageCode);
-    return { id: row.id, followsClicks: row.followsClicks, number, address, link: nameOf(link) };
+    const { id, followsClicks, contactId } = row;
+    return { id, followsClicks, contactId, number, address, link: nameOf(link) };
   }
 
   async function clicked(

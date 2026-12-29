@@ -3,6 +3,7 @@ import {
   CheckSquareIcon,
   FunnelSimpleIcon,
   EnvelopeSimpleIcon,
+  GlobeIcon,
   HashIcon,
   LightningIcon,
   ListBulletsIcon,
@@ -243,11 +244,13 @@ function OneRule({
         ? text.groupAnswers
         : on.startsWith('email:')
           ? text.groupEmails
-          : !on.startsWith('contact:')
-            ? text.groupMore
-            : title
-              ? text.groupFields
-              : text.groupPerson;
+          : on.startsWith('visit:')
+            ? text.groupVisits
+            : !on.startsWith('contact:')
+              ? text.groupMore
+              : title
+                ? text.groupFields
+                : text.groupPerson;
   const says = (kind: Kind, operator: Operator) =>
     text.operators.of[kind]?.[operator] ?? text.operators.usual[operator];
   const { not } = rule;
@@ -296,7 +299,9 @@ function OneRule({
       ? PuzzlePieceIcon
       : subject.on.startsWith('email:')
         ? EnvelopeSimpleIcon
-        : icons.event;
+        : subject.on.startsWith('visit:')
+          ? GlobeIcon
+          : icons.event;
     return (
       <EventRule {...{ rule, subject, about, isWrong, icon, onChange, onRemove }}>
         {aboutField}

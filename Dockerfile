@@ -22,7 +22,7 @@ RUN rm -rf node_modules */node_modules && pnpm install --frozen-lockfile --prod 
 FROM node:26-slim
 WORKDIR /app
 # npm installs the plugins, and can only write to /tmp besides their folder.
-ENV NODE_ENV=production IN_DOCKER=true HOST=0.0.0.0 PLUGINS_DIR=/plugins npm_config_cache=/tmp/npm npm_config_update_notifier=false
+ENV NODE_ENV=production IN_DOCKER=true HOST=0.0.0.0 PLUGINS_DIR=/plugins FILES_DIR=/files npm_config_cache=/tmp/npm npm_config_update_notifier=false
 COPY --from=build /app/node_modules node_modules
 COPY --from=build /app/server/node_modules server/node_modules
 COPY --from=build /app/web/dist web/dist
@@ -34,9 +34,9 @@ COPY package.json ./
 # There is no pnpm in here, but `pnpm admin:create` does the same as `vocator admin:create`.
 RUN ln -s /app/server/src/cli.ts /usr/local/bin/vocator \
   && ln -s /app/server/src/cli.ts /usr/local/bin/pnpm \
-  && mkdir /plugins && chown node /plugins
+  && mkdir /plugins /files && chown node /plugins /files
 USER node
-VOLUME /plugins
+VOLUME /plugins /files
 EXPOSE 4000
 # Also fails when the database does not answer.
 HEALTHCHECK --start-period=60s --start-interval=1s --interval=30s --timeout=5s \

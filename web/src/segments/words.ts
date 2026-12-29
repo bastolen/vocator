@@ -17,7 +17,7 @@ interface DetailWords {
   /** Before a list, and before a part of the text. Only for what people write themselves. */
   some?: string;
   part?: string;
-  /** By the value of an option that stands for many. */
+  /** By the value of an option that Vocator made, such as one that stands for many. */
   whole: Record<string, string>;
 }
 
@@ -44,6 +44,15 @@ const operators: OperatorWords = {
     campaign: { any: 'one of', none: 'none of' },
   },
 };
+
+/** Marketers know these by the name in the address, in every language. */
+const utmNames = [
+  ...(['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'utm_id'] as const),
+];
+const utmDetails = (any: (name: string) => string) =>
+  Object.fromEntries(
+    utmNames.map((name) => [name, { label: name, any: any(name), whole: {} }]),
+  ) as Record<(typeof utmNames)[number], DetailWords>;
 
 const en = {
   // The list
@@ -168,6 +177,7 @@ const en = {
 
   // Rules about something that people did
   groupEmails: 'Emails',
+  groupVisits: 'Website visits',
   howMany: 'How many',
   howManyNumber: 'Number',
   times: (count: number) => plural('en', count, { one: 'time', other: 'times' }),
@@ -207,6 +217,15 @@ const en = {
     linksFailed: 'The links did not load. Reload the page and try again.',
     unit: (count: number) => plural('en', count, { one: 'email', other: 'emails' }),
   },
+  visits: {
+    ...{ last: 'Last visit to a website', page: 'Visited a page' },
+    ...{ utm: 'Came from a UTM value', device: 'Visited with a device' },
+    ...{ anyUtm: 'any UTM value', addUtm: 'Add a UTM value' },
+    /** Below the field for a page. */
+    pageHint: 'Such as /pricing on every website, or example.com/pricing on one.',
+    never: 'People who never visited, or did not agree to being followed, are in it too.',
+    unit: (count: number) => plural('en', count, { one: 'visit', other: 'visits' }),
+  },
   details: {
     email: {
       label: 'Emails',
@@ -219,6 +238,13 @@ const en = {
       some: 'link is one of',
       part: 'link contains',
       whole: {},
+    },
+    page: { label: 'Page', any: 'any page', whole: {} },
+    ...utmDetails((name) => `any ${name}`),
+    device: {
+      label: 'Device',
+      any: 'any device',
+      whole: { computer: 'Computer', phone: 'Phone', tablet: 'Tablet' },
     },
   } satisfies Record<string, DetailWords>,
 
@@ -395,6 +421,7 @@ const nl: typeof en = {
   chooseField: 'Kies een veld',
 
   groupEmails: 'E-mails',
+  groupVisits: 'Websitebezoeken',
   howMany: 'Hoeveel',
   howManyNumber: 'Aantal',
   times: () => 'keer',
@@ -432,6 +459,15 @@ const nl: typeof en = {
     linksFailed: 'De links zijn niet geladen. Laad de pagina opnieuw en probeer het nog eens.',
     unit: (count) => plural('nl', count, { one: 'e-mail', other: 'e-mails' }),
   },
+  visits: {
+    ...{ last: 'Laatste bezoek aan een website', page: 'Bezocht een pagina' },
+    ...{ utm: 'Kwam via een UTM-waarde', device: 'Bezocht met een apparaat' },
+    ...{ anyUtm: 'elke UTM-waarde', addUtm: 'UTM-waarde toevoegen' },
+    pageHint: 'Zoals /prijzen op elke website, of example.com/prijzen op één.',
+    never:
+      'Mensen die nooit op bezoek kwamen, of niet akkoord gingen met volgen, zitten er ook in.',
+    unit: (count) => plural('nl', count, { one: 'bezoek', other: 'bezoeken' }),
+  },
   details: {
     email: {
       label: 'E-mails',
@@ -444,6 +480,13 @@ const nl: typeof en = {
       some: 'link is een van',
       part: 'link bevat',
       whole: {},
+    },
+    page: { label: 'Pagina', any: 'elke pagina', whole: {} },
+    ...utmDetails((name) => `elke ${name}`),
+    device: {
+      label: 'Apparaat',
+      any: 'elk apparaat',
+      whole: { computer: 'Computer', phone: 'Telefoon', tablet: 'Tablet' },
     },
   },
   operators: {
@@ -530,6 +573,14 @@ export const wordsOfDetail = (
   { key, title }: Pick<Detail, 'key' | 'title'>,
 ): DetailWords | undefined =>
   !title && Object.hasOwn(details, key) ? details[key as keyof typeof details] : undefined;
+
+/** What a rule about an event counts. Opening a page twice is two times, in the same visit. */
+export const unitOf = (text: typeof en, on: string, count: number) => {
+  if (on.startsWith('email:')) {
+    return text.emails.unit(count);
+  }
+  return on === 'visit:utm' || on === 'visit:device' ? text.visits.unit(count) : text.times(count);
+};
 
 /** For a rule that chose something that this person may not see. */
 export const closedWords = (text: typeof en, on: string) =>

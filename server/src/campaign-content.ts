@@ -151,6 +151,11 @@ export const UntilSettings = z.discriminatedUnion('for', [
   z.object({ for: z.literal('email'), ...Sent, ...Did, ...Limit }),
   z.object({ for: z.literal('form'), form: z.uuid().toLowerCase().optional(), ...same, ...Limit }),
   z.object({ for: z.literal('segment'), segment: z.uuid().toLowerCase().optional(), ...Limit }),
+  /** Until someone visits a page, such as `/pricing` on every website or `example.com/pricing` on one. */
+  z.object({
+    ...{ for: z.literal('page'), is: z.enum(['is', 'starts', 'contains']), page: Words(500) },
+    ...Limit,
+  }),
   /** Until the contact fits these rules. */
   z.object({ for: z.literal('contact'), rules: Rules, ...Limit }),
   /** Something in a plugin that can also start a campaign, such as `shop:ordered`. */

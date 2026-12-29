@@ -2,6 +2,7 @@ import { sql, type Kysely } from 'kysely';
 
 import type { Database } from '@vocator/plugin-kit/server';
 
+import { withCode } from './address-codes.ts';
 import type { Person } from './email-content.ts';
 import { addressOf, fieldsIn, linksIn, type Pieces, type WebLink } from './email-render.ts';
 import type { Finished } from './finished-html.ts';
@@ -9,7 +10,6 @@ import { readPageKnown } from './merge-sources.ts';
 import { readPerson } from './merge-values.ts';
 import { addressProblem } from './page-content.ts';
 import type { PluginBlocks } from './plugin-blocks.ts';
-import { sure } from './sure.ts';
 
 /**
  * Landing pages with merge tags. Someone who opens one from an email sees their own details, and
@@ -36,12 +36,6 @@ export const isCode = (text: unknown): text is string =>
 export const personalIn = (html: Pieces) => [
   ...new Set(fieldsIn(html).filter((id) => !id.startsWith('page:'))),
 ];
-
-/** Puts the code behind the address, before what comes after a `#`. */
-export function withCode(address: string, code: string) {
-  const [, page, place = ''] = sure(address.match(/^([^#]*)(#.*)?$/s));
-  return `${page}${sure(page).includes('?') ? '&' : '?'}${codeName}=${code}${place}`;
-}
 
 /** The address of a landing page behind the domain, empty for the home page. */
 function pageIn(link: string, publicUrl: string) {
@@ -102,7 +96,7 @@ export async function toPersonalPage(
     return address;
   }
   return (await findPersonal(db, publicUrl, [address])).has(address)
-    ? withCode(address, code)
+    ? withCode(address, codeName, code)
     : address;
 }
 
@@ -117,7 +111,7 @@ export async function linksToPages(
   const personal = code ? await findPersonal(db, publicUrl, links) : new Set<string>();
   return (link: WebLink) => {
     const address = addressOf(link, person);
-    return code && personal.has(address) ? withCode(address, code) : address;
+    return code && personal.has(address) ? withCode(address, codeName, code) : address;
   };
 }
 

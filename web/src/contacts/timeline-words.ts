@@ -91,6 +91,9 @@ const en = {
   byApp: (app: string) => `App ${app}`,
   byPlugin: (plugin: string) => `Plugin ${plugin}`,
   byThemselves: 'The contact',
+  recognized: (website: string) => `Recognized on ${website}`,
+  byBrowser: 'Recognized by the browser',
+  emailLink: (name: string) => `Link in the email ${name}`,
   visited: (website: string, count: number, shown: string) =>
     `Visited ${website}, ${plural('en', count, { one: '1 page', other: `${shown} pages` })}`,
   visitGone: (website: string) => `Visited ${website}`,
@@ -240,6 +243,9 @@ const nl: typeof en = {
   byApp: (app) => `App ${app}`,
   byPlugin: (plugin) => `Plugin ${plugin}`,
   byThemselves: 'Het contact',
+  recognized: (website) => `Herkend op ${website}`,
+  byBrowser: 'Herkend aan de browser',
+  emailLink: (name) => `Link in de e-mail ${name}`,
   visited: (website, count, shown) =>
     `Bezocht ${website}, ${plural('nl', count, { one: '1 pagina', other: `${shown} pagina’s` })}`,
   visitGone: (website) => `Bezocht ${website}`,

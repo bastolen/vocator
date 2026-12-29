@@ -25,6 +25,8 @@ function start(asked) {
   /** Where someone came from, for the view of the page itself and the first one of the website. */
   const origin = originOf();
   let hasSentOwn = false;
+  /** From the link in an email. Vocator only gets it when it may know who this is. */
+  let code = takeCode();
 
   /** The website can have said something in another tab too, so this looks each time. */
   const answer = () => {
@@ -79,6 +81,8 @@ function start(asked) {
     }
   }
   vo.isVocator = true;
+  /** For the forms of Vocator. Nothing when it may not know who this is. */
+  vo.visitor = () => (settings.on && modeNow() === 'follow' ? findVisitor() : undefined);
   window.vo = vo;
   if (!settings.on) {
     return;
@@ -136,9 +140,15 @@ function start(asked) {
     anonymous = visitor ? undefined : { ...view, origin: from, counted: true };
     if (visitor) {
       const agreed = answer() === 'follow';
-      const more = { source: from?.source, utm: from?.utm, touch: navigator.maxTouchPoints > 1 };
+      const more = {
+        code,
+        source: from?.source,
+        utm: from?.utm,
+        touch: navigator.maxTouchPoints > 1,
+      };
       const who = { visitor, agreed, domain };
       send({ type: 'view', ...view, title: String(view.title), ...withoutEmpty(more), ...who });
+      code = undefined;
     } else if (!view.counted) {
       send({ type: 'view', ...view, title: String(view.title) });
     }
@@ -207,6 +217,23 @@ function pathOf(address) {
   return address === undefined
     ? location.pathname
     : new URL(String(address), location.href).pathname;
+}
+
+/** Takes it out of the address, so nobody shares it and other scripts do not see it. */
+function takeCode() {
+  const found = new URLSearchParams(location.search).get(settings.code);
+  if (!/^[\w-]{32}$/.test(found)) {
+    return undefined;
+  }
+  // The rest of the address stays exactly as the website wrote it.
+  const rest = location.search
+    .slice(1)
+    .split('&')
+    .filter((part) => part !== `${settings.code}=${found}`)
+    .join('&');
+  const search = rest && `?${rest}`;
+  history.replaceState(history.state, '', location.pathname + search + location.hash);
+  return found;
 }
 
 /** The name of the other website, and the values for campaigns. Never the rest of an address. */

@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useRef, type ReactNode } from 'react';
 
 import { useApi } from '@vocator/plugin-kit/screen';
 import {
@@ -25,7 +25,7 @@ import {
 import { useTitleOf } from './rule-titles.ts';
 import { NumberInput, Value } from './rule-value.tsx';
 import type { AboutRules } from './use-segments.ts';
-import { closedWords, segmentWords, wordsOfDetail } from './words.ts';
+import { closedWords, segmentWords, unitOf, wordsOfDetail } from './words.ts';
 
 /** Stands for everything, and for a list that someone chooses from, in the field for a detail. */
 const [everything, some] = ['', 'some'];
@@ -121,7 +121,7 @@ export function EventRule({
               hideLabel
               label={text.howManyNumber}
               min={1}
-              unit={subject.on.startsWith('email:') ? text.emails.unit(count) : text.times(count)}
+              unit={unitOf(text, rule.on, count)}
               error={
                 isWrong && !(Number.isInteger(value) && count > 0)
                   ? value === undefined
@@ -156,15 +156,25 @@ export function EventRule({
             />
           )}
           <EmailNotes {...{ rule, subject }} />
+          <VisitNotes rule={rule} />
         </>
       }
     >
       {children}
-      {details.map((detail) =>
-        detail.free ? (
+      {rule.on === 'visit:utm' && <UtmFields {...{ details, where, isWrong }} onChange={choose} />}
+      {(rule.on === 'visit:utm' ? [] : details).map((detail) =>
+        detail.key === 'link' && detail.free ? (
           <LinkFields
             key={detail.key}
             emails={emails}
+            chosen={where[detail.key]}
+            isWrong={isWrong}
+            onChange={(part) => choose(detail.key, part)}
+          />
+        ) : detail.free ? (
+          <TextFields
+            key={detail.key}
+            detail={detail}
             chosen={where[detail.key]}
             isWrong={isWrong}
             onChange={(part) => choose(detail.key, part)}
@@ -237,6 +247,21 @@ function EmailNotes({ rule, subject }: { rule: Rule; subject: Subject }) {
   );
 }
 
+function VisitNotes({ rule: { on, is, where } }: { rule: Rule }) {
+  const { visits: text } = useWords(segmentWords);
+  if (!on.startsWith('visit:')) {
+    return null;
+  }
+  // "At most" also fits someone who never did it.
+  const hasOthers = is === 'never' || is === 'at-most';
+  return (
+    <div role="status" className="w-full text-small text-text-muted empty:hidden">
+      {where?.page && <p>{text.pageHint}</p>}
+      {hasOthers && <p>{text.never}</p>}
+    </div>
+  );
+}
+
 /** Which ones count: all of them, a whole kind, or a list that someone chooses. */
 function DetailFields({
   detail,
@@ -288,11 +313,133 @@ function DetailFields({
             values={chosen}
             options={[
               ...mixed.map(({ value, label }) => ({ value, label: labelOf(value, label) })),
-              ...single,
+              ...single.map(({ value, label }) => ({ value, label: labelOf(value, label) })),
               ...gone.map((value) => ({ value, label: text.unknown })),
             ]}
             onChange={onChange}
           />
+        </span>
+      )}
+    </>
+  );
+}
+
+/** Only the values that someone chose, and one field to choose another. All of them would be a lot. */
+function UtmFields({
+  details,
+  where,
+  isWrong,
+  onChange,
+}: {
+  details: Detail[];
+  where: NonNullable<Rule['where']>;
+  isWrong: boolean;
+  onChange: (key: string, part?: Part) => void;
+}) {
+  const { visits: text } = useWords(segmentWords);
+  const more = useRef<HTMLSpanElement>(null);
+  const isChosen = ({ key }: Detail) => Boolean(where[key]);
+  const others = details.filter((detail) => !isChosen(detail));
+  return (
+    <>
+      {details.filter(isChosen).map((detail) => (
+        <TextFields
+          key={detail.key}
+          detail={detail}
+          chosen={where[detail.key]}
+          isWrong={isWrong}
+          onChange={(part) => {
+            onChange(detail.key, part);
+            if (!part) {
+              // The field that had the focus is gone.
+              requestAnimationFrame(() => more.current?.querySelector('button')?.focus());
+            }
+          }}
+        />
+      ))}
+      <span ref={more}>
+        {others.length > 0 && (
+          <SelectField
+            hideLabel
+            label={text.addUtm}
+            value={everything}
+            options={[
+              {
+                value: everything,
+                label: others.length < details.length ? text.addUtm : text.anyUtm,
+              },
+              ...others.map(({ key }) => ({ value: key, label: key })),
+            ]}
+            onChange={(key) => key !== everything && onChange(key, { is: 'any', value: [] })}
+          />
+        )}
+      </span>
+    </>
+  );
+}
+
+/** A text that someone writes, such as the address of a page: exactly, how it starts, or a part of it. */
+function TextFields({
+  detail,
+  chosen,
+  isWrong,
+  onChange,
+}: {
+  detail: Detail;
+  chosen?: Part;
+  isWrong: boolean;
+  onChange: (part?: Part) => void;
+}) {
+  const text = useWords(segmentWords);
+  const { language } = useLanguage();
+  const own = wordsOfDetail(text, detail);
+  const label = own?.label ?? detail.titles[language] ?? detail.title;
+  const isExact = chosen?.is === 'any';
+  const values = [chosen?.value ?? []].flat().map(String);
+  // Only an app can choose more than one.
+  const isMany = isExact && values.length > 1;
+  const typed = values[0] ?? '';
+  const write = (is: Operator, value: string) =>
+    onChange(is === 'any' ? { is, value: value ? [value] : [] } : { is, ...(value && { value }) });
+  const say = (word: string) => `${label.startsWith('utm_') ? label : label.toLowerCase()} ${word}`;
+  return (
+    <>
+      <SelectField
+        hideLabel
+        label={text.which(label)}
+        value={chosen?.is ?? everything}
+        options={[
+          { value: everything, label: own?.any ?? text.any },
+          { value: 'any', label: say(isMany ? text.operators.usual.any : text.operators.usual.is) },
+          { value: 'starts', label: say(text.operators.usual.starts) },
+          { value: 'contains', label: say(text.operators.usual.contains) },
+        ]}
+        onChange={(next) =>
+          next === everything ? onChange() : write(next as Operator, isMany ? '' : typed)
+        }
+      />
+      {chosen && (
+        <span className="w-72 max-sm:w-full">
+          {isMany ? (
+            <ChoicesField
+              hideLabel
+              label={label}
+              values={values}
+              options={values.map((value) => ({ value, label: value }))}
+              onChange={(value) => onChange({ is: 'any', value })}
+            />
+          ) : (
+            <Field
+              hideLabel
+              label={label}
+              autoComplete="off"
+              dir="ltr"
+              maxLength={500}
+              error={isWrong && !typed.trim() ? text.notFinished : undefined}
+              value={typed}
+              onChange={({ target }) => write(chosen.is, target.value)}
+            />
+          )}
         </span>
       )}
     </>

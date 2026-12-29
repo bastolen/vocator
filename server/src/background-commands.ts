@@ -12,6 +12,7 @@ import { config } from './config.ts';
 import { eraseOldFields } from './contact-fields.ts';
 import { forgetResults } from './dashboard.ts';
 import { forgetOpenCodes } from './email-clicks.ts';
+import { removeDeletedFiles } from './files.ts';
 import { cleanUpEntries } from './form-entries.ts';
 import { forgetOldImports } from './import-work.ts';
 import { forgetTokens } from './oauth.ts';
@@ -132,7 +133,7 @@ last time, and never changes or deletes anything in the mailbox.`,
   'cleanup:run': {
     more: `These are sign-ins that ended, entries of the activity log that are too old, the values of contact
 fields that were deleted 30 days ago, changes of many contacts that ended a day ago, the rows of old
-imports, requests of apps that are older than 7 days, old numbers of the dashboard, tokens of OAuth that
+imports, files that nothing needs any more, requests of apps that are older than 7 days, old numbers of the dashboard, tokens of OAuth that
 ended, and codes of emails that nobody opened in 90 days.`,
     async work({ db, signal, log, activityDays }) {
       checkActivityDays(activityDays);
@@ -143,6 +144,7 @@ ended, and codes of emails that nobody opened in 90 days.`,
         'values of deleted contact fields': () => eraseOldFields(db),
         'old changes of many contacts': () => forgetBulkChanges(db),
         'rows of old imports': () => forgetOldImports(db),
+        'files of deleted pictures and imports': () => removeDeletedFiles(db),
         'old requests and keys of apps': () => forgetRequests(db),
         'old numbers of the dashboard': () => forgetResults(db),
         'tokens of OAuth that ended': () => forgetTokens(db),

@@ -191,7 +191,7 @@ test('a name can be anything, and a strange one does not stop the upload', async
 test('the list has the newest first, in pages, and finds a name', async () => {
   await db.deleteFrom('pictures').execute();
   const data = await blank().png().toBuffer();
-  const made = { type: 'png', width: 60, height: 40, size: data.length, data } as const;
+  const made = { type: 'png', width: 60, height: 40, size: data.length } as const;
   for (let index = 1; index <= 25; index++) {
     await db
       .insertInto('pictures')
@@ -649,7 +649,7 @@ test('publishing and deleting at the same moment never leaves a version without 
 
 test('a picture never changes, also not in the database', async () => {
   const { id } = await upload(await blank().png().toBuffer());
-  for (const change of [sql`data = ''`, sql`type = 'gif'`, sql`id = gen_random_uuid()`]) {
+  for (const change of [sql`type = 'gif'`, sql`id = gen_random_uuid()`]) {
     const statement = sql`update pictures set ${change} where id = ${id}`;
     await expect(statement.execute(db)).rejects.toThrow('never changes');
   }

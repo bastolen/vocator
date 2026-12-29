@@ -18,7 +18,8 @@ import {
   type Rules,
 } from './duplicates.ts';
 import { fail } from './errors.ts';
-import { forgetFile, readNext } from './import-files.ts';
+import { tryRemoveDeletedFiles } from './files.ts';
+import { readNext } from './import-files.ts';
 import { readCell, readForField, readSince } from './import-values.ts';
 import type { ImportCounts, ImportSettings } from './imports.ts';
 import type { Mail } from './mail.ts';
@@ -104,7 +105,7 @@ export async function beginRound(
   if (one.importedPosition !== null) {
     from = { position: Number(one.importedPosition), row: sure(one.importedRow) };
   } else if (settings.titles) {
-    const [titles] = await readNext(db, one, first, 1);
+    const [titles] = await readNext(one, first, 1);
     from = sure(titles).next;
   }
   return {
@@ -213,7 +214,7 @@ async function checkAllChanged(db: Kysely<Database>, ways: PluginWays) {
 export async function importSome(db: Kysely<Database>, tools: Tools, only?: string) {
   let id: string | undefined;
   try {
-    return await db.transaction().execute(async (transaction) => {
+    const part = await db.transaction().execute(async (transaction) => {
       const one = await transaction
         .selectFrom('contactImports')
         .selectAll()
@@ -232,6 +233,8 @@ export async function importSome(db: Kysely<Database>, tools: Tools, only?: stri
       await doPart(transaction, one, tools);
       return { id, failed: false };
     });
+    await tryRemoveDeletedFiles(db);
+    return part;
   } catch (error) {
     if (!id) {
       throw error;
@@ -328,7 +331,7 @@ async function doPart(db: Kysely<Database>, one: SavedImport, tools: Tools) {
 
   const choices = sure(settings);
   const from = { position: Number(one.position), row: one.row };
-  const rows = await readNext(db, one, from, rowsAtOnce);
+  const rows = await readNext(one, from, rowsAtOnce);
   const given = {
     ...{ ...tools, known, from: { user: sure(user), id, name } },
     only: choices.mode === 'both' ? undefined : choices.mode,
@@ -484,14 +487,13 @@ async function keepDuplicates(db: Kysely<Database>, importId: string, rowOf: Map
   return Number(numAffectedRows);
 }
 
-/** Ends an import, and forgets the file. One that did nothing does not stay in the list. */
+/** Ends an import. PostgreSQL then writes down that its file can go, see files.ts. One that did nothing does not stay in the list. */
 export async function finish(db: Kysely<Database>, one: SavedImport, by?: string) {
   const { id, userId, result } = one;
   if (!result) {
     await db.deleteFrom('contactImports').where('id', '=', id).execute();
     return;
   }
-  await forgetFile(db, id);
   await db
     .updateTable('contactImports')
     .set({

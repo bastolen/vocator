@@ -6,7 +6,7 @@ import type { Database, PluginContext, User } from '@vocator/plugin-kit/server';
 
 import { record, type Kind } from './activity.ts';
 import type { CampaignRuns } from './campaign-runs.ts';
-import { addEvents, type AppName } from './contact-events.ts';
+import { addEvent, addEvents, type AppName } from './contact-events.ts';
 import { maySeeSensitive, type FieldTypes } from './contact-fields.ts';
 import { contactWasActive, titleOf } from './contacts.ts';
 import type { PluginWays } from './duplicates.ts';
@@ -36,11 +36,13 @@ import {
 import type { FormCounts } from './form-counts.ts';
 import type { PluginQuestions } from './form-questions.ts';
 import { networkOf, type Visit } from './form-visits.ts';
+import type { Movers } from './merge-contacts.ts';
 import { isOpen, retryDays } from './open-actions.ts';
 import { readFormFields } from './read-form-fields.ts';
 import { saveContact } from './save-contact.ts';
 import { sure } from './sure.ts';
 import { setContactable } from './unsubscribing.ts';
+import { lockBrowser, recognize } from './visitors.ts';
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
@@ -63,10 +65,18 @@ declare module '@vocator/plugin-kit/server' {
       page: string | null;
       utm: Record<string, string>;
       visit: string;
+      /** The browser that sent it, when Vocator follows it. */
+      browserId: string | null;
       /** The app that sent it through the API. */
       app: AppName | null;
     };
   }
+}
+
+interface From {
+  address?: string;
+  spam: string[];
+  browserId?: string;
 }
 
 interface Work {
@@ -76,6 +86,7 @@ interface Work {
   questions: PluginQuestions;
   actions: FormActions;
   counts: FormCounts;
+  movers: Movers;
   /** Looks for duplicates of who was changed. */
   checkFew: () => Promise<unknown>;
   /** Starts the campaigns of the form, in the transaction that gives the entry to a contact. */
@@ -102,6 +113,7 @@ export function createEntryWork({
   questions,
   actions,
   counts,
+  movers,
   checkFew,
   startCampaigns,
   startSpam,
@@ -113,14 +125,14 @@ export function createEntryWork({
     form: { id: string; name: string; published: FormContent },
     visit: Visit,
     { answers, labels, consents }: ReadAnswers,
-    { address, spam, app }: { address?: string; spam: string[]; app?: AppName },
+    { address, spam, app, browserId }: From & { app?: AppName },
   ) {
     const entry = await transaction
       .insertInto('formEntries')
       .values({
         ...{ formId: form.id, visit: visit.id, answers, labels, consents, app: app ?? null },
         ...{ fields: fieldsOf(form.published), page: visit.page ?? null, utm: visit.utm },
-        ...{ address: address ?? null, network: networkOf(address) },
+        ...{ address: address ?? null, network: networkOf(address), browserId: browserId ?? null },
         spam: spam.length ? spam : null,
       })
       .onConflict((conflict) => conflict.column('visit').doNothing())
@@ -158,7 +170,7 @@ export function createEntryWork({
     form: { id: string; name: string; published: FormContent },
     visit: Visit,
     read: ReadAnswers,
-    from: { address?: string; spam: string[] },
+    from: From,
   ) {
     const entry = await db
       .transaction()
@@ -198,7 +210,7 @@ export function createEntryWork({
         .selectFrom('formEntries')
         .innerJoin('forms', 'forms.id', 'formId')
         .select(['answers', 'labels', 'consents', 'formEntries.fields as went'])
-        .select(['contactId', 'spam', 'app', 'noCampaigns'])
+        .select(['contactId', 'spam', 'app', 'noCampaigns', 'browserId'])
         .select(['forms.id as formId', 'name', 'published'])
         .where('formEntries.id', '=', id)
         .forUpdate('formEntries')
@@ -220,12 +232,34 @@ export function createEntryWork({
           .set({ ...set, notKept })
           .where('id', '=', id)
           .execute();
-      // Without one of these, nobody knows who it is.
+      const form = { id: formId, name, entry: id };
+      const start = async (contactId: string) => {
+        const types = typesOf(published, questions);
+        if (!noCampaigns) {
+          await startCampaigns(transaction, formId, {
+            ...{ contactId, once: `entry:${id}` },
+            context: {
+              entry: { id, form: { id: formId, name }, answers, labels, types, fields: went },
+            },
+          });
+        }
+      };
+      const browser = entry.browserId ? await lockBrowser(transaction, entry.browserId) : undefined;
+      // Without one of these, only the browser can say who it is. Two people can share one, so the answers
+      // change nothing about the contact, and say nothing about what they want to get.
       if (!details.email && !details.externalId) {
-        await done({ problem: null });
+        await done({ problem: null, contactId: browser?.contactId });
+        if (browser) {
+          const { contactId, known } = browser;
+          await contactWasActive(transaction, contactId);
+          const details = { form, byBrowser: true, ...(app && { app }) };
+          await addEvent(transaction, { contactId, kind: 'form.sent', details });
+          if (known) {
+            await start(contactId);
+          }
+        }
         return false;
       }
-      const form = { id: formId, name, entry: id };
       for (;;) {
         const saved = await saveContact(transaction, details, {
           ...{ fieldTypes, ways, form, through: app ?? undefined },
@@ -238,15 +272,10 @@ export function createEntryWork({
             });
           }
           await done({ contactId: saved.id, problem: null });
-          const types = typesOf(published, questions);
-          if (!noCampaigns) {
-            await startCampaigns(transaction, formId, {
-              ...{ contactId: sure(saved.id), once: `entry:${id}` },
-              context: {
-                entry: { id, form: { id: formId, name }, answers, labels, types, fields: went },
-              },
-            });
+          if (browser) {
+            await recognize(transaction, browser, sure(saved.id), { form }, movers);
           }
+          await start(sure(saved.id));
           return true;
         }
         // The type of a plugin can still refuse a value. The other answers go on without it.

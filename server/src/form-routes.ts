@@ -43,6 +43,8 @@ interface Options {
   websites: () => Promise<string[]>;
   spamChecks: SpamChecks;
   work: EntryWork;
+  /** The browser that sends the form, when Vocator follows it. */
+  findBrowser: (request: Request, given?: string) => Promise<string | undefined>;
   /** Vocator itself may always show a form. */
   publicUrl: string;
 }
@@ -54,6 +56,7 @@ interface Options {
  */
 export function publicFormsRouter(options: Options) {
   const { db, visits, counts, questions, spamChecks, websites, work, publicUrl } = options;
+  const { findBrowser } = options;
   const router = Router();
 
   async function find(request: Request<{ id: string }>) {
@@ -247,7 +250,8 @@ export function publicFormsRouter(options: Options) {
       });
       spam.push(...found);
     }
-    if (!(await work.save(form, visit, read, { address, spam }))) {
+    const browserId = await findBrowser(request, sent._visitor?.[0]);
+    if (!(await work.save(form, visit, read, { address, spam, browserId }))) {
       return again(409);
     }
     // Suspected spam gets the same answer, so nobody can find out what the checks look at.

@@ -27,7 +27,8 @@ database and the inbox have nothing to do with a Vocator that you really use.
 
 ## Your data
 
-The files of the database are in `docker/database`, in the folder of the project. Git ignores
+The files of the database are in `docker/database`, in the folder of the project, and pictures and imported files in
+`docker/files`. Git ignores
 everything in `docker`, so a new `git clone` does not have your data, and `git clean -fdx` deletes it.
 
 To continue on another computer:
@@ -170,7 +171,7 @@ Run these in the folder of the project.
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `pnpm dev`                        | Starts the database, the inbox and Vocator                                                                                                                                                  |
 | `pnpm dev:examples`               | Adds a few example people, roles and contacts to an empty database                                                                                                                          |
-| `pnpm dev:reset`                  | **Deletes the database of this folder**, so the next `pnpm dev` begins empty                                                                                                                |
+| `pnpm dev:reset`                  | **Deletes the database of this folder**, with its pictures, so the next `pnpm dev` begins empty                                                                                             |
 | `pnpm dev:admin:create`           | Makes an administrator in the database of this folder                                                                                                                                       |
 | `pnpm dev:email:send`             | Sends the [emails to contacts that wait](../install/commands.md#send-emails-that-wait), to the inbox of `pnpm dev`                                                                          |
 | `pnpm dev:<command>`              | Runs any other [command](../install/commands.md) in the database of this folder, such as `pnpm dev:segment:update`                                                                          |

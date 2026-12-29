@@ -11,7 +11,9 @@ import { rangesCover } from './addresses.ts';
 import type { Devices } from './devices.ts';
 import { readWebsite } from './form-place.ts';
 import { campaign, networkOf } from './form-visits.ts';
+import type { Movers } from './merge-contacts.ts';
 import { countView, isBrowser, today } from './page-views.ts';
+import { isCode } from './personal-pages.ts';
 import {
   cookies,
   isTracked,
@@ -20,6 +22,7 @@ import {
   type TrackingMode,
 } from './tracking-place.ts';
 import type { TrackingSettings } from './tracking-settings.ts';
+import { hashOf, visitorCode, withVisitor } from './visitors.ts';
 import { follow, withdraw } from './website-visits.ts';
 
 /**
@@ -55,6 +58,8 @@ interface ScriptSettings {
   /** Where it sends the views. */
   address: string;
   cookies: typeof cookies;
+  /** What the code from an email is called in the address. */
+  code: string;
 }
 /** Everything is inside a function, so the website cannot have the same names. */
 export const writeScript = (settings: ScriptSettings) => `;(() => {
@@ -83,6 +88,8 @@ const View = z.object({
   /** The website that they came from, such as `www.google.com`. */
   source: z.string().max(300).optional(),
   utm: z.partialRecord(z.enum(campaign), z.string().trim().min(1).max(200)).default({}),
+  /** The code from the link in an email. */
+  code: z.string().refine(isCode).optional(),
   /** Whether it has a touch screen. */
   touch: z.boolean().default(false),
   /** Where the script put the cookie. */
@@ -137,6 +144,7 @@ interface Options {
   publicUrl: string;
   settings: TrackingSettings;
   devices: Devices;
+  movers: Movers;
   timeZone: () => Promise<string>;
   /** Whether someone who is logged in here looks. What they open does not count. */
   isColleague: (request: Request, response: Response) => Promise<boolean>;
@@ -148,6 +156,7 @@ export function createTracker({
   publicUrl,
   settings,
   devices,
+  movers,
   timeZone,
   isColleague,
 }: Options) {
@@ -163,6 +172,7 @@ export function createTracker({
 
   router.get('/', async (_request, response) => {
     const { on, mode } = await settings.current();
+    const address = new URL(scriptPath, publicUrl).href;
     response
       .set({
         // Short, because a website should soon notice another setting.
@@ -170,7 +180,7 @@ export function createTracker({
         'Cross-Origin-Resource-Policy': 'cross-origin',
       })
       .type('js')
-      .send(writeScript({ on, mode, address: new URL(scriptPath, publicUrl).href, cookies }));
+      .send(writeScript({ on, mode, address, cookies, code: visitorCode }));
   });
 
   // The script sends it as plain text, so a browser does not ask first whether that is allowed.
@@ -238,7 +248,7 @@ export function createTracker({
       const isFollowed = await follow(db, {
         ...{ code, website: place, address, title, agreed: view.agreed },
         ...{ source: sourceOf(view.source, place), utm: view.utm },
-        ...{ devices, request, hasTouch: view.touch },
+        ...{ devices, request, hasTouch: view.touch, movers, from: view.code },
         mayAdd: () => mayAddVisitor(network, mostNewVisitors),
       });
       if (isFollowed) {
@@ -319,6 +329,38 @@ export function createTracker({
   return {
     router,
     /**
+     * The address of a link in an email, with a code that says who clicked. Only for websites with the
+     * script, which uses it after permission.
+     */
+    async forLink(address: string, person: { contactId: string; sentId: string }) {
+      const { on, websites } = await settings.current();
+      const { origin, pathname } = new URL(address);
+      const website = readWebsite(address);
+      const hasScript =
+        on &&
+        (origin === own.origin
+          ? await findOwn(pathOf(pathname) ?? pathname)
+          : website && isTracked(websites, website));
+      return hasScript ? withVisitor(db, address, person) : address;
+    },
+    /**
+     * The browser that sends a form. The script on the website gives the number. A page of Vocator itself
+     * gets the cookie, when it has the same domain as the website.
+     */
+    async findBrowser(request: Request, given?: string) {
+      const code = Code.safeParse(given ?? cookieIn(request, cookies.visitor)).data;
+      if (!code || !(await settings.current()).on) {
+        return;
+      }
+      const browser = await db
+        .selectFrom('websiteBrowsers')
+        .select('id')
+        .where('codeHash', '=', hashOf(code))
+        .where('withdrawnAt', 'is', null)
+        .executeTakeFirst();
+      return browser?.id;
+    },
+    /**
      * What a landing page gets, and whether the server counts this view. When the script starts off, the
      * server counts nothing either, and the script does it once the website says that it may.
      */
@@ -348,10 +390,12 @@ function sourceOf(host: string | undefined, website: string) {
   return source === website ? undefined : source;
 }
 
+const cookieIn = (request: Request, name: string) =>
+  request.headers.cookie?.match(new RegExp(`(?:^|; )${name}=(\\w+)`))?.[1];
+
 /** What the website said last, when it shares its cookies with the landing pages. */
 function choiceOf(request: Request) {
-  const [, choice] =
-    request.headers.cookie?.match(new RegExp(`(?:^|; )${cookies.choice}=(\\w+)`)) ?? [];
+  const choice = cookieIn(request, cookies.choice);
   return trackingModes.find((mode) => mode === choice);
 }
 
