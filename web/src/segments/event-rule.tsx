@@ -1,7 +1,9 @@
 import { Fragment, type ReactNode } from 'react';
 
+import { useApi } from '@vocator/plugin-kit/screen';
 import {
   ChoicesField,
+  Field,
   Rule as RuleLine,
   SelectField,
   TextLink,
@@ -16,6 +18,7 @@ import {
   operatorsOf,
   type Detail,
   type Operator,
+  type Part,
   type Rule,
   type Subject,
 } from '../../../server/src/rules.ts';
@@ -75,9 +78,9 @@ export function EventRule({
       ...(next.when && { when: next.when }),
     });
   }
-  function choose(key: string, values: string[] | undefined) {
+  function choose(key: string, part: Part | undefined) {
     const { [key]: _, ...others } = where;
-    change({ where: values ? { ...others, [key]: { is: 'any', value: values } } : others });
+    change({ where: part ? { ...others, [key]: part } : others });
   }
   function say(next: Operator) {
     const { value: _, ...rest } = rule;
@@ -93,6 +96,10 @@ export function EventRule({
   }
 
   const count = typeof value === 'number' ? value : 0;
+  /** Only the links of emails that someone chose fit in a list. */
+  const emails = ((where.email?.value ?? []) as string[]).filter((id) =>
+    details.some(({ options }) => options.some(({ value, whole }) => value === id && !whole)),
+  );
   return (
     <RuleLine
       icon={icon}
@@ -153,15 +160,25 @@ export function EventRule({
       }
     >
       {children}
-      {details.map((detail) => (
-        <DetailFields
-          key={detail.key}
-          detail={detail}
-          chosen={where[detail.key]?.value as string[] | undefined}
-          isWrong={isWrong}
-          onChange={(values) => choose(detail.key, values)}
-        />
-      ))}
+      {details.map((detail) =>
+        detail.free ? (
+          <LinkFields
+            key={detail.key}
+            emails={emails}
+            chosen={where[detail.key]}
+            isWrong={isWrong}
+            onChange={(part) => choose(detail.key, part)}
+          />
+        ) : (
+          <DetailFields
+            key={detail.key}
+            detail={detail}
+            chosen={where[detail.key]?.value as string[] | undefined}
+            isWrong={isWrong}
+            onChange={(value) => choose(detail.key, value && { is: 'any', value })}
+          />
+        ),
+      )}
     </RuleLine>
   );
 }
@@ -169,8 +186,22 @@ export function EventRule({
 /** What Vocator does not find out about opens and clicks, and whom that leaves out. */
 function EmailNotes({ rule, subject }: { rule: Rule; subject: Subject }) {
   const { emails: text } = useWords(segmentWords);
-  const isOpened = rule.on === 'email:opened';
-  if (!isOpened && rule.on !== 'email:clicked') {
+  const notes = {
+    'email:opened': {
+      ...{ unknown: text.unknownOpens, any: text.anyOpened, never: text.neverOpened },
+    },
+    'email:clicked': {
+      ...{ unknown: text.unknownClicks, any: text.anyClicked },
+      never: rule.where?.link ? text.neverLink : text.neverClicked,
+    },
+    'email:not-opened': {
+      ...{ unknown: text.unknownNotOpened, any: text.anyNotOpened, never: undefined },
+    },
+    'email:not-clicked': {
+      ...{ unknown: text.unknownClicks, any: text.anyClicked, never: undefined },
+    },
+  }[rule.on];
+  if (!notes) {
     return null;
   }
   const options = subject.details?.find(({ key }) => key === 'email')?.options ?? [];
@@ -179,17 +210,15 @@ function EmailNotes({ rule, subject }: { rule: Rule; subject: Subject }) {
   const unknown = options.filter(({ value, unknown }) => unknown && chosen?.includes(value));
   // "At most" also fits someone who never did it.
   const hasOthers = rule.is === 'never' || rule.is === 'at-most';
-  const general = isOpened
-    ? text.anyOpened
-    : options.some(({ unknown }) => unknown)
-      ? text.anyClicked
-      : undefined;
-  const lines = [isMany && general, hasOthers && text.neverOpened].filter(Boolean);
+  const lines = [
+    isMany && options.some(({ unknown }) => unknown) && notes.any,
+    hasOthers && notes.never,
+  ].filter(Boolean);
   return (
     <div role="status" className="w-full text-small text-text-muted empty:hidden">
       {unknown.length > 0 && (
         <p>
-          {isOpened ? text.unknownOpens : text.unknownClicks}{' '}
+          {notes.unknown}{' '}
           {unknown.map(({ value, label }, index) => (
             <Fragment key={value}>
               {index > 0 && ', '}
@@ -265,5 +294,101 @@ function DetailFields({
         </span>
       )}
     </>
+  );
+}
+
+/** Which link someone clicked: any of them, one of a list, or one with these words in its address. */
+function LinkFields({
+  emails,
+  chosen,
+  isWrong,
+  onChange,
+}: {
+  /** The emails whose links are in the list. */
+  emails: string[];
+  chosen?: Part;
+  isWrong: boolean;
+  onChange: (part?: Part) => void;
+}) {
+  const text = useWords(segmentWords);
+  const { label, any, some, part } = text.details.link;
+  const isList = chosen?.is === 'any';
+  const value = chosen?.value;
+  return (
+    <>
+      <SelectField
+        hideLabel
+        label={text.which(label)}
+        value={chosen?.is ?? everything}
+        options={[
+          { value: everything, label: any },
+          ...(emails.length || isList ? [{ value: 'any', label: some }] : []),
+          { value: 'contains', label: part },
+        ]}
+        onChange={(next) => {
+          onChange(
+            next === 'any'
+              ? { is: 'any', value: [] }
+              : next === 'contains'
+                ? { is: 'contains' }
+                : undefined,
+          );
+        }}
+      />
+      {chosen && (
+        <span className="w-72 max-sm:w-full">
+          {isList ? (
+            <LinkList
+              key={emails.join()}
+              {...{ emails, isWrong }}
+              values={value as string[]}
+              onChange={(value) => onChange({ is: 'any', value })}
+            />
+          ) : (
+            <Field
+              hideLabel
+              label={part}
+              autoComplete="off"
+              dir="ltr"
+              maxLength={500}
+              placeholder="/courses/ceramics"
+              error={isWrong && !String(value ?? '').trim() ? text.notFinished : undefined}
+              value={String(value ?? '')}
+              onChange={({ target }) =>
+                onChange({ is: 'contains', ...(target.value && { value: target.value }) })
+              }
+            />
+          )}
+        </span>
+      )}
+    </>
+  );
+}
+
+function LinkList({
+  emails,
+  values,
+  isWrong,
+  onChange,
+}: {
+  emails: string[];
+  values: string[];
+  isWrong: boolean;
+  onChange: (values: string[]) => void;
+}) {
+  const text = useWords(segmentWords);
+  const { data = [], error } = useApi<string[]>(`/emails/links?emails=${emails.join()}`);
+  // A link that was only in an older version, or in another email, stays until someone unticks it.
+  const links = [...new Set([...data, ...values])];
+  const problem = error ? text.emails.linksFailed : undefined;
+  return (
+    <ChoicesField
+      hideLabel
+      label={text.details.link.label}
+      error={problem ?? (isWrong && !values.length ? text.notFinished : undefined)}
+      values={values}
+      options={links.map((link) => ({ value: link, label: link }))}
+      onChange={onChange}
+    />
   );
 }

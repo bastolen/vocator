@@ -26,6 +26,10 @@ export function useTitleOf() {
         ...{ blocked: stops.blocked, 'blocked-reason': stops.blockedReason },
         ...{ 'email:received': text.emails.received, 'email:opened': text.emails.opened },
         'email:clicked': text.emails.clicked,
+        ...{
+          'email:not-opened': text.emails.notOpened,
+          'email:not-clicked': text.emails.notClicked,
+        },
         ...{ campaign: text.inCampaign, 'campaign-done': text.throughCampaign },
       };
       return title || titles[on] || on;

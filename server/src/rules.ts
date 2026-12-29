@@ -26,7 +26,7 @@ export interface Subject {
   /**
    * `contact:city` for a field, `hello:greetings` for a rule of a plugin, and one word for what else
    * Vocator knows: `tags`, `owner`, `segment`, `added`, `activity`, and `unsubscribed` and
-   * `blocked` with their `-reason`. `email:received`, `email:opened` and `email:clicked` are events.
+   * `blocked` with their `-reason`. Everything with `email:` is an event, such as `email:opened`.
    * Only in a campaign, there is also `entry:course` for an answer, `start:total` for what the start of
    * a plugin gave, and `campaign` and `campaign-done` for other campaigns.
    */
@@ -67,6 +67,11 @@ export interface Detail {
    * does not find out who did it, such as for an email that does not follow clicks.
    */
   options: (Option & { whole?: true; unknown?: true })[];
+  /**
+   * People write what it is, such as an address in an email: exactly, or with `contains` a part of it.
+   * There are no `options` then.
+   */
+  free?: true;
 }
 
 export const Operator = z.enum([
@@ -89,8 +94,13 @@ const Value = z.union([
 ]);
 export type RuleValue = z.infer<typeof Value>;
 
-const Part = z.strictObject({ is: Operator, value: Value.optional() });
-type Part = z.infer<typeof Part>;
+/** The most characters in an address. */
+const longest = 2000;
+const Part = z.strictObject({
+  is: Operator,
+  value: z.union([Value, z.array(z.string().max(longest)).max(100)]).optional(),
+});
+export type Part = z.infer<typeof Part>;
 
 export interface Rule {
   on: string;
@@ -255,19 +265,21 @@ export const isGoodWhen = (when: Rule['when']) =>
 
 /** Whether someone chose something for each part in `where`. */
 const isGoodWhere = (where: Rule['where'] = {}, details: Detail[] = []) =>
-  Object.entries(where).every(
-    ([key, { is, value }]) =>
-      details.some((detail) => detail.key === key) &&
-      is === 'any' &&
-      inputs.list.safeParse(value).success,
-  );
+  Object.entries(where).every(([key, { is, value }]) => {
+    const detail = details.find((detail) => detail.key === key);
+    return is === 'contains'
+      ? detail?.free && inputs.text.safeParse(value).success
+      : detail && is === 'any' && inputs.list.safeParse(value).success;
+  });
 
 /** What a rule about an event chose that is not there, by the key of the detail. */
 export const goneFrom = ({ where = {} }: Rule, { details = [] }: Subject) =>
-  details.find(({ key, options }) => {
+  details.find(({ key, options, free }) => {
     const chosen = where[key]?.value;
     return (
-      Array.isArray(chosen) && chosen.some((one) => !options.some(({ value }) => value === one))
+      !free &&
+      Array.isArray(chosen) &&
+      chosen.some((one) => !options.some(({ value }) => value === one))
     );
   })?.key;
 

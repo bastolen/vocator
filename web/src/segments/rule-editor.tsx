@@ -267,7 +267,7 @@ function OneRule({
   }
 
   const aboutField = (
-    <span className="w-52 max-sm:w-full">
+    <span className="w-60 max-sm:w-full">
       <ChoiceField
         hideLabel
         label={text.about}

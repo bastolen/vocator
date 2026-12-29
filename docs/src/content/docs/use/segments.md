@@ -46,6 +46,9 @@ With **Received an email**, **Opened an email** and **Clicked in an email**, you
 sent them. Such a rule says:
 
 - **Which emails**: any email, any marketing email, any service email, or one or more emails that you choose.
+- **Which link**, only for **Clicked in an email**: any link, a link from a list, or a link with a text in its address,
+  such as `/courses/ceramics`. The list has the links in the newest version of the emails that you chose. Capitals make
+  no difference in the text.
 - **How many**: at least, at most or exactly a number of emails, or never.
 - **When** it was: at any time, or in a period such as **in the last** 90 days.
 
@@ -58,8 +61,18 @@ not count, and neither does a test.
 With several emails in one rule, one of them is enough. To find people who received all of them, make a rule for each
 email with **and** between them.
 
-**At most** and **never** also fit people who received nothing. To leave them out, add the rule **Received an email**
-with **and**.
+**At most** and **never** also fit people who received nothing. To leave them out, use **Received but did not open** or
+**Received but did not click**, or add the rule **Received an email** with **and**.
+
+You can use these rules in the [filter](contacts.md) above the contacts and in [campaigns](campaigns.md) too. You need
+a role that can see emails to make one. Without it, you see that a segment has a rule about emails, but not which ones.
+
+#### Received but did nothing
+
+**Received but did not open** and **Received but did not click** find people who got an email and did nothing with it.
+They only count emails for which Vocator would know it, so opens have to count per person, or clicks have to be
+followed. The period is about when the email went out. Give people some time: with **more than** 3 days ago, someone
+who got the email this morning is not in it yet.
 
 #### Opens and clicks
 
@@ -72,15 +85,13 @@ anything important, use a rule about clicks.
 
 What Vocator knows depends on the settings of the email:
 
-- When opens only count in the totals or not at all, only people who clicked count for **Opened an email**.
-- Without **Follow clicks**, nobody counts for **Clicked in an email**.
+- When opens only count in the totals or not at all, only people who clicked count for **Opened an email**, and nobody
+  for **Received but did not open**.
+- Without **Follow clicks**, nobody counts for **Clicked in an email** and **Received but did not click**.
 
 You can still use the rule. It then says for which of the emails you chose this is so. You change it under
 **Advanced** in the [details](emails.md#details-of-an-email) of the email, and that only counts for emails that go out
 after you publish it.
-
-You can use these rules in the [filter](contacts.md) above the contacts and in [campaigns](campaigns.md) too. You need
-a role that can see emails to make one. Without it, you see that a segment has a rule about emails, but not which ones.
 
 ### Time zone
 

@@ -9,7 +9,7 @@ import {
   type EmailFollowing,
   type OpensWay,
 } from './email-following.ts';
-import type { Rule, Subject } from './rules.ts';
+import type { Part, Rule, Subject } from './rules.ts';
 import { emailKinds } from './unsubscribing.ts';
 
 /**
@@ -20,10 +20,9 @@ export type FindEvents = (where: NonNullable<Rule['where']>) => RawBuilder<unkno
 
 /** What people do with emails, by what is in `on` of a rule. */
 export const emailEvents: Record<string, FindEvents> = {
-  // As far as Vocator knows. Nobody received an email that came back later.
   'email:received': ({ email }) => sql`
     select contact_id, ended_at as at from sent_emails
-    where status in ('sent', 'unclear') and bounced_at is null and ${ofEmails(email?.value)}`,
+    where ${arrived} and ${ofEmails(email?.value)}`,
   // The first time for each email. Whoever clicked opened it too, also when opens are not per person.
   'email:opened': ({ email }) => sql`
     select contact_id, min(at) as at from (
@@ -31,16 +30,42 @@ export const emailEvents: Record<string, FindEvents> = {
       where opened_at is not null and ${ofEmails(email?.value)}
       union all ${clicks(email?.value)}
     ) opens group by id, contact_id`,
-  'email:clicked': ({ email }) => sql`
-    select contact_id, min(at) as at from (${clicks(email?.value)}) clicks group by id, contact_id`,
+  'email:clicked': ({ email, link }) => sql`
+    select contact_id, min(at) as at from (${clicks(email?.value, link)}) clicks
+    group by id, contact_id`,
+  // Only emails for which Vocator would know it. The moment is when the email went out.
+  'email:not-opened': ({ email }) => sql`
+    select contact_id, ended_at as at from sent_emails
+    where ${arrived} and opens = 'person' and opened_at is null and ${notClicked}
+      and ${ofEmails(email?.value)}`,
+  'email:not-clicked': ({ email }) => sql`
+    select contact_id, ended_at as at from sent_emails
+    where ${arrived} and follows_clicks and ${notClicked} and ${ofEmails(email?.value)}`,
 };
 
+/** As far as Vocator knows. Nobody received an email that came back later. */
+const arrived = sql`status in ('sent', 'unclear') and bounced_at is null`;
+/** A click of a moment ago is not sure yet, so it already keeps someone out. */
+const notClicked = sql`not exists (
+  select from email_clicks where sent_id = sent_emails.id and not automatic
+)`;
+
 /** Clicks of people. In the first seconds, it can still turn out that a program did it. */
-const clicks = (chosen: unknown) => sql`
+const clicks = (chosen: unknown, link?: Part) => sql`
   select sent_emails.id, contact_id, email_clicks.at from email_clicks
   join sent_emails on sent_emails.id = sent_id
   where not automatic and email_clicks.at < now() - ${usualPatience} * interval '1 millisecond'
-    and ${ofEmails(chosen)}`;
+    and ${ofEmails(chosen)} and ${ofLinks(link)}`;
+
+/** The addresses as they are in the email, so with the merge tags still in them. */
+function ofLinks(link?: Part) {
+  if (!link) {
+    return sql`true`;
+  }
+  return link.is === 'contains'
+    ? sql`strpos(lower(link), lower(${link.value}::text)) > 0`
+    : sql`link = any(${link.value}::text[])`;
+}
 
 /** One of these emails, or every email of a kind. */
 function ofEmails(chosen: unknown) {
@@ -71,9 +96,14 @@ export async function emailSubjects(db: Kysely<Database>): Promise<Subject[]> {
     { value: 'service', label: 'Any service email', whole: true as const },
     ...emails.map(({ id, name }) => ({ value: id, label: name })),
   ];
+  const link = { key: 'link', title: '', titles: {}, options: [], free: true as const };
   return Object.keys(emailEvents).map((on) => ({
     ...{ on, kind: 'event', title: '', titles: {}, options: [], sensitive: false },
-    ...{ details: [{ key: 'email', title: '', titles: {}, options }], permission: 'emails.view' },
+    details: [
+      { key: 'email', title: '', titles: {}, options },
+      ...(on === 'email:clicked' ? [link] : []),
+    ],
+    permission: 'emails.view',
   }));
 }
 
@@ -100,9 +130,11 @@ export async function markUnknown(
     .orderBy('number', 'desc')
     .execute();
   const known = new Map(versions.map(({ emailId, own }) => [emailId, followingOf(own, usual)]));
+  const noOpens = (id: string) => known.has(id) && known.get(id)?.opens !== 'person';
+  const noClicks = (id: string) => known.get(id)?.clicks === false;
   const isUnknown: Record<string, (id: string) => boolean> = {
-    'email:opened': (id) => known.has(id) && known.get(id)?.opens !== 'person',
-    'email:clicked': (id) => known.get(id)?.clicks === false,
+    ...{ 'email:opened': noOpens, 'email:not-opened': noOpens },
+    ...{ 'email:clicked': noClicks, 'email:not-clicked': noClicks },
   };
   return subjects.map((subject) => {
     const test = isUnknown[subject.on];

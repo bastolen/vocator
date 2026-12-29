@@ -6,6 +6,7 @@ import type { Database, PluginContext, User } from '@vocator/plugin-kit/server';
 
 import { record } from './activity.ts';
 import { Email } from './auth.ts';
+import { readFollowed } from './campaign-responses.ts';
 import { refuseWhileLive } from './campaign-uses.ts';
 import { openCovers } from './email-blocks/old-cover.ts';
 import {
@@ -85,6 +86,13 @@ declare module '@vocator/plugin-kit/server' {
   }
 }
 
+/** Several emails, with a comma between them. */
+const LinksOf = z.object({
+  emails: z
+    .string()
+    .transform((ids) => ids.split(','))
+    .pipe(z.array(z.uuid()).max(100)),
+});
 const Id = z.object({ id: z.uuid() });
 const Named = z.object({ name: Words(200).pipe(z.string().trim().min(1)) });
 const NewEmail = Named.extend({
@@ -182,6 +190,18 @@ export function emailsRouter(options: Options) {
       return id;
     });
     response.status(201).json({ id });
+  });
+
+  /** The addresses in the newest version of these emails, for a rule about a click. */
+  router.get('/links', allow('signed-in'), async ({ user, query }, response) => {
+    // A campaign shows them too, also to who does not see emails.
+    if (!user.may('emails.view') && !user.may('campaigns.view')) {
+      throw notAllowed();
+    }
+    const { emails } = LinksOf.parse(query);
+    const settings = await following();
+    const found = await Promise.all(emails.map((id) => readFollowed(db, id, settings)));
+    response.json([...new Set(found.flatMap((email) => email?.links ?? []))]);
   });
 
   router.get('/:id', allow('emails.view'), async (request, response) => {

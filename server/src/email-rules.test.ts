@@ -418,3 +418,70 @@ test('says for which emails it does not find out who opened or clicked', async (
   expect(unknown('email:clicked')).toEqual([none]);
   expect(person).toBeTruthy();
 });
+
+test('looks at which link someone clicked', async () => {
+  const news = await email('News');
+  const [course, home] = [await contact('course'), await contact('home')];
+  for (const one of [course, home]) {
+    await got(one, news);
+  }
+  const ceramics = 'https://example.com/Courses/Ceramics?for={{contact:first_name}}';
+  await click(course, 3600, { link: ceramics });
+  await click(home);
+  const link = (part: NonNullable<Rule['where']>[string]) => ({ where: { link: part } });
+  const contains = (value: string) => fits(clicked('at-least', 1, link({ is: 'contains', value })));
+  expect(await contains('/courses/ceramics')).toEqual(['course']);
+  expect(await contains('example.com')).toEqual(['course', 'home']);
+  // Nothing in it means something else, as in a pattern.
+  expect(await contains('%')).toEqual([]);
+  expect(await fits(clicked('at-least', 1, link({ is: 'any', value: [ceramics] })))).toEqual([
+    'course',
+  ]);
+  expect(await fits(clicked('never', 0, link({ is: 'any', value: [ceramics] })))).toEqual(['home']);
+
+  const wrong = (rule: Rule) =>
+    refusal(admin(segments, { json: { name: 'No', rules: all(rule) } }));
+  expect((await wrong(clicked('never', 0, link({ is: 'contains', value: ' ' }))))[0]).toBe(400);
+  expect((await wrong(clicked('never', 0, link({ is: 'any', value: [] }))))[0]).toBe(400);
+  expect((await wrong(opened('never', 0, link({ is: 'contains', value: 'x' }))))[0]).toBe(400);
+  const part = { where: { email: { is: 'contains' as const, value: 'News' } } };
+  expect((await wrong(received('never', 0, part)))[0]).toBe(400);
+});
+
+test('finds who received an email and did nothing with it, when Vocator knows that', async () => {
+  const news = await email('News');
+  const person = { opens: 'person', followsClicks: true };
+  for (const [name, more, clicks] of [
+    ['nothing', person, []],
+    ['open', { ...person, openedAt: new Date() }, []],
+    ['click', person, [3600]],
+    ['program', person, [-1]],
+    ['bounced', { ...person, bouncedAt: new Date() }, []],
+    ['totals', { opens: 'totals' }, []],
+  ] as [string, object, number[]][]) {
+    const id = await contact(name);
+    await got(id, news, 5, more);
+    for (const seconds of clicks) {
+      await click(id, Math.abs(seconds) * 60, { automatic: seconds < 0 });
+    }
+  }
+  await contact('none');
+  const not = (what: string, more: Partial<Rule> = {}): Rule => ({
+    ...{ on: `email:not-${what}`, is: 'at-least', value: 1, ...more },
+  });
+  expect(await fits(not('opened'))).toEqual(['nothing', 'program']);
+  expect(await fits(not('clicked'))).toEqual(['nothing', 'open', 'program']);
+  // The moment is when the email went out.
+  expect(await fits(not('opened', { when: { is: 'longer-ago', value: 3 } }))).toHaveLength(2);
+  expect(await fits(not('opened', { when: { is: 'last', value: 3 } }))).toEqual([]);
+  expect(await listed(all(not('clicked', oneOf(news))))).toEqual(['nothing', 'open', 'program']);
+});
+
+test('gives the links in the newest version of emails', async () => {
+  const id = await ok(
+    admin('/auth/api/emails', { json: { name: 'Links', kind: 'marketing' } }),
+  ).then(({ id }) => id as string);
+  expect(await ok(admin(`/auth/api/emails/links?emails=${id}`))).toEqual([]);
+  expect((await refusal(noEmails(`/auth/api/emails/links?emails=${id}`)))[0]).toBe(403);
+  expect((await refusal(admin('/auth/api/emails/links?emails=x')))[0]).toBe(400);
+});

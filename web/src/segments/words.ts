@@ -14,6 +14,9 @@ export interface OperatorWords {
 interface DetailWords {
   label: string;
   any: string;
+  /** Before a list, and before a part of the text. Only for what people write themselves. */
+  some?: string;
+  part?: string;
   /** By the value of an option that stands for many. */
   whole: Record<string, string>;
 }
@@ -182,6 +185,8 @@ const en = {
   emails: {
     ...{ received: 'Received an email', opened: 'Opened an email' },
     clicked: 'Clicked in an email',
+    notOpened: 'Received but did not open',
+    notClicked: 'Received but did not click',
     /** Before the names of emails for which Vocator does not find it out. */
     unknownOpens:
       'Vocator does not see who opens these emails, so only people who click in them count:',
@@ -190,7 +195,15 @@ const en = {
     anyOpened:
       'Only emails that count opens per person count here. Someone who clicked counts as well.',
     anyClicked: 'Emails that do not follow clicks do not count here.',
-    neverOpened: 'People who did not receive an email are in it too.',
+    unknownNotOpened: 'Vocator does not see who opens these emails, so nobody counts for them:',
+    anyNotOpened: 'Only emails that count opens per person count here.',
+    neverOpened:
+      'People who did not receive an email are in it too. To leave them out, choose “Received but did not open”.',
+    neverClicked:
+      'People who did not receive an email are in it too. To leave them out, choose “Received but did not click”.',
+    neverLink:
+      'People who did not receive an email are in it too. To leave them out, add the rule “Received an email”.',
+    linksFailed: 'The links did not load. Reload the page and try again.',
     unit: (count: number) => plural('en', count, { one: 'email', other: 'emails' }),
   },
   details: {
@@ -199,7 +212,14 @@ const en = {
       any: 'any email',
       whole: { marketing: 'any marketing email', service: 'any service email' },
     },
-  } as Record<string, DetailWords>,
+    link: {
+      label: 'Link',
+      any: 'any link',
+      some: 'link is one of',
+      part: 'link contains',
+      whole: {},
+    },
+  } satisfies Record<string, DetailWords>,
 
   // People
   show: 'Which people',
@@ -390,6 +410,8 @@ const nl: typeof en = {
   emails: {
     ...{ received: 'Ontving een e-mail', opened: 'Opende een e-mail' },
     clicked: 'Klikte in een e-mail',
+    notOpened: 'Ontving maar opende niet',
+    notClicked: 'Ontving maar klikte niet',
     unknownOpens:
       'Vocator ziet niet wie deze e-mails opent, dus alleen mensen die erin klikken tellen mee:',
     unknownClicks: 'Vocator volgt de links in deze e-mails niet, dus niemand telt ervoor mee:',
@@ -397,7 +419,15 @@ const nl: typeof en = {
     anyOpened:
       'Alleen e-mails die openingen per persoon tellen, tellen hier mee. Wie klikte, telt ook mee.',
     anyClicked: 'E-mails die geen klikken volgen, tellen hier niet mee.',
-    neverOpened: 'Mensen die geen e-mail ontvingen, zitten er ook in.',
+    unknownNotOpened: 'Vocator ziet niet wie deze e-mails opent, dus niemand telt ervoor mee:',
+    anyNotOpened: 'Alleen e-mails die openingen per persoon tellen, tellen hier mee.',
+    neverOpened:
+      'Mensen die geen e-mail ontvingen, zitten er ook in. Kies “Ontving maar opende niet” om hen eruit te laten.',
+    neverClicked:
+      'Mensen die geen e-mail ontvingen, zitten er ook in. Kies “Ontving maar klikte niet” om hen eruit te laten.',
+    neverLink:
+      'Mensen die geen e-mail ontvingen, zitten er ook in. Voeg de regel “Ontving een e-mail” toe om hen eruit te laten.',
+    linksFailed: 'De links zijn niet geladen. Laad de pagina opnieuw en probeer het nog eens.',
     unit: (count) => plural('nl', count, { one: 'e-mail', other: 'e-mails' }),
   },
   details: {
@@ -405,6 +435,13 @@ const nl: typeof en = {
       label: 'E-mails',
       any: 'elke e-mail',
       whole: { marketing: 'elke marketingmail', service: 'elke servicemail' },
+    },
+    link: {
+      label: 'Link',
+      any: 'elke link',
+      some: 'link is een van',
+      part: 'link bevat',
+      whole: {},
     },
   },
   operators: {
@@ -487,4 +524,4 @@ export const segmentWords = { en, nl };
 
 /** Only for the details of Vocator. Those of a plugin bring their own title. */
 export const wordsOfDetail = ({ details }: typeof en, key: string): DetailWords | undefined =>
-  Object.hasOwn(details, key) ? details[key] : undefined;
+  Object.hasOwn(details, key) ? details[key as keyof typeof details] : undefined;
