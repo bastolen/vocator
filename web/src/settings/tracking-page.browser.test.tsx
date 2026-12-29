@@ -1,0 +1,125 @@
+import { createRoot } from 'react-dom/client';
+import { MemoryRouter } from 'react-router';
+import { expect, onTestFinished, test, vi } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
+
+import { UserContext, type CurrentUser } from '@vocator/plugin-kit/screen';
+import { LanguageProvider } from '@vocator/ui-kit';
+
+import { TrackingPage } from './tracking-page.tsx';
+
+async function open({ user = {}, data = {} }: { user?: Partial<CurrentUser>; data?: object } = {}) {
+  await page.viewport(1200, 1000);
+  const sent = vi.fn<(body: unknown) => void>();
+  vi.spyOn(window, 'fetch').mockImplementation(async (url, init) => {
+    if (init?.method === 'PUT') {
+      sent(JSON.parse(String(init.body)));
+    }
+    if (String(url).includes('/views')) {
+      return Response.json({
+        days: [{ day: '2027-01-08', views: 1200 }],
+        pages: [
+          { id: 'a', website: 'example.com', address: '/pots', title: 'Pottery', views: 1199 },
+          { id: 'b', website: 'example.com', address: '/', title: '', views: 1 },
+        ],
+      });
+    }
+    const setting = { version: 0, inEnv: false };
+    return Response.json({
+      on: { ...setting, value: 'on' },
+      websites: { ...setting, value: 'example.com, school.test' },
+      ownViews: { ...setting, value: 'school.test' },
+      mode: { ...setting, value: 'count' },
+      perAddress: { ...setting, value: '1200' },
+      script: 'https://vocator.example.com/vo.js',
+      seen: [
+        { website: 'example.com', lastViewAt: new Date().toISOString(), working: true },
+        { website: 'old.example.com', lastViewAt: '2026-01-08T12:00:00Z', working: false },
+      ],
+      ...data,
+    });
+  });
+  const element = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(element);
+  onTestFinished(() => {
+    root.unmount();
+    element.remove();
+    vi.restoreAllMocks();
+  });
+  root.render(
+    <LanguageProvider>
+      <UserContext value={{ id: 'u', may: () => true, ...user } as unknown as CurrentUser}>
+        <MemoryRouter>
+          <TrackingPage />
+        </MemoryRouter>
+      </UserContext>
+    </LanguageProvider>,
+  );
+  return sent;
+}
+
+test('shows the code, the websites that work and the most viewed pages', async () => {
+  await open();
+  await expect
+    .element(page.getByText(/<script async src="https:\/\/vocator\.example\.com\/vo\.js">/))
+    .toBeVisible();
+  await expect.element(page.getByText('old.example.com')).toBeVisible();
+  expect(page.getByText('Working').elements()).toHaveLength(1);
+  await expect.element(page.getByText('1,199 views')).toBeVisible();
+  await expect.element(page.getByText('1 view', { exact: true })).toBeVisible();
+  // Only administrators may know about these.
+  expect(page.getByText('IP addresses to leave out').elements()).toHaveLength(0);
+});
+
+test('saves only what changed, and says what is wrong', async () => {
+  const setting = { version: 3, inEnv: false };
+  const sent = await open({ data: { ignored: { ...setting, value: '' } } });
+  const save = page.getByRole('button', { name: 'Save' });
+  await expect.element(save).toBeDisabled();
+  await page.getByRole('button', { name: 'Add an IP address' }).click();
+  await userEvent.keyboard('192.0.2.300');
+  await page.getByLabelText('Most views per minute from one IP address').fill('5');
+  await save.click();
+  await expect.element(page.getByText(/^This is not an IP address/)).toBeVisible();
+  await expect.element(page.getByText('Fill in a number from 10 to 1,000,000.')).toBeVisible();
+  expect(sent).not.toHaveBeenCalled();
+
+  await page.getByLabelText('IP address 1', { exact: true }).fill('192.0.2.0/24');
+  await page.getByLabelText('Most views per minute from one IP address').fill('1200');
+  await page.getByRole('switch', { name: 'example.com' }).click();
+  await page.getByRole('radio', { name: /^Wait for the website/ }).click();
+  await save.click();
+  await vi.waitFor(() =>
+    expect(sent).toHaveBeenCalledWith({
+      ownViews: { value: 'school.test, example.com', version: 0 },
+      mode: { value: 'off', version: 0 },
+      ignored: { value: '192.0.2.0/24', version: 3 },
+    }),
+  );
+});
+
+test('a website that goes takes its switch along', async () => {
+  const sent = await open();
+  await page.getByRole('button', { name: /Remove .*school\.test/ }).click();
+  await expect.element(page.getByRole('switch', { name: 'school.test' })).not.toBeInTheDocument();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await vi.waitFor(() =>
+    expect(sent).toHaveBeenCalledWith({
+      websites: { value: 'example.com', version: 0 },
+      ownViews: { value: '', version: 0 },
+    }),
+  );
+});
+
+test('without the right to edit, and with .env, everything can only be read', async () => {
+  await open({
+    user: { may: (permission) => permission !== 'general.edit' },
+    data: { on: { value: 'off', version: 0, inEnv: true } },
+  });
+  await expect.element(page.getByText(/^This comes from TRACKING in/)).toBeVisible();
+  await expect
+    .element(page.getByText('Website tracking is off, so nothing counts yet.'))
+    .toBeVisible();
+  await expect.element(page.getByText('Count right away')).toBeVisible();
+  expect(page.getByRole('button', { name: 'Save' }).elements()).toHaveLength(0);
+});

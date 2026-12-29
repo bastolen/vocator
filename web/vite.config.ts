@@ -87,6 +87,7 @@ export default defineConfig(({ command }) => ({
       '^/e/': server,
       '^/unsubscribe/': server,
       '^/r/': server,
+      '^/vo\\.js': server,
       '^/webhooks/': server,
       '/.well-known': server,
       // The developer tools only answer on this computer, so tell the server who asks.

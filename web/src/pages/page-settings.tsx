@@ -26,7 +26,7 @@ import { pageWords } from './words.ts';
 export function PageSettings({
   page: { id, address, publicUrl },
   published,
-  content: { title, description, language, picture, hidden },
+  content: { title, description, language, picture, hidden, untracked },
   errorOf,
   onChange,
   onMoved,
@@ -116,6 +116,14 @@ export function PageSettings({
             onChange={(on) => onChange({ hidden: on || undefined })}
           />
         </Stack>
+      </Section>
+      <Section title={text.tracking}>
+        <Switch
+          label={text.loadsTracking}
+          hint={text.loadsTrackingHint}
+          on={!untracked}
+          onChange={(on) => onChange({ untracked: on ? undefined : true })}
+        />
       </Section>
       {moving && (
         <AddressDialog

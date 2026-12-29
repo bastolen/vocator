@@ -89,6 +89,7 @@ import { RolePage, RolesPage } from './settings/roles-page.tsx';
 import { SecurityPage } from './settings/security-page.tsx';
 import { SettingsMenu } from './settings/settings-menu.tsx';
 import { ThemesPage } from './settings/themes-page.tsx';
+import { TrackingPage } from './settings/tracking-page.tsx';
 import { UsersPage } from './settings/users-page.tsx';
 import { sure } from './sure.ts';
 import { useLogOut } from './use-log-out.ts';
@@ -324,6 +325,7 @@ function Workspace({
                         {user.may('general.view') && (
                           <>
                             <Route path="/settings/general" element={<GeneralPage />} />
+                            <Route path="/settings/tracking" element={<TrackingPage />} />
                             <Route path="/settings/commands" element={<CommandsPage />} />
                           </>
                         )}

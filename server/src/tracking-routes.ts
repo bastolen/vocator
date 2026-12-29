@@ -1,0 +1,173 @@
+import { Router } from 'express';
+import { sql, type Kysely } from 'kysely';
+import { z } from 'zod';
+
+import type { Database, PluginContext } from '@vocator/plugin-kit/server';
+
+import { record, type Kind } from './activity.ts';
+import { today } from './page-views.ts';
+import { notAllowed } from './permissions.ts';
+import { inEnv } from './settings.ts';
+import { scriptPath, type TrackingMode } from './tracking-place.ts';
+import {
+  readRanges,
+  trackingRules,
+  type Tracking,
+  type TrackingSettings,
+} from './tracking-settings.ts';
+
+/** Saved in one way, so what someone pasted around a website is gone. */
+const written = <T>(rule: z.ZodType<T, string>) =>
+  z.object({ value: rule.transform((value) => write(value)), version: z.int() }).optional();
+const write = (value: unknown) => (Array.isArray(value) ? value.join(', ') : String(value));
+
+const Change = z.object({
+  on: written(trackingRules.on),
+  websites: written(trackingRules.websites),
+  ownViews: written(trackingRules.ownViews),
+  mode: written(trackingRules.mode),
+  ignored: written(trackingRules.ignored),
+  perAddress: written(trackingRules.perAddress),
+});
+/** Before the rules, so a wrong IP address gets an answer that the screen can translate. */
+const Typed = z.object({ ignored: z.object({ value: z.string() }).optional() });
+type Key = keyof typeof trackingRules;
+const keys = Object.keys(trackingRules) as Key[];
+
+const Period = z.object({ days: z.coerce.number().int().min(1).max(366).default(30) });
+/** So many pages are in the list. The totals are of all of them. */
+const mostShown = 50;
+
+export interface TrackingSetting {
+  value: string;
+  version: number;
+  /** Whether it comes from .env. */
+  inEnv: boolean;
+}
+export type TrackingData = Record<Exclude<Key, 'ignored' | 'mode'>, TrackingSetting> & {
+  mode: TrackingSetting & { value: TrackingMode };
+  /** Only for administrators, because IP addresses are personal. */
+  ignored?: TrackingSetting;
+  /** Where websites get the script. */
+  script: string;
+  /** The websites that sent a view, the last one first. `working` is for one in the last day. */
+  seen: { website: string; lastViewAt: string; working: boolean }[];
+};
+export interface WebsiteViews {
+  /** Every day from old to new, also those without a view. */
+  days: { day: string; views: number }[];
+  /** The most viewed ones in these days. */
+  pages: { id: string; website: string; address: string; title: string; views: number }[];
+}
+
+interface Options {
+  db: Kysely<Database>;
+  allow: PluginContext['allow'];
+  publicUrl: string;
+  tracking: TrackingSettings;
+  timeZone: () => Promise<string>;
+}
+
+/** The settings of website tracking and the views of websites, at `/auth/api/tracking`. */
+export function trackingRouter({ db, allow, publicUrl, tracking, timeZone }: Options) {
+  const { groups } = tracking;
+  const router = Router();
+
+  const textOf = (now: Tracking, key: Key) =>
+    key === 'on' ? (now.on ? 'on' : 'off') : write(now[key]);
+
+  router.get('/', allow('general.view'), async ({ user }, response) => {
+    const now = await tracking.read();
+    const shown = keys.filter((key) => key !== 'ignored' || user.admin);
+    const found = await Promise.all(
+      shown.map(async (key) => {
+        const { version } = await groups[key].saved();
+        return [key, { value: textOf(now, key), version, inEnv: Boolean(groups[key].env) }];
+      }),
+    );
+    const seen = await db
+      .selectFrom('websitePages')
+      .select(['website', (row) => row.fn.max('lastViewAt').as('lastViewAt')])
+      .select(sql<boolean>`max(last_view_at) > now() - interval '1 day'`.as('working'))
+      .groupBy('website')
+      .orderBy('lastViewAt', 'desc')
+      .limit(50)
+      .execute();
+    const script = new URL(scriptPath, publicUrl).href;
+    response.json({ ...Object.fromEntries(found), script, seen });
+  });
+
+  router.put('/', allow('general.edit'), async (request, response) => {
+    const { ignored } = Typed.parse(request.body);
+    if (ignored) {
+      readRanges(ignored.value);
+    }
+    const change = Change.parse(request.body);
+    const wanted = keys.flatMap((key) => {
+      const setting = change[key];
+      return setting ? [{ key, ...setting }] : [];
+    });
+    if (wanted.some(({ key }) => key === 'ignored') && !request.user.admin) {
+      throw notAllowed();
+    }
+    if (wanted.some(({ key }) => groups[key].env)) {
+      throw inEnv();
+    }
+    const before = await tracking.read();
+    await db.transaction().execute(async (transaction) => {
+      for (const { key, value, version } of wanted) {
+        await groups[key].save(transaction, { value }, version);
+        const from = textOf(before, key);
+        if (from !== value) {
+          await record(transaction, {
+            kind: kindOf(key, value),
+            userId: request.user.id,
+            address: request.ip,
+            // The log is also for people who may not see IP addresses here.
+            details: ['on', 'ignored'].includes(key) ? {} : { from, to: value },
+          });
+        }
+      }
+    });
+    tracking.forget();
+    response.json({});
+  });
+
+  router.get('/views', allow('general.view'), async (request, response) => {
+    const { days } = Period.parse(request.query);
+    const now = today(await timeZone());
+    const { rows } = await sql<WebsiteViews['days'][number]>`
+      select to_char(day, 'YYYY-MM-DD') as day, coalesce(views, 0)::int as views
+      from (select ${now} - ago as day from generate_series(0, ${days - 1}::int) ago) every_day
+      left join (
+        select day, sum(views) as views from website_page_views
+        where day > ${now} - ${days}::int group by day
+      ) counted using (day)
+      order by day`.execute(db);
+    const pages = await db
+      .selectFrom('websitePages')
+      .innerJoin('websitePageViews', 'websitePageViews.pageId', 'websitePages.id')
+      .select(['id', 'website', 'address', 'title'])
+      .select(sql<number>`sum(views)::int`.as('views'))
+      .where(sql<boolean>`day > ${now} - ${days}::int`)
+      .groupBy('websitePages.id')
+      .orderBy('views', 'desc')
+      .orderBy('website')
+      .orderBy('address')
+      .limit(mostShown)
+      .execute();
+    response.json({ days: rows, pages } satisfies WebsiteViews);
+  });
+
+  return router;
+}
+
+const kinds = {
+  websites: 'tracking.websites',
+  ownViews: 'tracking.own-views',
+  mode: 'tracking.mode',
+  ignored: 'tracking.ignored',
+  perAddress: 'tracking.per-address',
+} as const satisfies Record<Exclude<Key, 'on'>, Kind>;
+const kindOf = (key: Key, value: string): Kind =>
+  key === 'on' ? (value === 'on' ? 'tracking.on' : 'tracking.off') : kinds[key];

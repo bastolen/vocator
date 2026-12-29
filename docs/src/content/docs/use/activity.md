@@ -41,6 +41,7 @@ The newest entries are at the top, and you can filter on a person, a kind of ent
 - Pictures that were added or deleted, or got another name or alt text
 - Changes to the [time zone](segments.md#time-zone), the [default country](duplicates.md#exact-or-fuzzy) and the
   [websites that may show forms](forms.md#allowed-websites)
+- Changes to [website tracking](website-tracking.md), but not which IP addresses it leaves out
 - Changes to the [line to unsubscribe](emails.md#the-link-to-unsubscribe)
 - [Apps for the API](apps.md) that were made, changed or deleted, or got a new key, but never the key
 - Apps that someone connected to their account or disconnected

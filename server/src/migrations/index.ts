@@ -72,6 +72,7 @@ import { campaignEvents } from './0073-campaign-events.ts';
 import { campaignSecrets } from './0074-campaign-secrets.ts';
 import { campaignLimit } from './0075-campaign-limit.ts';
 import { campaignDeleted } from './0076-campaign-deleted.ts';
+import { websiteViews } from './0077-website-views.ts';
 
 /**
  * Every change to the database tables, in order. Vocator runs the new ones when it starts, so
@@ -150,4 +151,5 @@ export const migrations: Migrations = {
   '0074-campaign-secrets': campaignSecrets,
   '0075-campaign-limit': campaignLimit,
   '0076-campaign-deleted': campaignDeleted,
+  '0077-website-views': websiteViews,
 };

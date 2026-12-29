@@ -133,6 +133,10 @@ const en = {
   pictureGone: 'The picture for sharing was deleted. Choose another one, or remove it.',
   hidden: 'Hide from search engines',
   hiddenHint: 'Asks search engines not to show this page. Everyone with the address can open it.',
+  tracking: 'Website tracking',
+  loadsTracking: 'Load the tracking script',
+  loadsTrackingHint:
+    'Only does something while website tracking is on in the settings. The views of this page count without it too.',
 };
 
 const nl: typeof en = {
@@ -264,6 +268,10 @@ const nl: typeof en = {
   hidden: 'Verbergen voor zoekmachines',
   hiddenHint:
     'Vraagt zoekmachines om deze pagina niet te laten zien. Iedereen met het adres kan die openen.',
+  tracking: 'Websitetracking',
+  loadsTracking: 'Trackingscript laden',
+  loadsTrackingHint:
+    'Doet alleen iets als websitetracking aanstaat in de instellingen. De weergaven van deze pagina tellen ook zonder het script.',
 };
 
 export const pageWords = { en, nl };

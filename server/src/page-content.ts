@@ -49,6 +49,8 @@ export const PageContent = z
     language: z.enum(pageLanguages),
     /** Asks search engines not to show it. */
     hidden: z.literal(true).optional(),
+    /** Leaves the script of website tracking out. */
+    untracked: z.literal(true).optional(),
     /** The id of a theme. Without it, a page has the look of Vocator itself. */
     theme: z.uuid().optional(),
     style: PageStyle.optional(),
