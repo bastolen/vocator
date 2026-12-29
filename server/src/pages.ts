@@ -31,6 +31,8 @@ import { findGone, keepPagePictures, picturesOf } from './pictures.ts';
 import type { Maker, PluginBlocks } from './plugin-blocks.ts';
 import { sure } from './sure.ts';
 import { defaultTheme, themeOf } from './themes.ts';
+import { scriptPath } from './tracking-place.ts';
+import type { Tracker } from './tracking.ts';
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
@@ -455,6 +457,7 @@ export function publicPages(
   db: Kysely<Database>,
   maker: Maker,
   timeZone: () => Promise<string>,
+  tracker: Tracker,
 ): RequestHandler {
   const { publicUrl, plugins } = maker;
   return async (request, response, next) => {
@@ -468,6 +471,7 @@ export function publicPages(
     const page = await db
       .selectFrom('pages')
       .select(['id', 'address', 'isHome', 'made'])
+      .select(sql<boolean>`published -> 'untracked' is not null`.as('untracked'))
       .where((is) => (address ? is('address', '=', address) : is('isHome', '=', true)))
       .executeTakeFirst();
     if (page) {
@@ -481,13 +485,17 @@ export function publicPages(
         console.error('Vocator could not fill in a landing page.', error);
         return {};
       });
+      const { counts, script } = await tracker.forPage(request, response, page.untracked);
+      const needs = needsOf(page.made, maker);
+      const shown = fillPage(html, publicUrl, page, person);
       response
-        .set(pageHeaders(styles, needsOf(page.made, maker)))
+        .set(pageHeaders(styles, script ? withTracking(needs, publicUrl) : needs))
         .set(code === undefined ? {} : personalHeaders)
         .type('html')
-        .send(fillPage(html, publicUrl, page, person));
+        // The first one is the real one, because text in the page is escaped.
+        .send(script ? shown.replace('</head>', () => `${script}\n</head>`) : shown);
       // After the answer, so nobody waits for it and a mistake does not take the page away.
-      if (isPerson(request)) {
+      if (counts && isPerson(request)) {
         try {
           await countView(db, page.id, await timeZone());
         } catch (error) {
@@ -649,6 +657,12 @@ function needsOf(
       ...known.flatMap(({ websites }) => websites.frames),
     ]),
   };
+}
+
+/** The script of website tracking, which sends views to its own address. */
+function withTracking({ scripts, data, frames }: PageNeeds, publicUrl: string): PageNeeds {
+  const address = new URL(scriptPath, publicUrl).href;
+  return { scripts: [...scripts, address], data: [...data, address], frames };
 }
 
 /**

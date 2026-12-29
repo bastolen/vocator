@@ -462,17 +462,17 @@ export const corePermissions: PermissionGroup[] = [
       {
         ...{ key: 'general.view', ...usual.view, owned: false },
         description:
-          'See the time zone, the default country for phone numbers, the websites that may show forms and when commands ran.',
+          'See the time zone, the default country for phone numbers, the websites that may show forms, website tracking and when commands ran.',
         descriptions: {
-          nl: 'De tijdzone, het standaardland voor telefoonnummers, de websites die formulieren mogen tonen en wanneer commando’s draaiden zien.',
+          nl: 'De tijdzone, het standaardland voor telefoonnummers, de websites die formulieren mogen tonen, websitetracking en wanneer commando’s draaiden zien.',
         },
       },
       {
         ...{ key: 'general.edit', ...usual.edit, owned: false, needs: 'general.view' },
         description:
-          'Choose the time zone, the default country for phone numbers and the websites that may show forms.',
+          'Choose the time zone, the default country for phone numbers and the websites that may show forms, and set up website tracking.',
         descriptions: {
-          nl: 'De tijdzone, het standaardland voor telefoonnummers en de websites die formulieren mogen tonen kiezen.',
+          nl: 'De tijdzone, het standaardland voor telefoonnummers en de websites die formulieren mogen tonen kiezen, en websitetracking instellen.',
         },
       },
     ],

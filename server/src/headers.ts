@@ -57,7 +57,7 @@ export const previewHeaders = {
   'Cross-Origin-Resource-Policy': 'same-origin',
 };
 
-/** What a landing page loads for the blocks of plugins that are on it. */
+/** What a landing page loads for the blocks that are on it, and for website tracking. */
 export interface PageNeeds {
   /** The addresses of the folders with their scripts. */
   scripts: string[];
@@ -73,8 +73,8 @@ const needs = ({ scripts, data, frames }: PageNeeds) => [
 
 /**
  * For a landing page. It has the same address as the screens of Vocator, so a script in it could do
- * everything that someone who is logged in may do. That is why it only gets the script for the forms
- * of Vocator and those of plugins that are installed, for the blocks that are on it, and never one
+ * everything that someone who is logged in may do. That is why it only gets the scripts of
+ * Vocator for forms and tracking, and those of plugins that are installed, for the blocks that are on it, and never one
  * that is written in the page.
  * Only its own styles work, by their hash.
  */

@@ -1,0 +1,265 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import express, { Router, type Request, type Response } from 'express';
+import { sql, type Generated, type Kysely } from 'kysely';
+import { z } from 'zod';
+
+import type { Database } from '@vocator/plugin-kit/server';
+
+import { rangesCover } from './addresses.ts';
+import { readWebsite } from './form-place.ts';
+import { networkOf } from './form-visits.ts';
+import { countView, isBrowser, today } from './page-views.ts';
+import { isTracked, scriptPath, type TrackingMode } from './tracking-place.ts';
+import type { TrackingSettings } from './tracking-settings.ts';
+
+/**
+ * Website tracking: the script at `/vo.js` for websites and landing pages, and the views that it sends
+ * to that same address. For now it only counts, and stores nothing about who looks.
+ */
+
+declare module '@vocator/plugin-kit/server' {
+  interface Database {
+    /** The pages of websites with the script. */
+    websitePages: {
+      id: Generated<string>;
+      /** Such as `shop.example.com`, without `www.`. */
+      website: string;
+      address: string;
+      title: string;
+      lastViewAt: Generated<Date>;
+    };
+    /** How often visitors opened them, for every day in the time zone of Vocator. */
+    websitePageViews: { pageId: string; day: string; views: number };
+  }
+}
+
+/** So many pages of a website count. Anyone can make up addresses, and they would fill the database. */
+export const mostPages = 10_000;
+
+const source = readFileSync(join(import.meta.dirname, 'vo.js'), 'utf8');
+
+/** What the script knows from the start. */
+interface ScriptSettings {
+  on: boolean;
+  mode: TrackingMode;
+  /** Where it sends the views. */
+  address: string;
+}
+/** Everything is inside a function, so the website cannot have the same names. */
+export const writeScript = (settings: ScriptSettings) => `;(() => {
+'use strict'
+const settings = ${JSON.stringify(settings)}
+${source}
+})()
+`;
+
+const View = z.object({
+  type: z.literal('view'),
+  address: z.string().max(4000),
+  title: z.string().max(4000).default(''),
+  /** The script did it by itself. */
+  automatic: z.boolean().default(false),
+});
+
+/**
+ * The address of a page, without what comes after a question mark, because that can be about a person.
+ * Nothing when it is far too long.
+ */
+export function pathOf(address: string) {
+  const path = address.split(/[?#]/, 1)[0];
+  if (!path?.startsWith('/') || !URL.canParse(`http://localhost${path}`)) {
+    return;
+  }
+  // Almost every website has the same page with and without the last slash.
+  const { pathname } = new URL(`http://localhost${path}`);
+  const short = pathname.replace(/(?!^)\/+$/, '');
+  return short.length <= 1000 ? short : undefined;
+}
+
+const tidyTitle = (title: string) =>
+  title
+    .replace(/[\p{Cc}\s]+/gu, ' ')
+    .trim()
+    .slice(0, 300)
+    .toWellFormed();
+
+/** Counts per minute, only in memory. After that minute, the addresses are forgotten. */
+function createLimit() {
+  let minute = 0;
+  let counted = new Map<string, number>();
+  /** Whether there is room for one more. */
+  return (address: string, most: number) => {
+    const now = Math.floor(Date.now() / 60_000);
+    if (now !== minute) {
+      minute = now;
+      counted = new Map();
+    }
+    const count = (counted.get(address) ?? 0) + 1;
+    counted.set(address, count);
+    return count <= most;
+  };
+}
+
+interface Options {
+  db: Kysely<Database>;
+  publicUrl: string;
+  settings: TrackingSettings;
+  timeZone: () => Promise<string>;
+  /** Whether someone who is logged in here looks. What they open does not count. */
+  isColleague: (request: Request, response: Response) => Promise<boolean>;
+}
+export type Tracker = ReturnType<typeof createTracker>;
+
+export function createTracker({ db, publicUrl, settings, timeZone, isColleague }: Options) {
+  const router = Router();
+  const own = new URL(publicUrl);
+  const hasRoom = createLimit();
+
+  /** Whether what this browser opens does not count. */
+  const isLeftOut = async (request: Request, response: Response, ignored: string[]) =>
+    rangesCover(ignored, request.ip) || isColleague(request, response);
+
+  router.get('/', async (_request, response) => {
+    const { on, mode } = await settings.current();
+    response
+      .set({
+        // Short, because a website should soon notice another setting.
+        'Cache-Control': 'public, max-age=300',
+        'Cross-Origin-Resource-Policy': 'cross-origin',
+      })
+      .type('js')
+      .send(writeScript({ on, mode, address: new URL(scriptPath, publicUrl).href }));
+  });
+
+  // The script sends it as plain text, so a browser does not ask first whether that is allowed.
+  router.post('/', express.text({ limit: '20kb' }), async (request, response) => {
+    const origin = request.get('Origin') ?? '';
+    response.set({ 'Cache-Control': 'no-store', Vary: 'Origin' });
+    if (URL.canParse(origin)) {
+      // With the login of a colleague, when the website has the same domain as Vocator. The answer never
+      // says anything about who looks.
+      response.set({
+        'Access-Control-Allow-Origin': origin,
+        'Access-Control-Allow-Credentials': 'true',
+      });
+    }
+    const tracking = await settings.current();
+    const website = readWebsite(origin);
+    const isOwn = origin === own.origin;
+    if (!tracking.on) {
+      return void response.status(403).json({ error: 'Website tracking is off in Vocator.' });
+    }
+    if (!isOwn && !(website && isTracked(tracking.websites, website))) {
+      const error = 'This website is not in the list of websites in the settings of Vocator.';
+      return void response.status(403).json({ error });
+    }
+    const { data: view } = View.safeParse(readJson(request.body));
+    const address = view && pathOf(view.address);
+    if (!view || !address) {
+      return void response.status(400).json({ error: 'This is not a view.' });
+    }
+    // From here on the answer is always the same, whether it counts or not.
+    response.status(204);
+    const sendsOwn = view.automatic && website && isTracked(tracking.ownViews, website);
+    if (
+      sendsOwn ||
+      !isBrowser(request) ||
+      !hasRoom(networkOf(request.ip) ?? '', tracking.perAddress) ||
+      (await isLeftOut(request, response, tracking.ignored))
+    ) {
+      return void response.end();
+    }
+    if (isOwn) {
+      await countOwn(address);
+    } else if (website) {
+      await countOther(website, address, tidyTitle(view.title));
+    }
+    response.end();
+  });
+
+  /** A landing page. Anything else at the address of Vocator is not for visitors. */
+  async function countOwn(path: string) {
+    const address = path.slice(1).toLowerCase();
+    const page = await db
+      .selectFrom('pages')
+      .select('id')
+      .where((is) => (address ? is('address', '=', address) : is('isHome', '=', true)))
+      .where('published', 'is not', null)
+      .where(sql<boolean>`published -> 'untracked' is null`)
+      .executeTakeFirst();
+    if (page) {
+      await countView(db, page.id, await timeZone());
+    }
+  }
+
+  async function countOther(website: string, address: string, title: string) {
+    const page = (await seen(website, address, title)) ?? (await add(website, address, title));
+    if (page) {
+      await db
+        .insertInto('websitePageViews')
+        .values({ pageId: page.id, day: today(await timeZone()), views: 1 })
+        .onConflict((row) =>
+          row.columns(['pageId', 'day']).doUpdateSet({ views: sql`website_page_views.views + 1` }),
+        )
+        .execute();
+    }
+  }
+
+  const seen = (website: string, address: string, title: string) =>
+    db
+      .updateTable('websitePages')
+      .set({ lastViewAt: sql`now()`, ...(title && { title }) })
+      .where('website', '=', website)
+      .where('address', '=', address)
+      .returning('id')
+      .executeTakeFirst();
+
+  /** Nothing when the website has too many already. */
+  const add = (website: string, address: string, title: string) =>
+    db
+      .insertInto('websitePages')
+      .columns(['website', 'address', 'title'])
+      .expression(
+        sql`select ${website}, ${address}, ${title} where (
+          select count(*) from website_pages where website = ${website}
+        ) < ${mostPages}`,
+      )
+      .onConflict((row) =>
+        row.columns(['website', 'address']).doUpdateSet({ lastViewAt: sql`now()` }),
+      )
+      .returning('id')
+      .executeTakeFirst();
+
+  return {
+    router,
+    /**
+     * What a landing page gets, and whether the server counts this view. When the script starts off, the
+     * server counts nothing either, and the script does it once the website says that it may.
+     */
+    async forPage(request: Request, response: Response, untracked: boolean) {
+      const { on, mode, ignored } = await settings.current();
+      if (!on) {
+        return { counts: true };
+      }
+      const counts =
+        mode !== 'off' &&
+        !(await isLeftOut(request, response, ignored).catch((error) => {
+          console.error('Vocator could not find out who opened a landing page.', error);
+          return false;
+        }));
+      const counted = mode === 'off' ? '' : ' data-counted';
+      const script = `<script async src="${scriptPath}"${counted}></script>`;
+      return { counts, ...(!untracked && { script }) };
+    },
+  };
+}
+
+function readJson(body: unknown): unknown {
+  try {
+    return JSON.parse(String(body));
+  } catch {
+    return undefined;
+  }
+}

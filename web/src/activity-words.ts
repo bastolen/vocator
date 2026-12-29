@@ -357,6 +357,44 @@ const en = {
           ? `${who} changed the hosts that Vocator may send data to: ${to}`
           : `${who} removed every host that Vocator may send data to`,
     },
+    'tracking.on': {
+      label: 'Website tracking switched on',
+      sentence: (who) => `${who} switched on website tracking`,
+    },
+    'tracking.off': {
+      label: 'Website tracking switched off',
+      sentence: (who) => `${who} switched off website tracking`,
+    },
+    'tracking.websites': {
+      label: 'Websites for tracking changed',
+      sentence: (who, _, { to }) =>
+        to
+          ? `${who} changed the websites that may send views to ${to}`
+          : `${who} removed every website that may send views`,
+    },
+    'tracking.own-views': {
+      label: 'Automatic page views changed',
+      sentence: (who, _, { to }) =>
+        to
+          ? `${who} switched off automatic page views for ${to}`
+          : `${who} switched on automatic page views for every website`,
+    },
+    'tracking.mode': {
+      label: 'Starting mode of website tracking changed',
+      sentence: (who, _, { to }) =>
+        to === 'off'
+          ? `${who} let website tracking wait until a website allows it`
+          : `${who} let website tracking count from the start`,
+    },
+    'tracking.ignored': {
+      label: 'Left out IP addresses changed',
+      sentence: (who) => `${who} changed the IP addresses that website tracking leaves out`,
+    },
+    'tracking.per-address': {
+      label: 'Limit of website tracking changed',
+      sentence: (who, _, { from, to }) =>
+        `${who} changed the most views per minute from one IP address from ${from} to ${to}`,
+    },
     'general.unsubscribe-line': {
       label: 'Line to unsubscribe changed',
       sentence: (who, _, { to }) =>
@@ -1114,6 +1152,44 @@ const nl: typeof en = {
         to
           ? `${who} heeft gewijzigd naar welke hosts Vocator gegevens mag sturen: ${to}`
           : `${who} heeft alle hosts verwijderd waar Vocator gegevens naar mag sturen`,
+    },
+    'tracking.on': {
+      label: 'Websitetracking aangezet',
+      sentence: (who) => `${who} heeft websitetracking aangezet`,
+    },
+    'tracking.off': {
+      label: 'Websitetracking uitgezet',
+      sentence: (who) => `${who} heeft websitetracking uitgezet`,
+    },
+    'tracking.websites': {
+      label: 'Websites voor tracking gewijzigd',
+      sentence: (who, _, { to }) =>
+        to
+          ? `${who} heeft de websites die weergaven mogen sturen gewijzigd naar ${to}`
+          : `${who} heeft alle websites verwijderd die weergaven mogen sturen`,
+    },
+    'tracking.own-views': {
+      label: 'Automatische paginaweergaven gewijzigd',
+      sentence: (who, _, { to }) =>
+        to
+          ? `${who} heeft automatische paginaweergaven uitgezet voor ${to}`
+          : `${who} heeft automatische paginaweergaven aangezet voor elke website`,
+    },
+    'tracking.mode': {
+      label: 'Beginstand van websitetracking gewijzigd',
+      sentence: (who, _, { to }) =>
+        to === 'off'
+          ? `${who} laat websitetracking wachten tot een website het toestaat`
+          : `${who} laat websitetracking meteen tellen`,
+    },
+    'tracking.ignored': {
+      label: 'Overgeslagen IP-adressen gewijzigd',
+      sentence: (who) => `${who} heeft gewijzigd welke IP-adressen websitetracking overslaat`,
+    },
+    'tracking.per-address': {
+      label: 'Limiet van websitetracking gewijzigd',
+      sentence: (who, _, { from, to }) =>
+        `${who} heeft het maximale aantal weergaven per minuut vanaf één IP-adres gewijzigd van ${from} naar ${to}`,
     },
     'general.unsubscribe-line': {
       label: 'Regel om uit te schrijven gewijzigd',

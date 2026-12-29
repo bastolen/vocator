@@ -1,7 +1,12 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-import express, { type ErrorRequestHandler, type RequestHandler, type Response } from 'express';
+import express, {
+  type ErrorRequestHandler,
+  type Request,
+  type RequestHandler,
+  type Response,
+} from 'express';
 import { sql, type Kysely } from 'kysely';
 
 import type {
@@ -124,6 +129,10 @@ import { sure } from './sure.ts';
 import { templatesRouter, themesRouter } from './themes.ts';
 import { openTimeZone } from './time-zone.ts';
 import { timelineRouter } from './timeline.ts';
+import { scriptPath } from './tracking-place.ts';
+import { trackingRouter } from './tracking-routes.ts';
+import { openTracking } from './tracking-settings.ts';
+import { createTracker } from './tracking.ts';
 import { openUnsubscribeLines } from './unsubscribe-line.ts';
 import { unsubscribeRouter } from './unsubscribe-page.ts';
 import { setContactable } from './unsubscribing.ts';
@@ -214,6 +223,7 @@ export async function createApp({
   const timeZone = openTimeZone(settings);
   const formWebsites = openFormWebsites(settings);
   const allowedHosts = openAllowedHosts(settings);
+  const tracking = openTracking(settings);
   const pace = openPace(settings);
   const following = openFollowing(settings);
   const limit = openLimit(settings, timeZone.current);
@@ -231,7 +241,7 @@ export async function createApp({
 
   // Something new outside these that needs the address of the visitor has to be added here.
   const addresses = createAddresses(db);
-  app.use(['/auth', '/api', '/e'], addresses.findVisitor);
+  app.use(['/auth', '/api', '/e', scriptPath], addresses.findVisitor);
   // Before everything under /auth, so there is no way around it.
   app.use('/auth', addresses.keepOut);
 
@@ -239,15 +249,21 @@ export async function createApp({
   app.use('/media', mediaRouter(db));
   // An email in the browser, for who got it. Only the link in that email leads there.
   app.use('/v', viewRouter(db, publicUrl));
-  // Where the links in emails go, which count clicks. A colleague is someone who is logged in here.
+  /** Whether someone is logged in here. */
+  const isColleague = async (request: Request, response: Response) =>
+    Boolean(request.headers.cookie && (await auth.findUser(request, response)).user);
+  // Where the links in emails go, which count clicks.
   const emailClicks = createEmailClicks({
-    ...{ db, publicUrl },
-    isColleague: async (request, response) =>
-      Boolean(request.headers.cookie && (await auth.findUser(request, response)).user),
+    ...{ db, publicUrl, isColleague },
     patience: clickPatience,
   });
   app.use('/r', emailClicks.router);
   app.use('/unsubscribe', unsubscribeRouter(db));
+  // The script for websites, and the views that it sends. Every visitor has to get it, from any address.
+  const tracker = createTracker({
+    ...{ db, publicUrl, isColleague, settings: tracking, timeZone: timeZone.current },
+  });
+  app.use(scriptPath, tracker.router);
   // Where mail services tell what happened to an email. The address has a secret in it.
   const bounces = createBounces(db);
   const mailboxes = createMailboxes({
@@ -490,6 +506,7 @@ export async function createApp({
       checkFew: checkNow,
     }),
   );
+  api.use('/tracking', trackingRouter({ db, allow, publicUrl, tracking, timeZone: zone }));
   api.use(
     '/mail',
     mailRouter({
@@ -949,7 +966,7 @@ export async function createApp({
   app.use(express.static(webDir, { index: false }));
   // The landing pages. Everyone may see them, from any IP address.
   app.use(forSearchEngines(db, publicUrl));
-  app.use(publicPages(db, maker, zone));
+  app.use(addresses.findVisitor, publicPages(db, maker, zone, tracker));
   // What is left after this is a screen, and the browser decides which one to show.
   app.use(createRedirects(auth, notFoundPage(db, publicUrl)));
 

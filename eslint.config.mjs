@@ -199,9 +199,9 @@ const projectConfig = [
     },
   },
   {
-    name: 'vocator/form-scripts',
-    /** These go into the page of a form as they are, one after the other. */
-    files: ['server/src/form-embed.js', 'server/src/form-run.js'],
+    name: 'vocator/browser-scripts',
+    /** These go into a page as they are, with something of the server or of each other before them. */
+    files: ['server/src/form-embed.js', 'server/src/form-run.js', 'server/src/vo.js'],
     languageOptions: {
       globals: { ...globals.browser, runForm: 'writable', isMatch: 'readonly' },
       sourceType: 'script',

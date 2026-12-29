@@ -1,4 +1,5 @@
 import {
+  ChartBarIcon,
   ClockCounterClockwiseIcon,
   CopyIcon,
   EnvelopeSimpleIcon,
@@ -21,6 +22,7 @@ import { appWords } from '../apps/words.ts';
 import { duplicateWords } from '../duplicates/words.ts';
 import { fieldWords } from '../fields/words.ts';
 import { words } from '../words.ts';
+import { trackingWords } from './tracking-words.ts';
 
 /** For everyone, next to their account. */
 export function useSecurityItem() {
@@ -34,6 +36,7 @@ export function useSettings() {
   const fields = useWords(fieldWords);
   const duplicates = useWords(duplicateWords);
   const apps = useWords(appWords);
+  const tracking = useWords(trackingWords);
   const { admin, may } = useUser();
   return [
     {
@@ -63,6 +66,11 @@ export function useSettings() {
           title: text.mail,
           icon: EnvelopeSimpleIcon,
           withBelow: true,
+        },
+        may('general.view') && {
+          to: '/settings/tracking',
+          title: tracking.title,
+          icon: ChartBarIcon,
         },
         may('plugins.view') && {
           to: '/settings/plugins',

@@ -96,6 +96,7 @@ The tab **Details** comes first. At the top it shows the [views](#views) of the 
 | **Description**              | One or two sentences that search engines and social media can show                                           |
 | **Picture for sharing**      | Social media show it with a link to the page. 1200 × 630 pixels fits well                                    |
 | **Hide from search engines** | Asks search engines not to show the page. Everyone with the address can still open it                        |
+| **Load the tracking script** | Puts the script of [website tracking](website-tracking.md#landing-pages) on the page while that is on        |
 
 ## Preview
 
@@ -129,7 +130,8 @@ pages shows the views of the last 30 days, and you can sort by them.
 Vocator only keeps a number for every day. It does not use cookies, and does not keep who opened the page. So these are
 views, and not people:
 
-- Someone who opens the page three times counts three times. You and your colleagues count too.
+- Someone who opens the page three times counts three times. You and your colleagues count too, unless
+  [website tracking](website-tracking.md#what-counts) is on.
 - Search engines and other programs that say what they are do not count. The preview does not count either.
 - A day starts at midnight in the [time zone](segments.md#time-zone) of Vocator.
 
