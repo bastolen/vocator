@@ -83,6 +83,8 @@ export interface ContactChanges {
   began?: { title: string; titles: Record<string, string> };
   /** The website that someone visited, in `contact.added` and in what they said there. */
   website?: string;
+  /** Only the browser said who sent the form, so nothing of the contact changed. */
+  byBrowser?: boolean;
   /** The visit of `visitor.visited`. Its pages are read from the visit itself. */
   visit?: string;
   /** With what someone visited a website, or opened or clicked in an email. */
@@ -113,7 +115,7 @@ interface NewEvent {
     | 'campaign.started'
     | `email.${'sent' | 'waiting' | 'failed' | 'held' | 'unclear' | 'opened' | 'clicked'}`
     | `email.${'bounced' | 'spam'}`
-    | `visitor.${'agreed' | 'withdrew' | 'visited' | 'forgotten'}`
+    | `visitor.${'agreed' | 'withdrew' | 'visited' | 'forgotten' | 'recognized'}`
     | 'note'
     | `${string}:${string}`;
   /** The colleague who did it. */

@@ -151,6 +151,29 @@ test('a link goes through Vocator to the website, with the UTM tags and the deta
   expect(all.filter((link) => /\/(v|unsubscribe)\//.test(link))).toHaveLength(2);
 });
 
+test('a link to a website with the script says who came, only for people', async () => {
+  const contact = await person();
+  const { followed, id } = await sendTo(contact, await makeEmail());
+  const goTo = async (agent = browser) =>
+    (await open(sure(followed[1]), agent)).headers.get('location');
+  const before = await goTo();
+  expect(before).not.toContain('vo=');
+  const save = (on: string, version: number) =>
+    admin('/auth/api/tracking', {
+      method: 'PUT',
+      json: { on: { value: on, version }, websites: { value: 'example.com', version } },
+    });
+  expect((await save('on', 0)).status).toBe(200);
+  const after = sure(await goTo());
+  expect(after).toMatch(/[?&]vo=[\w-]{32}#part$/);
+  expect(after.replace(/[?&]vo=[\w-]{32}/, '')).toBe(before);
+  expect(await goTo('curl/8')).toBe(before);
+  expect(await db.selectFrom('visitorCodes').select(['contactId', 'sentId']).execute()).toEqual([
+    { contactId: contact, sentId: id },
+  ]);
+  expect((await save('off', 1)).status).toBe(200);
+});
+
 test('an address that is not in an email leads nowhere', async () => {
   const { followed } = await sendTo(await person(), await makeEmail());
   const [link] = followed;

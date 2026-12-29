@@ -141,22 +141,43 @@ Safari deletes a cookie of a script after 7 days without a visit, and sometimes 
 the domain of your website, such as `vocator.example.com` for `example.com`, its server sets `vocator_visitor` again with
 each page. Your landing pages then also know the same visitors and their answer.
 
+## Recognize people
+
+Someone who agreed is an anonymous visitor at first. Vocator recognizes them, only after they agreed, when they:
+
+- **send a form with an email address or external ID.** The browser then belongs to that contact.
+- **click a link in an email** that [counts clicks](emails.md#clicks) and goes to one of your websites or landing pages. The
+  link gets a code, `?vo=…`, that works once and for an hour. The script takes it out of the address right away.
+
+The visits from before then go to the contact too, and the anonymous visitor is gone. The timeline says how Vocator
+recognized someone.
+
+A [form](forms.md) without an email address and external ID goes to who the browser belongs to. That can also be an
+anonymous visitor. The answers then stay with the entry: they change nothing about the contact, and never subscribe someone
+to emails again. This works for a form that is on your website with the script or on a landing page. A form in a frame, or
+with your own HTML, only knows the visitor when Vocator has an address under the domain of your website.
+
+When two people share a browser, it belongs to who last sent a form with their own details. Earlier visits stay with the
+other person. A link in an email never takes a browser away from another contact, so a forwarded email changes nothing for
+someone whom Vocator already knows. Whoever opens a forwarded link first in a new browser can look like the person who got
+the email, until they send a form.
+
 ## In the timeline
 
 The [timeline](contacts.md#timeline-and-notes) of a contact has one line for each visit, such as "Visited example.com, 5 pages".
-Next to it is where this person came from: another website, or a link with `utm_campaign` or `utm_source` in it. **Show
+Next to it is where this person came from: an email, another website, or a link with `utm_campaign` or `utm_source` in it. **Show
 visit** opens the pages with their times, and the device. It shows the first 50 pages. Whoever may see the contact sees this.
 
-The timeline also says when and on which website someone agreed or withdrew it.
+The timeline also says when and on which website someone agreed or withdrew it, and how Vocator recognized them.
 
 ### What Vocator stores
 
-| About                | What Vocator stores                                                              | What it never stores                  |
-| -------------------- | -------------------------------------------------------------------------------- | ------------------------------------- |
-| Page                 | The address and the title                                                        | What comes after the `?`              |
-| Where they came from | The name of the other website, and the UTM values in the address                 | The full address on the other website |
-| Device               | Computer, phone or tablet, browser, system, `User-Agent` header and languages    | A fingerprint of the device           |
-| IP address           | Without the last part, such as `203.0.113.0`, and a hash made with your `SECRET` | The full address                      |
+| About                | What Vocator stores                                                                       | What it never stores                  |
+| -------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------- |
+| Page                 | The address and the title                                                                 | What comes after the `?`              |
+| Where they came from | The name of the other website, the UTM values in the address, and the email with the link | The full address on the other website |
+| Device               | Computer, phone or tablet, browser, system, `User-Agent` header and languages             | A fingerprint of the device           |
+| IP address           | Without the last part, such as `203.0.113.0`, and a hash made with your `SECRET`          | The full address                      |
 
 This is only stored for someone whom Vocator follows. Only administrators see this **Anonymized IP address**, and nobody sees the
 hash. The languages are those of the browser, and never change a field of the contact.

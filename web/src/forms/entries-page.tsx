@@ -34,6 +34,7 @@ import {
 
 import type { FieldType, Option } from '../../../server/src/field-types.ts';
 import type { ShownAnswer as Answer } from '../../../server/src/form-entries.ts';
+import { contactWords } from '../contacts/words.ts';
 import { readNames, readPage, useListAddress, writeNames, type Changes } from '../list-address.ts';
 import { sure } from '../sure.ts';
 import { useNewest } from '../use-newest.ts';
@@ -400,6 +401,7 @@ function Entries({
   onSort: (down: boolean) => void;
 }) {
   const text = useWords(entryWords);
+  const { anonymous } = useWords(contactWords);
   const phone = usePhone();
   const when = useWhen();
   const { date } = useLanguage();
@@ -417,7 +419,7 @@ function Entries({
             detail={
               <span className="line-clamp-2">
                 {contact ? (
-                  <bdi>{contact.name}</bdi>
+                  <bdi>{contact.name || anonymous}</bdi>
                 ) : (
                   answers[0] && <ShownAnswer answer={answers[0]} />
                 )}
@@ -469,7 +471,7 @@ function Entries({
             }
             return (
               <TextLink alone to={`/contacts/${contact.id}`}>
-                <bdi>{contact.name}</bdi>
+                <bdi>{contact.name || anonymous}</bdi>
               </TextLink>
             );
           },

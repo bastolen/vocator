@@ -53,7 +53,7 @@ export function EntryChoice({
     const at = date(createdAt, { dateStyle: 'medium', timeStyle: 'short' });
     // Without a contact that this person may see, the first text says most.
     const first = answers.find(({ value }) => typeof value === 'string' && value)?.value as string;
-    const label = contact?.name ?? first;
+    const label = contact?.name || first;
     return label ? { value: id, label, detail: at } : { value: id, label: at };
   });
   return (

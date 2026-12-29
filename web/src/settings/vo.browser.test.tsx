@@ -12,7 +12,11 @@ let listeners: (() => void)[] = [];
 
 declare global {
   interface Window {
-    vo?: ((...details: unknown[]) => void) & { q?: unknown[]; isVocator?: boolean };
+    vo?: ((...details: unknown[]) => void) & {
+      q?: unknown[];
+      isVocator?: boolean;
+      visitor?: () => string | undefined;
+    };
   }
 }
 
@@ -52,7 +56,7 @@ const run = (settings: object = {}, data: Record<string, string> = {}) => {
   Object.assign(script.dataset, data);
   const cookies = { visitor: 'vocator_visitor', choice: 'vocator_choice' };
   const all = JSON.stringify({
-    ...{ on: true, mode: 'count', address: receiver, cookies },
+    ...{ on: true, mode: 'count', address: receiver, cookies, code: 'vo' },
     ...settings,
   });
   script.textContent = `(() => { const settings = ${all}\n${source}\n})()`;
@@ -196,4 +200,27 @@ test('says where someone came from, only for someone whom it follows', () => {
   expect(views()[2]).toMatchObject(origin);
   vo('view', { address: '/step-2' });
   expect(views()[3]).not.toHaveProperty('source');
+});
+
+test('takes the code of an email out of the address, and sends it once it may', () => {
+  const code = 'a'.repeat(32);
+  window.history.replaceState({ step: 1 }, '', `/offer?a=1%2F2&vo=${code}&b#part`);
+  run();
+  expect(location.href).toMatch(/\/offer\?a=1%2F2&b#part$/);
+  expect(window.history.state).toEqual({ step: 1 });
+  expect(JSON.stringify(views())).not.toContain(code);
+  vo('mode', 'follow');
+  expect(views()[1]).toMatchObject({ code });
+  vo('view', { address: '/next' });
+  expect(views()[2]).not.toHaveProperty('code');
+});
+
+test('tells the forms of Vocator who it is, only for someone whom it follows', () => {
+  run();
+  const visitor = () => window.vo?.visitor?.();
+  expect(visitor()).toBeUndefined();
+  vo('mode', 'follow');
+  expect(visitor()).toMatch(/^[\da-f]{32}$/);
+  vo('mode', 'count');
+  expect(visitor()).toBeUndefined();
 });
