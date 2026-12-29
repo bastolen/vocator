@@ -1,14 +1,13 @@
-import { useState } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
 
 import { UserContext } from '@vocator/plugin-kit/screen';
 
 import { ConfirmPassword } from '../confirm-password.tsx';
 import { Leave, wantedPage, WithSession, type Session } from '../session.tsx';
+import { FirstAccount, SetupFlow } from '../setup/flow.tsx';
 import { ChoosePassword } from './choose-password.tsx';
 import { ForgotPassword, Login } from './login.tsx';
 import { SetUpStep } from './set-up-step.tsx';
-import { Setup } from './setup.tsx';
 
 /** The screens for people who are not logged in yet. */
 export function LoginApp() {
@@ -18,19 +17,23 @@ export function LoginApp() {
 }
 
 function Screens({ session, reload }: { session: Session; reload: () => void }) {
-  const { user, settingUp, needsSetup, canEmail } = session;
-  // Who has just made their account in the setup.
-  const [newUser, setNewUser] = useState<string>();
-
-  function finishSetup(email?: string) {
-    setNewUser(email);
-    reload();
-  }
+  const { user, settingUp, needsSetup, setup, setupReopened, canEmail } = session;
+  const person = user ?? settingUp;
 
   return (
     <Routes>
       <Route path="/auth/choose-password" element={<ChoosePassword />} />
-      {user ? (
+      {person && setup ? (
+        <>
+          <Route
+            path="/auth/setup"
+            element={
+              <SetupFlow person={person} steps={setup} reopened={setupReopened} reload={reload} />
+            }
+          />
+          <Route path="*" element={<Navigate to="/auth/setup" replace />} />
+        </>
+      ) : user ? (
         <Route path="*" element={<Leave to={wantedPage()} />} />
       ) : settingUp ? (
         <Route
@@ -42,14 +45,14 @@ function Screens({ session, reload }: { session: Session; reload: () => void }) 
             </UserContext>
           }
         />
-      ) : needsSetup ? (
+      ) : needsSetup && setup ? (
         <>
-          <Route path="/setup" element={<Setup onDone={finishSetup} />} />
+          <Route path="/setup" element={<FirstAccount steps={setup} onDone={reload} />} />
           <Route path="*" element={<Navigate to="/setup" replace />} />
         </>
       ) : (
         <>
-          <Route path="/auth/login" element={<Login newUser={newUser} onDone={reload} />} />
+          <Route path="/auth/login" element={<Login onDone={reload} />} />
           <Route path="/auth/forgot-password" element={<ForgotPassword canEmail={canEmail} />} />
           <Route path="*" element={<Navigate to="/auth/login" replace />} />
         </>

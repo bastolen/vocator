@@ -36,6 +36,9 @@ sidebar:
   `sender` gets the default for its `kind`, and `find` in `mail.ts` decides that.
 - **Addresses.** Everything for users is under `/auth`, with its data under `/auth/api`. `/api/v1` is
   the [API](../api/start.md) for other systems. `redirects.ts` decides what a visitor sees first.
+- **Setup.** `setup.ts` has the [steps after installing](../install/setup.md), and `web/src/setup` their screens. A step
+  has no settings of its own: it saves those of the settings pages, and is done when they are set. `crontab.ts` writes the
+  same lines as `install.sh`, and `install.test.ts` checks that.
 - **Sending.** Every email to a contact goes through `send` in `sending.ts`, also those of plugins. It keeps each one
   in the table `sent_emails`, with what was filled in, and the finished HTML is there only once for everyone.
 - **Broadcasts.** `broadcasts.ts` has the steps from planned to sent. When one starts, `broadcast-people.ts` adds a

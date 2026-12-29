@@ -19,6 +19,10 @@ export interface Terminal {
   applyEnv: string | null;
   /** Restarts Vocator. Nothing when that depends on the server. */
   restart: string | null;
+  /** The same as `start`, for a crontab. */
+  scheduled: string;
+  /** Where Vocator is on the server. Nothing in Docker, where it cannot see that. */
+  folder: string | null;
 }
 
 const terminal: Terminal = process.env.IN_DOCKER
@@ -27,8 +31,13 @@ const terminal: Terminal = process.env.IN_DOCKER
       startStopped: 'docker compose run --rm app vocator ',
       restart: 'docker compose restart app',
       applyEnv: 'docker compose up --detach',
+      scheduled: 'docker compose exec -T app vocator ',
+      folder: null,
     }
-  : { start: 'pnpm ', startStopped: 'pnpm ', restart: null, applyEnv: null };
+  : {
+      ...{ start: 'pnpm ', startStopped: 'pnpm ', scheduled: 'pnpm ' },
+      ...{ restart: null, applyEnv: null, folder: root },
+    };
 
 const port = Number(process.env.PORT || 4000);
 

@@ -195,6 +195,7 @@ if (await db.selectFrom('users').select('id').limit(1).executeTakeFirst()) {
   );
 } else {
   await db.insertInto('roles').values(roles).execute();
+  await db.updateTable('setup').set({ finishedAt: new Date() }).execute();
   const password = await hashPassword(examplePassword);
 
   for (const { name, role, hoursAgo, invited, active = true } of people) {
