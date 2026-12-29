@@ -17,13 +17,13 @@ files=0
 while IFS= read -r file; do
   files=$((files + 1))
   case "$file" in
-    *.test.ts | *.test.tsx | *.stories.tsx | examples/* | docs/* | *.md) ;;
+    *.test.ts | *.test.tsx | *.stories.tsx | examples/* | docs/* | website/* | *.md) ;;
     .husky/* | .vscode/* | eslint.* | lint-staged.config.mjs | prettier.config.mjs | .prettierignore) ;;
     .git-blame-ignore-revs | stylelint.config.mjs | vitest.config.ts | compose.dev.yaml) ;;
     *) image=true ;;
   esac
   case "$file" in
-    docs/* | README.md | CONTRIBUTING.md | CODE_OF_CONDUCT.md | SECURITY.md) ;;
+    docs/* | website/* | README.md | CONTRIBUTING.md | CODE_OF_CONDUCT.md | SECURITY.md) ;;
     .husky/* | .vscode/* | eslint.config.mjs | eslint.logic-comments.mjs) ;;
     lint-staged.config.mjs | prettier.config.mjs | .prettierignore | .git-blame-ignore-revs | stylelint.config.mjs) ;;
     install.sh | server/* | web/* | emails/* | plugin-kit/* | examples/*) tests=true ;;
