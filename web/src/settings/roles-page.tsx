@@ -35,6 +35,7 @@ import { usePhone } from '../use-phone.ts';
 import { useRoleName } from '../use-role-name.ts';
 import { useTask } from '../use-task.ts';
 import { words } from '../words.ts';
+import { SettingsPage } from './settings-pages.tsx';
 
 type Reach = 'own' | 'role' | 'all';
 type Permissions = Record<string, Reach>;
@@ -79,12 +80,11 @@ interface Answer {
 
 /** The list of roles on its own, for a phone. */
 export function RolesPage() {
-  const text = useWords(words);
   const answer = useApi<Answer>('/roles');
   return (
-    <Page title={text.roles} actions={<NewRole />}>
+    <SettingsPage of="users" actions={<NewRole />}>
       <Content {...answer}>{({ roles }) => <RoleList roles={roles} />}</Content>
-    </Page>
+    </SettingsPage>
   );
 }
 
@@ -103,7 +103,7 @@ export function RolePage() {
   // A role that was made a moment ago is not in the list yet.
   const { state } = useLocation();
   if (roles && !role && state !== 'new') {
-    return <Page title={text.noPage} back="/settings/roles" />;
+    return <Page title={text.noPage} back="/settings/users/roles" />;
   }
 
   const detail = role && (
@@ -118,13 +118,13 @@ export function RolePage() {
   );
   if (phone && id) {
     return (
-      <Page title={role ? roleName(role) : text.roles} back="/settings/roles">
+      <Page title={role ? roleName(role) : text.roles} back="/settings/users/roles">
         <Content {...answer}>{() => detail}</Content>
       </Page>
     );
   }
   return (
-    <Page title={text.roles} intro={text.rolesIntro} actions={<NewRole onMade={answer.reload} />}>
+    <SettingsPage of="users" intro={text.rolesIntro} actions={<NewRole onMade={answer.reload} />}>
       <Content {...answer}>
         {({ roles }) => (
           <div className="grid gap-x-10 gap-y-8 xl:grid-cols-[270px_minmax(0,1fr)]">
@@ -133,7 +133,7 @@ export function RolePage() {
           </div>
         )}
       </Content>
-    </Page>
+    </SettingsPage>
   );
 }
 
@@ -147,7 +147,7 @@ function RoleList({ roles, selected }: { roles: Role[]; selected?: string }) {
         {roles.map((role) => (
           <li key={role.id}>
             <Link
-              to={`/settings/roles/${role.id}`}
+              to={`/settings/users/roles/${role.id}`}
               aria-current={role.id === selected ? 'page' : undefined}
               className={cx(
                 'block rounded-[10px] px-4 py-[13px] text-text no-underline',
@@ -214,7 +214,7 @@ function RoleDetail({
       return;
     }
     toast({ title: text.deleted(role.name) });
-    void navigate('/settings/roles');
+    void navigate('/settings/users/roles');
     reload();
   }
 
@@ -539,7 +539,7 @@ function NewRole({ onMade }: { onMade?: () => void }) {
           onSaved={(id) => {
             setOpen(false);
             onMade?.();
-            void navigate(`/settings/roles/${id}`, { state: 'new' });
+            void navigate(`/settings/users/roles/${id}`, { state: 'new' });
           }}
         />
       )}

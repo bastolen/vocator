@@ -9,7 +9,7 @@ Put a small script on your websites, and Vocator counts how often people open ea
 no cookies and does not keep who it was. After someone agrees, it can also [remember their visits](#follow-visitors).
 
 Website tracking is off until you switch it on. Everyone whose [role](roles.md) may see the general settings finds it
-in **Settings**, under **Website tracking**.
+in **Settings**, under **Websites**.
 
 ## Set it up
 

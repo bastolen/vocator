@@ -16,7 +16,6 @@ import {
   DateField,
   Empty,
   Notice,
-  Page,
   SelectField,
   Stack,
   Timeline,
@@ -33,6 +32,7 @@ import { useTask } from '../use-task.ts';
 import { useWhen } from '../when.ts';
 import { words } from '../words.ts';
 import type { Group } from './roles-page.tsx';
+import { SettingsPage } from './settings-pages.tsx';
 
 interface Entry {
   id: string;
@@ -108,7 +108,6 @@ function pathOf({ person, kind, period, from, until }: Filter) {
 
 /** Who signed in and who changed what, for administrators. Nobody can change it here. */
 export function ActivityPage() {
-  const text = useWords(words);
   const own = useWords(activityWords);
   const [filter, setFilter] = useState(everything);
   const path = pathOf(filter);
@@ -126,7 +125,7 @@ export function ActivityPage() {
   }
 
   return (
-    <Page title={text.activity} intro={about.data && own.intro(about.data.days)}>
+    <SettingsPage of="activity" intro={about.data && own.intro(about.data.days)}>
       {about.data && <Filters about={about.data} filter={filter} onChange={setFilter} />}
       <div ref={list} tabIndex={-1} className="min-w-0 rounded-control outline-offset-4">
         <Content
@@ -156,7 +155,7 @@ export function ActivityPage() {
           {(answer) => <Entries key={path} path={path} newest={answer} about={sure(about.data)} />}
         </Content>
       </div>
-    </Page>
+    </SettingsPage>
   );
 }
 

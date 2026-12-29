@@ -60,7 +60,7 @@ Vocator does not show those contacts.
 
 ## Rules
 
-Choose **Duplicate rules** in **Settings**. A new Vocator has two: the same phone number, and the same first name,
+You find them in **Settings**, under **Contacts**, on the tab **Duplicate rules**. A new Vocator has two: the same phone number, and the same first name,
 last name and birthdate. They are fuzzy, and both only show a possible duplicate.
 
 1. Choose **New rule**.

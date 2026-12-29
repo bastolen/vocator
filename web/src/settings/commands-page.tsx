@@ -4,7 +4,6 @@ import { useApi } from '@vocator/plugin-kit/screen';
 import {
   Content,
   IconButton,
-  Page,
   Section,
   Status,
   Table,
@@ -18,6 +17,7 @@ import { useCommand } from '../terminal.ts';
 import { useWide } from '../use-phone.ts';
 import { useWhen } from '../when.ts';
 import { words } from '../words.ts';
+import { SettingsPage } from './settings-pages.tsx';
 
 interface Command {
   name: string;
@@ -38,7 +38,7 @@ export function CommandsPage() {
   const text = useWords(words);
   const commands = useApi<Command[]>('/commands');
   return (
-    <Page title={text.commands} intro={text.commandsIntro}>
+    <SettingsPage of="server" intro={text.commandsIntro}>
       <Content {...commands} kind="list">
         {(all) => (
           <div className="flex flex-col gap-10">
@@ -57,7 +57,7 @@ export function CommandsPage() {
           </div>
         )}
       </Content>
-    </Page>
+    </SettingsPage>
   );
 }
 

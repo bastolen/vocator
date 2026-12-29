@@ -9,7 +9,6 @@ import {
   Empty,
   IconTile,
   Notice,
-  Page,
   Status,
   TextLink,
   useLanguage,
@@ -19,6 +18,7 @@ import {
 import type { Plugin } from '../app.tsx';
 import { TerminalContext, useCommand } from '../terminal.ts';
 import { words } from '../words.ts';
+import { SettingsPage } from './settings-pages.tsx';
 
 export function PluginsPage({ plugins }: { plugins: Plugin[] }) {
   const text = useWords(words);
@@ -31,8 +31,8 @@ export function PluginsPage({ plugins }: { plugins: Plugin[] }) {
     .filter(Boolean)
     .join('\n');
   return (
-    <Page
-      title={text.plugins}
+    <SettingsPage
+      of="plugins"
       intro={text.pluginsIntro}
       actions={
         admin && (
@@ -70,7 +70,7 @@ export function PluginsPage({ plugins }: { plugins: Plugin[] }) {
       >
         <Code>{install}</Code>
       </Dialog>
-    </Page>
+    </SettingsPage>
   );
 }
 

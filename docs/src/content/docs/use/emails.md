@@ -240,7 +240,7 @@ Put `{{email:unsubscribe_link}}` in the text, in the address of a button or link
 [theme](themes.md) or [pattern](patterns.md). When a marketing email does not have it, Vocator adds a short line with
 the link at the bottom. The preview shows that line.
 
-An administrator can change the line under **Settings**, **General**, in English and in Dutch. The words between `[` and
+An administrator can change the line under **Settings**, **Email**, on the tab **Defaults**, in English and in Dutch. The words between `[` and
 `]` are the link. A contact gets the line in their own language. Without a language, the default country decides.
 
 The link opens a page that asks people to confirm with one click, because security scanners open every link in an

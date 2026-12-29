@@ -6,7 +6,7 @@ sidebar:
 ---
 
 A role decides what people may do. Everyone has one role. Administrators manage them in **Settings**,
-under **Roles**.
+under **Users and roles**, on the tab **Roles**.
 
 The role **Administrator** may do everything, and cannot be changed. Only administrators manage roles
 and plugins.

@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 
+import { UserContext, type CurrentUser } from '@vocator/plugin-kit/screen';
 import { LanguageProvider } from '@vocator/ui-kit';
 
 import '../style.css';
@@ -35,11 +36,13 @@ async function open(...commands: object[]) {
   const root = createRoot(place);
   root.render(
     <LanguageProvider>
-      <MemoryRouter>
+      <UserContext value={{ admin: true, may: () => true } as unknown as CurrentUser}>
         <TerminalContext value={terminal}>
-          <CommandsPage />
+          <MemoryRouter>
+            <CommandsPage />
+          </MemoryRouter>
         </TerminalContext>
-      </MemoryRouter>
+      </UserContext>
     </LanguageProvider>,
   );
   stop = () => {

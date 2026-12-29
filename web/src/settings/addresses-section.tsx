@@ -23,7 +23,6 @@ import {
   ListItem,
   Menu,
   Notice,
-  Page,
   Radios,
   Section,
   Switch,
@@ -67,15 +66,16 @@ type Save = (change: Change, reason: string, action: string) => Promise<void>;
 type Task =
   { kind: 'edit'; entry?: Allowed; address?: string } | { kind: 'remove'; entry: Allowed };
 
-export function AddressesPage() {
+/** From which addresses people can open Vocator. */
+export function AddressesSection() {
   const text = useWords(words);
   const addresses = useApi<Addresses>('/addresses');
   return (
-    <Page title={text.addresses} intro={text.addressesIntro}>
+    <Section title={text.addresses} intro={text.addressesIntro}>
       <Content {...addresses}>
         {(data) => <Settings data={data} reload={addresses.reload} />}
       </Content>
-    </Page>
+    </Section>
   );
 }
 

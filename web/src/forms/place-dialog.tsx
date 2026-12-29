@@ -207,7 +207,9 @@ function Websites({ websites }: { websites: string[] }) {
   return (
     <p className="border-t border-line pt-4 text-small wrap-anywhere text-text-muted">
       {websites.length ? text.onlyWebsites(websites.join(', ')) : text.everyWebsite}{' '}
-      {may('general.edit') && <TextLink to="/settings/general">{text.changeWebsites}</TextLink>}
+      {may('general.edit') && (
+        <TextLink to="/settings/websites/forms">{text.changeWebsites}</TextLink>
+      )}
     </p>
   );
 }

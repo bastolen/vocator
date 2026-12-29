@@ -25,7 +25,6 @@ import {
   IconButton,
   Menu,
   Notice,
-  Page,
   Person,
   QuickChoice,
   Radios,
@@ -47,6 +46,7 @@ import { useWhen } from '../when.ts';
 import { words } from '../words.ts';
 import { EmailRequests } from './email-requests.tsx';
 import type { Role } from './roles-page.tsx';
+import { SettingsPage } from './settings-pages.tsx';
 
 /** A role that this person may give to others. */
 type GivenRole = Pick<Role, 'id' | 'name' | 'description' | 'admin'>;
@@ -210,8 +210,8 @@ export function UsersPage({
 
   const invite = () => setTask({ kind: 'invite' });
   return (
-    <Page
-      title={text.users}
+    <SettingsPage
+      of="users"
       intro={phone ? undefined : text.usersIntro}
       actions={
         !me.may('users.edit') ? undefined : phone ? (
@@ -400,7 +400,7 @@ export function UsersPage({
           }}
         />
       )}
-    </Page>
+    </SettingsPage>
   );
 }
 

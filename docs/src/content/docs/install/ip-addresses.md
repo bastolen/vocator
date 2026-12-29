@@ -6,7 +6,7 @@ sidebar:
 ---
 
 You can let only some IP addresses open Vocator, such as the one of your office. This is off until you
-switch it on. Administrators find it in **Settings**, under **IP addresses**.
+switch it on. Administrators find it in **Settings**, under **Server**, on the tab **Network**.
 
 ## Switch the list on
 

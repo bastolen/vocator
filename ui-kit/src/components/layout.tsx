@@ -1,14 +1,17 @@
-import { ArrowLeftIcon, CaretRightIcon, XIcon } from '@phosphor-icons/react';
+import { ArrowLeftIcon, CaretRightIcon, PencilSimpleIcon, XIcon } from '@phosphor-icons/react';
 import { useEffect, type ComponentProps, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
-import { IconButton } from './actions.tsx';
+import { Button, IconButton } from './actions.tsx';
 import { cx, Glyph, IconTile, type Icon } from './base.tsx';
+import { Tag } from './labels.tsx';
 import { useText } from './language.tsx';
 import { Tabs, type TabsProps } from './navigation.tsx';
 
 export interface PageProps {
   title: string;
+  /** The chosen one of its `LinkTabs`. It is only in the title of the browser tab. */
+  part?: string;
   /** One sentence under the title. */
   intro?: ReactNode;
   /** Buttons on the right, with the main one last. */
@@ -31,6 +34,7 @@ export interface PageProps {
 /** Every screen starts with this. */
 export function Page({
   title,
+  part,
   intro,
   actions,
   back,
@@ -43,8 +47,8 @@ export function Page({
 }: PageProps) {
   const text = useText();
   useEffect(() => {
-    document.title = `${title} | Vocator`;
-  }, [title]);
+    document.title = [part, title, 'Vocator'].filter(Boolean).join(' | ');
+  }, [part, title]);
   const explanation = intro && (
     <p className="mt-0.5 text-lead wrap-anywhere text-text-muted">{intro}</p>
   );
@@ -310,6 +314,66 @@ export function SidePanel<T extends string>({
 /** Lines in a list, each with an icon or a person, a title and something on the right. */
 export function List({ children }: { children: ReactNode }) {
   return <ul className="flex flex-col divide-y divide-line">{children}</ul>;
+}
+
+/** Settings under each other. Every child is a `SettingRow`. */
+export function SettingRows({ children }: { children: ReactNode }) {
+  return (
+    <ul className="flex max-w-[860px] flex-col divide-y divide-line border-y border-line">
+      {children}
+    </ul>
+  );
+}
+
+export interface SettingRowProps {
+  name: string;
+  /** A few words under the name. The whole explanation is in the dialog. */
+  note?: ReactNode;
+  /** What is set now, in words. */
+  value: ReactNode;
+  /** What it is called in `.env`, when it is set there. Nobody can change it here then. */
+  env?: string;
+  /** Opens a dialog with the form. Leave it out for who may only look. */
+  onEdit?: () => void;
+}
+
+/** One setting: what it is, what it is now, and a button to change it. */
+export function SettingRow({ name, note, value, env, onEdit }: SettingRowProps) {
+  const text = useText();
+  return (
+    <li className="grid min-h-[62px] grid-cols-[minmax(0,5fr)_minmax(0,6fr)_96px] items-center gap-x-6 gap-y-1 py-3 max-sm:grid-cols-[minmax(0,1fr)_auto]">
+      <div>
+        <p className="font-semibold">{name}</p>
+        {note && <p className="text-small text-text-muted">{note}</p>}
+      </div>
+      <div className="min-w-0 wrap-anywhere max-sm:row-start-2">
+        <p>{value}</p>
+        {env && (
+          <p className="text-small text-text-muted">
+            {text.setInEnv} <code className="font-mono">{env}</code>
+          </p>
+        )}
+      </div>
+      <div className="flex justify-end max-sm:col-start-2 max-sm:row-span-2 max-sm:row-start-1">
+        {env ? (
+          <Tag>{text.readOnly}</Tag>
+        ) : (
+          onEdit && (
+            <Button
+              type="button"
+              kind="second"
+              size="small"
+              icon={PencilSimpleIcon}
+              aria-label={text.editSetting(name)}
+              onClick={onEdit}
+            >
+              {text.edit}
+            </Button>
+          )
+        )}
+      </div>
+    </li>
+  );
 }
 
 export interface ListItemProps extends Omit<ComponentProps<'li'>, 'title'> {

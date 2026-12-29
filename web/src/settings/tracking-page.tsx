@@ -14,7 +14,6 @@ import {
   List,
   ListItem,
   Notice,
-  Page,
   Radios,
   RowsField,
   Section,
@@ -35,6 +34,7 @@ import { pageWords } from '../pages/words.ts';
 import { useTask } from '../use-task.ts';
 import { useWhen } from '../when.ts';
 import { words } from '../words.ts';
+import { SettingsPage } from './settings-pages.tsx';
 import { trackingWords } from './tracking-words.ts';
 
 const envNames = {
@@ -81,7 +81,7 @@ export function TrackingPage() {
   const text = useWords(trackingWords);
   const tracking = useApi<TrackingData>('/tracking');
   return (
-    <Page title={text.title} intro={text.intro}>
+    <SettingsPage of="websites" intro={text.intro}>
       <Content {...tracking} kind="form">
         {(data) => (
           <Stack gap="large">
@@ -102,7 +102,7 @@ export function TrackingPage() {
           </Stack>
         )}
       </Content>
-    </Page>
+    </SettingsPage>
   );
 }
 

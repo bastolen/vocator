@@ -38,7 +38,7 @@ several of them on one server do not get in each other's way.
 | [`vocator cleanup:run`](#clean-up)                                  | Deletes what is too old                                                                   | On a schedule                                                      |
 | [`vocator plugin:add`, `plugin:list` and `plugin:remove`](#plugins) | Installs, shows and removes plugins                                                       | When you want another plugin                                       |
 
-`--help` after a command explains it, and `vocator --version` says which version you have. **Settings → Commands** in Vocator shows the same commands, when each one ran last
+`--help` after a command explains it, and `vocator --version` says which version you have. **Settings → Server → Commands** in Vocator shows the same commands, when each one ran last
 and how long that took. To work on Vocator itself, there are
 [other commands](../develop/start.md#all-commands).
 
@@ -83,7 +83,7 @@ same database, the second one says so and stops. Only `segment:update` does that
 between two runs does no harm. When a command is interrupted, or the server stops, the next run goes on after the last
 part that was saved.
 
-**Settings → Commands** copies the whole command for your installation, with or without Docker. It also shows when each
+**Settings → Server → Commands** copies the whole command for your installation, with or without Docker. It also shows when each
 command ran last, how long that took and whether it failed. While one runs, it
 says since when, so you can find one that hangs. A run that stopped because another one was busy does not count.
 Vocator keeps only the last run, and never what you typed after the name of a command. You need permission to see the

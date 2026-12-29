@@ -24,7 +24,7 @@ const newContacts = {
   imports: [{ day: '2027-01-10', contacts: 12_400 }],
 };
 const row = {
-  ...{ level: 'bad', icon: 'command', action: 'Open commands', to: '/settings/commands' },
+  ...{ level: 'bad', icon: 'command', action: 'Open commands', to: '/settings/server/commands' },
   ...{ text: '{command} failed', values: { command: { code: 'segment:update' } } },
 };
 const fresh = { age: 10, old: false, failed: false };
@@ -109,7 +109,7 @@ test('shows old numbers right away and then the new ones', async () => {
   await expect.element(page.getByText('segment:update failed')).toBeVisible();
   await expect.element(page.getByText('And 2 more.')).toBeVisible();
   const button = page.getByRole('link', { name: 'Open commands' });
-  await expect.element(button).toHaveAttribute('href', '/settings/commands');
+  await expect.element(button).toHaveAttribute('href', '/settings/server/commands');
   // Several lines can have the same words on the button.
   await expect.element(button).toHaveAccessibleDescription('segment:update failed');
   expect(asked).toEqual(['attention last', 'attention {"force":false}']);
@@ -168,7 +168,7 @@ test('on a phone the whole line opens what needs attention', async () => {
   );
   await expect
     .element(page.getByRole('link', { name: 'segment:update failed' }))
-    .toHaveAttribute('href', '/settings/commands');
+    .toHaveAttribute('href', '/settings/server/commands');
   await expect.element(page.getByText('Open commands')).not.toBeInTheDocument();
 });
 

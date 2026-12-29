@@ -5,7 +5,7 @@ sidebar:
   order: 3
 ---
 
-You find them in **Settings**, under **Users**. Administrators can do everything here. Others see what
+You find them in **Settings**, under **Users and roles**. Administrators can do everything here. Others see what
 their [role](roles.md) allows.
 
 ![The page Users, with a role and a status for each person](../../../assets/users-light.png)

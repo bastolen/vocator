@@ -262,8 +262,8 @@ classes start with `vf-`, such as `.vf-title`, `.vf-field`, `.vf-error` and `.vf
 
 ### Allowed websites
 
-Without a list, every website can show your forms. To stop others from copying them to theirs, fill in **Websites that
-may show forms** under **Settings**, then **General**, with **Add a website**. `example.com` also allows `www.example.com` and
+Without a list, every website can show your forms. To stop others from copying them to theirs, choose **Edit** at **Websites that
+may show forms** under **Settings**, **Websites**, on the tab **Forms**. Then use **Add a website**. `example.com` also allows `www.example.com` and
 `shop.example.com`. The list is for all forms, and works right away, without publishing. It can also be in
 [`.env`](../install/settings.md), as `FORM_WEBSITES`.
 
