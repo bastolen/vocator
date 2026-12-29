@@ -613,6 +613,13 @@ END
 # characters. Without it, an administrator can make one in Vocator.
 #TRACKING_KEY=
 
+# An address for landing pages, on another domain than PUBLIC_URL that comes to the same Vocator. Nobody can
+# sign in there, so it is safe to load a tag manager on them. Its code is the part for the head, between
+# single quotes. Without these, an administrator fills them in in Vocator, and until then landing pages are
+# at PUBLIC_URL, without a tag manager.
+#PAGES_URL=https://pages.example.com
+#PAGES_TAG_MANAGER='<script async src="https://tags.example.com/container.js"></script>'
+
 # The line at the bottom of marketing emails without a link to unsubscribe, for contacts who read
 # English and Dutch. The words between [ and ] are the link. Without them, an administrator chooses
 # them in Vocator.

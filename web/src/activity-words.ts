@@ -450,6 +450,21 @@ const en = {
       label: 'Key for signed-in customers deleted',
       sentence: (who) => `${who} deleted the key for signed-in customers of websites`,
     },
+    'pages.address': {
+      label: 'Address of landing pages changed',
+      sentence: (who, _, { to }) =>
+        to
+          ? `${who} gave landing pages the address ${to}`
+          : `${who} put landing pages back at the address of Vocator`,
+    },
+    'pages.tag-manager': {
+      label: 'Tag manager on landing pages changed',
+      sentence: (who) => `${who} changed the code of the tag manager on landing pages`,
+    },
+    'pages.tag-manager-deleted': {
+      label: 'Tag manager on landing pages deleted',
+      sentence: (who) => `${who} deleted the code of the tag manager on landing pages`,
+    },
     'tracking.visitor-days': {
       label: 'How long anonymous visitors stay changed',
       sentence: (who, _, { from, to }) =>
@@ -1310,6 +1325,21 @@ const nl: typeof en = {
     'tracking.key-deleted': {
       label: 'Sleutel voor ingelogde klanten verwijderd',
       sentence: (who) => `${who} heeft de sleutel voor ingelogde klanten van websites verwijderd`,
+    },
+    'pages.address': {
+      label: 'Adres van landingspagina’s gewijzigd',
+      sentence: (who, _, { to }) =>
+        to
+          ? `${who} heeft landingspagina’s het adres ${to} gegeven`
+          : `${who} heeft landingspagina’s teruggezet op het adres van Vocator`,
+    },
+    'pages.tag-manager': {
+      label: 'Tagmanager op landingspagina’s gewijzigd',
+      sentence: (who) => `${who} heeft de code van de tagmanager op landingspagina’s gewijzigd`,
+    },
+    'pages.tag-manager-deleted': {
+      label: 'Tagmanager op landingspagina’s verwijderd',
+      sentence: (who) => `${who} heeft de code van de tagmanager op landingspagina’s verwijderd`,
     },
     'tracking.visitor-days': {
       label: 'Bewaartijd van anonieme bezoekers gewijzigd',

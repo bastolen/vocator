@@ -364,9 +364,9 @@ function isListed(host) {
   return settings.websites.some((name) => host === name || host.endsWith(`.${name}`));
 }
 
-/** Landing pages have the same address as this script. */
+/** Landing pages have the same address as this script, or one of their own. */
 function isVocator(origin) {
-  return origin === new URL(settings.address).origin;
+  return [settings.address, settings.pages].some((address) => origin === new URL(address).origin);
 }
 
 /** What someone searched for on the website, when its address has that in one of the usual names. */

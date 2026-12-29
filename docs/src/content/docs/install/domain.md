@@ -64,6 +64,30 @@ sudo certbot --nginx -d vocator.example.com
 The [API](../api/start.md) refuses requests that did not come over https. It sees that in `X-Forwarded-Proto`, which Caddy
 sends by itself.
 
+## An address for landing pages
+
+[Landing pages](../use/pages.md) are at the same address, unless you give them one of their own. They need that for
+[a tag manager](../use/website-tracking.md#a-tag-manager-on-landing-pages). Point another domain at the same server, and let
+it go to the same Vocator:
+
+```txt title="Caddyfile"
+vocator.example.com, pages.example.com {
+  reverse_proxy localhost:4000
+}
+```
+
+With nginx, add the domain to `server_name` and to the `certbot` command. The web server has to pass on the name of the domain, as both examples above do.
+
+Then an administrator fills in the address in **Settings**, **Websites**. Or put it in `.env`:
+
+```bash title=".env"
+PAGES_URL=https://pages.example.com
+```
+
+Vocator does not check the address in `.env`, so first open `https://pages.example.com/.well-known/vocator`. When you see a
+line of letters and numbers there, the domain is right. At this address, there are only landing pages with their pictures,
+forms and scripts. Nobody can sign in there.
+
 ## The address of a visitor
 
 Vocator limits how often one IP address can try to sign in. The web server in front of it passes that
@@ -94,6 +118,7 @@ On the same page you can let only [some IP addresses](ip-addresses.md) open Voca
 | `/api/v1`                                 | The [API](../api/start.md) for other systems                                                   | Apps with a key or a token                                                                           |
 | `/api/oauth`                              | Where apps get a token of [OAuth](../api/oauth.md)                                             | Apps with a secret, or with a code from a user                                                       |
 | `/.well-known/oauth-authorization-server` | Tells apps where OAuth is                                                                      | Everyone                                                                                             |
+| `/.well-known/vocator`                    | Tells Vocator whether [another domain](#an-address-for-landing-pages) comes to it              | Everyone                                                                                             |
 | `/api/health`                             | Tells a monitor whether Vocator works                                                          | Everyone                                                                                             |
 
 All other addresses are free for later, such as landing pages.

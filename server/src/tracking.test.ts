@@ -272,6 +272,16 @@ test('a landing page gets the script, and each visit counts once', async () => {
   await waiting.view('/auth/login', {}, { Origin: waiting.publicUrl });
   expect([await viewsOf(plain), await viewsOf(without)]).toEqual([3, 1]);
   expect(await counted()).toEqual([]);
+
+  // Two people, of whom one agreed and came back.
+  const own = { Origin: waiting.publicUrl };
+  const [agrees, other] = [1, 2].map((digit) => String(digit).repeat(32));
+  await waiting.view('/join', { visitor: agrees, agreed: true }, own);
+  await waiting.view('/join', { visitor: agrees, agreed: true }, own);
+  await waiting.view('/join', { visitor: other }, own);
+  const admin = await waiting.logInAsAdmin();
+  const views = await (await admin(`/auth/api/pages/${plain}/views?days=7`)).json();
+  expect(views).toMatchObject({ total: 6, agreed: 1 });
 });
 
 test('the address of a page stays the same with and without a slash', () => {

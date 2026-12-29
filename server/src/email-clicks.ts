@@ -21,6 +21,7 @@ import {
 } from './email-render.ts';
 import type { Finished } from './finished-html.ts';
 import { pixelHeaders, redirectHeaders } from './headers.ts';
+import type { PageSite } from './page-site.ts';
 import { isPerson } from './page-views.ts';
 import { isCode, toPersonalPage } from './personal-pages.ts';
 import { drawPage, languageOf } from './small-page.ts';
@@ -97,7 +98,7 @@ export const forgetOpenCodes = (db: Kysely<Database>) =>
 
 interface Options {
   db: Kysely<Database>;
-  publicUrl: string;
+  pageSite: PageSite;
   /** Whether a colleague asks for it. What they click does not count. */
   isColleague: (request: Request, response: Response) => Promise<boolean>;
   devices: Devices;
@@ -114,7 +115,7 @@ type Told = (click: ClickedEmail) => Promise<unknown>;
  */
 export function createEmailClicks({
   db,
-  publicUrl,
+  pageSite,
   isColleague,
   devices,
   forLink,
@@ -182,7 +183,7 @@ export function createEmailClicks({
     if (!URL.canParse(written)) {
       return;
     }
-    const address = await toPersonalPage(db, publicUrl, written, row.pageCode);
+    const address = await toPersonalPage(db, pageSite, written, row.pageCode);
     const { id, followsClicks, contactId } = row;
     return { id, followsClicks, contactId, number, address, link: nameOf(link) };
   }

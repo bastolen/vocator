@@ -5,7 +5,12 @@ import { afterAll, beforeEach, expect, onTestFinished, test, vi } from 'vitest';
 import type { AttentionRow, User } from '@vocator/plugin-kit/server';
 
 import { readLayout, saveLayout, seeLayout } from './dashboard-layout.ts';
-import type { DashboardEntry, DashboardSegment, NewContacts } from './dashboard-parts.ts';
+import type {
+  DashboardEntry,
+  DashboardSegment,
+  DashboardViews,
+  NewContacts,
+} from './dashboard-parts.ts';
 import { createDashboard, forgetResults, type LoadTools, type Source } from './dashboard.ts';
 import { formAfter, formTexts } from './form-content.ts';
 import { createAllow, createUser } from './permissions.ts';
@@ -122,8 +127,8 @@ test('everyone only sees the parts of pages that they may open', async () => {
   expect(await layoutOf(admin)).toEqual({
     ...{ bar: true, arranged: false, others: [] },
     columns: [
-      ['attention', 'campaigns', 'form-entries'],
-      ['segments', 'imports', 'activity'],
+      ['attention', 'campaigns', 'imports', 'activity'],
+      ['segments', 'views', 'form-entries'],
     ],
   });
   const nobody = await vocator.logInWithRole({});
@@ -131,7 +136,14 @@ test('everyone only sees the parts of pages that they may open', async () => {
   const reader = await vocator.logInWithRole({ 'segments.view': 'all' });
   expect(await layoutOf(reader)).toMatchObject({ bar: false, columns: [['segments'], []] });
 
-  for (const part of ['new-contacts', 'attention', 'imports', 'form-entries', 'activity']) {
+  for (const part of [
+    'new-contacts',
+    'attention',
+    'views',
+    'imports',
+    'form-entries',
+    'activity',
+  ]) {
     expect((await reader(`/auth/api/dashboard/parts/${part}`)).status).toBe(403);
     const counted = await reader(`/auth/api/dashboard/parts/${part}/count`, { json: {} });
     expect(counted.status).toBe(403);
@@ -554,4 +566,40 @@ test('warns when old visitors of websites stay, because visit:clean-up never ran
   // The answer is kept for a while.
   await db.deleteFrom('dashboardResults').execute();
   expect(await rows()).toContain('visit:clean-up');
+});
+
+test('views of websites and landing pages count together, for 30 days', async () => {
+  const make = async (name: string, address: string) =>
+    (await (await admin('/auth/api/pages', { json: { name, address } })).json()).id as string;
+  const spring = await make('Spring', 'spring');
+  const { id: mugs } = await db
+    .insertInto('websitePages')
+    .values({ website: 'example.com', address: '/mugs', title: 'Mugs' })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  onTestFinished(async () => {
+    await sql`truncate pages, website_pages cascade`.execute(db);
+  });
+  const on = (days: number) =>
+    sql<string>`(now() at time zone 'Europe/Amsterdam')::date - ${days}::int`;
+  const values = (pageId: string, days: number, views: number) => ({
+    pageId,
+    day: on(days),
+    views,
+  });
+  await db
+    .insertInto('websitePageViews')
+    .values([values(mugs, 0, 3), values(mugs, 29, 2), values(mugs, 30, 100)])
+    .execute();
+  await db
+    .insertInto('pageViews')
+    .values([values(spring, 0, 7), values(spring, 30, 50)])
+    .execute();
+  const { data } = (await count(admin, 'views', true)) as { data: DashboardViews };
+  expect(data.days).toHaveLength(30);
+  expect([data.days[0]?.views, data.days.at(-1)?.views]).toEqual([2, 10]);
+  expect(data.pages).toEqual([
+    { id: spring, website: null, address: '/spring', title: 'Spring', views: 7 },
+    { id: mugs, website: 'example.com', address: '/mugs', title: 'Mugs', views: 5 },
+  ]);
 });

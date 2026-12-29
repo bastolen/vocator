@@ -113,6 +113,7 @@ const en = {
   viewsToday: 'Today',
   viewsIn: (days: string) => `Last ${days} days`,
   viewsEver: 'Since the start',
+  agreedIn: (days: string) => `Visitors who agreed, last ${days} days`,
   viewsChart: (views: string, days: string) => `Views per day: ${views} in the last ${days} days`,
   noViewsYet: 'There is something to see here after you publish the page.',
   viewsOf: (count: number, shown: string) =>
@@ -134,6 +135,9 @@ const en = {
   hidden: 'Hide from search engines',
   hiddenHint: 'Asks search engines not to show this page. Everyone with the address can open it.',
   tracking: 'Website tracking',
+  loadsTags: 'Load the tag manager',
+  loadsTagsHint:
+    'The one from the settings. Someone who opens the page with a personal link never gets it.',
   loadsTracking: 'Load the tracking script',
   loadsTrackingHint:
     'Only does something while website tracking is on in the settings. The views of this page count without it too.',
@@ -248,6 +252,7 @@ const nl: typeof en = {
   viewsToday: 'Vandaag',
   viewsIn: (days) => `Laatste ${days} dagen`,
   viewsEver: 'Sinds het begin',
+  agreedIn: (days) => `Bezoekers die akkoord gingen, laatste ${days} dagen`,
   viewsChart: (views, days) => `Weergaven per dag: ${views} in de laatste ${days} dagen`,
   noViewsYet: 'Hier komt iets te staan als je de pagina hebt gepubliceerd.',
   viewsOf: (count, shown) =>
@@ -269,6 +274,9 @@ const nl: typeof en = {
   hiddenHint:
     'Vraagt zoekmachines om deze pagina niet te laten zien. Iedereen met het adres kan die openen.',
   tracking: 'Websitetracking',
+  loadsTags: 'Tagmanager laden',
+  loadsTagsHint:
+    'Die uit de instellingen. Wie de pagina met een persoonlijke link opent, krijgt die nooit.',
   loadsTracking: 'Trackingscript laden',
   loadsTrackingHint:
     'Doet alleen iets als websitetracking aanstaat in de instellingen. De weergaven van deze pagina tellen ook zonder het script.',

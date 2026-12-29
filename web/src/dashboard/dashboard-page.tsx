@@ -46,7 +46,14 @@ export function DashboardPage({ account }: { account: ReactNode }) {
       ...{ id, description: text.about[id] },
       title:
         text[
-          id as 'attention' | 'segments' | 'campaigns' | 'imports' | 'form-entries' | 'activity'
+          id as
+            | 'attention'
+            | 'segments'
+            | 'campaigns'
+            | 'views'
+            | 'imports'
+            | 'form-entries'
+            | 'activity'
         ],
     })),
     ...added.map(({ id, title, description }) => ({ id, title, description })),

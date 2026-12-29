@@ -38,6 +38,8 @@ declare module '@vocator/plugin-kit/server' {
       id: Generated<string>;
       visitId: string;
       at: Generated<Date>;
+      /** The landing page, when it is one. */
+      pageId: string | null;
       address: string;
       title: string;
       /** The website that someone came from, such as `google.com`. */
@@ -70,6 +72,8 @@ interface Followed {
   page?: {
     address: string;
     title: string;
+    /** The landing page, when it is one. */
+    pageId?: string;
     /** The website that they came from, and what was in the address of `utm_source` and the others. */
     source?: string;
     utm: Partial<Record<string, string>>;

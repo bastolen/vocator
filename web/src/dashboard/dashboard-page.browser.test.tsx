@@ -333,3 +333,27 @@ test('someone can add the new form entries, with a line about them', async () =>
   await page.getByRole('button', { name: 'Add \u2068New form entries\u2069' }).click();
   await vi.waitFor(() => expect(inColumns().flat()).toContain('New form entries'));
 });
+
+test('the views show the pages, and a landing page has a link', async () => {
+  const days = Array.from({ length: 30 }, (_, index) => ({
+    ...{ day: `2027-01-${String(index + 1).padStart(2, '0')}`, views: index ? 0 : 1200 },
+  }));
+  const pages = [
+    { id: 'one', website: null, address: '/spring', title: 'Spring', views: 1199 },
+    { id: 'two', website: 'example.com', address: '/mugs', title: '', views: 1 },
+  ];
+  await open({ views: [{ ...fresh, data: { days, pages } }] });
+  await expect
+    .element(page.getByRole('figure', { name: 'Views per day: 1,200 in the last 30 days' }))
+    .toBeInTheDocument();
+  await expect
+    .element(page.getByRole('link', { name: 'Spring' }))
+    .toHaveAttribute('href', '/pages/one');
+  await expect.element(page.getByText('example.com/mugs')).toBeVisible();
+  await expect.element(page.getByText('1 view', { exact: true })).toBeVisible();
+});
+
+test('without a view, the part says so', async () => {
+  await open({ views: [{ ...fresh, data: { days: [], pages: [] } }] });
+  await expect.element(page.getByText(/^Nobody has opened your websites/)).toBeVisible();
+});

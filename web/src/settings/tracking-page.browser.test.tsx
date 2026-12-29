@@ -41,6 +41,11 @@ async function open({ user = {}, data = {} }: { user?: Partial<CurrentUser>; dat
         ]),
       ),
       searchWords: { ...setting, value: 'off' },
+      pages: {
+        ...{ publicUrl: 'https://vocator.example.com', isApart: false },
+        address: { ...setting, value: '' },
+        tagCode: { ...setting, value: '' },
+      },
       script: 'https://vocator.example.com/vo.js',
       seen: [
         { website: 'example.com', lastViewAt: new Date().toISOString(), working: true },
@@ -84,7 +89,7 @@ test('shows the code, the websites that work and the most viewed pages', async (
 test('saves only what changed, and says what is wrong', async () => {
   const setting = { version: 3, inEnv: false };
   const sent = await open({ data: { ignored: { ...setting, value: '' } } });
-  const save = page.getByRole('button', { name: 'Save' });
+  const save = page.getByRole('button', { name: 'Save', exact: true });
   await expect.element(save).toBeDisabled();
   await page.getByRole('button', { name: 'Add an IP address' }).click();
   await userEvent.keyboard('192.0.2.300');
@@ -112,7 +117,7 @@ test('a website that goes takes its switch along', async () => {
   const sent = await open();
   await page.getByRole('button', { name: /Remove .*school\.test/ }).click();
   await expect.element(page.getByRole('switch', { name: 'school.test' })).not.toBeInTheDocument();
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await vi.waitFor(() =>
     expect(sent).toHaveBeenCalledWith({
       websites: { value: 'example.com', version: 0 },
@@ -131,7 +136,7 @@ test('without the right to edit, and with .env, everything can only be read', as
     .element(page.getByText('Website tracking is off, so nothing counts yet.'))
     .toBeVisible();
   await expect.element(page.getByText('Count right away')).toBeVisible();
-  expect(page.getByRole('button', { name: 'Save' }).elements()).toHaveLength(0);
+  expect(page.getByRole('button', { name: 'Save', exact: true }).elements()).toHaveLength(0);
 });
 
 test('warns about following everyone', async () => {
@@ -142,7 +147,7 @@ test('warns about following everyone', async () => {
   await page.getByRole('radio', { name: /^Follow everyone/ }).click();
   await expect.element(warning).toBeVisible();
   await page.getByLabelText('Days that anonymous visitors stay').fill('30');
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await vi.waitFor(() =>
     expect(sent).toHaveBeenCalledWith({
       mode: { value: 'follow', version: 0 },
@@ -176,6 +181,47 @@ test('an administrator makes a key, copies it once and can delete it', async () 
 
 test('without being an administrator there is nothing about the key', async () => {
   await open();
-  await expect.element(page.getByRole('button', { name: 'Save' })).toBeInTheDocument();
+  await expect.element(page.getByRole('button', { name: 'Save', exact: true })).toBeInTheDocument();
   expect(page.getByText('Signed-in customers').elements()).toHaveLength(0);
+});
+
+test('the tag manager waits until landing pages have an address of their own', async () => {
+  const sent = await open({ user: { admin: true } });
+  await expect.element(page.getByText('A tag manager needs that address first')).toBeVisible();
+  const field = page.getByRole('textbox', { name: 'Address of landing pages' });
+  await field.fill('vocator.example.com');
+  await page.getByRole('button', { name: 'Save address' }).click();
+  await expect.element(page.getByText(/domain where people sign in to Vocator/)).toBeVisible();
+  await field.fill('pages.example.com/');
+  await page.getByRole('button', { name: 'Save address' }).click();
+  await vi.waitFor(() =>
+    expect(sent).toHaveBeenCalledWith({ value: 'https://pages.example.com', version: 0 }),
+  );
+});
+
+test('an administrator pastes the code of a tag manager', async () => {
+  const setting = { version: 2, inEnv: false };
+  const pages = {
+    ...{ publicUrl: 'https://vocator.example.com', isApart: true },
+    address: { ...setting, value: 'https://pages.example.com' },
+    tagCode: { ...setting, value: '' },
+  };
+  const sent = await open({ user: { admin: true }, data: { pages } });
+  const field = page.getByRole('textbox', { name: 'Code of your tag manager' });
+  await field.fill('<script>a</script><noscript>b</noscript>');
+  await page.getByRole('button', { name: 'Save code' }).click();
+  await expect.element(page.getByText(/Leave out the part with <noscript>/)).toBeVisible();
+  await field.fill('<script>a</script>');
+  await page.getByRole('button', { name: 'Save code' }).click();
+  await vi.waitFor(() =>
+    expect(sent).toHaveBeenCalledWith({ value: '<script>a</script>', version: 2 }),
+  );
+});
+
+test('without being an administrator, the address of landing pages is only to read', async () => {
+  await open();
+  await expect
+    .element(page.getByText('https://vocator.example.com', { exact: true }))
+    .toBeVisible();
+  expect(page.getByRole('button', { name: 'Save address' }).elements()).toHaveLength(0);
 });

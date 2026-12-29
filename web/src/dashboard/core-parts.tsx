@@ -17,6 +17,7 @@ import { useId, type ReactNode } from 'react';
 import type { AttentionIcon, AttentionRow } from '@vocator/plugin-kit/server';
 import {
   Avatar,
+  Bars,
   Button,
   IconTile,
   List,
@@ -34,6 +35,7 @@ import type {
   DashboardEntry,
   DashboardImport,
   DashboardSegment,
+  DashboardViews,
 } from '../../../server/src/dashboard-parts.ts';
 import type { Attention } from '../../../server/src/dashboard.ts';
 import { appOf, campaignOf, isolate, useSentence } from '../activity-sentence.ts';
@@ -50,6 +52,7 @@ export const coreParts: Record<string, () => ReactNode> = {
   attention: AttentionPart,
   segments: SegmentsPart,
   campaigns: CampaignsPart,
+  views: ViewsPart,
   imports: ImportsPart,
   'form-entries': EntriesPart,
   activity: ActivityPart,
@@ -203,6 +206,54 @@ function SegmentsPart() {
           <Nothing>{text.noSegments}</Nothing>
         )
       }
+    </Part>
+  );
+}
+
+/** The views of websites and landing pages together. */
+function ViewsPart() {
+  const text = useWords(dashboardWords);
+  const { number, date } = useLanguage();
+  // At noon, so no time zone makes it the day before.
+  const dayOf = (day: string) =>
+    date(new Date(`${day}T12:00:00`), { day: 'numeric', month: 'long' });
+  return (
+    <Part<DashboardViews>
+      id="views"
+      title={text.views}
+      link={{ to: '/pages', title: text.allPages }}
+    >
+      {({ days, pages }) => {
+        const total = days.reduce((sum, { views }) => sum + views, 0);
+        return total ? (
+          <div className="flex flex-col gap-4">
+            <Bars
+              label={text.viewsChart(number(total))}
+              bars={days.map(({ day, views }) => ({ label: dayOf(day), value: views }))}
+            />
+            <List>
+              {pages.map(({ id, website, address, title, views }) => (
+                <ListItem
+                  key={id}
+                  title={
+                    website ? (
+                      title || <span dir="ltr">{address}</span>
+                    ) : (
+                      <TextLink alone to={`/pages/${id}`} className="text-text">
+                        {title}
+                      </TextLink>
+                    )
+                  }
+                  detail={website ? <span dir="ltr">{website + address}</span> : text.landingPage}
+                  after={text.viewsOf(views, number(views))}
+                />
+              ))}
+            </List>
+          </div>
+        ) : (
+          <Nothing>{text.noViews}</Nothing>
+        );
+      }}
     </Part>
   );
 }

@@ -46,6 +46,8 @@ interface LandingPage {
   address: string;
   isHome: boolean;
   publicUrl: string;
+  /** Whether landing pages load a tag manager. */
+  hasTagCode: boolean;
   draft: PageContent;
   revision: string;
   published: PageContent | null;

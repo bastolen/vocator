@@ -198,7 +198,7 @@ test('someone who comes from an email sees their own details', async () => {
   // The code is not in what search engines and social media get.
   expect(html).not.toContain(sent.pageCode);
   expect(personal.headers.get('Cache-Control')).toBe('private, no-store');
-  expect(personal.headers.get('Referrer-Policy')).toBe('same-origin');
+  expect(personal.headers.get('Referrer-Policy')).toBe('strict-origin');
   expect(personal.headers.get('X-Robots-Tag')).toContain('noindex');
 
   const usual = await open(`${site}/courses`);

@@ -29,6 +29,7 @@ import { frameAncestors, isAllowed } from './form-place.ts';
 import type { PluginQuestions } from './form-questions.ts';
 import { vocatorLook } from './form-style.ts';
 import { findSpam, secondsSince, type SpamChecks, type Visits } from './form-visits.ts';
+import type { PageSite } from './page-site.ts';
 import { isPerson } from './page-views.ts';
 import { mediaPath } from './pictures.ts';
 import { sure } from './sure.ts';
@@ -45,8 +46,8 @@ interface Options {
   work: EntryWork;
   /** The browser that sends the form, when Vocator follows it. */
   findBrowser: (request: Request, given?: string) => Promise<string | undefined>;
-  /** Vocator itself may always show a form. */
-  publicUrl: string;
+  /** Vocator itself may always show a form, also on its landing pages. */
+  pageSite: PageSite;
 }
 
 /**
@@ -55,7 +56,7 @@ interface Options {
  * cookie, so they never show anything that Vocator knows about someone.
  */
 export function publicFormsRouter(options: Options) {
-  const { db, visits, counts, questions, spamChecks, websites, work, publicUrl } = options;
+  const { db, visits, counts, questions, spamChecks, websites, work, pageSite } = options;
   const { findBrowser } = options;
   const router = Router();
 
@@ -100,7 +101,7 @@ export function publicFormsRouter(options: Options) {
   }
 
   const mayShow = async (origin?: string) =>
-    origin === new URL(publicUrl).origin || isAllowed(await websites(), origin);
+    (await pageSite.isOwn(origin)) || isAllowed(await websites(), origin);
 
   /** What websites load. It is the same for all forms, and knows which one from the website. */
   router.get('/form.js', (_request, response) => {

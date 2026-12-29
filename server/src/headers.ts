@@ -72,7 +72,7 @@ const needs = ({ scripts, data, frames }: PageNeeds) => [
 ];
 
 /**
- * For a landing page. It has the same address as the screens of Vocator, so a script in it could do
+ * For a landing page. It can have the same address as the screens of Vocator, so a script in it could do
  * everything that someone who is logged in may do. That is why it only gets the scripts of
  * Vocator for forms and tracking, and those of plugins that are installed, for the blocks that are on it, and never one
  * that is written in the page.
@@ -94,11 +94,29 @@ export const pageHeaders = (styles: string, plugins: PageNeeds) => ({
 });
 
 /**
+ * For a landing page with a tag manager, on top of `pageHeaders`. That loads whatever people choose
+ * there, so everything over https is fine. Only for the address where nobody can sign in.
+ */
+export const taggedHeaders = (publicUrl: string) => ({
+  'Content-Security-Policy': [
+    "default-src 'self' https: data: blob:",
+    "script-src 'self' https: blob: 'unsafe-inline' 'unsafe-eval'",
+    "style-src 'self' https: 'unsafe-inline'",
+    `connect-src 'self' https: wss: ${new URL(publicUrl).origin}`,
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'self' https:",
+    "frame-ancestors 'none'",
+  ].join('; '),
+});
+
+/**
  * For a landing page with a code in its address, on top of `pageHeaders`. It can have the details of
  * one person in it, and the address is secret, so nothing may keep it or pass it on.
  */
 export const personalHeaders = {
-  'Referrer-Policy': 'same-origin',
+  // Not to another landing page either, because a tag manager there could read it.
+  'Referrer-Policy': 'strict-origin',
   'Cache-Control': 'private, no-store',
   'X-Robots-Tag': 'noindex, nofollow, noarchive',
 };

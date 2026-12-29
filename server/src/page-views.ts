@@ -56,6 +56,8 @@ export interface PageViews {
   days: { day: string; views: number }[];
   /** Since the page was made. */
   total: number;
+  /** People in these days who agreed that Vocator follows them. Each counts once. */
+  agreed: number;
 }
 
 export async function readViews(
@@ -75,5 +77,14 @@ export async function readViews(
     .select(sql<number>`coalesce(sum(views), 0)::int`.as('total'))
     .where('pageId', '=', pageId)
     .executeTakeFirstOrThrow();
-  return { days: rows, total };
+  const { agreed } = await db
+    .selectFrom('websiteVisitPages')
+    .innerJoin('websiteVisits', 'websiteVisits.id', 'visitId')
+    .innerJoin('websiteBrowsers', 'websiteBrowsers.id', 'browserId')
+    .select(sql<number>`count(distinct website_visits.contact_id)::int`.as('agreed'))
+    .where('pageId', '=', pageId)
+    .where('agreedAt', 'is not', null)
+    .where(sql<boolean>`(at at time zone ${timeZone})::date > ${today(timeZone)} - ${days}::int`)
+    .executeTakeFirstOrThrow();
+  return { days: rows, total, agreed };
 }
