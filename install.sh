@@ -620,11 +620,9 @@ END
 #PAGES_URL=https://pages.example.com
 #PAGES_TAG_MANAGER='<script async src="https://tags.example.com/container.js"></script>'
 
-# The line at the bottom of marketing emails without a link to unsubscribe, for contacts who read
-# English and Dutch. The words between [ and ] are the link. Without them, an administrator chooses
-# them in Vocator.
-#UNSUBSCRIBE_LINE_EN='You get this email because you are on our list. [Unsubscribe]'
-#UNSUBSCRIBE_LINE_NL='Je krijgt deze e-mail omdat je op onze lijst staat. [Uitschrijven]'
+# The line at the bottom of marketing emails without a link to unsubscribe. The link is a merge tag, with
+# the words that people click after the |. Without it, an administrator chooses it in Vocator.
+#UNSUBSCRIBE_LINE='You get this email because you are on our list. {{email:unsubscribe_link|Unsubscribe}}'
 END
 }
 

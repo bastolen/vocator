@@ -1,12 +1,27 @@
 import { useEffect, useState } from 'react';
 
-import { api, type ContactPartProps, type Parts } from '@vocator/plugin-kit/screen';
-import { Button, List, ListItem, plural, Stack, useWords } from '@vocator/ui-kit';
+import { api, useApi, type ContactPartProps, type Parts } from '@vocator/plugin-kit/screen';
+import {
+  Button,
+  Content,
+  Field,
+  Form,
+  List,
+  ListItem,
+  plural,
+  Stack,
+  toast,
+  useWords,
+} from '@vocator/ui-kit';
 
 const words = {
   en: {
     say: 'Say hello',
     none: 'Nobody is greeted yet.',
+    word: 'Word to greet with',
+    wordHint: 'Such as hello or good morning.',
+    save: 'Save',
+    saved: 'Saved',
     greeted: (count: number) =>
       count
         ? plural('en', count, { one: 'Greeted once', other: `Greeted ${count} times` })
@@ -15,6 +30,10 @@ const words = {
   nl: {
     say: 'Zeg hallo',
     none: 'Er is nog niemand gegroet.',
+    word: 'Woord om te groeten',
+    wordHint: 'Zoals hallo of goedemorgen.',
+    save: 'Opslaan',
+    saved: 'Opgeslagen',
     greeted: (count: number) =>
       count
         ? plural('nl', count, { one: 'Eén keer begroet', other: `${count} keer begroet` })
@@ -66,10 +85,45 @@ function LatestGreetings({ data }: { data: { id: string; name: string }[] }) {
   );
 }
 
+/** A page in the settings of Vocator, which already shows the title. */
+function HelloSettings() {
+  const settings = useApi<{ word: string }>('/plugins/hello/settings');
+  return (
+    <Content {...settings} kind="form">
+      {({ word }) => <WordForm saved={word} />}
+    </Content>
+  );
+}
+
+function WordForm({ saved }: { saved: string }) {
+  const text = useWords(words);
+  const [word, setWord] = useState(saved);
+
+  async function save() {
+    await api('/plugins/hello/settings', { method: 'PUT', json: { word } });
+    toast({ title: text.saved });
+  }
+
+  return (
+    <Form action={save}>
+      <Field
+        label={text.word}
+        hint={text.wordHint}
+        value={word}
+        onChange={({ target }) => setWord(target.value)}
+        maxLength={40}
+        required
+      />
+      <Button>{text.save}</Button>
+    </Form>
+  );
+}
+
 /** Has the parts of this plugin, by their key in the package.json. */
 export const parts: Parts = {
   greet: { Part: GreetCard },
   // `load` gets all contacts on the page at once, so the list asks the server only once.
   greetings: { load, Cell: ({ value = 0 }: { value: number }) => value },
   latest: { Part: LatestGreetings },
+  settings: { Part: HelloSettings },
 };

@@ -25,8 +25,8 @@ const words = {
     title: 'Hello',
     name: 'Who do you want to greet?',
     say: 'Say hello',
-    hello: (from: string, to: string, count: number) =>
-      `${from} says hello to ${to}. That makes ${count} in total.`,
+    hello: ({ from, word, to, count }: Greeting) =>
+      `${from} says ${word} to ${to}. That makes ${count} in total.`,
     latest: 'Latest greetings',
     none: 'Nobody is greeted yet',
   },
@@ -34,8 +34,8 @@ const words = {
     title: 'Hallo',
     name: 'Wie wil je groeten?',
     say: 'Zeg hallo',
-    hello: (from: string, to: string, count: number) =>
-      `${from} zegt hallo tegen ${to}. Dat zijn er ${count} in totaal.`,
+    hello: ({ from, word, to, count }: Greeting) =>
+      `${from} zegt ${word} tegen ${to}. Dat zijn er ${count} in totaal.`,
     latest: 'Laatste groeten',
     none: 'Er is nog niemand gegroet',
   },
@@ -43,6 +43,7 @@ const words = {
 
 interface Greeting {
   from: string;
+  word: string;
   to: string;
   count: number;
 }
@@ -72,7 +73,7 @@ export default function HelloScreen() {
           <Button>{text.say}</Button>
         </Form>
       )}
-      <p role="status">{greeting && text.hello(greeting.from, greeting.to, greeting.count)}</p>
+      <p role="status">{greeting && text.hello(greeting)}</p>
       {user.may('hello.view') && (
         <Section title={text.latest}>
           <Content {...greetings} empty={<p>{text.none}</p>}>

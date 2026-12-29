@@ -33,7 +33,7 @@ import { linksToPages } from './personal-pages.ts';
 import type { Maker } from './plugin-blocks.ts';
 import { withRun } from './run-values.ts';
 import { sure } from './sure.ts';
-import { needsLine, withLine, type LineFor } from './unsubscribe-line.ts';
+import { needsLine, withLine, type CurrentLine } from './unsubscribe-line.ts';
 import type { Line } from './unsubscribe-text.ts';
 import { refusalFor, type EmailKind } from './unsubscribing.ts';
 import { within } from './within.ts';
@@ -148,8 +148,8 @@ interface Options {
   pageSite: PageSite;
   mail: Mail;
   timeZone: () => Promise<string>;
-  /** The line to unsubscribe, in the language of the contact. */
-  lineFor: LineFor;
+  /** The line to unsubscribe. */
+  currentLine: CurrentLine;
   pacer: Pacer;
   /** What counts when an email says nothing about it. */
   following: EmailFollowing['current'];
@@ -183,7 +183,7 @@ export type Sending = ReturnType<typeof createSending>;
  * parts of Vocator that do it by themselves.
  */
 export function createSending(options: Options) {
-  const { db, maker, mail, timeZone, lineFor, pacer, following, limit, bounces, pageSite } =
+  const { db, maker, mail, timeZone, currentLine, pacer, following, limit, bounces, pageSite } =
     options;
   const checks: Check[] = [];
   const listeners: Told[] = [];
@@ -410,7 +410,7 @@ export function createSending(options: Options) {
     if ('problem' in reader) {
       return reader;
     }
-    const { newest, language, address } = reader;
+    const { newest, address } = reader;
     const { kind } = newest;
     // Another broadcast can have sent them something while this one waited. Two at the same moment
     // take turns, so together they never send too many.
@@ -460,7 +460,7 @@ export function createSending(options: Options) {
 
     const { subject, replyTo = '' } = withSources(newest.content);
     const made = await findNewestHtml(transaction, newest.id);
-    const line = needsLine({ ...made, kind }) ? await lineFor(language) : null;
+    const line = needsLine({ ...made, kind }) ? await currentLine() : null;
     const { html, plain, htmlId } = line ? withLine(made, line) : made;
     const pieces = subject.map((part) => (part.type === 'text' ? part.text : part));
     const used = [...new Set([html, plain, pieces].flatMap(fieldsIn))];
@@ -545,14 +545,9 @@ export function createSending(options: Options) {
       return stop('no-email');
     }
     const { kind } = newest;
-    const {
-      email: own,
-      language,
-      ...state
-    } = await transaction
+    const { email: own, ...state } = await transaction
       .selectFrom('contacts')
       .select(['email', 'unsubscribedAt', 'blockedAt', 'bouncedAt'])
-      .select(sql<string | null>`fields ->> 'language'`.as('language'))
       .where('id', '=', contactId)
       .executeTakeFirstOrThrow();
     const address = source.type === 'form' ? row.address : own;
@@ -565,7 +560,7 @@ export function createSending(options: Options) {
       await end(id, 'held', { problem: refusal }, transaction);
       return { problem: refusal };
     }
-    return { newest: { ...newest, emailId }, language, address };
+    return { newest: { ...newest, emailId }, address };
   }
 
   /** Takes away an email that did not go out, with what the timeline says about it. */

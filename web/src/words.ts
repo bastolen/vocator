@@ -503,6 +503,7 @@ const en = {
   themes: 'Themes',
   people: 'People',
   usersAndRoles: 'Users and roles',
+  fromPlugins: 'From plugins',
   contactsAndContent: 'Contacts and content',
   fields: 'Fields',
   websites: 'Websites',
@@ -580,10 +581,13 @@ const en = {
   website: (number: string) => `Website ${number}`,
   addWebsite: 'Add a website',
   notWebsite: 'Fill in a website, such as example.com',
-  unsubscribeLine: { en: 'Line to unsubscribe in English', nl: 'Line to unsubscribe in Dutch' },
-  unsubscribeLineHint:
-    'At the bottom of marketing emails without a link of their own. The words between [ and ] are the link. Leave it empty for the line of Vocator.',
-  badUnsubscribeLine: 'Put one link between [ and ], such as [Unsubscribe].',
+  unsubscribeLine: 'Text with the link',
+  unsubscribeLineNote: 'The same for everyone',
+  unsubscribeLink: 'Unsubscribe link',
+  unsubscribeExample: 'Unsubscribe',
+  unsubscribeLineHint: (tag: string) =>
+    `Put the link anywhere in the text, such as ${tag}. The words after the | are what people click. Leave everything empty for the text of Vocator.`,
+  badUnsubscribeLine: (tag: string) => `Put one link in the text, with its words: ${tag}`,
   accountMenu: (name: string) => `${name}, your account`,
 
   // Your account
@@ -954,6 +958,7 @@ const en = {
   noPluginsText: 'A plugin is ready to use as soon as you add it and restart Vocator.',
   websitesOf: (websites: string): string => `Blocks on landing pages can load from ${websites}`,
   adds: 'Adds',
+  itsSettings: 'Settings',
   oneMenuItem: '1 menu item',
   permissions: (count: number, shown: string) =>
     plural('en', count, { one: `${shown} permission`, other: `${shown} permissions` }),
@@ -1475,6 +1480,7 @@ const nl: typeof en = {
   themes: 'Thema’s',
   people: 'Mensen',
   usersAndRoles: 'Gebruikers en rollen',
+  fromPlugins: 'Van plugins',
   contactsAndContent: 'Contacten en content',
   fields: 'Velden',
   websites: 'Websites',
@@ -1552,13 +1558,13 @@ const nl: typeof en = {
   website: (number) => `Website ${number}`,
   addWebsite: 'Website toevoegen',
   notWebsite: 'Vul een website in, zoals voorbeeld.nl',
-  unsubscribeLine: {
-    en: 'Regel om uit te schrijven in het Engels',
-    nl: 'Regel om uit te schrijven in het Nederlands',
-  },
-  unsubscribeLineHint:
-    'Onderaan marketingmails zonder eigen link. De woorden tussen [ en ] zijn de link. Laat het leeg voor de regel van Vocator.',
-  badUnsubscribeLine: 'Zet één link tussen [ en ], zoals [Uitschrijven].',
+  unsubscribeLine: 'Tekst met de link',
+  unsubscribeLineNote: 'Voor iedereen dezelfde',
+  unsubscribeLink: 'Link om uit te schrijven',
+  unsubscribeExample: 'Uitschrijven',
+  unsubscribeLineHint: (tag) =>
+    `Zet de link waar je wilt in de tekst, zoals ${tag}. Op de woorden na de | klikken mensen. Laat alles leeg voor de tekst van Vocator.`,
+  badUnsubscribeLine: (tag) => `Zet één link in de tekst, met de woorden erbij: ${tag}`,
   accountMenu: (name) => `${name}, je account`,
 
   yourAccount: 'Je account',
@@ -1924,6 +1930,7 @@ const nl: typeof en = {
   noPluginsText: 'Je kunt een plugin gebruiken zodra je die toevoegt en Vocator herstart.',
   websitesOf: (websites) => `Blokken op landingspagina’s kunnen laden van ${websites}`,
   adds: 'Voegt toe',
+  itsSettings: 'Instellingen',
   oneMenuItem: '1 menu-item',
   permissions: (count, shown) =>
     plural('nl', count, { one: `${shown} recht`, other: `${shown} rechten` }),

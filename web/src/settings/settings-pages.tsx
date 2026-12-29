@@ -19,6 +19,7 @@ import { LinkTabs, Page, useWords, type Icon } from '@vocator/ui-kit';
 
 import { appWords } from '../apps/words.ts';
 import { duplicateWords } from '../duplicates/words.ts';
+import { usePluginSettings } from '../plugin-parts.tsx';
 import { sure } from '../sure.ts';
 import { usePhone } from '../use-phone.ts';
 import { words } from '../words.ts';
@@ -38,6 +39,8 @@ export interface SettingsPageInfo {
   icon: Icon;
   /** Only the ones that this person may open. */
   tabs: SettingsTab[];
+  /** What is below its address belongs to other pages. */
+  isAlone?: boolean;
 }
 
 const mayOpen = (...tabs: (SettingsTab | false)[]) => tabs.filter((tab) => tab !== false);
@@ -60,6 +63,7 @@ export function useSettings() {
   const duplicates = useWords(duplicateWords);
   const apps = useWords(appWords);
   const { admin, may } = useUser();
+  const ofPlugins = usePluginSettings();
 
   /** A page with one screen. */
   const page = (id: string, title: string, icon: Icon, allowed: boolean): SettingsPageInfo => {
@@ -85,7 +89,7 @@ export function useSettings() {
       pages: [
         page('general', text.general, SlidersHorizontalIcon, may('general.view')),
         page('api', apps.title, WebhooksLogoIcon, may('apps.view')),
-        page('plugins', text.plugins, PuzzlePieceIcon, may('plugins.view')),
+        { ...page('plugins', text.plugins, PuzzlePieceIcon, may('plugins.view')), isAlone: true },
         page('activity', text.activity, ClockCounterClockwiseIcon, may('activity.view')),
         {
           ...{ id: 'server', to: '/settings/server', title: text.serverPage, icon: HardDrivesIcon },
@@ -133,6 +137,16 @@ export function useSettings() {
           ),
         },
       ],
+    },
+    {
+      title: text.fromPlugins,
+      pages: ofPlugins.map(({ id, title, pages }) => {
+        const to = `/settings/plugins/${id}`;
+        const tabs = pages.map(({ key, title }, index) => ({
+          ...{ to: index ? `${to}/${key}` : to, title },
+        }));
+        return { id: `plugins/${id}`, to, title, icon: PuzzlePieceIcon, tabs };
+      }),
     },
   ];
   return groups

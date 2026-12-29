@@ -240,8 +240,15 @@ Put `{{email:unsubscribe_link}}` in the text, in the address of a button or link
 [theme](themes.md) or [pattern](patterns.md). When a marketing email does not have it, Vocator adds a short line with
 the link at the bottom. The preview shows that line.
 
-An administrator can change the line under **Settings**, **Email**, on the tab **Defaults**, in English and in Dutch. The words between `[` and
-`]` are the link. A contact gets the line in their own language. Without a language, the default country decides.
+An administrator can change the line under **Settings**, **Email**, on the tab **Defaults**. There is one line for all
+emails. The link is a merge tag that can be anywhere in the text, and the words after the `|` are what people click:
+
+```text
+Had enough of our news? {{email:unsubscribe_link|Unsubscribe here}}, and we stop right away.
+```
+
+A line without the link cannot be saved. Leave it empty for the line of Vocator, which is in Dutch when the default
+country is the Netherlands or Belgium, and in English otherwise.
 
 The link opens a page that asks people to confirm with one click, because security scanners open every link in an
 email. After that they can say why, or subscribe again. The page has the look of the theme for everything new.

@@ -1,13 +1,15 @@
 import { useState, type ReactNode } from 'react';
 
 import { api, useApi, useUser } from '@vocator/plugin-kit/screen';
-import { RowsField, SettingRow, TextArea, useWords } from '@vocator/ui-kit';
+import { MergeTextField, RowsField, useWords, type TextPart } from '@vocator/ui-kit';
+import { tagOf } from '@vocator/ui-kit/merge-tags';
 
 import { mostWebsites, readWebsite } from '../../../server/src/form-place.ts';
 import { mostHosts, readHost } from '../../../server/src/host-names.ts';
-import { LineText } from '../../../server/src/unsubscribe-text.ts';
+import { LineText, splitLine, unsubscribeLink } from '../../../server/src/unsubscribe-text.ts';
 import { useTask } from '../use-task.ts';
 import { words } from '../words.ts';
+import { DraftRow } from './draft-row.tsx';
 import {
   CountryField,
   TimeZoneField,
@@ -15,7 +17,7 @@ import {
   zoneName,
   type Setting,
 } from './general-fields.tsx';
-import { SettingDialog, type SettingDraft } from './setting-dialog.tsx';
+import type { SettingDraft } from './setting-dialog.tsx';
 
 /** The settings at `/general`. Each of them is on the page where it belongs. */
 export interface General {
@@ -25,15 +27,14 @@ export interface General {
   /** The names with a comma between them, or empty for every website. */
   formWebsites: Setting;
   allowedHosts: Setting;
-  unsubscribeEn: Setting;
-  unsubscribeNl: Setting;
+  unsubscribeLine: Setting;
   /** The codes of the countries with phone numbers. */
   countries: string[];
 }
 
 export const useGeneral = () => useApi<General>('/general');
 
-const namesIn = (text: string) =>
+export const namesIn = (text: string) =>
   text
     .split(/[\n,]/)
     .map((name) => name.trim())
@@ -103,7 +104,7 @@ function useRowsDraft(
   };
 }
 
-const errorsFor = (places: number[], error: string) =>
+export const errorsFor = (places: number[], error: string) =>
   Object.fromEntries(places.map((index) => [index, error]));
 
 export function useFormWebsitesDraft(data: General): SettingDraft {
@@ -146,59 +147,68 @@ export function useAllowedHostsDraft(data: General): SettingDraft {
   };
 }
 
-const lines = {
-  en: { key: 'unsubscribeEn', env: 'UNSUBSCRIBE_LINE_EN' },
-  nl: { key: 'unsubscribeNl', env: 'UNSUBSCRIBE_LINE_NL' },
-} as const;
+const linkField = (label: string) => [{ id: unsubscribeLink, label }];
 
-export function useLineDraft(data: General, language: 'en' | 'nl'): SettingDraft {
+export function useLineDraft(data: General): SettingDraft {
   const text = useWords(words);
   const [isWrong, setIsWrong] = useState(false);
-  const { value, change, save, ...draft } = useDraft(lines[language].key, data);
+  const { value, change, save, ...draft } = useDraft('unsubscribeLine', data);
   return {
     ...draft,
-    isSame: value.trim() === data[lines[language].key].value,
+    isSame: value.trim() === data.unsubscribeLine.value,
     async save() {
       const isRight = LineText.safeParse(value).success;
       setIsWrong(!isRight);
-      return isRight && save();
+      return isRight && save(value.trim());
     },
     fields: (
-      <TextArea
-        rows={3}
-        lang={language}
-        name={lines[language].key}
-        autoComplete="off"
-        maxLength={500}
-        label={text.unsubscribeLine[language]}
-        hint={text.unsubscribeLineHint}
-        error={isWrong ? text.badUnsubscribeLine : undefined}
-        value={value}
-        onChange={({ target }) => {
+      <MergeTextField
+        multiline
+        name="unsubscribeLine"
+        label={text.unsubscribeLine}
+        hint={text.unsubscribeLineHint(tagOf(unsubscribeLink, text.unsubscribeExample))}
+        error={
+          isWrong
+            ? text.badUnsubscribeLine(tagOf(unsubscribeLink, text.unsubscribeExample))
+            : undefined
+        }
+        fields={linkField(text.unsubscribeLink)}
+        value={partsOf(value)}
+        onChange={(parts) => {
           setIsWrong(false);
-          change(target.value);
+          change(textOf(parts));
         }}
       />
     ),
   };
 }
 
+/** The saved line for `MergeTextField`, which shows the tag in it. */
+function partsOf(value: string): TextPart[] {
+  const line = splitLine(value);
+  return line
+    ? [
+        { type: 'text', text: line.before },
+        { type: 'field', field: unsubscribeLink, fallback: line.words },
+        { type: 'text', text: line.after },
+      ]
+    : [{ type: 'text', text: value }];
+}
+const textOf = (parts: TextPart[]) =>
+  parts
+    .map((part) => (part.type === 'text' ? part.text : tagOf(part.field, part.fallback)))
+    .join('');
+
 interface RowProps {
   data: General;
   reload: () => void;
 }
 
-/** A row with a dialog of its own. The dialog is only there while it is open. */
 function Row({
-  name,
-  note,
-  value,
   setting,
   env,
   mayEdit = true,
-  data,
-  reload,
-  useSetting,
+  ...row
 }: RowProps & {
   name: string;
   note?: string;
@@ -206,42 +216,16 @@ function Row({
   setting: Setting;
   env: string;
   mayEdit?: boolean;
-  useSetting: (data: General) => SettingDraft;
+  useDraft: (data: General) => SettingDraft;
 }) {
   const { may } = useUser();
-  const [open, setOpen] = useState(false);
   return (
-    <>
-      <SettingRow
-        {...{ name, note, value }}
-        env={setting.inEnv ? env : undefined}
-        onEdit={mayEdit && may('general.edit') ? () => setOpen(true) : undefined}
-      />
-      {open && (
-        <DraftDialog
-          {...{ name, data, useSetting }}
-          onClose={() => setOpen(false)}
-          onSaved={reload}
-        />
-      )}
-    </>
+    <DraftRow
+      {...row}
+      env={setting.inEnv ? env : undefined}
+      mayEdit={mayEdit && may('general.edit')}
+    />
   );
-}
-
-function DraftDialog({
-  name,
-  data,
-  useSetting,
-  onClose,
-  onSaved,
-}: {
-  name: string;
-  data: General;
-  useSetting: (data: General) => SettingDraft;
-  onClose: () => void;
-  onSaved: () => void;
-}) {
-  return <SettingDialog title={name} draft={useSetting(data)} {...{ onClose, onSaved }} />;
 }
 
 export function TimeZoneRow(props: RowProps) {
@@ -255,7 +239,7 @@ export function TimeZoneRow(props: RowProps) {
       value={zoneName(timeZone.value)}
       setting={timeZone}
       env="TIME_ZONE"
-      useSetting={useTimeZoneDraft}
+      useDraft={useTimeZoneDraft}
     />
   );
 }
@@ -272,7 +256,7 @@ export function CountryRow(props: RowProps) {
       value={countryName(country.value)}
       setting={country}
       env="DEFAULT_COUNTRY"
-      useSetting={useCountryDraft}
+      useDraft={useCountryDraft}
     />
   );
 }
@@ -287,7 +271,7 @@ export function FormWebsitesRow(props: RowProps) {
       value={<Names names={namesIn(formWebsites.value)} none={text.everyWebsite} />}
       setting={formWebsites}
       env="FORM_WEBSITES"
-      useSetting={useFormWebsitesDraft}
+      useDraft={useFormWebsitesDraft}
     />
   );
 }
@@ -305,32 +289,36 @@ export function AllowedHostsRow(props: RowProps) {
       setting={allowedHosts}
       env="ALLOWED_HOSTS"
       mayEdit={admin}
-      useSetting={useAllowedHostsDraft}
+      useDraft={useAllowedHostsDraft}
     />
   );
 }
 
-function Names({ names, none }: { names: string[]; none: string }) {
+export function Names({ names, none }: { names: string[]; none: string }) {
   return names.length ? <bdi dir="ltr">{names.join(', ')}</bdi> : none;
 }
 
-export function LineRow({ language, ...props }: RowProps & { language: 'en' | 'nl' }) {
+export function LineRow(props: RowProps) {
   const text = useWords(words);
-  const setting = props.data[lines[language].key];
+  const { unsubscribeLine } = props.data;
+  const line = splitLine(unsubscribeLine.value);
   return (
     <Row
       {...props}
-      name={text.unsubscribeLine[language]}
+      name={text.unsubscribeLine}
+      note={text.unsubscribeLineNote}
       value={
-        <span lang={language} dir="ltr">
-          {setting.value}
-        </span>
+        line && (
+          <bdi>
+            {line.before}
+            <span className="underline">{line.words}</span>
+            {line.after}
+          </bdi>
+        )
       }
-      setting={setting}
-      env={lines[language].env}
-      useSetting={language === 'en' ? useEnglishLine : useDutchLine}
+      setting={unsubscribeLine}
+      env="UNSUBSCRIBE_LINE"
+      useDraft={useLineDraft}
     />
   );
 }
-const useEnglishLine = (data: General) => useLineDraft(data, 'en');
-const useDutchLine = (data: General) => useLineDraft(data, 'nl');

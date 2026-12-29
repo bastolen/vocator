@@ -51,7 +51,7 @@ import { findGone, keepPictures, picturesOf } from './pictures.ts';
 import type { Maker } from './plugin-blocks.ts';
 import { lockRules, segmentsWithEmail } from './segment-uses.ts';
 import { startContent, themeOf, type UsedTheme } from './themes.ts';
-import { withLineIfNeeded, type LineFor } from './unsubscribe-line.ts';
+import { withLineIfNeeded, type CurrentLine } from './unsubscribe-line.ts';
 import { emailKinds, type EmailKind } from './unsubscribing.ts';
 import { renameCampaign, startUtm } from './utm.ts';
 
@@ -137,13 +137,13 @@ interface Options {
   maker: Maker;
   mail: Mail;
   timeZone: () => Promise<string>;
-  lineFor: LineFor;
+  currentLine: CurrentLine;
   following: EmailFollowing['current'];
 }
 
 /** The routes to write emails, at `/auth/api/emails`. The emails of Vocator itself are in `emails/`. */
 export function emailsRouter(options: Options) {
-  const { db, allow, maker, mail, timeZone, lineFor, following } = options;
+  const { db, allow, maker, mail, timeZone, currentLine, following } = options;
   const router = Router();
   const { sources, values } = maker.plugins;
   /** Who an email is shown for. With `nobody`, only the words for an empty field show. */
@@ -429,7 +429,10 @@ export function emailsRouter(options: Options) {
   router.get('/:id/preview', allow('emails.view'), async (request, response) => {
     const { id } = Id.parse(request.params);
     const { version, person, contact } = Preview.parse(request.query);
-    const { html, data } = await withLineIfNeeded(await findEmail(db, maker, id, version), lineFor);
+    const { html, data } = await withLineIfNeeded(
+      await findEmail(db, maker, id, version),
+      currentLine,
+    );
     const shown = contact
       ? await findPerson(request.user, contact, fieldsIn(html))
       : person === 'tags'
@@ -504,7 +507,7 @@ export function emailsRouter(options: Options) {
       throw fail(409, 'This Vocator cannot send email yet.', 'cannot-email');
     }
     const { name, kind, sender, subject, replyTo, data, html, plain, number } =
-      await withLineIfNeeded(await findEmail(db, maker, id, version), lineFor);
+      await withLineIfNeeded(await findEmail(db, maker, id, version), currentLine);
     if (!(await mayEmail(db, request.user.id, 'test'))) {
       throw fail(429, 'You can send 20 tests in an hour.', 'too-many-tests');
     }

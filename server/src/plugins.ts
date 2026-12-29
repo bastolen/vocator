@@ -65,6 +65,7 @@ export const partPlaces = [
   'contacts.column',
   'dashboard.part',
   'form.place',
+  'settings.page',
 ] as const;
 export type PartPlace = (typeof partPlaces)[number];
 
@@ -553,6 +554,7 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
         ...(place === 'dashboard.part' && {
           ...{ description, descriptions, default: rest.default ?? true },
         }),
+        ...(place === 'settings.page' && description && { description, descriptions }),
         ...(permission && { permission: `${vocator.id}.${permission}` }),
       }),
     ),

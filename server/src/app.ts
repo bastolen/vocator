@@ -140,7 +140,7 @@ import { scriptPath } from './tracking-place.ts';
 import { trackingRouter } from './tracking-routes.ts';
 import { openTracking } from './tracking-settings.ts';
 import { createTracker } from './tracking.ts';
-import { openUnsubscribeLines } from './unsubscribe-line.ts';
+import { openUnsubscribeLine } from './unsubscribe-line.ts';
 import { unsubscribeRouter } from './unsubscribe-page.ts';
 import { setContactable } from './unsubscribing.ts';
 import { usersRouter } from './users.ts';
@@ -245,7 +245,8 @@ export async function createApp({
   const pace = openPace(settings);
   const following = openFollowing(settings);
   const limit = openLimit(settings, timeZone.current);
-  const { groups: unsubscribeLines, lineFor } = openUnsubscribeLines(settings, country);
+  const unsubscribeLine = openUnsubscribeLine(settings, country);
+  const { currentLine } = unsubscribeLine;
   const mail = createMail(mailSettings, sendMail, sender);
   const auth = createAuth({ db, publicUrl, secret, mail, cookiePrefix });
   const setup = createSetup({
@@ -472,12 +473,20 @@ export async function createApp({
   const maker = { publicUrl, plugins: createPluginBlocks() };
   api.use(
     '/emails',
-    emailsRouter({ db, allow, maker, mail, timeZone: zone, lineFor, following: following.current }),
+    emailsRouter({
+      db,
+      allow,
+      maker,
+      mail,
+      timeZone: zone,
+      currentLine,
+      following: following.current,
+    }),
   );
   api.use('/emails', emailResultsRouter({ db, allow, timeZone: zone }));
   const pacer = createPacer(db, pace.current);
   const sending = createSending({
-    ...{ db, maker, pageSite, mail, timeZone: zone, lineFor, pacer, bounces },
+    ...{ db, maker, pageSite, mail, timeZone: zone, currentLine, pacer, bounces },
     ...{ following: following.current, limit: limit.today },
   });
   const broadcasts = createBroadcasts({
@@ -529,7 +538,7 @@ export async function createApp({
     '/campaigns',
     campaignsRouter({
       ...{ db, allow, steps, starts, questions, rules, timeZone: zone },
-      ...{ runs: campaigns, maker, mail, lineFor, following: following.current },
+      ...{ runs: campaigns, maker, mail, currentLine, following: following.current },
       ...{ vault, hosts: allowedHosts.current },
     }),
   );
@@ -568,7 +577,7 @@ export async function createApp({
   api.use(
     '/general',
     generalRouter({
-      ...{ db, allow, timeZone, country, formWebsites, allowedHosts, unsubscribeLines },
+      ...{ db, allow, timeZone, country, formWebsites, allowedHosts, unsubscribeLine },
       checkFew: checkNow,
     }),
   );

@@ -19,7 +19,8 @@ const en = {
   noWebsites: 'None',
   automatic: 'Count page views automatically',
   automaticHint: 'Switch it off for a website that sends every view itself.',
-  notAutomatic: 'No automatic page views',
+  automaticAll: 'On every website',
+  automaticNot: (names: string) => `Not on ${names}`,
   mode: 'When a page opens',
   modes: { count: 'Count right away', off: 'Wait for the website', follow: 'Follow everyone' },
   modeHints: {
@@ -47,6 +48,7 @@ const en = {
     'Counted from their last visit. Whoever sent a form stays. The command visit:clean-up deletes both, on a schedule that you set up.',
   events: 'What the script notices',
   eventsHint: 'Only for people whom Vocator follows. It shows in the timeline of the contact.',
+  noEvents: 'Only pages',
   bottom: 'Scrolling to the bottom',
   links: 'Links to other websites',
   downloads: 'Downloads',
@@ -82,7 +84,6 @@ const en = {
   pagesAddress: 'Address of landing pages',
   pagesAddressHint: (host: string) =>
     `Another domain than ${host}, such as pages.example.com. Point it at this Vocator first. Old links keep working. Leave it empty to use ${host}.`,
-  saveAddress: 'Save address',
   reasonAddress: 'This moves all landing pages to another address.',
   addressProblems: {
     'not-address':
@@ -91,13 +92,13 @@ const en = {
       'This is the domain where people sign in to Vocator. Choose another one, such as pages.example.com.',
     'needs-https': 'The address has to start with https://.',
   },
+  noTagManager: 'None',
   tagManager: 'Code of your tag manager',
   tagManagerHint:
     'Goes in the head of every landing page, except where you switch it off, or when someone opens a page with a personal link. Leave it empty for none.',
   tagManagerClosed: 'A tag manager needs that address first',
   tagManagerClosedText:
     'It can load any script. At the address of Vocator itself, such a script could do everything that a colleague who is signed in may do.',
-  saveCode: 'Save code',
   reasonTagCode: 'This code runs for every visitor of your landing pages.',
   tagCodeProblems: {
     'no-script': 'Paste the whole code, from <script> up to and including </script>.',
@@ -134,7 +135,8 @@ const nl: typeof en = {
   noWebsites: 'Geen',
   automatic: 'Paginaweergaven automatisch tellen',
   automaticHint: 'Zet het uit voor een website die elke weergave zelf stuurt.',
-  notAutomatic: 'Geen automatische paginaweergaven',
+  automaticAll: 'Op elke website',
+  automaticNot: (names) => `Niet op ${names}`,
   mode: 'Als een pagina opent',
   modes: { count: 'Meteen tellen', off: 'Wachten op de website', follow: 'Iedereen volgen' },
   modeHints: {
@@ -162,6 +164,7 @@ const nl: typeof en = {
     'Geteld vanaf het laatste bezoek. Wie een formulier verstuurde, blijft. Het commando visit:clean-up verwijdert beide, op een schema dat je zelf instelt.',
   events: 'Wat het script opmerkt',
   eventsHint: 'Alleen voor mensen die Vocator volgt. Het staat in de tijdlijn van het contact.',
+  noEvents: 'Alleen pagina’s',
   bottom: 'Naar beneden scrollen',
   links: 'Links naar andere websites',
   downloads: 'Downloads',
@@ -197,7 +200,6 @@ const nl: typeof en = {
   pagesAddress: 'Adres van landingspagina’s',
   pagesAddressHint: (host) =>
     `Een ander domein dan ${host}, zoals pages.example.com. Laat dat eerst naar deze Vocator verwijzen. Oude links blijven werken. Laat het leeg om ${host} te gebruiken.`,
-  saveAddress: 'Adres opslaan',
   reasonAddress: 'Hiermee verhuizen alle landingspagina’s naar een ander adres.',
   addressProblems: {
     'not-address': 'Vul een adres in zonder iets erachter, zoals https://pages.example.com.',
@@ -205,13 +207,13 @@ const nl: typeof en = {
       'Dit is het domein waar mensen inloggen bij Vocator. Kies een ander, zoals pages.example.com.',
     'needs-https': 'Het adres moet beginnen met https://.',
   },
+  noTagManager: 'Geen',
   tagManager: 'Code van je tagmanager',
   tagManagerHint:
     'Komt in de head van elke landingspagina, behalve waar je die uitzet, of als iemand een pagina opent met een persoonlijke link. Laat het leeg voor geen tagmanager.',
   tagManagerClosed: 'Een tagmanager heeft eerst dat adres nodig',
   tagManagerClosedText:
     'Die kan elk script laden. Op het adres van Vocator zelf zou zo’n script alles kunnen doen wat een ingelogde collega mag.',
-  saveCode: 'Code opslaan',
   reasonTagCode: 'Deze code draait bij elke bezoeker van je landingspagina’s.',
   tagCodeProblems: {
     'no-script': 'Plak de hele code, van <script> tot en met </script>.',

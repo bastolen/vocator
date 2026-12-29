@@ -55,8 +55,7 @@ test('a plugin adds an API route with its own table', async () => {
   const send = await startApp();
   const greet = (json: object) => send('/auth/api/plugins/hello/greetings', { json });
   expect(await (await greet({ name: 'Ada' })).json()).toEqual({
-    from: 'Admin',
-    to: 'Ada',
+    ...{ from: 'Admin', word: 'hello', to: 'Ada' },
     count: 1,
   });
   const list = await (await send('/auth/api/plugins/hello/greetings')).json();
@@ -67,6 +66,27 @@ test('a plugin adds an API route with its own table', async () => {
   const restarted = await startApp();
   const response = await restarted('/auth/api/plugins/hello/greetings', { json: { name: 'Bob' } });
   expect((await response.json()).count).toBe(2);
+});
+
+test('the example plugin has a setting of its own, with its own permission', async () => {
+  const address = '/auth/api/plugins/hello/settings';
+  const vocator = await startVocator({ db, pluginsDir });
+  onTestFinished(vocator.stop);
+  const admin = await vocator.logInAsAdmin();
+  expect(await (await admin(address)).json()).toEqual({ word: 'hello' });
+  const other = await vocator.logInWithRole({ 'hello.greet': 'all' });
+  expect((await other(address)).status).toBe(403);
+  const save = (word: string) => admin(address, { method: 'PUT', json: { word } });
+  expect((await save(' ')).status).toBe(400);
+  expect((await save('good morning')).status).toBe(200);
+  const greeting = await admin('/auth/api/plugins/hello/greetings', { json: { name: 'Ada' } });
+  expect(await greeting.json()).toMatchObject({ word: 'good morning' });
+  expect((await save('hello')).status).toBe(200);
+  const plugins = await (await admin('/auth/api/plugins')).json();
+  expect(plugins[0].parts).toContainEqual({
+    ...{ place: 'settings.page', key: 'settings', permission: 'hello.settings' },
+    ...{ title: 'Settings', titles: { nl: 'Instellingen' } },
+  });
 });
 
 test('a plugin is only for people who are logged in and have its permission', async () => {
@@ -135,6 +155,7 @@ test('a plugin writes in the activity log, together with its own change', async 
           sentence: '{who} greeted {what}',
           sentences: { nl: '{who} heeft {what} begroet' },
         },
+        expect.objectContaining({ kind: 'hello:word' }),
       ],
     },
   ]);
@@ -1155,6 +1176,7 @@ test('a plugin adds a card and a column to contacts', async () => {
     { place: 'contact.card', key: 'greet', ...words },
     { place: 'contacts.column', key: 'greetings', ...words },
     expect.objectContaining({ place: 'dashboard.part', key: 'latest' }),
+    expect.objectContaining({ place: 'settings.page', key: 'settings' }),
   ]);
   const json = { email: 'ada@example.com' };
   const { id } = await (await send('/auth/api/contacts', { json })).json();

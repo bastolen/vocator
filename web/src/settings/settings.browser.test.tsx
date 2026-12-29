@@ -30,8 +30,24 @@ const answers: Record<string, unknown> = {
   },
   '/general': {
     ...{ timeZone: { ...general, value: 'UTC' }, country: general, formWebsites: general },
-    ...{ allowedHosts: general, unsubscribeEn: general, unsubscribeNl: general, countries: [] },
+    ...{ allowedHosts: general, unsubscribeLine: general, countries: [] },
   },
+};
+
+const shop = {
+  ...{ id: 'webshop', packageName: 'webshop', title: 'Webshop', titles: {}, version: '1.0.0' },
+  ...{ permissions: ['webshop.settings'], blocks: [], fieldTypes: [], style: null },
+  menu: { category: 'plugins', items: [] },
+  ...{ activity: [], questions: [], campaignSteps: [], campaignStarts: [], spamChecks: [] },
+  ...{ contactEvents: [], contactActions: [], formActions: [], exportFormats: [], themes: [] },
+  ...{ mergeSources: [], comparisons: [], rules: [], importSources: [], description: '' },
+  screen: `data:text/javascript,${encodeURIComponent(
+    "export const parts = { shop: { Part: () => 'The shop' }, taxes: { Part: () => 'All taxes' } }",
+  )}`,
+  parts: [
+    { place: 'settings.page', key: 'shop', title: 'Shop', titles: {} },
+    { place: 'settings.page', key: 'taxes', title: 'Taxes', titles: {} },
+  ].map((part, index) => ({ ...part, ...(index && { permission: 'webshop.settings' }) })),
 };
 
 /** The whole app, at an address that people may still have in a bookmark. */
@@ -74,6 +90,7 @@ async function open(
 
 const menu = page.getByRole('navigation', { name: 'Settings' });
 const tabs = page.getByRole('navigation', { name: /^Parts of/ });
+const content = () => document.querySelector('main')?.textContent;
 const currentIn = (nav: Locator) =>
   nav.elements().flatMap((element) => [...element.querySelectorAll('a[aria-current=page]')]);
 const address = () => (location.pathname + location.search + location.hash).replace('/auth', '');
@@ -123,6 +140,29 @@ test('without being an administrator, Server starts with the commands', async ()
   await expect.poll(address).toBe('/settings/server/commands');
 });
 
+test('the settings of a plugin are under From plugins, with a tab for each page', async () => {
+  answers['/plugins'] = [shop];
+  onTestFinished(() => void (answers['/plugins'] = []));
+  await open('/settings/plugins');
+  await menu.getByRole('link', { name: 'Webshop' }).click();
+  await expect.poll(content).toContain('The shop');
+  await expect.element(page.getByRole('heading', { name: 'Webshop', level: 1 })).toBeVisible();
+  // Not Plugins as well, although its address starts the same.
+  expect(currentIn(menu).map((link) => link.textContent)).toEqual(['Webshop']);
+  await tabs.getByRole('link', { name: 'Taxes' }).click();
+  await expect.poll(content).toContain('All taxes');
+  expect(address()).toBe('/settings/plugins/webshop/taxes');
+  await expect.poll(() => document.title).toBe('Taxes | Webshop | Vocator');
+});
+
+test('a page of a plugin without a permission is only for administrators', async () => {
+  answers['/plugins'] = [shop];
+  onTestFinished(() => void (answers['/plugins'] = []));
+  await open('/settings/plugins/webshop', { admin: false, permissions: ['webshop.settings'] });
+  await expect.poll(content).toContain('All taxes');
+  expect(content()).not.toContain('The shop');
+});
+
 test('someone only sees the pages and the tabs that they may open', async () => {
   await open('/settings/contacts', { admin: false, permissions: ['duplicates.view'] });
   await expect.poll(address).toBe('/settings/contacts/duplicate-rules');
@@ -135,7 +175,7 @@ test('someone only sees the pages and the tabs that they may open', async () => 
 test('the general settings are also there for someone who may not see email', async () => {
   await open('/settings/email', { admin: false, permissions: ['general.view'] });
   await expect.poll(address).toBe('/settings/email/defaults');
-  await expect.element(page.getByText('Line to unsubscribe in Dutch')).toBeVisible();
+  await expect.element(page.getByText('Text with the link')).toBeVisible();
   // They may only look.
   expect(page.getByRole('button', { name: /^Edit/ }).elements()).toHaveLength(0);
   expect(page.getByText('Limits').elements()).toHaveLength(0);

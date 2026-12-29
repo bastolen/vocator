@@ -86,6 +86,7 @@ import { MailPage } from './settings/mail-page.tsx';
 import { NewSenderPage, SenderPage } from './settings/mail-sender-page.tsx';
 import { NewServicePage, ServicePage } from './settings/mail-service-page.tsx';
 import { NetworkPage } from './settings/network-page.tsx';
+import { PluginSettingsPage } from './settings/plugin-settings-page.tsx';
 import { PluginsPage } from './settings/plugins-page.tsx';
 import { RolePage, RolesPage } from './settings/roles-page.tsx';
 import { SecurityPage } from './settings/security-page.tsx';
@@ -201,35 +202,35 @@ function Workspace({
   const settingsPages = useSettings().flatMap(({ pages }) => pages);
   const menu = useMenu(withScreen);
   return (
-    <div data-app className="flex min-h-screen flex-col">
-      <SkipLink to="content" />
-      <div className="contents max-sm:hidden">
-        <TopMenu
-          logo={
-            <Link to="/" aria-label={text.home} className="me-1 shrink-0 rounded-control">
-              <Mark />
-            </Link>
-          }
-          // A category with only the screen it is called after needs no submenu.
-          items={menu.map((category) =>
-            isOneScreen(category) ? sure(category.items[0]) : category,
+    <PluginPartsProvider plugins={plugins ?? []}>
+      <div data-app className="flex min-h-screen flex-col">
+        <SkipLink to="content" />
+        <div className="contents max-sm:hidden">
+          <TopMenu
+            logo={
+              <Link to="/" aria-label={text.home} className="me-1 shrink-0 rounded-control">
+                <Mark />
+              </Link>
+            }
+            // A category with only the screen it is called after needs no submenu.
+            items={menu.map((category) =>
+              isOneScreen(category) ? sure(category.items[0]) : category,
+            )}
+          >
+            <IconButton to="/settings" icon={GearSixIcon} label={text.settings} />
+            <AccountMenu />
+          </TopMenu>
+        </div>
+        <ConfirmPassword />
+        {user.may('contacts.edit') && <ImportNews pathname={pathname} />}
+        <div className="flex grow">
+          {pathname.startsWith('/settings') && (
+            <div className="flex shrink-0 max-sm:hidden">
+              <SettingsMenu />
+            </div>
           )}
-        >
-          <IconButton to="/settings" icon={GearSixIcon} label={text.settings} />
-          <AccountMenu />
-        </TopMenu>
-      </div>
-      <ConfirmPassword />
-      {user.may('contacts.edit') && <ImportNews pathname={pathname} />}
-      <div className="flex grow">
-        {pathname.startsWith('/settings') && (
-          <div className="flex shrink-0 max-sm:hidden">
-            <SettingsMenu />
-          </div>
-        )}
-        <main ref={content} id="content" tabIndex={-1} className="min-w-0 grow outline-none">
-          {plugins ? (
-            <PluginPartsProvider plugins={plugins}>
+          <main ref={content} id="content" tabIndex={-1} className="min-w-0 grow outline-none">
+            {plugins ? (
               <PluginBlocksProvider plugins={plugins}>
                 <PluginQuestionsProvider plugins={plugins}>
                   <CampaignStepsProvider plugins={plugins}>
@@ -408,6 +409,10 @@ function Workspace({
                             element={<PluginsPage plugins={plugins} />}
                           />
                         )}
+                        <Route
+                          path="/settings/plugins/:plugin/:key?"
+                          element={<PluginSettingsPage />}
+                        />
                         {user.may('activity.view') && (
                           <Route path="/settings/activity" element={<ActivityPage />} />
                         )}
@@ -434,16 +439,16 @@ function Workspace({
                   </CampaignStepsProvider>
                 </PluginQuestionsProvider>
               </PluginBlocksProvider>
-            </PluginPartsProvider>
-          ) : (
-            <div className="p-14 max-sm:p-4">
-              <Content {...loaded}>{() => null}</Content>
-            </div>
-          )}
-        </main>
+            ) : (
+              <div className="p-14 max-sm:p-4">
+                <Content {...loaded}>{() => null}</Content>
+              </div>
+            )}
+          </main>
+        </div>
+        {phone && <PhoneMenu categories={menu} />}
       </div>
-      {phone && <PhoneMenu categories={menu} />}
-    </div>
+    </PluginPartsProvider>
   );
 }
 

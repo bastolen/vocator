@@ -439,12 +439,17 @@ const stateOf = (id: string) =>
     .executeTakeFirstOrThrow();
 
 test('marketing always has a way to unsubscribe, and opening the page changes nothing', async () => {
-  const contact = await person({ fields: JSON.stringify({ language: 'nl' }) });
+  const contact = await person();
   const email = await publish('News');
+  const value = 'Seen <enough>? {{email:unsubscribe_link|Leave & go}}, bye.';
+  const json = { unsubscribeLine: { value, version: 0 } };
+  expect((await admin('/auth/api/general', { method: 'PUT', json })).status).toBe(200);
   expect(await send(contact, email)).toMatchObject({ http: 201, status: 'sent' });
   const [{ html, text, headers }] = mails as [(typeof mails)[number]];
   const link = linkIn(html);
-  expect(html).toContain('Uitschrijven</a></div>');
+  expect(html).toContain('Seen &#60;enough&#62;? <a');
+  expect(html).toContain('>Leave &#38; go</a>, bye.</div>');
+  expect(text).toContain('Seen <enough>? Leave & go, bye.\n');
   expect(html.indexOf(link)).toBeLessThan(html.indexOf('</body>'));
   expect(text).toContain(link);
   expect(sure(headers)['List-Unsubscribe']).toMatch(new RegExp(`^<https?://.*${link}>$`));

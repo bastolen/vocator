@@ -34,12 +34,8 @@ async function open({ user = {}, data = {} }: { user?: Partial<CurrentUser>; dat
       perVisitor: { ...setting, value: '120' },
       visitDays: { ...setting, value: '730' },
       visitorDays: { ...setting, value: '90' },
-      ...Object.fromEntries(
-        ['bottom', 'links', 'downloads', 'searches'].map((key) => [
-          key,
-          { ...setting, value: 'on' },
-        ]),
-      ),
+      ...{ bottom: { ...setting, value: 'on' }, links: { ...setting, value: 'on' } },
+      ...{ downloads: { ...setting, value: 'off' }, searches: { ...setting, value: 'on' } },
       searchWords: { ...setting, value: 'off' },
       pages: {
         ...{ publicUrl: 'https://vocator.example.com', isApart: false },
@@ -86,38 +82,55 @@ test('shows the code, the websites that work and the most viewed pages', async (
   expect(page.getByText('IP addresses to leave out').elements()).toHaveLength(0);
 });
 
-test('saves only what changed, and says what is wrong', async () => {
-  const setting = { version: 3, inEnv: false };
-  const sent = await open({ data: { ignored: { ...setting, value: '' } } });
-  const save = page.getByRole('button', { name: 'Save', exact: true });
-  await expect.element(save).toBeDisabled();
+const edit = (name: string) => page.getByRole('button', { name: `Edit ${name}` }).click();
+const save = page.getByRole('button', { name: 'Save' });
+
+test('says what is wrong, and saves only the setting that changed', async () => {
+  const sent = await open({ data: { ignored: { version: 3, inEnv: false, value: '' } } });
+  await edit('IP addresses to leave out');
   await page.getByRole('button', { name: 'Add an IP address' }).click();
   await userEvent.keyboard('192.0.2.300');
-  await page.getByLabelText('Most views per minute from one IP address').fill('5');
   await save.click();
   await expect.element(page.getByText(/^This is not an IP address/)).toBeVisible();
-  await expect.element(page.getByText('Fill in a number from 10 to 1,000,000.')).toBeVisible();
   expect(sent).not.toHaveBeenCalled();
-
   await page.getByLabelText('IP address 1', { exact: true }).fill('192.0.2.0/24');
-  await page.getByLabelText('Most views per minute from one IP address').fill('1200');
+  await save.click();
+  await vi.waitFor(() =>
+    expect(sent).toHaveBeenCalledWith({ ignored: { value: '192.0.2.0/24', version: 3 } }),
+  );
+  await expect.element(save).not.toBeInTheDocument();
+
+  await edit('Most views per minute from one IP address');
+  const most = page.getByRole('textbox', { name: 'Most views per minute from one IP address' });
+  await most.fill('5');
+  await save.click();
+  await expect.element(page.getByText('Fill in a number from 10 to 1,000,000.')).toBeVisible();
+  expect(sent).toHaveBeenCalledOnce();
+  await most.fill('600');
+  await save.click();
+  await vi.waitFor(() =>
+    expect(sent).toHaveBeenLastCalledWith({ perAddress: { value: '600', version: 0 } }),
+  );
+});
+
+test('each website can count page views automatically or not', async () => {
+  const sent = await open();
+  await expect.element(page.getByText('Not on school.test')).toBeVisible();
+  await edit('Count page views automatically');
   await page.getByRole('switch', { name: 'example.com' }).click();
-  await page.getByRole('radio', { name: /^Wait for the website/ }).click();
   await save.click();
   await vi.waitFor(() =>
     expect(sent).toHaveBeenCalledWith({
       ownViews: { value: 'school.test, example.com', version: 0 },
-      mode: { value: 'off', version: 0 },
-      ignored: { value: '192.0.2.0/24', version: 3 },
     }),
   );
 });
 
-test('a website that goes takes its switch along', async () => {
+test('a website that goes takes its choice about page views along', async () => {
   const sent = await open();
+  await edit('Websites');
   await page.getByRole('button', { name: /Remove .*school\.test/ }).click();
-  await expect.element(page.getByRole('switch', { name: 'school.test' })).not.toBeInTheDocument();
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await save.click();
   await vi.waitFor(() =>
     expect(sent).toHaveBeenCalledWith({
       websites: { value: 'example.com', version: 0 },
@@ -131,27 +144,45 @@ test('without the right to edit, and with .env, everything can only be read', as
     user: { may: (permission) => permission !== 'general.edit' },
     data: { on: { value: 'off', version: 0, inEnv: true } },
   });
-  await expect.element(page.getByText(/^This comes from TRACKING in/)).toBeVisible();
+  await expect.element(page.getByText('TRACKING', { exact: true })).toBeVisible();
   await expect
     .element(page.getByText('Website tracking is off, so nothing counts yet.'))
     .toBeVisible();
   await expect.element(page.getByText('Count right away')).toBeVisible();
-  expect(page.getByRole('button', { name: 'Save', exact: true }).elements()).toHaveLength(0);
+  expect(page.getByRole('button', { name: /^Edit/ }).elements()).toHaveLength(0);
 });
 
 test('warns about following everyone', async () => {
   const sent = await open();
   const warning = page.getByText('In the EU, you have to ask people first');
+  await edit('When a page opens');
   await expect.element(page.getByRole('radio', { name: /^Follow everyone/ })).toBeVisible();
   expect(warning.elements()).toHaveLength(0);
   await page.getByRole('radio', { name: /^Follow everyone/ }).click();
   await expect.element(warning).toBeVisible();
-  await page.getByLabelText('Days that anonymous visitors stay').fill('30');
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await save.click();
+  await vi.waitFor(() =>
+    expect(sent).toHaveBeenCalledWith({ mode: { value: 'follow', version: 0 } }),
+  );
+});
+
+test('chooses what the script notices, except what is in .env', async () => {
+  const sent = await open({ data: { links: { value: 'off', version: 0, inEnv: true } } });
+  const now = 'Scrolling to the bottom, Searches on your websites';
+  await expect.element(page.getByText(now)).toBeVisible();
+  await edit('What the script notices');
+  await expect.element(page.getByText(/This comes from TRACKING_LINKS in/)).toBeVisible();
+  expect(page.getByRole('switch', { name: 'Links to other websites' }).elements()).toEqual([]);
+  await page.getByRole('switch', { name: 'Downloads' }).click();
+  await page.getByRole('switch', { name: 'Searches on your websites' }).click();
+  await expect
+    .element(page.getByRole('switch', { name: 'What people search for' }))
+    .not.toBeInTheDocument();
+  await save.click();
   await vi.waitFor(() =>
     expect(sent).toHaveBeenCalledWith({
-      mode: { value: 'follow', version: 0 },
-      visitorDays: { value: '30', version: 0 },
+      downloads: { value: 'on', version: 0 },
+      searches: { value: 'off', version: 0 },
     }),
   );
 });
@@ -181,19 +212,23 @@ test('an administrator makes a key, copies it once and can delete it', async () 
 
 test('without being an administrator there is nothing about the key', async () => {
   await open();
-  await expect.element(page.getByRole('button', { name: 'Save', exact: true })).toBeInTheDocument();
+  await expect.element(page.getByText('Seen on')).toBeVisible();
   expect(page.getByText('Signed-in customers').elements()).toHaveLength(0);
 });
 
 test('the tag manager waits until landing pages have an address of their own', async () => {
   const sent = await open({ user: { admin: true } });
-  await expect.element(page.getByText('A tag manager needs that address first')).toBeVisible();
+  await expect.element(page.getByText(/^A tag manager needs that address first/)).toBeVisible();
+  expect(page.getByRole('button', { name: 'Edit Code of your tag manager' }).elements()).toEqual(
+    [],
+  );
+  await edit('Address of landing pages');
   const field = page.getByRole('textbox', { name: 'Address of landing pages' });
   await field.fill('vocator.example.com');
-  await page.getByRole('button', { name: 'Save address' }).click();
+  await save.click();
   await expect.element(page.getByText(/domain where people sign in to Vocator/)).toBeVisible();
   await field.fill('pages.example.com/');
-  await page.getByRole('button', { name: 'Save address' }).click();
+  await save.click();
   await vi.waitFor(() =>
     expect(sent).toHaveBeenCalledWith({ value: 'https://pages.example.com', version: 0 }),
   );
@@ -207,12 +242,13 @@ test('an administrator pastes the code of a tag manager', async () => {
     tagCode: { ...setting, value: '' },
   };
   const sent = await open({ user: { admin: true }, data: { pages } });
+  await edit('Code of your tag manager');
   const field = page.getByRole('textbox', { name: 'Code of your tag manager' });
   await field.fill('<script>a</script><noscript>b</noscript>');
-  await page.getByRole('button', { name: 'Save code' }).click();
+  await save.click();
   await expect.element(page.getByText(/Leave out the part with <noscript>/)).toBeVisible();
   await field.fill('<script>a</script>');
-  await page.getByRole('button', { name: 'Save code' }).click();
+  await save.click();
   await vi.waitFor(() =>
     expect(sent).toHaveBeenCalledWith({ value: '<script>a</script>', version: 2 }),
   );
@@ -223,5 +259,7 @@ test('without being an administrator, the address of landing pages is only to re
   await expect
     .element(page.getByText('https://vocator.example.com', { exact: true }))
     .toBeVisible();
-  expect(page.getByRole('button', { name: 'Save address' }).elements()).toHaveLength(0);
+  expect(
+    page.getByRole('button', { name: 'Edit Address of landing pages' }).elements(),
+  ).toHaveLength(0);
 });
