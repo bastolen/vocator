@@ -11,7 +11,7 @@ import preview from '../.storybook/preview.tsx'
  * - `when` is there for a step that does not happen right away.
  * - `problem` says what is missing. The mark shows at once, and a screen reader reads the text.
  * - `StepPlus` adds a step: dashed at the end of a path, and small with `between` on a line.
- * - `result` and `waiting` only show in a live campaign, with real numbers.
+ * - `result` and `waiting` only show in a live campaign, with real numbers. `waiting` hangs below the step, so leave room there.
  * - They stay readable on wine and on white, so a step never changes when a campaign goes live.
  */
 const meta = preview.meta({
@@ -40,7 +40,9 @@ export const Examples = meta.story(function Example() {
             title="Autumn open evening"
             result="58% opened"
           />
-          <StepTile icon={ClockIcon} title="3 days" waiting={96} />
+          <div className="pb-14">
+            <StepTile icon={ClockIcon} title="3 days" waiting={96} />
+          </div>
           <StepTile icon={ArrowsSplitIcon} title="Booked?" selected />
         </Row>
       </Surface>
