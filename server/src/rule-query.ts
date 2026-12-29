@@ -15,6 +15,7 @@ import {
   type Subject,
 } from './rules.ts';
 import { dayIn, startOfDay } from './time-zone.ts';
+import { lastVisit, visitEvents, visitSubjects } from './visit-events.ts';
 
 /** The rules that plugins added, by `hello:greetings`. They come in when a plugin starts. */
 export type PluginRules = Map<string, { subject: Subject } & PluginRule>;
@@ -72,6 +73,7 @@ export async function readSubjects(db: Kysely<Database>, plugins: PluginRules): 
       ...{ on: `contact:${name}`, kind: kindOf(type), title, titles: {}, options, sensitive },
     })),
     ...(await emailSubjects(db)),
+    ...visitSubjects,
     ...(await Promise.all([...plugins.values()].map((rule) => pluginSubject(db, rule)))),
   ];
 }
@@ -191,6 +193,9 @@ function valueOf(on: string, plugins: PluginRules, answers: object): { value: Sq
   if (Object.hasOwn(columns, on)) {
     return { value: sql`${sql.ref(`contacts.${columns[on]}`)}` };
   }
+  if (on === 'visit:last') {
+    return { value: lastVisit };
+  }
   const plugin = plugins.get(on);
   if (plugin && 'value' in plugin) {
     return { value: sql`(${plugin.value(sql.ref<string>('contacts.id'))})` };
@@ -291,7 +296,7 @@ function ofCampaign({ on, is, value }: Rule, run?: string | Sql): RawBuilder<Sql
 
 /** Who did it and when, as Vocator or the plugin of the rule finds it. */
 function findEvents(on: string, where: NonNullable<Rule['where']>, plugins: PluginRules) {
-  const find = emailEvents[on];
+  const find = emailEvents[on] ?? visitEvents[on];
   if (find) {
     return find(where);
   }

@@ -24,6 +24,7 @@ import {
 import type { ActionStatus } from '../../../server/src/form-actions.ts';
 import type { FormAction } from '../../../server/src/form-content.ts';
 import type { ShownAnswer as Answer } from '../../../server/src/form-entries.ts';
+import { contactWords } from '../contacts/words.ts';
 import { lastAddress } from '../list-address.ts';
 import { useSpamChecks } from '../plugin-parts.tsx';
 import { useTask } from '../use-task.ts';
@@ -316,6 +317,7 @@ function Consent({ text: words, checked, linkText, link }: NonNullable<Answer['c
 
 function About({ entry }: { entry: Entry }) {
   const text = useWords(entryWords);
+  const { anonymous } = useWords(contactWords);
   const { form, contact, hasContact, spam, problem, page, utm, address, app } = entry;
   const plain = (value: string | null) =>
     value ? (
@@ -340,7 +342,7 @@ function About({ entry }: { entry: Entry }) {
           name: text.contact,
           value: contact ? (
             <TextLink to={`/contacts/${contact.id}`}>
-              <bdi>{contact.name}</bdi>
+              <bdi>{contact.name || anonymous}</bdi>
             </TextLink>
           ) : (
             <Lines>

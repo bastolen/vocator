@@ -26,7 +26,7 @@ while IFS= read -r file; do
     docs/* | README.md | CONTRIBUTING.md | CODE_OF_CONDUCT.md | SECURITY.md) ;;
     .husky/* | .vscode/* | eslint.config.mjs | eslint.logic-comments.mjs) ;;
     lint-staged.config.mjs | prettier.config.mjs | .prettierignore | .git-blame-ignore-revs | stylelint.config.mjs) ;;
-    server/* | web/* | emails/* | plugin-kit/* | examples/*) tests=true ;;
+    install.sh | server/* | web/* | emails/* | plugin-kit/* | examples/*) tests=true ;;
     *)
       tests=true
       ui_kit=true

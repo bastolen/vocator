@@ -70,6 +70,14 @@ export function mergeRouter({ db, allow, ways, movers, rules }: Options) {
         await lockDuplicates(transaction);
         const custom = await lockFields(transaction);
         await lockSegmentsOf(transaction, [seen[0].id, seen[1].id]);
+        // A visit locks its browser first too, so the two never wait for each other.
+        await transaction
+          .selectFrom('websiteBrowsers')
+          .select('id')
+          .where('contactId', 'in', [seen[0].id, seen[1].id])
+          .orderBy('id')
+          .forUpdate()
+          .execute();
         const [older, newer] = await transaction
           .selectFrom('contacts')
           .select([...mainFields, 'id', 'ownerId', 'fields', 'activeAt'])
@@ -267,7 +275,7 @@ const wantsNothing = ({
 }) => unsubscribedAt && unsubscribedCause !== 'bounce';
 
 /** Gives everything that Vocator knows about the old contact to the one that stays, and tells the new tags. */
-async function moveOwn(
+export async function moveOwn(
   db: Kysely<Database>,
   { oldId, contactId }: { oldId: string; contactId: string },
 ) {
@@ -291,6 +299,7 @@ async function moveOwn(
     .where('contactId', '=', oldId)
     .execute();
   await db.updateTable('websiteVisits').set({ contactId }).where('contactId', '=', oldId).execute();
+  await db.updateTable('visitorCodes').set({ contactId }).where('contactId', '=', oldId).execute();
   const { rows: tags } = await sql<{ name: string }>`
     with added as (
       insert into contact_tags (contact_id, tag_id)

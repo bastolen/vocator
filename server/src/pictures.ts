@@ -14,6 +14,7 @@ import {
   type Problem,
 } from './email-content.ts';
 import { fail, isLinked } from './errors.ts';
+import { addFile, filesDir, hasFile, readWhole, tryRemoveDeletedFiles } from './files.ts';
 import type { FormContent } from './form-content.ts';
 import { guard } from './guards.ts';
 import { mediaHeaders } from './headers.ts';
@@ -35,7 +36,6 @@ declare module '@vocator/plugin-kit/server' {
       width: ColumnType<number, number, never>;
       height: ColumnType<number, number, never>;
       size: ColumnType<number, number, never>;
-      data: ColumnType<Buffer, Buffer, never>;
       createdBy: string | null;
       createdAt: Generated<Date>;
     };
@@ -51,6 +51,9 @@ const Search = z.object({
   page: z.coerce.number().int().min(1).max(100_000).default(1),
 });
 
+/** A picture never changes, see the trigger `keep_picture`. */
+const forever = { 'Cache-Control': 'public, max-age=31536000, immutable' };
+
 const uuid = '[\\da-f]{8}(?:-[\\da-f]{4}){3}-[\\da-f]{12}';
 const fileName = new RegExp(`^(${uuid})(-play)?\\.(\\w+)$`);
 const chosenPicture = new RegExp(`"picture":"(${uuid})"`, 'gi');
@@ -62,6 +65,9 @@ const columns = ['id', 'name', 'alt', 'type', 'width', 'height', 'size', 'create
 /** Where everyone can load a picture. In an email, the address of this Vocator comes before it. */
 export const mediaPath = ({ id, type }: { id: string; type: PictureType }) =>
   `/media/${id}.${type}`;
+
+/** Where the picture itself is, in the folder for files. */
+export const pictureFile = ({ id, type }: { id: string; type: string }) => `pictures/${id}.${type}`;
 
 const withPath = <T extends { id: string; type: PictureType }>(picture: T) => ({
   ...picture,
@@ -111,11 +117,13 @@ export function picturesRouter({ db, allow }: Options) {
     if (!Buffer.isBuffer(file)) {
       throw fail(400, 'Send the file itself.', 'no-picture-file');
     }
-    const made = await remakeInTurn(file);
+    const { data, ...made } = await remakeInTurn(file);
+    const id = crypto.randomUUID();
+    await addFile(pictureFile({ id, ...made }), data);
     const picture = await db.transaction().execute(async (transaction) => {
       const picture = await transaction
         .insertInto('pictures')
-        .values({ ...made, name, size: made.data.length, createdBy: request.user.id })
+        .values({ ...made, id, name, size: data.length, createdBy: request.user.id })
         .returning(columns)
         .executeTakeFirstOrThrow();
       await record(transaction, {
@@ -265,53 +273,57 @@ export function picturesRouter({ db, allow }: Options) {
         address: request.ip,
       });
     });
+    await tryRemoveDeletedFiles(db);
     response.json({ id });
   });
 
   return router;
 }
 
-/** The pictures themselves, at `/media/<id>.<type>`, for everyone and without a login. */
-export function mediaRouter(db: Kysely<Database>) {
+/**
+ * The pictures themselves, at `/media/<id>.<type>`, for everyone and without a login. A picture that is
+ * deleted has no file any more, so this never asks the database.
+ */
+export function mediaRouter() {
   const router = Router();
   router.get('/icons/:file', sendSocialIcon);
   router.get('/:file', async (request, response, next) => {
     const [, id, play, type] = request.params.file.match(fileName) ?? [];
-    if (!id || !type) {
+    if (!id || !type || !Object.hasOwn(pictureTypes, type)) {
       return next();
     }
     if (play) {
       return sendPlay(id, type, response, next);
     }
-    const picture = await db
-      .selectFrom('pictures')
-      .select(['type', 'data'])
-      .where('id', '=', id)
-      .where('type', '=', type as PictureType)
-      .executeTakeFirst();
-    if (!picture) {
-      return next();
-    }
-    response
-      .set(mediaHeaders)
-      .set({ 'Cache-Control': 'public, max-age=31536000, immutable', ETag: `"${id}"` })
-      .type(pictureTypes[picture.type])
-      .send(picture.data);
+    response.sendFile(
+      pictureFile({ id, type }),
+      {
+        ...{ root: filesDir(), cacheControl: false, lastModified: false, etag: false },
+        // Only when the file is there.
+        headers: { ...mediaHeaders, ...forever, ETag: `"${id}"` },
+      },
+      (error?: NodeJS.ErrnoException) => {
+        // Someone who left does not need an answer any more.
+        if (error && !response.headersSent) {
+          next(error.code === 'ENOENT' ? undefined : error);
+        }
+      },
+    );
   });
 
   /** Many people open an email at the same time, so the last ones that were made stay here. */
   const made = new Map<string, Promise<Buffer>>();
   async function sendPlay(id: string, type: string, response: Response, next: NextFunction) {
-    const picture = () => db.selectFrom('pictures').where('id', '=', id);
-    if (type !== 'jpg' || !(await picture().select('id').executeTakeFirst())) {
+    // Always a JPEG, whatever the picture is.
+    const file = Object.keys(pictureTypes)
+      .map((type) => pictureFile({ id, type }))
+      .find(hasFile);
+    if (type !== 'jpg' || !file) {
       return next();
     }
     let play = made.get(id);
     if (!play) {
-      play = picture()
-        .select('data')
-        .executeTakeFirstOrThrow()
-        .then(({ data }) => addPlayButton(data));
+      play = readWhole(file).then(addPlayButton);
       made.set(id, play);
       play.catch(() => made.delete(id));
       if (made.size > 100) {
@@ -321,7 +333,7 @@ export function mediaRouter(db: Kysely<Database>) {
     const data = await play;
     response
       .set(mediaHeaders)
-      .set({ 'Cache-Control': 'public, max-age=31536000, immutable', ETag: `"${id}-play"` })
+      .set({ ...forever, ETag: `"${id}-play"` })
       .type(pictureTypes.jpg)
       .send(data);
   }

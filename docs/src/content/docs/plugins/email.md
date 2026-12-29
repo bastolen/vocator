@@ -223,7 +223,6 @@ DNS itself, and asks people for the name of the DKIM record. It always looks up 
 
 - A plugin adds one service. It cannot replace or change one of Vocator.
 - An administrator still has to choose it, so nothing changes when they add your plugin.
-- For the settings in `.env`, Docker Compose has to pass on their names. Tell people to add them to a
-  file `compose.override.yaml`.
+- Docker Compose passes on every setting in `.env`, so people can put yours there too.
 - The [commands on the server](../install/commands.md) do not start plugins. They show a link in place
   of sending it.

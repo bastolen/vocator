@@ -1382,6 +1382,33 @@ test('someone chooses what to wait for, and what has to be the same', async () =
   );
 });
 
+test('someone chooses the page to wait for', async () => {
+  const until: CampaignStep = {
+    ...{ id: 'until', type: 'until' },
+    settings: { for: 'email', did: 'clicked', amount: 3, unit: 'days' },
+    paths: [
+      { id: 'happened', steps: [] },
+      { id: 'else', steps: [email('late')] },
+    ],
+  };
+  await open({ steps: [until] });
+  at('until').click();
+  const panel = page.getByRole('group', { name: 'Wait until', exact: true });
+  await panel.getByRole('combobox', { name: 'Wait until' }).click();
+  await page.getByRole('option', { name: 'Someone visits a page' }).click();
+  await panel.getByRole('combobox', { name: 'Page' }).click();
+  await page.getByRole('option', { name: 'The address starts with' }).click();
+  await panel.getByRole('textbox', { name: 'Address' }).fill('/pricing');
+  await vi.waitFor(() =>
+    expect(saved?.steps[0]?.settings).toEqual({
+      ...{ for: 'page', is: 'starts', page: '/pricing', amount: 3, unit: 'days' },
+    }),
+  );
+  await expect
+    .element(page.getByText('Visits a page that starts with ⁨/pricing⁩').first())
+    .toBeVisible();
+});
+
 test('a live campaign shows what came of each step, and who is there', async () => {
   looked.length = 0;
   await open({ state: isLive });

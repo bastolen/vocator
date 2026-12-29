@@ -251,7 +251,12 @@ export function createFormActions({ db, mail, sending, publicUrl, rules, timeZon
     const entry = await db
       .selectFrom('formEntries')
       .innerJoin('forms', 'forms.id', 'formId')
-      .select(['formEntries.id', 'formEntries.createdAt', 'contactId', 'problem', 'spam'])
+      .leftJoin('contacts', (join) =>
+        // An anonymous visitor gets no emails and is in no segment, so there is nothing to do for them.
+        join.onRef('contacts.id', '=', 'contactId').on('known', '=', true),
+      )
+      .select(['formEntries.id', 'formEntries.createdAt', 'contacts.id as contactId'])
+      .select(['problem', 'spam'])
       .select(['forms.id as formId', 'forms.name'])
       .where('formEntries.id', '=', entryId)
       .executeTakeFirst();

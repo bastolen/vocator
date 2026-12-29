@@ -4,6 +4,7 @@ import { useApi } from '@vocator/plugin-kit/screen';
 import {
   Button,
   ChoiceField,
+  Field,
   FieldFrame,
   IconButton,
   Notice,
@@ -219,6 +220,8 @@ export function UntilFields({ settings, onChange, tools }: Props<UntilSettings>)
       onChange({ for: kind, did: 'clicked', ...limit });
     } else if (kind === 'form' || kind === 'segment') {
       onChange({ for: kind, ...limit });
+    } else if (kind === 'page') {
+      onChange({ for: kind, is: 'is', page: '', ...limit });
     } else if (kind === 'contact') {
       onChange({ for: kind, rules: { match: 'all', rules: [] }, ...limit });
     } else {
@@ -289,6 +292,25 @@ export function UntilFields({ settings, onChange, tools }: Props<UntilSettings>)
           }
           onChange={(segment) => onChange({ segment })}
         />
+      )}
+      {settings.for === 'page' && (
+        <>
+          <SelectField
+            label={text.page}
+            options={pick(text.pageIs)}
+            value={settings.is}
+            onChange={(is) => onChange({ is: is as typeof settings.is })}
+          />
+          <Field
+            label={text.address}
+            hint={text.pageHint}
+            autoComplete="off"
+            dir="ltr"
+            maxLength={500}
+            value={settings.page}
+            onChange={({ target }) => onChange({ page: target.value })}
+          />
+        </>
       )}
       {settings.for === 'contact' && (
         <RulesField

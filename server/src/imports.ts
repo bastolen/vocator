@@ -11,6 +11,7 @@ import { toCsv } from './csv.ts';
 import { explain, hiddenReasons } from './duplicates-routes.ts';
 import { Words } from './email-content.ts';
 import { fail } from './errors.ts';
+import { tryRemoveDeletedFiles } from './files.ts';
 import { addToFile, firstPlace, importLimits, readNext, tooLarge } from './import-files.ts';
 import { dateOrders } from './import-values.ts';
 import {
@@ -136,7 +137,6 @@ declare module '@vocator/plugin-kit/server' {
       told: Generated<boolean>;
       seen: Generated<boolean>;
     };
-    contactImportFiles: { importId: string; position: Large; bytes: Buffer };
     contactImportSkipped: {
       importId: string;
       number: number;
@@ -277,6 +277,7 @@ export function importsRouter({ db, allow, sources, work, rules }: Options) {
       const { status = 500 } = error as { status?: number };
       if (status === 400 || status === 413) {
         await db.deleteFrom('contactImports').where('id', '=', id).execute();
+        await tryRemoveDeletedFiles(db);
       }
       throw error;
     }
@@ -307,6 +308,7 @@ export function importsRouter({ db, allow, sources, work, rules }: Options) {
           : fail(502, `${source.title} did not answer.`, 'import-source-failed');
         if (isWaiting) {
           await db.deleteFrom('contactImports').where('id', '=', id).execute();
+          await tryRemoveDeletedFiles(db);
           return problem;
         }
         await db
@@ -390,7 +392,7 @@ export function importsRouter({ db, allow, sources, work, rules }: Options) {
     const { status, name, source, userName, problem, columns, settings } = found;
     const { total, done, checked, result, createdAt, startedAt, finishedAt } = found;
     const hasFile = mayChange && !['uploading', 'done'].includes(status);
-    const first = hasFile ? await readNext(db, found, firstPlace(found), samples) : [];
+    const first = hasFile ? await readNext(found, firstPlace(found), samples) : [];
     // They see here that it ended.
     if (found.userId === user.id && !found.seen && ['done', 'stopped'].includes(status)) {
       await db.updateTable('contactImports').set({ seen: true }).where('id', '=', id).execute();
@@ -495,6 +497,7 @@ export function importsRouter({ db, allow, sources, work, rules }: Options) {
         await finish(transaction, one);
       }
     });
+    await tryRemoveDeletedFiles(db);
     response.json({ id });
   });
 

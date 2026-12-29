@@ -247,6 +247,11 @@ function runForm(main, { canFetch, read, onNew, leave, goUp }) {
     }
     try {
       const body = new URLSearchParams(new FormData(form));
+      // Only when the script for websites is there, and may know who this is.
+      const visitor = window.vo?.visitor?.();
+      if (visitor && next === undefined) {
+        body.set('_visitor', visitor);
+      }
       if (next !== undefined) {
         body.set('_step', at);
       }

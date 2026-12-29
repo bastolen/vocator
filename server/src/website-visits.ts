@@ -1,5 +1,3 @@
-import { createHash } from 'node:crypto';
-
 import type { Request } from 'express';
 import { sql, type Generated, type Kysely } from 'kysely';
 
@@ -8,6 +6,8 @@ import type { Database } from '@vocator/plugin-kit/server';
 import { addEvent } from './contact-events.ts';
 import { contactWasActive } from './contacts.ts';
 import type { Devices } from './devices.ts';
+import type { Movers } from './merge-contacts.ts';
+import { hashOf, recognize, useCode } from './visitors.ts';
 
 /** Who opened which pages, for browsers that Vocator may follow. */
 
@@ -41,6 +41,8 @@ declare module '@vocator/plugin-kit/server' {
       title: string;
       /** The website that someone came from, such as `google.com`. */
       source: string | null;
+      /** The email with the link that led here. */
+      sentId: string | null;
       utm: Generated<Partial<Record<string, string>>>;
     };
   }
@@ -48,9 +50,6 @@ declare module '@vocator/plugin-kit/server' {
 
 /** After so many minutes without a page, the next one begins a new visit. */
 const pause = 30;
-
-/** The number is long and random, so nobody can find it back from this. */
-export const hashOf = (code: string) => createHash('sha256').update(code).digest();
 
 interface Followed {
   /** The number in the cookie. */
@@ -62,6 +61,9 @@ interface Followed {
   source?: string;
   utm: Partial<Record<string, string>>;
   hasTouch: boolean;
+  /** From the link in an email that they clicked. */
+  from?: string;
+  movers: Movers;
   request: Request;
   devices: Devices;
   /** Whether this person said yes. Without it, Vocator follows everyone. */
@@ -76,7 +78,7 @@ interface Followed {
  */
 export const follow = (
   db: Kysely<Database>,
-  { code, website, address, title, source, utm, agreed, mayAdd, ...from }: Followed,
+  { code, website, address, title, source, utm, agreed, mayAdd, from, movers, ...more }: Followed,
 ) =>
   db.transaction().execute(async (transaction) => {
     const codeHash = hashOf(code);
@@ -88,8 +90,21 @@ export const follow = (
     if (known ? known.withdrawnAt : !mayAdd()) {
       return false;
     }
-    const browser = known ?? (await addBrowser(transaction, codeHash, website));
-    const { id: browserId, contactId } = browser;
+    const link = from ? await useCode(transaction, from) : undefined;
+    const browser = known ?? (await addBrowser(transaction, codeHash, website, link?.contactId));
+    // Someone can also open the link of another person. Then the browser stays with who it belongs to.
+    const isTheirs = link && (!browser.known || browser.contactId === link.contactId);
+    const email = isTheirs && link.sentId ? await nameEmail(transaction, link.sentId) : undefined;
+    if (isTheirs && known) {
+      await recognize(transaction, known, link.contactId, { website, email }, movers);
+    } else if (link && !known) {
+      const details = { website, email };
+      const { contactId } = link;
+      await addEvent(transaction, { contactId, kind: 'visitor.recognized', details });
+    }
+    const sentId = isTheirs ? link.sentId : null;
+    const browserId = browser.id;
+    const contactId = isTheirs ? link.contactId : browser.contactId;
     const isNewAnswer = agreed && !browser.agreedAt;
     await transaction
       .updateTable('websiteBrowsers')
@@ -112,10 +127,10 @@ export const follow = (
         .where('lastViewAt', '>', sql<Date>`now() - ${pause}::int * interval '1 minute'`)
         .returning('id')
         .executeTakeFirst()) ??
-      (await addVisit(transaction, { contactId, browserId, website }, from));
+      (await addVisit(transaction, { contactId, browserId, website }, more));
     await transaction
       .insertInto('websiteVisitPages')
-      .values({ visitId: visit.id, address, title, source, utm: { ...utm } })
+      .values({ visitId: visit.id, address, title, source, sentId, utm: { ...utm } })
       .execute();
     await contactWasActive(transaction, contactId);
     return true;
@@ -142,23 +157,44 @@ async function addVisit(
 const findBrowser = (db: Kysely<Database>, codeHash: Buffer) =>
   db
     .selectFrom('websiteBrowsers')
-    .select(['id', 'contactId', 'agreedAt', 'withdrawnAt'])
+    .innerJoin('contacts', 'contacts.id', 'contactId')
+    .select(['websiteBrowsers.id', 'contactId', 'known', 'website', 'agreedAt', 'withdrawnAt'])
     .where('codeHash', '=', codeHash)
-    .forUpdate()
+    .forUpdate('websiteBrowsers')
     .executeTakeFirst();
 
-async function addBrowser(db: Kysely<Database>, codeHash: Buffer, website: string) {
+async function addBrowser(
+  db: Kysely<Database>,
+  codeHash: Buffer,
+  website: string,
+  knownId?: string,
+) {
+  const contactId = knownId ?? (await addAnonymous(db, website));
+  const browser = await db
+    .insertInto('websiteBrowsers')
+    .values({ contactId, codeHash, website })
+    .returning(['id', 'contactId', 'agreedAt'])
+    .executeTakeFirstOrThrow();
+  return { ...browser, known: knownId !== undefined };
+}
+
+async function addAnonymous(db: Kysely<Database>, website: string) {
   const { id: contactId } = await db
     .insertInto('contacts')
     .defaultValues()
     .returning('id')
     .executeTakeFirstOrThrow();
   await addEvent(db, { contactId, kind: 'contact.added', details: { website } });
-  return db
-    .insertInto('websiteBrowsers')
-    .values({ contactId, codeHash, website })
-    .returning(['id', 'contactId', 'agreedAt'])
+  return contactId;
+}
+
+async function nameEmail(db: Kysely<Database>, sentId: string) {
+  const { emailId, name } = await db
+    .selectFrom('sentEmails')
+    .select(['emailId', 'name'])
+    .where('id', '=', sentId)
     .executeTakeFirstOrThrow();
+  return { name, sent: sentId, ...(emailId && { id: emailId }) };
 }
 
 /** Someone does not want to be followed any more. What Vocator knew already stays with the contact. */
@@ -210,6 +246,8 @@ export interface ShownVisit {
   count: number;
   source: string | null;
   utm: Partial<Record<string, string>>;
+  /** The email with the link that they clicked. */
+  email: { id?: string; name: string } | null;
 }
 /** So many pages of one visit show. */
 export const mostShownPages = 50;
@@ -220,7 +258,8 @@ export async function readVisits(db: Kysely<Database>, ids: string[]) {
     return new Map<string, ShownVisit>();
   }
   const { rows } = await sql<ShownVisit & { id: string }>`
-    select id, last_view_at, pages.*, first.source, coalesce(first.utm, '{}') as utm
+    select id, last_view_at, pages.*, first.source, coalesce(first.utm, '{}') as utm,
+      first.email
     from website_visits,
       lateral (
         select count(*)::int as count,
@@ -232,9 +271,12 @@ export async function readVisits(db: Kysely<Database>, ids: string[]) {
         ) numbered
       ) pages
       left join lateral (
-        select source, utm from website_visit_pages
-        where visit_id = website_visits.id and (source is not null or utm <> '{}')
-        order by at, id limit 1
+        select page.source, utm, case when sent.id is not null
+          then jsonb_strip_nulls(jsonb_build_object('id', email_id, 'name', name)) end as email
+        from website_visit_pages page left join sent_emails sent on sent.id = page.sent_id
+        where visit_id = website_visits.id
+          and (page.source is not null or utm <> '{}' or sent.id is not null)
+        order by page.at, page.id limit 1
       ) first on true
     where id = any(${ids}::uuid[])`.execute(db);
   return new Map(rows.map(({ id, ...visit }) => [id, visit]));

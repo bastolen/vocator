@@ -243,7 +243,7 @@ Vocator stores new visits as long as this person agrees. They stop that on [your
 
 Choose **Delete contact** in the menu with the three dots. Vocator deletes everything about the person, also the
 timeline and the notes, and you cannot undo it. The [activity log](activity.md) only says that you deleted a contact, not who it was.
-A [backup](../install/upgrade.md) that you made before still has the person in it.
+A [backup](../install/backup.md) that you made before still has the person in it.
 
 Vocator then also forgets that someone unsubscribed or was on do not contact. When you add or import them again later, they can
 get emails again. The window to delete them says so.

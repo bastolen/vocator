@@ -24,6 +24,7 @@ import {
 } from './rule-query.ts';
 import type { RuleGroup } from './rules.ts';
 import { sure } from './sure.ts';
+import { visitedInRun } from './visit-events.ts';
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
@@ -118,6 +119,9 @@ export function createWaits({ rules, timeZone }: Options) {
         return sql`exists (
           select from segment_members
           where segment_id = ${settings.segment ?? null} and contact_id = run.contact_id)`;
+      case 'page':
+        // From the start of the run, as with a form.
+        return visitedInRun(settings.is, settings.page);
       case 'contact': {
         const subjects = [...(await readSubjects(db, rules)), ...(await campaignSubjects(db))];
         const run = sql.ref('run.id') as unknown as RawBuilder<unknown>;

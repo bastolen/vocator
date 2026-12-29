@@ -16,7 +16,8 @@ declare module '@vocator/plugin-kit/server' {
 /** Something to set, in .env or in Vocator itself. It is text in both, as in .env. */
 export interface Setting<T = unknown> {
   /**
-   * Its name in .env. A new one also goes in .env.example, the documentation and server-status.ts.
+   * Its name in .env. A new one also goes in .env.example, install.sh, the documentation and
+   * server-status.ts.
    * Without a name it is only in Vocator.
    */
   env?: string;

@@ -396,6 +396,10 @@ const until = {
           ),
         ];
       }
+      case 'page':
+        return settings.page.trim()
+          ? []
+          : [say('Write the address of a page.', 'Schrijf het adres van een pagina.')];
       case 'segment': {
         if (!settings.segment) {
           return [say('Choose a segment.', 'Kies een segment.')];

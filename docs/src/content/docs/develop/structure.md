@@ -66,7 +66,7 @@ sidebar:
   `timeline-runs.ts` finds the segments that belong in one item. On the screen, `web/src/contacts/timeline.tsx` says
   for each kind of event what happened in `useItem`, and who did it or what caused it in `useReason`.
 - **Filters and segments.** Both use the same rules. `rules.ts` has their shape and is also for the screens, and
-  `rule-query.ts` makes a query of them. `segments.ts` has the routes. `segment-updates.ts` finds out who is in a
+  `rule-query.ts` makes a query of them, with `email-events.ts` and `visit-events.ts` for what people did. `segments.ts` has the routes. `segment-updates.ts` finds out who is in a
   segment, and only runs from the command `segment:update`.
 - **Many contacts at once.** `bulk-changes.ts` works in small parts and keeps in the database how far it is. At most
   500 contacts are done right away, and the command `bulk-change:run` does more.
@@ -85,10 +85,14 @@ sidebar:
   and `duplicates-routes.ts` has the routes. `merge-contacts.ts` makes one contact of two. A new table with something
   about a contact also needs a place there, or merging loses it. Details from another system come in through
   `save-contact.ts`.
-- **Import.** `imports.ts` has the routes, `import-files.ts` keeps the file in the database in pieces and reads it, and
+- **Import.** `imports.ts` has the routes, `import-files.ts` adds the pieces to a file and reads it, and
   `import-work.ts` checks and saves a few hundred rows at a time, each part in its own transaction. At most 500 rows are
   done right away, and the command `import:run` does more.
-- **Pictures.** `pictures.ts` keeps them in PostgreSQL, so one copy of the database has everything. A
+- **Files.** Pictures and imported files are in the folder of `FILES_DIR`, in `pictures` and `imports`. Only `pictures`
+  is public. `files.ts` writes and reads them. A picture gets its file before its row. When a row goes away, PostgreSQL
+  writes the name of its file in `deleted_files`, and `removeDeletedFiles` deletes it after that transaction. So never
+  delete a file in another way.
+- **Pictures.** `pictures.ts` has the routes, and visitors get a picture without a question to the database. A
   file from outside always goes through `picture-file.ts` first, which makes a new picture of it.
 - **Patterns.** An email points to a synced pattern, and `withPatterns` in `patterns.ts` puts its blocks in
   that place just before the HTML is made. A deleted pattern stays in the database until nothing points to
@@ -119,7 +123,7 @@ sidebar:
 - **Website tracking.** `vo.js` is the script for websites, and `tracking.ts` serves it at `/vo.js` and counts what it sends to
   that same address. Everyone can send something there, so it checks the website, the limit and the length of everything,
   and the answer never says anything about who looks. `website-visits.ts` stores the visits of a browser that is followed,
-  and only has a hash of the number in its cookie. `devices.ts` stores the device of a visit, a click or an open. `tracking-settings.ts` has the settings, and `tracking-routes.ts` the
+  and only has a hash of the number in its cookie. `devices.ts` stores the device of a visit, a click or an open. `visitors.ts` gives a browser to a contact, after a form or a link in an email. `tracking-settings.ts` has the settings, and `tracking-routes.ts` the
   routes for the screen.
 - **Campaigns.** `campaign-content.ts` says what a campaign is made of: the start, and the steps after it. What a kind of
   step does is in `campaign-steps.ts`, where the steps of Vocator use the same interface as those of plugins. On the

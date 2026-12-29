@@ -43,7 +43,7 @@ const OneRule = z
       .record(
         z.string(),
         z.object({
-          is: z.enum(['any', 'contains']),
+          is: z.enum(['any', 'contains', 'starts']),
           value: z.union([z.array(z.string()), z.string()]),
         }),
       )
@@ -131,7 +131,7 @@ const Subject = z.object({
         free: z
           .boolean()
           .describe(
-            'Whether you write the values yourself, such as the address of a link. Then a rule can also have `contains` with a part of it.',
+            'Whether you write the values yourself, such as the address of a link. Then a rule can also have `contains` or `starts` with a part of it.',
           ),
       }),
     )

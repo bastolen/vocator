@@ -87,6 +87,9 @@ Someone goes on as soon as something happens. Choose what:
   entry that started the campaign does not count.
 - **Someone is in a segment**, or **The contact fits rules**: whoever already is or does goes on right away. A segment follows
   [`segment:update`](../install/commands.md#update-segments), so that can take a little longer.
+- **Someone visits a page** on one of your websites or a landing page. You choose the address in the same way as in a
+  [segment](segments.md#website-visits). A visit counts from the start of the campaign, and only of someone whom
+  [website tracking](website-tracking.md#follow-visitors) follows.
 - Something in a [plugin](../plugins/campaign-starts.md), such as an order. It also counts from the start of the campaign.
 
 For a form and for a plugin, **Add what is the same** compares what comes in with what this person started with or with a contact
@@ -99,8 +102,8 @@ within a minute or so. During a [pause](#pause), nobody goes on. What happens me
 ### Split on data
 
 Each path has rules that say who takes it, such as a course start date in the next 30 days. They work like the rules of a
-[segment](segments.md), and can be about the answers of the form, a contact field, a tag, the owner, a segment or the
-[emails](segments.md#emails) that someone received, opened or clicked in. Choose **Choose who** to write them.
+[segment](segments.md), and can be about the answers of the form, a contact field, a tag, the owner, a segment, the
+[emails](segments.md#emails) that someone received, opened or clicked in, or their [website visits](segments.md#website-visits). Choose **Choose who** to write them.
 
 Two kinds of rules are only in campaigns:
 

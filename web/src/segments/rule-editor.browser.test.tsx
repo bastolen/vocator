@@ -217,6 +217,67 @@ test('says which part of a rule about emails is not finished', async () => {
   expect(page.getByText('Fill this in, or remove the rule.').elements()).toHaveLength(3);
 });
 
+const visited: Rule = { on: 'visit:page', is: 'at-least', value: 1 };
+const visits = [
+  {
+    ...subject('visit:page', 'event'),
+    details: [{ key: 'page', title: '', titles: {}, options: [], free: true as const }],
+  },
+  {
+    ...subject('visit:utm', 'event'),
+    details: ['utm_source', 'utm_campaign'].map((key) => ({
+      ...{ key, title: '', titles: {}, options: [], free: true as const },
+    })),
+  },
+  {
+    ...subject('visit:device', 'event'),
+    details: [
+      { key: 'device', title: '', titles: {}, options: [{ value: 'phone', label: 'Phone' }] },
+    ],
+  },
+];
+
+test('writes which page someone visited: a whole address, or how it starts', async () => {
+  open({ match: 'all', rules: [visited] }, false, visits);
+  await select('Which ones: Page', 'page is');
+  await page.getByRole('textbox', { name: 'Page' }).fill('/pricing');
+  expect(rules.rules).toEqual([
+    { ...visited, where: { page: { is: 'any', value: ['/pricing'] } } },
+  ]);
+  await expect.element(page.getByText(/^Such as \/pricing on every website/)).toBeVisible();
+  // What someone typed stays.
+  await select('Which ones: Page', 'page starts with');
+  expect(rules.rules).toEqual([
+    { ...visited, where: { page: { is: 'starts', value: '/pricing' } } },
+  ]);
+  await select('How many', 'never');
+  await expect.element(page.getByText(/^People who never visited/)).toBeVisible();
+  await select('Which ones: Page', 'any page');
+  expect(rules.rules).toEqual([{ on: 'visit:page', is: 'never' }]);
+});
+
+test('shows only the UTM values that someone chose', async () => {
+  open({ match: 'all', rules: [{ ...visited, on: 'visit:utm' }] }, false, visits);
+  await select('Add a UTM value', 'utm_source');
+  await page.getByRole('textbox', { name: 'utm_source' }).fill('newsletter');
+  await select('Add a UTM value', 'utm_campaign');
+  await select('Which ones: utm_campaign', 'utm_campaign contains');
+  await page.getByRole('textbox', { name: 'utm_campaign' }).fill('spring');
+  const source = { is: 'any', value: ['newsletter'] };
+  const where = { utm_source: source, utm_campaign: { is: 'contains', value: 'spring' } };
+  expect(rules.rules).toEqual([{ ...visited, on: 'visit:utm', where }]);
+  // Then there is nothing more to add. After one goes, there is again, and it gets the focus.
+  await select('Which ones: utm_campaign', 'any utm_campaign');
+  expect(rules.rules).toEqual([{ ...visited, on: 'visit:utm', where: { utm_source: source } }]);
+  await expect.element(page.getByRole('combobox', { name: 'Add a UTM value' })).toHaveFocus();
+});
+
+test('a page that is not filled in is not finished', async () => {
+  const where = { page: { is: 'any' as const, value: [] } };
+  open({ match: 'all', rules: [{ ...visited, where }] }, true, visits);
+  await expect.element(page.getByText('Fill this in, or remove the rule.')).toBeVisible();
+});
+
 test('who may not see emails sees that there is a rule, and cannot make one', async () => {
   const closed = { ...emails, closed: true as const, details: [] };
   const chosen = { where: { email: { is: 'any' as const, value: ['autumn'] } } };

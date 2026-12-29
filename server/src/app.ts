@@ -255,26 +255,27 @@ export async function createApp({
   app.use('/auth', addresses.keepOut);
 
   // The pictures in emails. Everyone who gets an email has to see them, from any address.
-  app.use('/media', mediaRouter(db));
+  app.use('/media', mediaRouter());
   // An email in the browser, for who got it. Only the link in that email leads there.
   app.use('/v', viewRouter(db, publicUrl));
   /** Whether someone is logged in here. */
   const isColleague = async (request: Request, response: Response) =>
     Boolean(request.headers.cookie && (await auth.findUser(request, response)).user);
-  // Where the links in emails go, which count clicks.
   const devices = openDevices(secret);
-  const emailClicks = createEmailClicks({
-    ...{ db, publicUrl, isColleague, devices },
-    patience: clickPatience,
-  });
-  app.use('/r', emailClicks.router);
+  const movers: Movers = new Map();
   app.use('/unsubscribe', unsubscribeRouter(db));
   // The script for websites, and the views that it sends. Every visitor has to get it, from any address.
   const tracker = createTracker({
-    ...{ db, publicUrl, isColleague, devices },
+    ...{ db, publicUrl, isColleague, devices, movers },
     ...{ settings: tracking, timeZone: timeZone.current },
   });
   app.use(scriptPath, tracker.router);
+  // Where the links in emails go, which count clicks.
+  const emailClicks = createEmailClicks({
+    ...{ db, publicUrl, isColleague, devices, forLink: tracker.forLink },
+    patience: clickPatience,
+  });
+  app.use('/r', emailClicks.router);
   // Where mail services tell what happened to an email. The address has a secret in it.
   const bounces = createBounces(db);
   const mailboxes = createMailboxes({
@@ -416,7 +417,6 @@ export async function createApp({
     duplicatesRouter({ db, allow, ways, country: country.current, checkFew: checkNow }),
   );
   api.use('/contacts', timelineRouter({ db, allow, rules }));
-  const movers: Movers = new Map();
   api.use('/contacts', mergeRouter({ db, allow, ways, movers, rules }));
   const importSources: ImportSources = new Map();
   const imports = createImportWork(db, { fieldTypes, ways, rules, mail, publicUrl });
@@ -466,7 +466,7 @@ export async function createApp({
   const entries = createEntryWork({
     ...{ db, fieldTypes, ways, questions, counts, actions: formActions, checkFew: checkNow },
     startCampaigns: campaigns.startWithForm,
-    ...{ startSpam: campaigns.startWithSpam, endSpam: campaigns.endSpam },
+    ...{ startSpam: campaigns.startWithSpam, endSpam: campaigns.endSpam, movers },
   });
   api.use(
     '/forms',
@@ -483,7 +483,7 @@ export async function createApp({
     '/e',
     publicFormsRouter({
       ...{ db, visits, counts, questions, spamChecks, websites: formWebsites.current, publicUrl },
-      work: entries,
+      ...{ work: entries, findBrowser: tracker.findBrowser },
     }),
   );
   api.use('/pages', pagesRouter({ db, allow, maker, timeZone: zone }));

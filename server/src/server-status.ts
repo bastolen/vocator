@@ -16,6 +16,8 @@ import type { Env, Settings } from './settings.ts';
 const readable: Record<string, string | null> = {
   PUBLIC_URL: null,
   PORT: null,
+  FILES_DIR: null,
+  VOCATOR_VERSION: null,
   ACTIVITY_DAYS: 'activity',
   TIME_ZONE: 'general',
   DEFAULT_COUNTRY: 'general',
@@ -49,8 +51,12 @@ const readable: Record<string, string | null> = {
 /** They are not settings that something opens, so nothing else knows their names. */
 const essential = ['SECRET', 'DATABASE_PASSWORD', 'DATABASE_URL'];
 
-/** compose.yaml makes these itself, so with Docker they say nothing about .env. */
-const fromCompose = ['PORT', 'DATABASE_URL'];
+/** Whether compose.yaml sets it itself, so with Docker it says nothing about .env. */
+const isFromCompose = (env: Env, name: string) =>
+  Boolean(env.IN_DOCKER) &&
+  (['PORT', 'FILES_DIR'].includes(name) ||
+    // Your own PostgreSQL has its address in .env, and the one in Docker only its password.
+    (name === 'DATABASE_URL' && Boolean(env.DATABASE_PASSWORD)));
 
 const { version } = JSON.parse(
   readFileSync(new URL('../../package.json', import.meta.url), 'utf8'),
@@ -60,7 +66,7 @@ const startedAt = new Date(Date.now() - process.uptime() * 1000);
 /** What is in .env. The value of a secret is left out, and only its name says that it is set. */
 export function describeEnv(env: Env, opened: Iterable<string>) {
   return [...new Set([...essential, ...Object.keys(readable), ...opened])]
-    .filter((name) => env[name]?.trim() && !(env.IN_DOCKER && fromCompose.includes(name)))
+    .filter((name) => env[name]?.trim() && !isFromCompose(env, name))
     .map((name) =>
       Object.hasOwn(readable, name)
         ? { name, secret: false, value: env[name]?.trim(), page: readable[name] }

@@ -62,9 +62,17 @@ function ofLinks(link?: Part) {
   if (!link) {
     return sql`true`;
   }
-  return link.is === 'contains'
-    ? sql`strpos(lower(link), lower(${link.value}::text)) > 0`
-    : sql`link = any(${link.value}::text[])`;
+  // The path of an address can be different with other capitals, so a whole one has to be the same.
+  return link.is === 'any' ? sql`link = any(${link.value}::text[])` : fits(sql`link`, link);
+}
+
+/** Whether a text is one of these, or starts with this or contains it. Capitals make no difference. */
+export function fits(text: RawBuilder<unknown>, { is, value }: Part) {
+  if (is === 'any') {
+    return sql`lower(${text}) = any(${(value as string[]).map((one) => one.toLowerCase())}::text[])`;
+  }
+  const place = sql`strpos(lower(${text}), lower(${value}::text))`;
+  return is === 'starts' ? sql`${place} = 1` : sql`${place} > 0`;
 }
 
 /** One of these emails, or every email of a kind. */

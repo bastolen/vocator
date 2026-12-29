@@ -64,9 +64,18 @@ test('only for administrators', async () => {
 });
 
 test('what a plugin opens counts as a secret, and Docker sets some itself', () => {
-  const all = { PLUGIN_REGION: 'eu', PORT: '4000', DATABASE_URL: 'x', IN_DOCKER: 'true' };
+  const secret = (name: string) => ({ name, secret: true, value: null, page: null });
+  const all = {
+    ...{ PLUGIN_REGION: 'eu', PORT: '4000', FILES_DIR: '/files', DATABASE_URL: 'x' },
+    ...{ VOCATOR_VERSION: '1.2.3', IN_DOCKER: 'true' },
+  };
+  const version = { name: 'VOCATOR_VERSION', secret: false, value: '1.2.3', page: null };
+  // With your own PostgreSQL, its address is in .env.
   expect(describeEnv(all, ['PLUGIN_REGION', 'NOT_SET'])).toEqual([
-    { name: 'PLUGIN_REGION', secret: true, value: null, page: null },
+    ...[secret('DATABASE_URL'), version, secret('PLUGIN_REGION')],
+  ]);
+  expect(describeEnv({ ...all, DATABASE_PASSWORD: 'x' }, [])).toEqual([
+    ...[secret('DATABASE_PASSWORD'), version],
   ]);
 });
 
@@ -80,7 +89,7 @@ test('every setting in .env.example is a secret or has a place', () => {
       .map(({ name }) => name)
       .sort(),
   ).toEqual([
-    ...['DATABASE_PASSWORD', 'DATABASE_URL', 'MAILJET_API_KEY', 'MAILJET_SECRET_KEY'],
+    ...['DATABASE_URL', 'MAILJET_API_KEY', 'MAILJET_SECRET_KEY'],
     ...['MAIL_BOUNCE_MAILBOX', 'SECRET', 'SES_ACCESS_KEY_ID', 'SES_SECRET_ACCESS_KEY', 'SMTP_URL'],
   ]);
 });

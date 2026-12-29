@@ -1,4 +1,4 @@
-import { sql, type Kysely, type Selectable } from 'kysely';
+import type { Kysely, Selectable } from 'kysely';
 
 import type { Database } from '@vocator/plugin-kit/server';
 
@@ -15,7 +15,7 @@ import {
   type CsvRow,
 } from './csv.ts';
 import { fail } from './errors.ts';
-import { sure } from './sure.ts';
+import { readPart, writePart } from './files.ts';
 
 export const importLimits = {
   bytes: 10 * 1024 ** 3,
@@ -24,7 +24,7 @@ export const importLimits = {
   row: 4 * 1024 * 1024,
   columns: 500,
 };
-/** How much of a file is one row in the table. */
+/** How much to read at first. */
 const partSize = 128 * 1024;
 
 type SavedImport = Selectable<Database['contactImports']>;
@@ -63,8 +63,9 @@ export async function addToFile(
   }
 
   // The last row of the piece before this one went on.
-  const rest = await readFile(db, one.id, counted.position, stored - counted.position);
-  await saveParts(db, one.id, stored, bytes);
+  const rest = await readFile(one.id, counted.position, stored - counted.position);
+  // When something fails after this, `stored` is still the same, so the next try writes over it.
+  await writePart(fileOf(one.id), stored, bytes);
   stored += bytes.length;
   const part = Buffer.concat([rest, bytes.subarray(received ? 0 : first.position)]);
   let { lines, columns } = one;
@@ -103,44 +104,21 @@ export async function addToFile(
   return used;
 }
 
-async function saveParts(db: Kysely<Database>, importId: string, from: number, bytes: Buffer) {
-  for (let at = 0; at < bytes.length; at += partSize) {
-    await db
-      .insertInto('contactImportFiles')
-      .values({ importId, position: from + at, bytes: bytes.subarray(at, at + partSize) })
-      .execute();
-  }
-}
+/** Where the file is until its import ends, in the folder for files. Never in the part that visitors see. */
+const fileOf = (importId: string) => `imports/${importId}`;
 
-/** Reads a part of what is saved. */
-async function readFile(db: Kysely<Database>, importId: string, from: number, length: number) {
-  if (length <= 0) {
-    return Buffer.alloc(0);
-  }
-  const { rows } = await sql<{ position: string; bytes: Buffer }>`
-    select position, bytes from contact_import_files
-    where import_id = ${importId} and position < ${from + length} and position >= (
-      select max(position) from contact_import_files
-      where import_id = ${importId} and position <= ${from}
-    )
-    order by position`.execute(db);
-  if (!rows.length) {
-    return Buffer.alloc(0);
-  }
-  const start = from - Number(sure(rows[0]).position);
-  return Buffer.concat(rows.map(({ bytes }) => bytes)).subarray(start, start + length);
-}
+const readFile = async (importId: string, from: number, length: number) =>
+  length > 0 ? readPart(fileOf(importId), from, length) : Buffer.alloc(0);
 
 /** Reads the next rows of a file that is there completely. */
 export async function readNext(
-  db: Kysely<Database>,
   one: Pick<SavedImport, 'id' | 'stored' | 'encoding' | 'separator'>,
   from: CsvPlace,
   count: number,
 ) {
   const end = Number(one.stored);
   for (let size = partSize; ; size *= 4) {
-    const part = await readFile(db, one.id, from.position, size);
+    const part = await readFile(one.id, from.position, Math.min(size, end - from.position));
     const isLast = from.position + part.length >= end;
     const rows: (CsvRow & { next: CsvPlace })[] = [];
     for (const row of readRows(part, from, one, isLast)) {
@@ -164,9 +142,6 @@ export async function readNext(
 export const firstPlace = (one: SavedImport): CsvPlace => ({
   ...{ position: Number(one.firstPosition), row: one.firstRow },
 });
-
-export const forgetFile = (db: Kysely<Database>, importId: string) =>
-  db.deleteFrom('contactImportFiles').where('importId', '=', importId).execute();
 
 export const tooLarge = () =>
   fail(413, 'This file is too large, or has too many columns.', 'import-too-large');
