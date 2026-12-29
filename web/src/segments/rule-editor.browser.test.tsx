@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 
 import { LanguageProvider } from '@vocator/ui-kit';
@@ -255,4 +255,41 @@ test('says for which emails Vocator does not find out who opened them', async ()
   open({ match: 'all', rules: [rule, { ...received, on: 'email:clicked' }] }, false, subjects);
   await expect.element(page.getByText(/Only emails that count opens per person/)).toBeVisible();
   await expect.element(page.getByText(/Emails that do not follow clicks/)).toBeVisible();
+});
+
+test('chooses a link from the emails, or a part of its address', async () => {
+  const asked: string[] = [];
+  vi.spyOn(window, 'fetch').mockImplementation(async (url) => {
+    asked.push(String(url));
+    return Response.json(['https://example.com/courses', 'https://example.com/open-day']);
+  });
+  const link = { ...{ key: 'link', title: '', titles: {} }, options: [], free: true as const };
+  const subject = { ...emails, on: 'email:clicked', details: [...(emails.details ?? []), link] };
+  const rule: Rule = { ...received, on: 'email:clicked' };
+  open({ match: 'all', rules: [rule] }, true, [subject]);
+
+  await select('Which ones: Link', 'link contains');
+  await expect.element(page.getByText('Fill this in, or remove the rule.')).toBeVisible();
+  await page.getByRole('textbox', { name: 'link contains' }).fill('/courses');
+  const contains = { is: 'contains' as const, value: '/courses' };
+  expect(rules.rules).toEqual([{ ...rule, where: { link: contains } }]);
+
+  // Without chosen emails, there is no list of links.
+  await page.getByRole('combobox', { name: 'Which ones: Link' }).click();
+  await expect.element(page.getByRole('option', { name: 'any link' })).toBeVisible();
+  expect(page.getByRole('option', { name: 'link is one of' }).elements()).toHaveLength(0);
+  await page.getByRole('option', { name: 'any link' }).click();
+  expect(rules.rules).toEqual([rule]);
+
+  await select('Which ones: Emails', 'one of');
+  await page.getByRole('button', { name: /^Emails/ }).click();
+  await page.getByRole('checkbox', { name: 'Open day' }).click();
+  await userEvent.keyboard('{Escape}');
+  await select('Which ones: Link', 'link is one of');
+  await page.getByRole('button', { name: /^Link/ }).click();
+  await page.getByRole('checkbox', { name: 'https://example.com/courses' }).click();
+  expect(asked.at(-1)).toContain('/emails/links?emails=open-day');
+  const email = { is: 'any' as const, value: ['open-day'] };
+  const chosen = { is: 'any' as const, value: ['https://example.com/courses'] };
+  expect(rules.rules).toEqual([{ ...rule, where: { email, link: chosen } }]);
 });

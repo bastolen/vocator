@@ -68,7 +68,8 @@ A segment has one group of rules. With `all`, someone has to fit every rule, and
 
 ### Rules about emails
 
-The rules `email:received`, `email:opened` and `email:clicked` count in how many emails it happened. This one is for
+The rules `email:received`, `email:opened`, `email:clicked`, `email:not-opened` and `email:not-clicked` count in how
+many emails it happened. The last two are for emails that someone received and did not open or click in. This one is for
 people who received at least 2 of these emails in the last 90 days:
 
 ```json
@@ -89,6 +90,9 @@ people who received at least 2 of these emails in the last 90 days:
 - `is` can be `at-least`, `at-most`, `exactly` or `never`. With `never`, there is no `value`.
 - `where` says which emails count: their IDs, or `marketing` or `service` for every email of that kind. Without it,
   every email counts. `GET /segment-subjects` gives the choices in `details`.
+- For `email:clicked`, `where` can also have a `link`: with `is` as `any` and a list of addresses, or with `is` as
+  `contains` and a text, such as `"link": { "is": "contains", "value": "/courses/ceramics" }`. An address is the same
+  as in the email, so with the merge tags still in it.
 - `when` says in which period. Without it, that is at any time. The choices are in `periods`.
 
 For these rules, the app needs **View** for emails too.

@@ -448,3 +448,12 @@ test('the settings say how opens count, and whether a new email counts clicks', 
     { what: 'opens', from: 'totals', to: 'person' },
   ]);
 });
+
+test('a rule about a click can choose from the links in the newest version', async () => {
+  const [one, other] = [await makeEmail(), await makeEmail()];
+  const answer = await admin(`/auth/api/emails/links?emails=${one},${other}`);
+  expect(answer.status).toBe(200);
+  const found: string[] = await answer.json();
+  // Each address once, as clicks save it.
+  expect(found.toSorted()).toEqual(links.toSorted());
+});

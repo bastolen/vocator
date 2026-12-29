@@ -40,7 +40,13 @@ const OneRule = z
       .optional()
       .describe('Some rules have none, such as `filled`.'),
     where: z
-      .record(z.string(), z.object({ is: z.literal('any'), value: z.array(z.string()) }))
+      .record(
+        z.string(),
+        z.object({
+          is: z.enum(['any', 'contains']),
+          value: z.union([z.array(z.string()), z.string()]),
+        }),
+      )
       .optional()
       .describe(
         'Only for an `event`: which ones count, by the `key` of its `details`. Without it, all of them.',
@@ -122,6 +128,11 @@ const Subject = z.object({
         key: z.string().describe('What goes in `where` of a rule.'),
         title: z.string().nullable().describe('What people call it, for a plugin.'),
         options: z.array(z.object({ label: z.string(), value: z.string() })),
+        free: z
+          .boolean()
+          .describe(
+            'Whether you write the values yourself, such as the address of a link. Then a rule can also have `contains` with a part of it.',
+          ),
       }),
     )
     .describe('Only for an `event`: what a rule can choose about it, such as which emails.'),
@@ -391,8 +402,8 @@ export const segmentRequests = (tools: ApiTools): Record<string, ApiRequest> => 
             options: subject.options,
             sensitive: subject.sensitive,
           },
-          details: (subject.details ?? []).map(({ key, title, options }) => ({
-            ...{ key, title: title || null },
+          details: (subject.details ?? []).map(({ key, title, options, free = false }) => ({
+            ...{ key, title: title || null, free },
             options: options.map(({ label, value }) => ({ label, value })),
           })),
           periods: subject.kind === 'event' ? operatorsOf(moment) : [],

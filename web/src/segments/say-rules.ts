@@ -23,12 +23,14 @@ export function useSayRules(subjects: Subject[], gone: string) {
     if (subject.closed) {
       return `${isolate(subject.title)} (${text.closedRule})`;
     }
-    const which = (subject.details ?? []).flatMap(({ key, options }) =>
-      ((where[key]?.value ?? []) as string[]).map((chosen) => {
-        const option = options.find(({ value }) => value === chosen);
-        const own = option?.whole && wordsOfDetail(text, key)?.whole[chosen];
-        return isolate(own ?? option?.label ?? text.unknown);
-      }),
+    const which = (subject.details ?? []).flatMap(({ key, options, free }) =>
+      where[key]?.is === 'contains'
+        ? `${wordsOfDetail(text, key)?.label ?? key} ${text.operators.usual.contains} ${isolate(String(where[key].value))}`
+        : ((where[key]?.value ?? []) as string[]).map((chosen) => {
+            const option = options.find(({ value }) => value === chosen);
+            const own = option?.whole && wordsOfDetail(text, key)?.whole[chosen];
+            return isolate(own ?? option?.label ?? (free ? chosen : text.unknown));
+          }),
     );
     const about = which.length ? ` (${list(which)})` : '';
     const times = value as number;
