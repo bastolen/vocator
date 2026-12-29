@@ -45,6 +45,7 @@ Your function in `server.ts` gets:
 | `setContactable(…)`                    | [Unsubscribes or blocks](email.md#unsubscribe-someone) a contact, or takes that back                                    |
 | `addComparison('words', { … })`        | Adds [a way to compare](contacts.md#add-a-way-to-compare) in duplicate rules                                            |
 | `addContactRule('orders', …)`          | Adds [a rule for segments](contacts.md#add-a-rule-for-segments)                                                         |
+| `addContactEventRule('bought', { … })` | Adds [a rule that counts what people do](contacts.md#count-what-people-do)                                              |
 | `addImportSource('customers', { … })`  | Adds [a source to import contacts from](contacts.md#add-an-import-source)                                               |
 | `addExportFormat('json', …)`           | Adds [a kind of file to export contacts to](contacts.md#add-an-export-format)                                           |
 | `addDashboardPart('latest', { … })`    | Adds [a part to the dashboard](dashboard.md)                                                                            |

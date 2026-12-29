@@ -293,3 +293,25 @@ test('chooses a link from the emails, or a part of its address', async () => {
   const chosen = { is: 'any' as const, value: ['https://example.com/courses'] };
   expect(rules.rules).toEqual([{ ...rule, where: { email, link: chosen } }]);
 });
+
+test('a rule of a plugin can count what people do', async () => {
+  // The key can be the same as one of Vocator.
+  const product = { ...{ key: 'email', title: 'Product', titles: {} } };
+  const options = [{ value: 'set', label: 'Ceramics set' }];
+  const bought: Subject = {
+    ...{ ...emails, on: 'shop:bought', title: 'Bought a product' },
+    ...{ details: [{ ...product, options }], permission: 'shop.orders' },
+  };
+  const rule: Rule = { on: 'shop:bought', is: 'at-least', value: 2 };
+  open({ match: 'all', rules: [rule] }, false, [bought]);
+  await expect.element(page.getByText('times', { exact: true })).toBeVisible();
+  await select('Which ones: Product', 'Product: one of');
+  await page.getByRole('button', { name: /^Product/ }).click();
+  await page.getByRole('checkbox', { name: 'Ceramics set' }).click();
+  expect(rules.rules).toEqual([{ ...rule, where: { email: { is: 'any', value: ['set'] } } }]);
+
+  open({ match: 'all', rules: [rule] }, false, [{ ...bought, closed: true }]);
+  await expect
+    .element(page.getByText('Your role does not let you see what this rule is about.'))
+    .toBeVisible();
+});

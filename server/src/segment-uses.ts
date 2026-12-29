@@ -24,8 +24,8 @@ export const lockRules = (db: Kysely<Database>) =>
 
 /** The emails that a rule is about. A kind of email is not one of them. */
 export const emailsIn = (rules: RuleGroup) =>
-  allRules(rules).flatMap(({ where }) =>
-    ((where?.email?.value as string[] | undefined) ?? []).filter(
+  allRules(rules).flatMap(({ on, where }) =>
+    (on.startsWith('email:') ? ((where?.email?.value as string[] | undefined) ?? []) : []).filter(
       (id) => !emailKinds.some((kind) => kind === id),
     ),
   );

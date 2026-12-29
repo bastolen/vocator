@@ -1188,6 +1188,85 @@ test('a plugin adds a rule for segments', async () => {
   expect((await found.json()).people).toMatchObject([{ email: 'greeted@example.com' }]);
 });
 
+test('a plugin adds a rule that counts what people do', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const rules: PluginRules = new Map();
+  const vocator = await startVocator({ db, pluginsDir, rules });
+  onTestFinished(vocator.stop);
+  const send = await vocator.logInAsAdmin();
+  const add = async (email: string) =>
+    (await (await send('/auth/api/contacts', { json: { email } })).json()).id;
+  const [twice, once] = [await add('twice@example.com'), await add('once@example.com')];
+  await add('never@example.com');
+  for (const id of [twice, twice, once]) {
+    await send(`/auth/api/plugins/hello/contacts/${id}/greet`, { method: 'POST' });
+  }
+  const { user } = await (await send('/auth/api/session')).json();
+
+  const about = async (from = send) => {
+    const { subjects } = await (await from('/auth/api/segments/about')).json();
+    return subjects.find(({ on }: { on: string }) => on === 'hello:greeted');
+  };
+  const { details, ...subject } = await about();
+  expect(subject).toMatchObject({ kind: 'event', titles: { nl: 'Is begroet' } });
+  expect(details).toMatchObject([{ key: 'by', title: 'By', titles: { nl: 'Door' } }]);
+  expect(details[0].options).toContainEqual({ value: user.id, label: user.name });
+
+  const by = { by: { is: 'any', value: [user.id] } };
+  const greeted = { on: 'hello:greeted', is: 'at-least', value: 2 };
+  const save = (rule: object, from = send) =>
+    from('/auth/api/segments', {
+      json: { name: crypto.randomUUID(), rules: { match: 'all', rules: [rule] } },
+    });
+  const fits = async (rule: object) => {
+    const answer = await save(rule);
+    expect(answer.status).toBe(201);
+    const { id } = await answer.json();
+    for await (const updated of updateAll(db, rules, 'UTC', id)) {
+      expect(updated).not.toHaveProperty('problem');
+    }
+    const found = await (await send(`/auth/api/segments/${id}/people`, { json: {} })).json();
+    return found.people
+      .map(({ email }: { email: string }) => email.split('@')[0])
+      .filter((name: string) => ['twice', 'once', 'never'].includes(name))
+      .toSorted();
+  };
+  expect(await fits(greeted)).toEqual(['twice']);
+  expect(await fits({ ...greeted, value: 1, where: by })).toEqual(['once', 'twice']);
+  expect(await fits({ ...greeted, when: { is: 'longer-ago', value: 3 } })).toEqual([]);
+  expect(await fits({ on: 'hello:greeted', is: 'never' })).toEqual(['never']);
+  // Nobody can choose what is not there.
+  const other = { by: { is: 'any', value: [crypto.randomUUID()] } };
+  expect((await save({ ...greeted, where: other })).status).toBe(400);
+
+  const role = { 'segments.view': 'all', 'segments.edit': 'all', 'contacts.view': 'all' } as const;
+  const noGreetings = await vocator.logInWithRole(role);
+  expect(await about(noGreetings)).toMatchObject({ closed: true, details: [{ options: [] }] });
+  expect((await save(greeted, noGreetings)).status).toBe(403);
+
+  // A mistake in the plugin only empties what people can choose.
+  const rule = rules.get('hello:greeted');
+  if (rule && 'event' in rule) {
+    rule.event.options = () => Promise.reject(new Error('Away'));
+  }
+  expect(await about()).toMatchObject({ details: [{ key: 'by', options: [] }] });
+});
+
+test('the code of a plugin has to fit the type of its rule', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const rules = [{ key: 'orders', title: 'Orders', type: 'number' }];
+  const server = `export default ({ addContactEventRule }) => addContactEventRule('orders', {})`;
+  addPlugin(
+    pluginsDir,
+    makePackage('orders', { vocator: { id: 'orders', title: 'Orders', rules } }, server),
+  );
+  onTestFinished(() => removePlugin(pluginsDir, 'orders'));
+  const plugins = await (await (await startApp())('/auth/api/plugins')).json();
+  expect(plugins).toContainEqual(
+    expect.objectContaining({ id: 'orders', error: expect.stringContaining('type "event"') }),
+  );
+});
+
 test.each([
   ['a key with a space', [{ key: 'my orders', title: 'Orders', type: 'number' }], 'cannot be'],
   [
@@ -1198,6 +1277,21 @@ test.each([
   ['no title', [{ key: 'orders', type: 'number' }], 'no title'],
   ['a type that is not there', [{ key: 'orders', title: 'Orders', type: 'map' }], 'no type "map"'],
   ['a choice without options', [{ key: 'size', title: 'Size', type: 'choice' }], 'needs options'],
+  [
+    'details without an event',
+    [{ key: 'size', title: 'Size', type: 'text', details: [{ key: 'by', title: 'By' }] }],
+    'type is "event"',
+  ],
+  [
+    'a detail without a title',
+    [{ key: 'bought', title: 'Bought', type: 'event', details: [{ key: 'by' }] }],
+    'no title',
+  ],
+  [
+    'a permission that is not there',
+    [{ key: 'bought', title: 'Bought', type: 'event', permission: 'see' }],
+    'no permission "see"',
+  ],
 ])('refuses a plugin with %s in its rules', (_, rules, message) => {
   const orders = makePackage('orders', { vocator: { id: 'orders', title: 'Orders', rules } });
   expect(() => addPlugin(pluginsDir, orders)).toThrow(message);

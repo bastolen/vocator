@@ -288,6 +288,14 @@ export interface ActivityKind {
  *
  *   "rules": [{ "key": "orders", "title": "Orders", "titles": { "nl": "Bestellingen" }, "type": "number" }]
  *
+ * Or the type is "event", for something that people do. A rule then counts how often. In "details" is
+ * what people can choose about it, and only who has the permission sees that:
+ *
+ *   "rules": [{
+ *     "key": "bought", "title": "Bought a product", "type": "event", "permission": "orders",
+ *     "details": [{ "key": "product", "title": "Product", "titles": { "nl": "Product" } }]
+ *   }]
+ *
  * It has one or more of these files:
  *
  *   dist/server.js         adds API routes, loaded when Vocator starts
@@ -564,8 +572,15 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
       ({ key, title, titles = {}, types }) => ({ key, title, titles, types: types as FieldType[] }),
     ),
     rules: (problem ? [] : ((vocator as Manifest).rules ?? [])).map(
-      ({ key, title, titles = {}, type, options = [] }) => ({
-        ...{ on: `${vocator.id}:${key}`, kind: kindOf(type as FieldType), title, titles, options },
+      ({ key, title, titles = {}, type, options = [], details = [], permission }) => ({
+        ...{ on: `${vocator.id}:${key}`, title, titles, options },
+        kind: type === 'event' ? type : kindOf(type as FieldType),
+        ...(type === 'event' && {
+          details: details.map(({ key, title, titles = {} }) => ({
+            ...{ key, title, titles, options: [] },
+          })),
+        }),
+        ...(permission && { permission: `${vocator.id}.${permission}` }),
       }),
     ),
     formActions: (problem ? [] : ((vocator as Manifest).formActions ?? [])).map(
@@ -697,6 +712,9 @@ interface Manifest {
     titles?: Record<string, string>;
     type: string;
     options?: Option[];
+    /** Only for an event. */
+    details?: { key: string; title: string; titles?: Record<string, string> }[];
+    permission?: string;
   }[];
   categories?: { id: string; title: string; titles?: Record<string, string> }[];
   permissions?: {
@@ -1115,12 +1133,12 @@ function findSourceMistake({ mergeSources = [] }: Manifest) {
 }
 
 /** The first mistake in the rules for segments of a plugin, if there is one. */
-function findRuleMistake({ id, rules = [] }: Manifest) {
+function findRuleMistake({ id, rules = [], permissions = [] }: Manifest) {
   if (rules.length && ['contact', 'email'].includes(id)) {
     return `A plugin with rules cannot have the id "${id}".`;
   }
   const keys = new Set<string>();
-  for (const { key, title, type, options = [] } of rules) {
+  for (const { key, title, type, options = [], details = [], permission } of rules) {
     if (typeof key !== 'string' || !/^[a-z][\w-]{0,99}$/i.test(key)) {
       return `"${key}" cannot be the key of a rule.`;
     }
@@ -1130,7 +1148,26 @@ function findRuleMistake({ id, rules = [] }: Manifest) {
     if (!title) {
       return `The rule "${key}" has no title.`;
     }
-    if (type === 'choices' || !FieldType.safeParse(type).success) {
+    if (type !== 'event' && (details.length || permission)) {
+      return `The rule "${key}" can only have details or a permission when its type is "event".`;
+    }
+    if (permission && !permissions.some((known) => known.key === permission)) {
+      return `There is no permission "${permission}" for the rule "${key}".`;
+    }
+    const names = new Set<string>();
+    for (const detail of details) {
+      if (typeof detail.key !== 'string' || !/^[a-z][\w-]{0,99}$/i.test(detail.key)) {
+        return `"${detail.key}" cannot be the key of a detail of the rule "${key}".`;
+      }
+      if (names.has(detail.key)) {
+        return `The detail "${detail.key}" of the rule "${key}" is there twice.`;
+      }
+      if (!detail.title) {
+        return `The detail "${detail.key}" of the rule "${key}" has no title.`;
+      }
+      names.add(detail.key);
+    }
+    if (type !== 'event' && (type === 'choices' || !FieldType.safeParse(type).success)) {
       return `There is no type "${type}" for the rule "${key}".`;
     }
     if ((type === 'choice') !== options.length > 0) {

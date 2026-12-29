@@ -1,6 +1,6 @@
 import { sql, type Expression, type Kysely, type RawBuilder, type SqlBool } from 'kysely';
 
-import type { ContactRuleValue, Database } from '@vocator/plugin-kit/server';
+import type { ContactEventRule, ContactRuleValue, Database } from '@vocator/plugin-kit/server';
 
 import { readFields } from './contact-fields.ts';
 import { emailEvents, emailSubjects } from './email-events.ts';
@@ -17,7 +17,9 @@ import {
 import { dayIn, startOfDay } from './time-zone.ts';
 
 /** The rules that plugins added, by `hello:greetings`. They come in when a plugin starts. */
-export type PluginRules = Map<string, { subject: Subject; value: ContactRuleValue }>;
+export type PluginRules = Map<string, { subject: Subject } & PluginRule>;
+/** What the code of a plugin gives for a rule: the value of a contact, or what people did. */
+export type PluginRule = { value: ContactRuleValue } | { event: ContactEventRule };
 
 type Sql = RawBuilder<unknown>;
 
@@ -70,8 +72,29 @@ export async function readSubjects(db: Kysely<Database>, plugins: PluginRules): 
       ...{ on: `contact:${name}`, kind: kindOf(type), title, titles: {}, options, sensitive },
     })),
     ...(await emailSubjects(db)),
-    ...[...plugins.values()].map(({ subject }) => subject),
+    ...(await Promise.all([...plugins.values()].map((rule) => pluginSubject(db, rule)))),
   ];
+}
+
+/** With what people can choose now. A mistake of a plugin does not stop the other rules. */
+async function pluginSubject(
+  db: Kysely<Database>,
+  { subject, ...rule }: { subject: Subject } & PluginRule,
+): Promise<Subject> {
+  if (!('event' in rule) || !rule.event.options || !subject.details?.length) {
+    return subject;
+  }
+  try {
+    const options = await rule.event.options(db);
+    const details = subject.details.map((detail) => ({
+      ...detail,
+      options: (options[detail.key] ?? []).map(({ value, label }) => ({ value, label })),
+    }));
+    return { ...subject, details };
+  } catch (error) {
+    console.error(`The plugin did not say what a rule "${subject.on}" can choose.`, error);
+    return subject;
+  }
 }
 
 interface Around {
@@ -138,7 +161,7 @@ export function toCondition(
       return ofCampaign(rule, run);
     }
     if (subject.kind === 'event') {
-      return ofEvent(rule, { today, timeZone, everyone });
+      return ofEvent(rule, { plugins, today, timeZone, everyone });
     }
     const own = valueOf(rule.on, plugins, answers);
     const field = comparedWith(rule);
@@ -169,7 +192,7 @@ function valueOf(on: string, plugins: PluginRules, answers: object): { value: Sq
     return { value: sql`${sql.ref(`contacts.${columns[on]}`)}` };
   }
   const plugin = plugins.get(on);
-  if (plugin) {
+  if (plugin && 'value' in plugin) {
     return { value: sql`(${plugin.value(sql.ref<string>('contacts.id'))})` };
   }
   const name = on.slice(on.indexOf(':') + 1);
@@ -266,15 +289,31 @@ function ofCampaign({ on, is, value }: Rule, run?: string | Sql): RawBuilder<Sql
   return is === 'none' ? sql`not ${found}` : found;
 }
 
+/** Who did it and when, as Vocator or the plugin of the rule finds it. */
+function findEvents(on: string, where: NonNullable<Rule['where']>, plugins: PluginRules) {
+  const find = emailEvents[on];
+  if (find) {
+    return find(where);
+  }
+  const plugin = plugins.get(on);
+  if (!plugin || !('event' in plugin)) {
+    throw new UnknownRule(on);
+  }
+  const chosen = Object.entries(where).map(([key, { value }]) => [key, value as string[]]);
+  return plugin.event.find(Object.fromEntries(chosen));
+}
+
 /** Who did something so many times in a period. */
 function ofEvent(
   { on, is, value, where = {}, when }: Rule,
-  { today, timeZone, everyone }: { today: string; timeZone: string; everyone: boolean },
+  {
+    plugins,
+    today,
+    timeZone,
+    everyone,
+  }: { plugins: PluginRules; today: string; timeZone: string; everyone: boolean },
 ): RawBuilder<SqlBool> {
-  const find = emailEvents[on];
-  if (!find) {
-    throw new UnknownRule(on);
-  }
+  const found = findEvents(on, where, plugins);
   const during = when
     ? within(
         sql`at`,
@@ -282,15 +321,15 @@ function ofEvent(
         (day) => sql`${startOfDay(timeZone, day)}::timestamptz`,
       )
     : sql`true`;
-  const events = sql`from (${find(where)}) event where ${during}`;
+  const events = sql`from (${found}) event where ${during}`;
   // Someone who never did it is in no list, so "at most" and "never" are about who did it more often.
   const isOpposite = is === 'at-most' || is === 'never';
   const times = is === 'never' ? 0 : (value as number);
   const enough = sql`count(*) ${sql.raw(isOpposite ? '>' : is === 'exactly' ? '=' : '>=')} ${times}::int`;
-  const found = everyone
+  const who = everyone
     ? sql<SqlBool>`contacts.id in (select contact_id ${events} group by contact_id having ${enough})`
     : sql<SqlBool>`(select ${enough} ${events} and contact_id = contacts.id)`;
-  return isOpposite ? sql`not ${found}` : found;
+  return isOpposite ? sql`not ${who}` : who;
 }
 
 /** `none` is the opposite of `any`, also for someone without a value. */

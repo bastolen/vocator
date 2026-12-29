@@ -8,7 +8,7 @@ import {
   type RuleGroup,
   type Subject,
 } from '../../../server/src/rules.ts';
-import { segmentWords, wordsOfDetail } from './words.ts';
+import { closedWords, segmentWords, wordsOfDetail } from './words.ts';
 
 /** Says rules as one sentence, such as "Country is one of Belgium and Age is more than 18". */
 export function useSayRules(subjects: Subject[], gone: string) {
@@ -21,14 +21,14 @@ export function useSayRules(subjects: Subject[], gone: string) {
   /** Such as "Received an email (Autumn newsletter, Open day): at least 2 emails in the last 90 days". */
   function ofEvent({ on, is, value, where = {}, when }: Rule, subject: Subject): string {
     if (subject.closed) {
-      return `${isolate(subject.title)} (${text.closedRule})`;
+      return `${isolate(subject.title)} (${closedWords(text, on)})`;
     }
-    const which = (subject.details ?? []).flatMap(({ key, options, free }) =>
+    const which = (subject.details ?? []).flatMap(({ key, title, options, free }) =>
       where[key]?.is === 'contains'
-        ? `${wordsOfDetail(text, key)?.label ?? key} ${text.operators.usual.contains} ${isolate(String(where[key].value))}`
+        ? `${wordsOfDetail(text, { key, title })?.label ?? title} ${text.operators.usual.contains} ${isolate(String(where[key].value))}`
         : ((where[key]?.value ?? []) as string[]).map((chosen) => {
             const option = options.find(({ value }) => value === chosen);
-            const own = option?.whole && wordsOfDetail(text, key)?.whole[chosen];
+            const own = option?.whole && wordsOfDetail(text, { key, title })?.whole[chosen];
             return isolate(own ?? option?.label ?? (free ? chosen : text.unknown));
           }),
     );

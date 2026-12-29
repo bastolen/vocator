@@ -339,6 +339,63 @@ campaign.
 
 While your plugin is off, nobody joins or leaves the segments that use its rules.
 
+### Count what people do
+
+A rule can also be about something that people do, such as buying a product. It works like the rules about
+[emails](../use/segments.md#emails): people choose which ones count, how often it happened and in which period. Use the
+type `event`, and put what people can choose under `details`:
+
+```json title="package.json"
+"vocator": {
+  "id": "webshop",
+  "title": "Webshop",
+  "permissions": [
+    { "key": "orders", "title": "See orders", "description": "See what people bought." }
+  ],
+  "rules": [
+    {
+      "key": "bought",
+      "title": "Bought a product",
+      "titles": { "nl": "Kocht een product" },
+      "type": "event",
+      "permission": "orders",
+      "details": [{ "key": "product", "title": "Product", "titles": { "nl": "Product" } }]
+    }
+  ]
+}
+```
+
+Then say where to find who did it and when, and what people can choose:
+
+```ts title="src/server.ts"
+import { sql } from 'kysely';
+
+addContactEventRule('bought', {
+  find: ({ product }) => sql`
+    select contact_id, bought_at as at from webshop_orders
+    where ${product ? sql`product_id = any(${product}::uuid[])` : sql`true`}`,
+  options: async (db) => ({
+    product: await db
+      .selectFrom('webshopProducts')
+      .select(['id as value', 'name as label'])
+      .execute(),
+  }),
+});
+```
+
+- `find` gives one line for each time that it happened, with the `contact_id` and with `at`, a `timestamptz`. Vocator
+  does the counting, and looks at the period.
+- It gets the values that someone chose for each detail, always as a list. Without a choice there is nothing, and
+  everything counts. One of the values is enough.
+- `options` gives what people can choose now, as a `value` and a `label`. Leave out `details` and `options` when there is
+  nothing to choose.
+- With `permission`, only people with that permission of your plugin can make such a rule. Others see that a segment has a
+  rule about it, but not what it chose. Without it, everyone who can change segments can.
+
+Now someone can make a segment of everyone who bought the product Ceramics set at least 2 times in the last 365 days.
+Put an index on `contact_id`, and one on what people can choose. The plugin Hello in `examples/hello` has such a rule too:
+**Was greeted**.
+
 ## Add an action for many contacts
 
 People can [change many contacts at once](../use/contacts.md#change-many-contacts-at-once) in the list. Your plugin can
