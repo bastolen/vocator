@@ -2010,3 +2010,99 @@ test('a mistake in the step of a plugin does not keep anyone from the setup', as
   expect((await send('/auth/api/setup/check')).status).toBe(200);
   expect(error).toHaveBeenCalled();
 });
+
+test('a plugin adds visits, hears about all of them, and says who a visitor is', async () => {
+  const server = `export default ({ router, allow, whenContactVisits, addVisit, recognizeVisitor }) => {
+    const heard = []
+    whenContactVisits(async () => { throw new Error('This changes nothing') })
+    whenContactVisits(async (visit) => void heard.push(visit))
+    router.get('/heard', allow('signed-in'), async (_request, response) => response.json(heard))
+    router.post('/visit', allow('signed-in'), async ({ body }, response) => {
+      response.json({ added: await addVisit({ ...body, ...(body.at && { at: new Date(body.at) }) }) })
+    })
+    router.post('/recognize', allow('signed-in'), async ({ body }, response) => {
+      response.json({ found: await recognizeVisitor(body) })
+    })
+  }`;
+  addPlugin(pluginsDir, makePackage('app', { vocator: { id: 'app', title: 'Our app' } }, server));
+  onTestFinished(() => removePlugin(pluginsDir, 'app'));
+  const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+  onTestFinished(() => quiet.mockRestore());
+  const vocator = await startVocator({ db, pluginsDir });
+  onTestFinished(vocator.stop);
+  const send = await vocator.logInAsAdmin();
+  const call = async (path: string, json?: object, status = 200) => {
+    const response = await send(`/auth/api${path}`, json && { json });
+    expect([response.status, await response.clone().text()]).toEqual([status, expect.anything()]);
+    return response.json();
+  };
+  const { id: contactId } = await call('/contacts', { email: 'app@example.com' }, 201);
+  const visit = { contactId, website: 'app.example.com' };
+  const page = { address: '/lessons?token=secret', title: ' Lessons ' };
+  expect(await call('/plugins/app/visit', { ...visit, page })).toEqual({ added: false });
+
+  const setting = { on: 'on', websites: 'example.com', mode: 'follow' };
+  const json = Object.fromEntries(
+    Object.entries(setting).map(([key, value]) => [key, { value, version: 0 }]),
+  );
+  expect((await send('/auth/api/tracking', { method: 'PUT', json })).ok).toBe(true);
+  onTestFinished(async () => {
+    await db.deleteFrom('settings').where('name', 'like', 'tracking.%').execute();
+  });
+  const early = '2026-01-14T09:30:00.000Z';
+  const event = { name: 'Finished a lesson', details: { lesson: '4' } };
+  expect(await call('/plugins/app/visit', { ...visit, page })).toEqual({ added: true });
+  await call('/plugins/app/visit', { ...visit, event });
+  await call('/plugins/app/visit', { ...visit, event, at: early });
+  const timeline = async () =>
+    (await call(`/contacts/${contactId}/events?only=visits`)).events.map(
+      ({
+        kind,
+        at,
+        details,
+        visit: shown,
+      }: {
+        kind: string;
+        at: string;
+        details: { plugin?: string };
+        visit?: { pages: unknown[]; events: unknown[] };
+      }) => ({
+        ...{ kind, plugin: details.plugin, isEarly: at === early },
+        ...{ pages: shown?.pages.length, events: shown?.events.length },
+      }),
+    );
+  const visited = { kind: 'visitor.visited', plugin: 'Our app' };
+  expect(await timeline()).toEqual([
+    { ...visited, isEarly: false, pages: 1, events: 1 },
+    { ...visited, isEarly: true, pages: 0, events: 1 },
+  ]);
+  await expect
+    .poll(() => call('/plugins/app/heard'))
+    .toEqual([
+      {
+        ...{ ...visit, at: expect.any(String), plugin: 'app' },
+        page: { address: '/lessons', title: 'Lessons', utm: {} },
+      },
+      {
+        ...{ ...visit, at: expect.any(String), plugin: 'app' },
+        event: { kind: 'event', address: '/', ...event },
+      },
+      { ...visit, at: early, plugin: 'app', event: { kind: 'event', address: '/', ...event } },
+    ]);
+
+  // What the script sends comes there in the same way.
+  const visitor = 'c'.repeat(32);
+  const view = { type: 'view', address: '/pots', title: 'Pots', visitor };
+  await fetch(`${vocator.publicUrl}/vo.js`, {
+    ...{ method: 'POST', body: JSON.stringify(view) },
+    headers: { Origin: 'https://www.example.com', 'User-Agent': 'Mozilla/5.0 Chrome/143.0.0.0' },
+  });
+  await expect.poll(async () => (await call('/plugins/app/heard')).length).toBe(4);
+  expect((await call('/plugins/app/heard'))[3]).toMatchObject({
+    ...{ website: 'example.com', page: { address: '/pots', title: 'Pots' } },
+  });
+  const known = { visitor, contactId, website: 'example.com' };
+  expect(await call('/plugins/app/recognize', known)).toEqual({ found: true });
+  expect((await timeline())[0]).toMatchObject({ kind: 'visitor.recognized', plugin: 'Our app' });
+  expect(await timeline()).toHaveLength(4);
+}, 30_000);

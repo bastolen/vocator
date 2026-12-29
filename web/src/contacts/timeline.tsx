@@ -883,9 +883,12 @@ function useReason(fields: ContactField[]) {
       }
       const campaign = utm.utm_campaign ?? utm.utm_source;
       const from = source && text.cameFrom(isolate(source));
+      if (itsPlugin && !campaign) {
+        return { icon: PuzzlePieceIcon, title: itsPlugin, detail: stack(from, ...more) };
+      }
       if (campaign) {
         const title = text.campaignLink(isolate(campaign));
-        return { icon: MegaphoneIcon, title, detail: stack(from, ...more) };
+        return { icon: MegaphoneIcon, title, detail: stack(from, itsPlugin, ...more) };
       }
       return from
         ? { icon: GlobeIcon, title: from, detail: stack(...more) }

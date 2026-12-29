@@ -447,7 +447,7 @@ export const contactRequests = (tools: ApiTools): Record<string, ApiRequest> => 
     ...{ method: 'GET', path: '/contacts/{id}/timeline', permission: 'contacts.view' },
     title: 'Get the timeline of a contact',
     description:
-      'Gives what happened with a contact, with the newest first. Segments are only in it for an app that may see segments. The values of sensitive fields are never in it.',
+      'Gives what happened with a contact, with the newest first. Segments are only in it for an app that may see segments. The values of sensitive fields are never in it, and neither are website visits.',
     params: Id,
     query: Page,
     answer: pageOf(Event),
@@ -636,7 +636,7 @@ export async function contactMaker(db: Kysely<Database>, app: ApiApp) {
 }
 
 /** The ID of the contact now. Refuses when there is none. For a change, it stays until that is done. */
-async function existing(
+export async function existing(
   db: Kysely<Database>,
   given: string,
   app: ApiApp,
@@ -662,7 +662,7 @@ const events = (db: Kysely<Database>) =>
     .select(['contactEvents.id', 'at', 'kind', 'details', 'note', 'changedAt'])
     .select((row) => row.fn.coalesce('users.name', 'userName').as('userName'))
     .select(exactly('at'))
-    // Which pages someone visited is not for every app that may see contacts.
+    // Which pages someone visited is not for every app that may see contacts. `/visits` gives them.
     .where('kind', '<>', 'visitor.visited');
 
 /** One more than fits, to know whether there are older ones. */

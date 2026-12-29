@@ -1,7 +1,7 @@
 import type { Request } from 'express';
 import { sql, type Generated, type Kysely } from 'kysely';
 
-import type { Database } from '@vocator/plugin-kit/server';
+import type { ContactVisit, Database } from '@vocator/plugin-kit/server';
 
 import { addEvent } from './contact-events.ts';
 import { contactWasActive } from './contacts.ts';
@@ -95,19 +95,19 @@ interface Followed {
 }
 
 /**
- * Adds a page or an event to the visit of this browser, and tells whether it did. A browser that is new becomes an
- * anonymous visitor.
+ * Adds a page or an event to the visit of this browser, and gives what it added. A browser that is new
+ * becomes an anonymous visitor.
  */
 export const follow = (
   db: Kysely<Database>,
   { code, website, isLanding, page, event, agreed, mayAdd, from, movers, ...more }: Followed,
 ) =>
-  db.transaction().execute(async (transaction) => {
+  db.transaction().execute(async (transaction): Promise<ContactVisit | undefined> => {
     const codeHash = hashOf(code);
     await lockCode(transaction, code);
     const known = await findBrowser(transaction, codeHash);
     if (known ? known.withdrawnAt : !mayAdd()) {
-      return false;
+      return;
     }
     const used = from ? await useCode(transaction, from) : undefined;
     const origin = used?.browserId ? await lockBrowser(transaction, used.browserId) : undefined;
@@ -149,41 +149,96 @@ export const follow = (
         details: { website, from },
       });
     }
-    const visit =
-      (await transaction
-        .updateTable('websiteVisits')
-        .set({ lastViewAt: sql`now()` })
-        .where('browserId', '=', browserId)
-        .where('contactId', '=', contactId)
-        .where('website', '=', website)
-        .where('lastViewAt', '>', sql<Date>`now() - ${pause}::int * interval '1 minute'`)
-        .returning('id')
-        .executeTakeFirst()) ??
-      (await addVisit(transaction, { contactId, browserId, website }, more));
-    const visitId = visit.id;
-    if (page) {
-      await transaction
-        .insertInto('websiteVisitPages')
-        .values({ ...page, visitId, sentId, utm: { ...page.utm } })
-        .execute();
-    }
-    if (event) {
-      await transaction
-        .insertInto('websiteVisitEvents')
-        .values({ ...event, visitId })
-        .execute();
-    }
-    await contactWasActive(transaction, contactId);
-    return true;
+    return addToVisit(transaction, {
+      ...{ contactId, browserId, website, sentId, page, event },
+      saveDevice: () => more.devices.save(transaction, contactId, more.request, more.hasTouch),
+    });
   });
+
+interface Added extends Pick<Followed, 'website' | 'page' | 'event'> {
+  contactId: string;
+  /** Nothing for a visit in an app, which a plugin adds. */
+  browserId?: string;
+  /** The email with the link that led here. */
+  sentId?: string | null;
+  at?: Date;
+  plugin?: { id: string; title: string };
+  /** Only for a visit that is new. */
+  saveDevice?: () => Promise<string | undefined>;
+}
+
+/** Everything that adds to a visit goes through here: the script, and plugins. Give it a transaction. */
+export async function addToVisit(
+  db: Kysely<Database>,
+  { contactId, browserId, website, page, sentId = null, event, plugin, saveDevice, ...more }: Added,
+): Promise<ContactVisit> {
+  // A clock that is wrong would otherwise keep a visit open.
+  const at = more.at && more.at.getTime() < Date.now() ? more.at : new Date();
+  const around = (minutes: number) => new Date(at.getTime() + minutes * 60_000);
+  const visit =
+    (await db
+      .updateTable('websiteVisits')
+      .set({
+        startedAt: sql<Date>`least(started_at, ${at})`,
+        lastViewAt: sql<Date>`greatest(last_view_at, ${at})`,
+      })
+      .where('browserId', browserId ? '=' : 'is', browserId ?? null)
+      .where('contactId', '=', contactId)
+      .where('website', '=', website)
+      .where('startedAt', '<', around(pause))
+      .where('lastViewAt', '>', around(-pause))
+      .returning('id')
+      .executeTakeFirst()) ?? (await addVisit());
+  const visitId = visit.id;
+  if (page) {
+    await db
+      .insertInto('websiteVisitPages')
+      .values({ ...page, at, visitId, sentId, utm: { ...page.utm } })
+      .execute();
+  }
+  if (event) {
+    await db
+      .insertInto('websiteVisitEvents')
+      .values({ ...event, at, visitId })
+      .execute();
+  }
+  await contactWasActive(db, contactId, at);
+  return {
+    ...{ contactId, website, at },
+    ...(page && {
+      page: { address: page.address, title: page.title, source: page.source, utm: page.utm },
+    }),
+    ...(event && { event }),
+    ...(plugin && { plugin: plugin.id }),
+  };
+
+  async function addVisit() {
+    const deviceId = await saveDevice?.();
+    const { id } = await db
+      .insertInto('websiteVisits')
+      .values({ contactId, browserId, website, deviceId, startedAt: at, lastViewAt: at })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    const details = {
+      ...{ website, visit: id, plugin: plugin?.title },
+      ...(deviceId && { device: deviceId }),
+    };
+    // Without a time of its own, it gets the one of the database, as everything just before it did. The
+    // clock of the server can be behind, and has no microseconds.
+    await addEvent(db, { contactId, kind: 'visitor.visited', at: more.at && at, details });
+    return { id };
+  }
+}
 
 type SignedIn = Pick<Followed, 'code' | 'website' | 'agreed' | 'mayAdd' | 'movers'> & {
   contactId: string;
+  /** The name of the plugin that says so. Without it, they signed in on the website. */
+  plugin?: string;
 };
-/** Gives the browser to the contact who signed in on the website, and tells whether it did. */
+/** Gives the browser to a contact, because the website or a plugin says who it is. Tells whether it did. */
 export const signIn = (
   db: Kysely<Database>,
-  { code, website, agreed, mayAdd, movers, contactId }: SignedIn,
+  { code, website, agreed, mayAdd, movers, contactId, plugin }: SignedIn,
 ) =>
   db.transaction().execute(async (transaction) => {
     const codeHash = hashOf(code);
@@ -192,7 +247,7 @@ export const signIn = (
     if (known ? known.withdrawnAt : !mayAdd()) {
       return false;
     }
-    const details = { website, signedIn: true };
+    const details = { website, ...(plugin ? { plugin } : { signedIn: true }) };
     if (known) {
       await recognize(transaction, known, contactId, details, movers);
     } else {
@@ -212,25 +267,8 @@ export const signIn = (
   });
 
 /** Two messages can come at the same moment, and together they are one new visitor. */
-const lockCode = (db: Kysely<Database>, code: string) =>
+export const lockCode = (db: Kysely<Database>, code: string) =>
   sql`select pg_advisory_xact_lock(hashtext('website_browsers'), hashtext(${code}))`.execute(db);
-
-async function addVisit(
-  db: Kysely<Database>,
-  visit: { contactId: string; browserId: string; website: string },
-  { devices, request, hasTouch }: Pick<Followed, 'devices' | 'request' | 'hasTouch'>,
-) {
-  const { contactId, website } = visit;
-  const device = await devices.save(db, contactId, request, hasTouch);
-  const { id } = await db
-    .insertInto('websiteVisits')
-    .values({ ...visit, deviceId: device })
-    .returning('id')
-    .executeTakeFirstOrThrow();
-  const details = { website, visit: id, ...(device && { device }) };
-  await addEvent(db, { contactId, kind: 'visitor.visited', details });
-  return { id };
-}
 
 /** Nobody can merge or delete the contact until the page is saved. */
 const findBrowser = (db: Kysely<Database>, codeHash: Buffer) =>

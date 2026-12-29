@@ -859,6 +859,51 @@ export interface ClickedEmail {
   at: Date;
 }
 
+/** Something that a person did on a website or a landing page, or in another place that a plugin tells about. */
+export interface ContactVisit {
+  /** Also of an anonymous visitor, who is a contact without any details yet. */
+  contactId: string;
+  /** Such as `shop.example.com`, without `www.`. */
+  website: string;
+  at: Date;
+  /** The page that they opened. */
+  page?: {
+    address: string;
+    title: string;
+    /** The website that they came from, such as `google.com`. */
+    source?: string;
+    /** What was in the address, such as `utm_source`. */
+    utm: Partial<Record<string, string>>;
+  };
+  /** What they did. `event` is one that the website or a plugin sends itself. */
+  event?: {
+    kind: 'bottom' | 'link' | 'download' | 'search' | 'event';
+    /** The page where it happened. */
+    address: string;
+    name: string;
+    details: Record<string, string>;
+  };
+  /** The id of the plugin that added it with `addVisit`. */
+  plugin?: string;
+}
+
+/** A page or an event from another place than the script, such as an app. */
+export interface NewContactVisit {
+  contactId: string;
+  /** A name that looks like a website, such as `app.example.com`. People choose it in segments. */
+  website: string;
+  /** When it happened. Without it, that is now. */
+  at?: Date;
+  page?: {
+    /** Such as `/courses/pottery`. */
+    address: string;
+    title?: string;
+    source?: string;
+    utm?: Record<string, string>;
+  };
+  event?: { name: string; address?: string; details?: Record<string, string> };
+}
+
 /** Why an email does not go out, in a few words for the timeline, such as "Is on holiday". */
 export interface EmailHold {
   text: string;
@@ -1168,6 +1213,29 @@ export interface PluginContext {
    * not run for that click.
    */
   whenEmailClicked(run: (click: ClickedEmail) => Promise<unknown>): void;
+  /**
+   * Runs after someone whom Vocator follows opened a page or did something there. An error in it changes
+   * nothing for the visit. When Vocator stops at that moment, it does not run.
+   */
+  whenContactVisits(run: (visit: ContactVisit) => Promise<unknown>): void;
+  /**
+   * Adds a page or an event to the visits of a contact, as the script on a website does. Only for people
+   * who agreed that you follow them. Call it after your transaction. Gives `false`, and adds nothing,
+   * while website tracking is off.
+   */
+  addVisit(visit: NewContactVisit): Promise<boolean>;
+  /**
+   * Tells who uses a browser. The earlier visits of an anonymous visitor then go to this contact. The
+   * browser gives its number with `vo.visitor()`. Gives `false` while website tracking is off, and for
+   * someone who does not want to be followed any more.
+   */
+  recognizeVisitor(visitor: {
+    /** The number from `vo.visitor()`. */
+    visitor: string;
+    contactId: string;
+    /** Where they are, such as `shop.example.com`. */
+    website: string;
+  }): Promise<boolean>;
   /** Runs after an email to a contact did not arrive, or after they marked it as spam. */
   whenEmailBounced(run: (bounce: BouncedEmail) => Promise<unknown>): void;
   /**

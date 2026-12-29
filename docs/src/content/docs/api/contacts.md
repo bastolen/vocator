@@ -122,7 +122,20 @@ An app can write notes, with its own name under them. It can change and delete o
 
 In the [timeline](../use/contacts.md#timeline-and-notes) people see which app added or changed a contact, with what it was and
 what it became. An app that may see contacts can read the timeline too. Segments are only in it when the app may
-see segments.
+see segments. Website visits are not in it, because they have a request of their own.
+
+## Website visits
+
+`GET /contacts/{id}/visits` gives the [visits](../use/website-tracking.md#follow-visitors) of a contact to your websites and
+landing pages. Each one has its pages and events with their times, where the person came from, and the device. The newest
+visit comes first.
+
+The app needs the permission **See website visits through the API** for this, next to **View** for contacts. Apps that you
+already have do not get it by themselves. An app can only read visits. Your website adds them with
+[its script](../use/website-tracking.md#set-it-up), and a plugin [on the server](../plugins/visits.md).
+
+A visit has at most the first 50 pages and the first 50 events. `pageCount` and `eventCount` say how many there are in
+total. IP addresses are never in the answer.
 
 ## Sensitive fields
 

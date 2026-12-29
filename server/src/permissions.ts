@@ -96,6 +96,16 @@ export const corePermissions: PermissionGroup[] = [
           nl: 'De waarden zien en wijzigen van velden die als gevoelig zijn gemarkeerd.',
         },
       },
+      {
+        ...{ key: 'contacts.visits', api: true, title: 'See website visits through the API' },
+        ...{ titles: { nl: 'Websitebezoeken zien via de API' }, owned: false },
+        needs: 'contacts.view',
+        description:
+          'Read with an app which pages contacts visited. In Vocator, everyone who can see a contact sees this.',
+        descriptions: {
+          nl: 'Met een app lezen welke pagina’s contacten bezochten. In Vocator ziet iedereen die een contact kan zien dit.',
+        },
+      },
     ],
   },
   {

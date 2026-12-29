@@ -361,6 +361,61 @@ test('website visits are not in the timeline of an app', async () => {
   expect((await timeline(id, trusted)).map(({ kind }) => kind)).toEqual(['contact.added']);
 });
 
+test('an app with the permission reads the website visits of a contact', async () => {
+  const id = await add({ email: 'eva@example.com' });
+  const other = await add({ email: 'ben@example.com' });
+  const path = `/contacts/${id}/visits`;
+  expect(refusal(await trusted('GET', path))).toEqual([403, 'not-allowed']);
+  const visitor = await makeApp('Shop', ['contacts.view', 'contacts.visits']);
+  expect((await visitor('GET', path)).json).toEqual({ data: [], next: null });
+
+  const at = (minute: number) => new Date(Date.UTC(2027, 0, 14, 9, minute));
+  const visitOf = (contactId: string, minute: number) => ({
+    ...{ contactId, website: 'example.com', startedAt: at(minute), lastViewAt: at(minute + 1) },
+  });
+  const { id: visitId } = await db
+    .insertInto('websiteVisits')
+    .values(visitOf(id, 50))
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  const page = { address: 'example.com/mugs', title: 'Mugs' };
+  const utm = { campaign: 'spring' };
+  await db
+    .insertInto('websiteVisitPages')
+    .values({ ...page, visitId, at: at(50), utm })
+    .execute();
+  const event = { kind: 'event', name: 'Added to cart', details: { mug: 'Blue' } } as const;
+  await db
+    .insertInto('websiteVisitEvents')
+    .values({ ...event, visitId, address: page.address, at: at(51) })
+    .execute();
+  await db.insertInto('websiteVisits').values(visitOf(other, 55)).execute();
+  expect((await visitor('GET', path)).json.data).toEqual([
+    {
+      ...{ id: visitId, website: 'example.com' },
+      ...{ startedAt: at(50).toISOString(), lastViewAt: at(51).toISOString() },
+      ...{ pages: [{ ...page, at: at(50).toISOString() }], pageCount: 1 },
+      ...{ events: [{ ...event, at: at(51).toISOString() }], eventCount: 1 },
+      ...{ source: null, utm, email: null, device: null },
+    },
+  ]);
+
+  // The next page goes on where the last one stopped, also for visits that started together.
+  await db
+    .insertInto('websiteVisits')
+    .values(Array.from({ length: 101 }, () => visitOf(id, 10)))
+    .execute();
+  const first = (await visitor('GET', path)).json;
+  expect(first.data).toHaveLength(100);
+  const { pathname, search } = new URL(first.next);
+  const second = (await visitor('GET', `${pathname.replace('/api/v1', '')}${search}`)).json;
+  expect(second).toMatchObject({ data: { length: 2 }, next: null });
+  const ids = [...first.data, ...second.data].map((visit: Json) => visit.id);
+  expect(new Set(ids).size).toBe(102);
+  const gone = `/contacts/${crypto.randomUUID()}/visits`;
+  expect(refusal(await visitor('GET', gone))).toEqual([404, 'no-contact']);
+});
+
 test('an app writes notes, and only changes its own', async () => {
   const id = await add({ email: 'eva@example.com' });
   const path = `/contacts/${id}/notes`;
