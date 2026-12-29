@@ -541,6 +541,12 @@ export function mailRouter(options: Options) {
     response.json({ id, to });
   });
 
+  /** Only sends the test email, also for a sender in .env. */
+  router.post('/senders/:id/test', allow('mail.edit'), async (request, response) => {
+    const sender = await findSender(request);
+    response.json({ to: await tryService(request, sender.service ?? '', sender) });
+  });
+
   router.put('/senders/:id', allow('mail.edit'), auth.confirmChanges, async (request, response) => {
     const { name = '', address = '', service, version } = ChangeSender.parse(request.body);
     const now = await findSender(request);

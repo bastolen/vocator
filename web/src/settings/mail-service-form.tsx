@@ -1,4 +1,4 @@
-import { useState, type ComponentProps } from 'react';
+import { useState, type ComponentProps, type ReactNode } from 'react';
 
 import { api } from '@vocator/plugin-kit/screen';
 import {
@@ -47,11 +47,14 @@ export function serverOf(saved?: Server, ports = smtpPorts): TypedServer {
 export function ServiceForm({
   data,
   service,
+  setupButtons,
   onSaved,
 }: {
   data: MailData;
   /** Without it, this is for a new one. */
   service?: Service;
+  /** In the setup, which has less to fill in: what comes next to the button. */
+  setupButtons?: ReactNode;
   /** After a new one, with its id. */
   onSaved: (id?: string) => void;
 }) {
@@ -195,18 +198,20 @@ export function ServiceForm({
               )}
             </>
           )}
-          <Field
-            label={own.name}
-            hint={own.nameHint}
-            height={44}
-            autoComplete="off"
-            maxLength={100}
-            value={name}
-            onChange={(event) => {
-              setName(event.target.value);
-              clear();
-            }}
-          />
+          {!setupButtons && (
+            <Field
+              label={own.name}
+              hint={own.nameHint}
+              height={44}
+              autoComplete="off"
+              maxLength={100}
+              value={name}
+              onChange={(event) => {
+                setName(event.target.value);
+                clear();
+              }}
+            />
+          )}
         </Part>
       </div>
 
@@ -243,7 +248,9 @@ export function ServiceForm({
         shownAtField={atField}
         to={to}
         hint={isUsed ? undefined : own.testWithoutSender}
+        inSetup={Boolean(setupButtons)}
       >
+        {setupButtons}
         {service?.saved && isChanged && (
           <Button
             type="button"

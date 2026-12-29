@@ -83,6 +83,13 @@ export interface PluginPart {
   permission?: string;
 }
 
+/** A step that it adds to the setup. */
+export interface PluginSetupStep {
+  key: string;
+  title: string;
+  titles: Record<string, string>;
+}
+
 /** A type of contact field, on top of one of Vocator. What it shows is in the code of the plugin. */
 export interface PluginFieldType {
   key: string;
@@ -284,6 +291,10 @@ export interface ActivityKind {
  *     "fields": [{ "name": "title", "title": "Workshop title", "sample": "Wheel throwing" }]
  *   }]
  *
+ * It can add steps to the setup, which administrators go through after installing Vocator:
+ *
+ *   "setupSteps": [{ "key": "connect", "title": "Webshop", "titles": { "nl": "Webwinkel" } }]
+ *
  * It can add rules for segments. The type is one of a contact field, but not several choices:
  *
  *   "rules": [{ "key": "orders", "title": "Orders", "titles": { "nl": "Bestellingen" }, "type": "number" }]
@@ -318,6 +329,7 @@ export interface Plugin extends PluginPermissions {
   campaignStarts: PluginCampaignStart[];
   spamChecks: PluginSpamCheck[];
   parts: PluginPart[];
+  setupSteps: PluginSetupStep[];
   fieldTypes: PluginFieldType[];
   contactEvents: PluginContactEvent[];
   contactActions: PluginContactAction[];
@@ -455,27 +467,29 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
             ? 'A plugin that starts campaigns needs server.ts.'
             : vocator.questions?.length && !hasBoth
               ? 'A plugin with questions needs both server.ts and screen.tsx.'
-              : vocator.parts?.length && !existsSync(join(screenDir, 'index.js'))
-                ? 'A plugin with parts needs screen.tsx.'
-                : dashboardParts.length && !existsSync(serverFile)
-                  ? 'A plugin with a part of the dashboard needs server.ts.'
-                  : vocator.fieldTypes?.length && !existsSync(join(screenDir, 'index.js'))
-                    ? 'A plugin with types of fields needs screen.tsx.'
-                    : vocator.comparisons?.length && !existsSync(serverFile)
-                      ? 'A plugin with comparisons needs server.ts.'
-                      : vocator.spamChecks?.length && !existsSync(serverFile)
-                        ? 'A plugin with spam checks needs server.ts.'
-                        : vocator.rules?.length && !existsSync(serverFile)
-                          ? 'A plugin with rules needs server.ts.'
-                          : vocator.contactActions?.length && !existsSync(serverFile)
-                            ? 'A plugin with contact actions needs server.ts.'
-                            : vocator.formActions?.length && !existsSync(serverFile)
-                              ? 'A plugin with form actions needs server.ts.'
-                              : vocator.importSources?.length && !existsSync(serverFile)
-                                ? 'A plugin with import sources needs server.ts.'
-                                : vocator.exportFormats?.length && !existsSync(serverFile)
-                                  ? 'A plugin with export formats needs server.ts.'
-                                  : undefined);
+              : vocator.setupSteps?.length && !hasBoth
+                ? 'A plugin with steps of the setup needs both server.ts and screen.tsx.'
+                : vocator.parts?.length && !existsSync(join(screenDir, 'index.js'))
+                  ? 'A plugin with parts needs screen.tsx.'
+                  : dashboardParts.length && !existsSync(serverFile)
+                    ? 'A plugin with a part of the dashboard needs server.ts.'
+                    : vocator.fieldTypes?.length && !existsSync(join(screenDir, 'index.js'))
+                      ? 'A plugin with types of fields needs screen.tsx.'
+                      : vocator.comparisons?.length && !existsSync(serverFile)
+                        ? 'A plugin with comparisons needs server.ts.'
+                        : vocator.spamChecks?.length && !existsSync(serverFile)
+                          ? 'A plugin with spam checks needs server.ts.'
+                          : vocator.rules?.length && !existsSync(serverFile)
+                            ? 'A plugin with rules needs server.ts.'
+                            : vocator.contactActions?.length && !existsSync(serverFile)
+                              ? 'A plugin with contact actions needs server.ts.'
+                              : vocator.formActions?.length && !existsSync(serverFile)
+                                ? 'A plugin with form actions needs server.ts.'
+                                : vocator.importSources?.length && !existsSync(serverFile)
+                                  ? 'A plugin with import sources needs server.ts.'
+                                  : vocator.exportFormats?.length && !existsSync(serverFile)
+                                    ? 'A plugin with export formats needs server.ts.'
+                                    : undefined);
   return {
     packageName,
     version,
@@ -520,6 +534,9 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
         ...{ key, title, titles, base: base as FieldType },
         ...(permission && { permission: `${vocator.id}.${permission}` }),
       }),
+    ),
+    setupSteps: (problem ? [] : ((vocator as Manifest).setupSteps ?? [])).map(
+      ({ key, title, titles = {} }) => ({ key, title, titles }),
     ),
     parts: (problem ? [] : ((vocator as Manifest).parts ?? [])).map(
       ({
@@ -667,6 +684,7 @@ interface Manifest {
     permission?: string;
     default?: boolean;
   }[];
+  setupSteps?: { key: string; title: string; titles?: Record<string, string> }[];
   fieldTypes?: { key: string; title: string; titles?: Record<string, string>; base: string }[];
   spamChecks?: { key: string; title: string; titles?: Record<string, string> }[];
   comparisons?: { key: string; title: string; titles?: Record<string, string>; types: string[] }[];
@@ -823,6 +841,9 @@ function findBlockMistake({ blocks = [], permissions }: Manifest) {
 const findStepMistake = ({ campaignSteps, permissions }: Manifest) =>
   findKeyMistake('step', campaignSteps, permissions);
 
+const findSetupMistake = ({ setupSteps }: Manifest) =>
+  findKeyMistake('step of the setup', setupSteps);
+
 const givenTypes = ['text', 'number', 'date', 'date-time', 'yes-no'];
 
 function findStartMistake({ campaignStarts = [] }: Manifest) {
@@ -854,7 +875,7 @@ function findStartMistake({ campaignStarts = [] }: Manifest) {
 }
 
 function findKeyMistake(
-  what: 'block' | 'step' | 'start',
+  what: 'block' | 'step' | 'start' | 'step of the setup',
   parts: NonNullable<Manifest['campaignSteps']> = [],
   permissions: Manifest['permissions'] = [],
 ) {
@@ -1223,6 +1244,7 @@ function findMistake(manifest: Manifest) {
     findStartMistake(manifest) ??
     findQuestionMistake(manifest) ??
     findSpamCheckMistake(manifest) ??
+    findSetupMistake(manifest) ??
     findPartMistake(manifest) ??
     findFieldTypeMistake(manifest) ??
     findContactEventMistake(manifest) ??

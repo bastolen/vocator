@@ -14,6 +14,7 @@ import {
 } from '@vocator/ui-kit';
 
 export { campaignSteps } from './greet-step-look.tsx';
+export { setupSteps } from './first-greeting.tsx';
 export { emailBlocks } from './greeting-look.tsx';
 export { formQuestions } from './scale-look.tsx';
 export { parts } from './parts.tsx';

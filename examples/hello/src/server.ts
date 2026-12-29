@@ -51,6 +51,8 @@ const plugin: ServerPlugin = async ({
   addApiRequest,
   addDashboardPart,
   addAttention,
+  addSetupStep,
+  addServerCheck,
 }) => {
   addEmailBlock('greeting', greetingBlock);
   addPageBlock('greeting', greetingOnPage);
@@ -255,6 +257,27 @@ const plugin: ServerPlugin = async ({
       ];
     },
   });
+
+  const isAnyoneGreeted = async () =>
+    Boolean(await db.selectFrom('helloGreetings').select('id').limit(1).executeTakeFirst());
+
+  // A step of the setup, which administrators go through after installing Vocator. Your own plugin asks for
+  // what it cannot work without, such as the key of a webshop.
+  addSetupStep('first', { done: isAnyoneGreeted });
+
+  // A line in the last step of the setup.
+  addServerCheck('greetings', async () =>
+    (await isAnyoneGreeted())
+      ? {
+          ...{ fine: true, title: 'Hello', titles: { nl: 'Hallo' } },
+          ...{ text: 'Someone was greeted.', texts: { nl: 'Er is iemand begroet.' } },
+        }
+      : {
+          ...{ fine: false, title: 'Hello', titles: { nl: 'Hallo' } },
+          text: 'Nobody is greeted yet. You can do that on the page Hello.',
+          texts: { nl: 'Er is nog niemand begroet. Dat kan op de pagina Hallo.' },
+        },
+  );
 
   // GET /auth/api/plugins/hello/greetings
   // Every route starts with `allow`, or the plugin does not start. A role can have "hello.view" only

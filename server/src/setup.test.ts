@@ -7,6 +7,7 @@ import { sql, type Kysely } from 'kysely';
 import { afterAll, beforeEach, expect, test } from 'vitest';
 
 import { setup } from './migrations/0082-setup.ts';
+import { setupSkipped } from './migrations/0085-setup-skipped.ts';
 import { sure } from './sure.ts';
 import {
   createTestDatabase,
@@ -26,8 +27,12 @@ const vocator = await startVocator({ db, webDir });
 
 beforeEach(async () => {
   await db.deleteFrom('users').execute();
-  await db.deleteFrom('settings').where('name', 'in', ['time-zone', 'default-country']).execute();
-  await db.updateTable('setup').set({ finishedAt: null }).execute();
+  await db.deleteFrom('roles').where('admin', '=', false).execute();
+  await db
+    .deleteFrom('settings')
+    .where('name', 'in', ['time-zone', 'default-country', 'tracking.on', 'tracking.websites'])
+    .execute();
+  await db.updateTable('setup').set({ finishedAt: null, skipped: [] }).execute();
 });
 afterAll(async () => {
   vocator.stop();
@@ -46,11 +51,12 @@ const setUp = (email: string, send = vocator.browser()) =>
   send('/auth/api/setup', { json: { name: 'Ada Vos', email, password } });
 
 const session = async (send: Send) => (await send('/auth/api/session')).json();
-const steps = (...done: boolean[]) =>
-  ['account', 'two-step', 'basics', 'server'].map((key, index) => ({
-    key,
-    done: Boolean(done[index]),
+const steps = (...done: string[]) =>
+  ['account', 'two-step', 'basics', 'email', 'website', 'colleagues', 'server'].map((key) => ({
+    ...{ key, done: done.includes(key), skipped: false },
+    optional: ['email', 'website', 'colleagues'].includes(key),
   }));
+const signedIn = ['account', 'two-step'];
 
 /** Someone who made the first account and has a second step. */
 async function startSetup(send = vocator.browser()) {
@@ -69,12 +75,12 @@ async function addPasskey(email: string) {
 
 test('the first visitor makes their own account, and is signed in as an administrator', async () => {
   const browser = vocator.browser();
-  expect(await session(browser)).toMatchObject({ needsSetup: true, setup: steps(false) });
+  expect(await session(browser)).toMatchObject({ needsSetup: true, setup: steps() });
   expect((await setUp('Ada@example.com', browser)).status).toBe(201);
   expect(await users()).toEqual([{ name: 'Ada Vos', email: 'ada@example.com', admin: true }]);
   const { user, settingUp, needsSetup, setup } = await session(browser);
   expect(needsSetup).toBe(false);
-  expect(setup).toEqual(steps(true));
+  expect(setup).toEqual(steps('account'));
   // An administrator goes on with a second step.
   expect(user).toBe(null);
   expect(settingUp).toMatchObject({ name: 'Ada Vos', admin: true });
@@ -179,7 +185,7 @@ test('an administrator goes on where they stopped, until the setup is finished',
   expect(await page('/auth/setup', ada)).toBe('200 the screens');
   await addPasskey('ada@example.com');
   expect(await page('/auth/settings/users', ada)).toBe('302 /auth/setup');
-  expect((await session(ada)).setup).toEqual(steps(true, true));
+  expect((await session(ada)).setup).toEqual(steps(...signedIn));
   const early = await ada('/auth/api/setup/finish', { json: {} });
   expect(early.status).toBe(409);
   expect(await early.json()).toMatchObject({ code: 'setup-not-done' });
@@ -189,7 +195,7 @@ test('an administrator goes on where they stopped, until the setup is finished',
   expect(await page('/auth/setup', later)).toBe('302 /auth/login');
   await later('/auth/api/auth/sign-in/email', { json: { email: 'ada@example.com', password } });
   await skipSecondStep(db, 'ada@example.com');
-  expect((await session(later)).setup).toEqual(steps(true, true));
+  expect((await session(later)).setup).toEqual(steps(...signedIn));
 
   const json = {
     timeZone: { value: 'Europe/Amsterdam', version: 0 },
@@ -198,7 +204,7 @@ test('an administrator goes on where they stopped, until the setup is finished',
   expect(
     (await ada('/auth/api/general', { method: 'PUT', body: JSON.stringify(json) })).status,
   ).toBe(200);
-  expect((await session(later)).setup).toEqual(steps(true, true, true));
+  expect((await session(later)).setup).toEqual(steps(...signedIn, 'basics'));
   expect((await ada('/auth/api/setup/finish', { json: {} })).status).toBe(200);
   for (const browser of [ada, later]) {
     expect((await session(browser)).setup).toBeNull();
@@ -225,8 +231,8 @@ test('only administrators get the steps, and each needs a second step of their o
     where eve.email = 'eve@example.com' limit 1`.execute(db);
   const eve = vocator.browser();
   await eve('/auth/api/auth/sign-in/email', { json: { email: 'eve@example.com', password } });
-  expect((await session(eve)).setup).toEqual(steps(true, false));
-  expect((await session(ada)).setup).toEqual(steps(true, true));
+  expect((await session(eve)).setup).toEqual(steps('account', 'colleagues'));
+  expect((await session(ada)).setup).toEqual(steps(...signedIn, 'colleagues'));
 });
 
 test('an administrator can open the finished setup again, until they go to another page', async () => {
@@ -239,13 +245,62 @@ test('an administrator can open the finished setup again, until they go to anoth
   expect((await ada('/auth/api/setup/open', { json: {} })).status).toBe(200);
   expect(await page('/auth/setup', ada)).toBe('200 the screens');
   expect(await session(ada)).toMatchObject({
-    setup: steps(true, true, false, true),
+    setup: steps(...signedIn, 'colleagues', 'server'),
     setupReopened: true,
   });
   // Nobody is locked in.
   expect(await page('/auth/contacts', ada)).toBe('200 the screens');
   expect(await page('/auth/setup', ada)).toBe('302 /auth');
   expect(await session(ada)).toMatchObject({ setup: null, setupReopened: false });
+});
+
+test('only some steps can be skipped, which goes for every administrator', async () => {
+  const ada = await startSetup();
+  const skip = async (send: Send, step: string) =>
+    (await send('/auth/api/setup/skip', { json: { step } })).status;
+  expect(await skip(ada, 'basics')).toBe(400);
+  expect(await skip(ada, 'nothing')).toBe(400);
+  expect(await skip(ada, 'colleagues')).toBe(200);
+  expect(await skip(ada, 'colleagues')).toBe(200);
+  const { skipped } = await db.selectFrom('setup').select('skipped').executeTakeFirstOrThrow();
+  expect(skipped).toEqual(['colleagues']);
+  const colleaguesStep = async () =>
+    (await session(ada)).setup.find(({ key }: { key: string }) => key === 'colleagues');
+  expect(await colleaguesStep()).toMatchObject({ done: false, skipped: true });
+
+  const colleague = await vocator.logInWithRole({ 'general.edit': 'all', 'general.view': 'all' });
+  expect(await skip(colleague, 'colleagues')).toBe(403);
+  // Someone is there now, so it is done after all.
+  expect(await colleaguesStep()).toMatchObject({ done: true, skipped: false });
+});
+
+test('the role Marketing is made with the first invitation, without settings or users', async () => {
+  const ada = await startSetup();
+  const roles = () => db.selectFrom('roles').selectAll().where('admin', '=', false).execute();
+  const invite = (send: Send, email: string) =>
+    send('/auth/api/users', {
+      json: { name: 'Daan', email, roleId: 'marketing', roleDescription: 'Content' },
+    });
+  // Without an invitation, there is no role either.
+  expect((await invite(ada, 'ada@example.com')).status).toBe(409);
+  expect(await roles()).toEqual([]);
+
+  expect((await invite(ada, 'daan@example.com')).status).toBe(201);
+  const [role] = await roles();
+  expect(role).toMatchObject({ name: 'Marketing', description: 'Content' });
+  const { permissions } = sure(role);
+  expect(permissions).toMatchObject({
+    ...{ 'contacts.edit': 'all', 'segments.edit': 'all', 'campaigns.start': 'all' },
+    ...{ 'emails.broadcast': 'all', 'pages.edit': 'all', 'entries.view': 'all' },
+  });
+  expect(
+    Object.keys(permissions).filter((key) => /sensitive|users|mail\.|general/.test(key)),
+  ).toEqual([]);
+  expect(await users()).toContainEqual({ name: 'Daan', email: 'daan@example.com', admin: false });
+  expect((await invite(ada, 'eva@example.com')).status).toBe(409);
+
+  const colleague = await vocator.logInWithRole({ 'users.view': 'all', 'users.edit': 'all' });
+  expect((await invite(colleague, 'eva@example.com')).status).toBe(403);
 });
 
 test('the server check says what Vocator knows, only to administrators', async () => {
@@ -257,6 +312,7 @@ test('the server check says what Vocator knows, only to administrators', async (
     sender: null,
     scheduled: 'pnpm ',
     folder: null,
+    added: [],
   });
   const colleague = await vocator.logInWithRole({ 'general.edit': 'all', 'general.view': 'all' });
   expect((await colleague('/auth/api/setup/check')).status).toBe(403);
@@ -277,17 +333,35 @@ test('the server check says what Vocator knows, only to administrators', async (
 });
 
 test('what is in .env does not have to be set again', async () => {
-  const env = { TIME_ZONE: 'Europe/Amsterdam', DEFAULT_COUNTRY: 'NL' };
+  const env = {
+    ...{ TIME_ZONE: 'Europe/Amsterdam', DEFAULT_COUNTRY: 'NL' },
+    ...{ SMTP_URL: 'smtp://localhost:2525', MAIL_FROM: 'hello@example.com' },
+    ...{ TRACKING: 'on', TRACKING_WEBSITES: 'example.com' },
+  };
   const other = await startVocator({ db, webDir, env });
   const ada = await startSetup(other.browser());
-  expect((await session(ada)).setup).toEqual(steps(true, true, true));
+  expect((await session(ada)).setup).toEqual(steps(...signedIn, 'basics', 'email', 'website'));
   other.stop();
+});
+
+test('website tracking is done with a website, or when someone leaves it off', async () => {
+  const ada = await startSetup();
+  const save = async (json: object) =>
+    expect((await ada('/auth/api/tracking', { method: 'PUT', json })).status).toBe(200);
+  await save({ on: { value: 'on', version: 0 } });
+  expect((await session(ada)).setup).toEqual(steps(...signedIn));
+  await save({ websites: { value: 'example.com', version: 0 } });
+  expect((await session(ada)).setup).toEqual(steps(...signedIn, 'website'));
+  await save({ on: { value: 'off', version: 1 }, websites: { value: '', version: 1 } });
+  expect((await session(ada)).setup).toEqual(steps(...signedIn, 'website'));
 });
 
 test('who already used Vocator before an update does not get the steps', async () => {
   const finished = async () => {
     await sql`drop table setup`.execute(db);
-    await setup(db as unknown as Kysely<unknown>);
+    const old = db as unknown as Kysely<unknown>;
+    await setup(old);
+    await setupSkipped(old);
     return (await db.selectFrom('setup').select('finishedAt').executeTakeFirstOrThrow()).finishedAt;
   };
   expect(await finished()).toBeNull();

@@ -11,14 +11,21 @@ import { Email, hasNoPassword, Name, type Auth } from './auth.ts';
 import { byPerson, recordBy, type By } from './by.ts';
 import { emailTaken, fail, isLinked, isTaken } from './errors.ts';
 import type { Mail } from './mail.ts';
-import { adminOnly, covers, type RoleRights } from './permissions.ts';
+import { adminOnly, covers, type PermissionGroup, type RoleRights } from './permissions.ts';
+import { makeMarketingRole, marketingKey } from './roles.ts';
 import { resetSteps } from './second-step.ts';
 import { sure } from './sure.ts';
 
 const Id = z.object({ id: z.uuid() });
 // Without `send`, the link is only for the administrator to pass on.
 const NewLink = z.object({ send: z.boolean().default(true) });
-const NewUser = NewLink.extend({ email: Email, roleId: z.uuid() });
+const NewUser = NewLink.extend({
+  email: Email,
+  name: Name.optional(),
+  roleId: z.union([z.uuid(), z.literal(marketingKey)]),
+  /** For the ready-made role, in the language of who makes it. */
+  roleDescription: z.string().trim().max(200).default(''),
+});
 export const ChangedUser = z.object({
   name: Name,
   email: Email,
@@ -31,13 +38,14 @@ interface Options {
   auth: Auth;
   allow: PluginContext['allow'];
   mail: Mail;
+  groups: PermissionGroup[];
 }
 
 /**
  * The routes to manage users, at `/auth/api/users`. Whatever someone's own role allows, they cannot
  * change a user whose role can do more, or give such a role to anyone.
  */
-export function usersRouter({ db, auth, allow, mail }: Options) {
+export function usersRouter({ db, auth, allow, mail, groups }: Options) {
   const router = Router();
 
   router.get('/', allow('users.view'), async ({ user: me }, response) => {
@@ -87,13 +95,21 @@ export function usersRouter({ db, auth, allow, mail }: Options) {
   });
 
   router.post('/', allow('users.edit'), auth.confirmChanges, async (request, response) => {
-    const { send, ...sent } = NewUser.parse(request.body);
+    const { send, roleDescription: description, ...sent } = NewUser.parse(request.body);
+    const isReady = sent.roleId === marketingKey;
+    // Making a role is only for administrators, also this one.
+    if (isReady && !request.user.admin) {
+      throw roleTooHigh();
+    }
     const byEmail = send && (await mail.canSend());
-    const user = await db
-      .transaction()
-      .execute((transaction) =>
-        inviteUser(transaction, sent, byPerson(request), coveredBy(request.user), byEmail),
-      );
+    const user = await db.transaction().execute(async (transaction) => {
+      const by = { userId: request.user.id, address: request.ip };
+      const roleId = isReady
+        ? await makeMarketingRole(transaction, { ...by, description }, groups)
+        : sent.roleId;
+      const mayManage = coveredBy(request.user);
+      return inviteUser(transaction, { ...sent, roleId }, byPerson(request), mayManage, byEmail);
+    });
     response.status(201).json(await createLink(user, request, byEmail));
   });
 

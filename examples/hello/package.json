@@ -254,6 +254,15 @@
         ]
       }
     ],
+    "setupSteps": [
+      {
+        "key": "first",
+        "title": "First greeting",
+        "titles": {
+          "nl": "Eerste begroeting"
+        }
+      }
+    ],
     "parts": [
       {
         "place": "contact.card",

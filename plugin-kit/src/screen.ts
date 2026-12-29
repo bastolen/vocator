@@ -166,6 +166,20 @@ export interface PartPlaces {
 
 export type Parts = Record<string, PartPlaces[keyof PartPlaces]>;
 
+/**
+ * What a step of the setup shows. Export yours from `screen.tsx` as `setupSteps`, with the keys under
+ * `setupSteps` in the package.json. Vocator shows the title above it and the button to skip it below:
+ *
+ *   export const setupSteps: SetupSteps = { connect: { Step } }
+ */
+export type SetupSteps = Record<
+  string,
+  {
+    /** Call `onDone` once it is saved, to go on to the next step. */
+    Step: ComponentType<{ onDone(): void }>;
+  }
+>;
+
 export interface FieldInputProps<Value = Unchecked> {
   /** For the `name` of your input, so an error message can bring someone there. */
   name: string;

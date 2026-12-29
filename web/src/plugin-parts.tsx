@@ -252,7 +252,10 @@ export function PartFrame({
   retryOn,
   children,
 }: {
-  part: Pick<AddedPart<keyof PartPlaces>, 'code' | 'failed' | 'pluginName'>;
+  part: Pick<AddedPart<keyof PartPlaces>, 'failed' | 'pluginName'> & {
+    /** Empty while it loads. */
+    code?: unknown;
+  };
   retryOn?: unknown;
   children: ReactNode;
 }) {

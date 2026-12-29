@@ -459,6 +459,16 @@ test.each([
     { parts: [{ ...part, permission: 'view' }] },
     'no permission "view" for the part "orders"',
   ],
+  [
+    'a step of the setup without a title',
+    { setupSteps: [{ key: 'connect' }] },
+    'The step of the setup "connect" has no title',
+  ],
+  [
+    'a step of the setup without files',
+    { setupSteps: [{ key: 'connect', title: 'Connect' }] },
+    'needs both server.ts and screen.tsx',
+  ],
   ['a part without a screen', { parts: [part] }, 'A plugin with parts needs screen.tsx'],
   ['a category of Vocator', { categories: [{ id: 'users', title: 'Mine' }] }, 'already a category'],
 ])(
@@ -1952,4 +1962,51 @@ test('a plugin adds a part to the dashboard and something that needs attention',
   expect(await names(greeter)).toEqual(['Bob']);
   expect((await count(greeter, 'attention')).data.rows).toEqual([]);
   expect((await count(await vocator.logInWithRole({}), 'hello:latest')).status).toBe(403);
+});
+
+test('a plugin adds a step to the setup and a line to the server check', async () => {
+  const vocator = await startVocator({ db, pluginsDir });
+  onTestFinished(vocator.stop);
+  await db.deleteFrom('helloGreetings' as never).execute();
+  await db.updateTable('setup').set({ finishedAt: new Date() }).execute();
+  const admin = await vocator.logInAsAdmin();
+  await admin('/auth/api/setup/open', { json: {} });
+  const steps = async () => (await (await admin('/auth/api/session')).json()).setup;
+  const added = async () => (await (await admin('/auth/api/setup/check')).json()).added;
+
+  const words = { title: 'First greeting', titles: { nl: 'Eerste begroeting' } };
+  const step = { key: 'hello:first', ...words, optional: true, skipped: false };
+  // After those of Vocator, and before the server check.
+  expect((await steps()).slice(-2)).toEqual([
+    { ...step, done: false },
+    expect.objectContaining({ key: 'server' }),
+  ]);
+  expect(await added()).toMatchObject([{ id: 'hello:greetings', fine: false }]);
+  await admin('/auth/api/setup/skip', { json: { step: 'hello:first' } });
+  expect(await steps()).toContainEqual({ ...step, done: false, skipped: true });
+
+  await admin('/auth/api/plugins/hello/greetings', { json: { name: 'Ada' } });
+  expect(await steps()).toContainEqual({ ...step, done: true });
+  expect(await added()).toMatchObject([{ id: 'hello:greetings', fine: true }]);
+});
+
+test('a mistake in the step of a plugin does not keep anyone from the setup', async () => {
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const server = `export default ({ addSetupStep, addServerCheck }) => {
+    addSetupStep('connect', { done() { throw new Error('broken'); } });
+    addServerCheck('connect', async () => { throw new Error('broken'); });
+  };`;
+  const setupSteps = [{ key: 'connect', title: 'Connect' }];
+  const vocator = { id: 'broken', title: 'Broken', setupSteps };
+  const source = makePackage('broken', { vocator }, server);
+  mkdirSync(join(source, 'dist/screen'), { recursive: true });
+  writeFileSync(join(source, 'dist/screen/index.js'), 'export default () => null;');
+  addPlugin(pluginsDir, source);
+  onTestFinished(() => removePlugin(pluginsDir, 'broken'));
+  const send = await startApp();
+  await send('/auth/api/setup/open', { json: {} });
+  const { setup } = await (await send('/auth/api/session')).json();
+  expect(setup).toContainEqual(expect.objectContaining({ key: 'broken:connect', done: false }));
+  expect((await send('/auth/api/setup/check')).status).toBe(200);
+  expect(error).toHaveBeenCalled();
 });

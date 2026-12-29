@@ -40,22 +40,10 @@ export function rolesRouter(db: Kysely<Database>, groups: PermissionGroup[]) {
   router.post('/', async (request, response) => {
     const { name, description, ...role } = Role.parse(request.body);
     const permissions = withNeeded(role.permissions, groups);
-    const id = await db.transaction().execute(async (transaction) => {
-      const { id } = await transaction
-        .insertInto('roles')
-        .values({ name, description, permissions })
-        .returning('id')
-        .executeTakeFirstOrThrow()
-        .catch(explain);
-      await record(transaction, {
-        kind: 'role.made',
-        userId: request.user.id,
-        subject: { id, name },
-        details: { ...(description && { description }), ...permissions },
-        address: request.ip,
-      });
-      return id;
-    });
+    const by = { userId: request.user.id, address: request.ip };
+    const id = await db
+      .transaction()
+      .execute((transaction) => makeRole(transaction, { name, description, permissions }, by));
     response.status(201).json({ id });
   });
 
@@ -125,6 +113,56 @@ export function rolesRouter(db: Kysely<Database>, groups: PermissionGroup[]) {
   });
 
   return router;
+}
+
+/** What the key of the ready-made role is, until someone uses it. */
+export const marketingKey = 'marketing';
+
+/** Contacts, segments, campaigns and content. Not sensitive fields, settings or users. */
+const marketingGroups = [
+  ...['contacts', 'segments', 'campaigns', 'emails'],
+  ...['patterns', 'forms', 'entries', 'pages'],
+];
+
+/** Makes the role that Vocator suggests for colleagues. After that, it is a role like any other. */
+export async function makeMarketingRole(
+  transaction: Kysely<Database>,
+  { userId, address, description }: { userId: string; address?: string; description: string },
+  groups: PermissionGroup[],
+) {
+  const keys = groups
+    .filter(({ id, plugin }) => !plugin && marketingGroups.includes(id))
+    .flatMap(({ permissions }) => permissions)
+    .filter(({ key, plugin }) => !plugin && key !== 'contacts.sensitive')
+    .map(({ key }) => [key, 'all'] as const);
+  return makeRole(
+    transaction,
+    {
+      ...{ name: 'Marketing', description },
+      permissions: withNeeded(Object.fromEntries(keys), groups),
+    },
+    { userId, address },
+  );
+}
+
+async function makeRole(
+  transaction: Kysely<Database>,
+  { name, description, permissions }: z.infer<typeof Role>,
+  by: { userId: string; address?: string },
+) {
+  const { id } = await transaction
+    .insertInto('roles')
+    .values({ name, description, permissions })
+    .returning('id')
+    .executeTakeFirstOrThrow()
+    .catch(explain);
+  await record(transaction, {
+    kind: 'role.made',
+    ...by,
+    subject: { id, name },
+    details: { ...(description && { description }), ...permissions },
+  });
+  return id;
 }
 
 function explain(error: unknown): never {
