@@ -1,0 +1,14 @@
+{
+  "format": 3,
+  "subject": [{ "type": "text", "text": "A test email" }],
+  "preview": [{ "type": "text", "text": "With a picture and a button" }],
+  "blocks": [
+    { "type": "image", "picture": "pictures/checkers.png", "alt": "Checkers" },
+    { "type": "heading", "level": 1, "text": [{ "type": "text", "text": "A test email" }] },
+    {
+      "type": "button",
+      "text": [{ "type": "text", "text": "Open example.com" }],
+      "link": "https://example.com"
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "format": 1,
+  "name": "Test theme",
+  "names": { "nl": "Testthema" },
+  "colors": [
+    { "key": "main", "name": "Plum", "names": { "nl": "Pruim" }, "value": "#5b2a5e" },
+    { "key": "on-main", "name": "On plum", "names": { "nl": "Op pruim" }, "value": "#ffffff" },
+    { "key": "text", "name": "Text", "names": { "nl": "Tekst" }, "value": "#221a24" },
+    { "key": "muted", "name": "Gray", "names": { "nl": "Grijs" }, "value": "#5f5563" },
+    { "key": "background", "name": "Around it", "names": { "nl": "Eromheen" }, "value": "#efe6f0" },
+    { "key": "content", "name": "Paper", "names": { "nl": "Papier" }, "value": "#ffffff" },
+    { "key": "line", "name": "Line", "names": { "nl": "Lijn" }, "value": "#d3c4d6" }
+  ],
+  "fonts": [
+    { "key": "lora", "name": "Lora", "stack": "Lora, Georgia, serif", "fallback": "georgia" }
+  ],
+  "sizes": { "s": 14, "m": 16, "l": 20, "xl": 30 },
+  "style": {
+    "color": "text",
+    "linkColor": "main",
+    "background": "background",
+    "contentBackground": "content",
+    "font": "verdana",
+    "fontSize": "m",
+    "headings": { "font": "lora", "1": { "color": "main", "fontSize": 32 } },
+    "buttons": { "color": "on-main", "background": "main" }
+  },
+  "forms": { "box": { "background": "content", "borderRadius": 16 } },
+  "classes": [{ "key": "test-frame", "name": "Test frame", "names": { "nl": "Testkader" } }]
+}

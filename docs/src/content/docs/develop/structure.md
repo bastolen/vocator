@@ -5,16 +5,16 @@ sidebar:
   order: 2
 ---
 
-| Folder       | What is in it                                                                         |
-| ------------ | ------------------------------------------------------------------------------------- |
-| `server`     | The API, the command line and the plugin loader. Node.js runs the TypeScript as it is |
-| `web`        | The screens, in React                                                                 |
-| `ui-kit`     | The [components](components.mdx), colours and type that Vocator and every plugin use  |
-| `plugin-kit` | What connects a plugin to Vocator: the build, the server part and calls to the API    |
-| `emails`     | The emails that Vocator itself sends, such as invitations, made with React Email      |
-| `docs`       | [This site](documentation.md)                                                         |
-| `website`    | The website vocator.app, in plain HTML and CSS, without a build                       |
-| `examples`   | An example plugin and an example [theme](themes.md)                                   |
+| Folder       | What is in it                                                                            |
+| ------------ | ---------------------------------------------------------------------------------------- |
+| `server`     | The API, the command line and the plugin loader. Node.js runs the TypeScript as it is    |
+| `web`        | The screens, in React                                                                    |
+| `ui-kit`     | The [components](components.mdx), colours and type that Vocator and every plugin use     |
+| `plugin-kit` | What connects a plugin to Vocator: the build, the server part and calls to the API       |
+| `emails`     | The emails that Vocator itself sends, such as invitations, made with React Email         |
+| `docs`       | [This site](documentation.md)                                                            |
+| `website`    | The website vocator.app, in plain HTML and CSS, without a build                          |
+| `examples`   | An example plugin, an example [theme](themes.md) and [the test plugin](#the-test-plugin) |
 
 ## The server
 
@@ -181,3 +181,27 @@ sidebar:
   look at, such as pictures. On a phone they all fill the screen.
 - **Everything** works with the keyboard and a screen reader, from right to left, in light and dark,
   and on a phone.
+
+## The test plugin
+
+`examples/test-plugin` uses everything that a plugin can add. It does nothing useful, and only shows what is broken
+before a release. `check-image.sh` also installs it in the Docker image. It is not in the image itself, so never install
+it on a server that people use. To see how to make a plugin, look at `examples/hello`.
+
+When you add something new for plugins, use it in the test plugin too. `server/src/test-plugin.test.ts` fails until you
+do.
+
+To try it yourself, stop `pnpm dev`, run these commands and start it again:
+
+```bash
+pnpm --filter vocator-plugin-test build
+pnpm dev:plugin:add ./examples/test-plugin
+```
+
+Do the same after a change in the plugin.
+
+- **Email.** Choose **Test plugin: keep emails** in the settings for email. It sends nothing, and shows the emails under
+  **Kept emails**. An address that starts with `bounce@` does not work, and the key `wrong` is refused.
+- **Spam.** An answer in a form with `test-plugin-spam` is spam. You can choose another word in the settings
+  of the test plugin.
+- **Hold back.** A contact with **Test: hold back emails** on gets no emails.

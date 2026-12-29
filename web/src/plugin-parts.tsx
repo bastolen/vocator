@@ -1,7 +1,13 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
-import { useUser, type FieldTypes, type PartPlaces, type Parts } from '@vocator/plugin-kit/screen';
-import { Loading, Notice, useLanguage, useWords } from '@vocator/ui-kit';
+import {
+  useUser,
+  type FieldTypes,
+  type OpenEmail,
+  type PartPlaces,
+  type Parts,
+} from '@vocator/plugin-kit/screen';
+import { Loading, Notice, Section, useLanguage, useWords } from '@vocator/ui-kit';
 
 import type { Plugin } from './app.tsx';
 import { ErrorBoundary } from './error-boundary.tsx';
@@ -292,4 +298,27 @@ export function PartFrame({
       {children}
     </ErrorBoundary>
   );
+}
+
+/** What plugins add below everything that Vocator shows on a page, each with its own title. */
+export function AddedSections({ place }: { place: 'account.section' | 'users.section' }) {
+  return usePluginParts(place).map((part) => (
+    <Section key={part.id} title={part.title}>
+      <PartFrame part={part}>{part.code && <part.code.Part />}</PartFrame>
+    </Section>
+  ));
+}
+
+/** What plugins add below the editor of an email. */
+export function EmailSections({ id, name }: OpenEmail) {
+  const email = useMemo(() => ({ id, name }), [id, name]);
+  return usePluginParts('email.section').map((part) => (
+    <div key={part.id} className="mt-8">
+      <Section title={part.title}>
+        <PartFrame part={part} retryOn={email}>
+          {part.code && <part.code.Part email={email} />}
+        </PartFrame>
+      </Section>
+    </div>
+  ));
 }

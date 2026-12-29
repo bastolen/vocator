@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '@vocator/plugin-kit/screen';
 import { Button, Dialog, Stack, TextArea, useWords } from '@vocator/ui-kit';
 
+import { usePluginParts } from '../plugin-parts.tsx';
 import { useTask } from '../use-task.ts';
 import { words } from '../words.ts';
 import type { Content, Draft, Problem } from './draft.ts';
@@ -28,6 +29,7 @@ export function Write({
 }) {
   const text = useWords(emailWords);
   const own = useWords(words);
+  const hasMoreBelow = usePluginParts('email.section').length > 0;
   const [asking, setAsking] = useState<'code' | 'parts'>();
   // The button that someone pressed is gone then, so the keyboard goes on in what came.
   const inCode = content.mjml !== undefined;
@@ -56,6 +58,7 @@ export function Write({
             problems={open}
             say={say}
             onCode={() => setAsking('code')}
+            hasMoreBelow={hasMoreBelow}
           />
         ) : (
           <Stack>

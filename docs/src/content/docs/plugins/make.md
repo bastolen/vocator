@@ -8,13 +8,13 @@ sidebar:
 A plugin is an npm package. Copy
 [examples/hello](https://github.com/bastolen/vocator/tree/main/examples/hello), which has both parts:
 
-| File                  | What it does                                                                                                                                                                                                             |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `package.json`        | `"vocator"` holds the id of the plugin, its title, its place in [the menu](#the-menu), its [permissions](permissions.md) and its [activity](activity.md)                                                                 |
-| `src/server.ts`       | Exports a function that adds routes to an [Express](https://expressjs.com) router, at `/auth/api/plugins/<id>`                                                                                                           |
-| `src/screen.tsx`      | Exports a React component, shown at `/auth/plugins/<id>`, [parts and types of fields for contacts](contacts.md), [parts of the dashboard](dashboard.md) [steps of the setup](setup.md) and [settings pages](settings.md) |
-| `src/page.ts`         | Makes your blocks on [landing pages](page-blocks.md#javascript) do something                                                                                                                                             |
-| `themes/*/theme.json` | [Themes](themes.md) with their templates, which need no code                                                                                                                                                             |
+| File                  | What it does                                                                                                                                                                                                                                                |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `package.json`        | `"vocator"` holds the id of the plugin, its title, its place in [the menu](#the-menu), its [permissions](permissions.md) and its [activity](activity.md)                                                                                                    |
+| `src/server.ts`       | Exports a function that adds routes to an [Express](https://expressjs.com) router, at `/auth/api/plugins/<id>`                                                                                                                                              |
+| `src/screen.tsx`      | Exports a React component, shown at `/auth/plugins/<id>`, [parts and types of fields for contacts](contacts.md), [parts of the dashboard](dashboard.md), [parts of other pages](pages.md), [steps of the setup](setup.md) and [settings pages](settings.md) |
+| `src/page.ts`         | Makes your blocks on [landing pages](page-blocks.md#javascript) do something                                                                                                                                                                                |
+| `themes/*/theme.json` | [Themes](themes.md) with their templates, which need no code                                                                                                                                                                                                |
 
 Leave out the file you do not need. `vite build` turns them into the `dist` folder that Vocator loads.
 

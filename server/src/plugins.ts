@@ -1,6 +1,14 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { isAbsolute, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import type { ServerPlugin } from '@vocator/plugin-kit/server';
@@ -66,6 +74,9 @@ export const partPlaces = [
   'dashboard.part',
   'form.place',
   'settings.page',
+  'account.section',
+  'users.section',
+  'email.section',
 ] as const;
 export type PartPlace = (typeof partPlaces)[number];
 
@@ -363,7 +374,15 @@ export function addPlugin(pluginsDir: string, source: string) {
 
   const before = installedPackages(pluginsDir);
   // npm runs in the plugins folder, so a path such as ./my-plugin has to be made complete first.
-  npm(pluginsDir, 'install', /^\.\.?\//.test(source) ? resolve(source) : source);
+  const target = /^\.\.?\//.test(source) ? resolve(source) : source;
+  const putBack = isAbsolute(target) ? setAside(pluginsDir, target, before) : undefined;
+  try {
+    npm(pluginsDir, 'install', target);
+  } catch (error) {
+    putBack?.();
+    throw error;
+  }
+  rmSync(join(pluginsDir, asideName), { recursive: true, force: true });
 
   const problem = findProblem(pluginsDir, before);
   if (!problem) {
@@ -371,6 +390,28 @@ export function addPlugin(pluginsDir: string, source: string) {
   }
   npm(pluginsDir, 'uninstall', problem.packageName);
   throw new Error(`Not installed. ${problem.message}`);
+}
+
+const asideName = '.previous';
+
+/**
+ * npm keeps the files of a plugin from a folder as long as the version is the same, also after a new
+ * build. So this moves them out of the way first. Gives a function that puts them back.
+ */
+function setAside(pluginsDir: string, folder: string, installed: string[]) {
+  const manifest = join(folder, 'package.json');
+  const name = existsSync(manifest) ? readJson(manifest).name : undefined;
+  const files = join(pluginsDir, 'node_modules', String(name));
+  if (!installed.includes(name) || !existsSync(files)) {
+    return;
+  }
+  const aside = join(pluginsDir, asideName);
+  rmSync(aside, { recursive: true, force: true });
+  renameSync(files, aside);
+  return () => {
+    rmSync(files, { recursive: true, force: true });
+    renameSync(aside, files);
+  };
 }
 
 function findProblem(pluginsDir: string, before: string[]) {

@@ -29,6 +29,7 @@ import { dataPrefix } from '../../../server/src/email-content.ts';
 import { renameCampaign } from '../../../server/src/utm.ts';
 import { EntryChoice } from '../forms/entry-choice.tsx';
 import { Named } from '../forms/form-menu.tsx';
+import { EmailSections } from '../plugin-parts.tsx';
 import { useTask } from '../use-task.ts';
 import { words } from '../words.ts';
 import { Details } from './details.tsx';
@@ -343,7 +344,10 @@ function EditEmail({ email, reload, canEmail }: Props) {
         <MergeFieldsContext value={fields}>
           {tab === 'details' && <Details {...{ email, draft, content, errorOf }} {...state} />}
           {tab === 'editor' && (
-            <Write draft={draft} content={content} problems={problems} open={shown} say={say} />
+            <>
+              <Write draft={draft} content={content} problems={problems} open={shown} say={say} />
+              <EmailSections id={id} name={state.name.trim() || email.name} />
+            </>
           )}
         </MergeFieldsContext>
         {tab === 'preview' && (

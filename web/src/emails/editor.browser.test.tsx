@@ -20,7 +20,7 @@ const blocks: Block[] = Array.from({ length: 14 }, (_, n) => ({
 }));
 const user = { may: () => true } as unknown as CurrentUser;
 
-function Screen() {
+function Screen({ hasMoreBelow }: { hasMoreBelow: boolean }) {
   const [content, setContent] = useState<Content>({
     ...{ format: 3, subject: [], preview: [] },
     blocks,
@@ -33,7 +33,9 @@ function Screen() {
           onChange={(change) => setContent({ ...content, ...change })}
           problems={[]}
           say={() => ''}
+          hasMoreBelow={hasMoreBelow}
         />
+        {hasMoreBelow && <p>Below the editor</p>}
       </Page>
     </div>
   );
@@ -42,7 +44,7 @@ function Screen() {
 let stop = () => {};
 afterEach(() => stop());
 
-async function open(direction: string) {
+async function open(direction: string, hasMoreBelow = false) {
   vi.spyOn(window, 'fetch').mockImplementation(async (path) =>
     Response.json(String(path).endsWith('/pages') ? { pages: [], publicUrl: '' } : []),
   );
@@ -54,7 +56,7 @@ async function open(direction: string) {
       <LanguageProvider>
         <MemoryRouter>
           <UserContext value={user}>
-            <Screen />
+            <Screen hasMoreBelow={hasMoreBelow} />
           </UserContext>
         </MemoryRouter>
       </LanguageProvider>
@@ -126,6 +128,15 @@ for (const [width, height] of sizes) {
     });
   }
 }
+
+test('the page scrolls to what is below the editor', async () => {
+  await page.viewport(1280, 720);
+  await open('ltr', true);
+  const { height } = sure(find('[data-canvas]').parentElement).getBoundingClientRect();
+  expect(height).toBeLessThan(innerHeight);
+  scrollTo(0, 1000);
+  await expect.element(page.getByText('Below the editor')).toBeInViewport({ ratio: 1 });
+});
 
 test('a menu stays in a low window, because the page cannot scroll to it', async () => {
   for (const height of [620, 532, 300]) {

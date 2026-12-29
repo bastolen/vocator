@@ -1,5 +1,13 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -1076,6 +1084,25 @@ test('refuses packages that are not plugins and ids that are taken', () => {
   ]);
 });
 
+test('adding a plugin from a folder again takes its new files, also with the same version', () => {
+  const vocator = { id: 'again', title: 'Before' };
+  const source = makePackage('again', { vocator });
+  addPlugin(pluginsDir, source);
+  onTestFinished(() => removePlugin(pluginsDir, 'again'));
+  const title = () => listPlugins(pluginsDir).find(({ id }) => id === 'again')?.title;
+  expect(title()).toBe('Before');
+
+  makePackage('again', { vocator: { ...vocator, title: 'After' } });
+  addPlugin(pluginsDir, source);
+  expect(title()).toBe('After');
+
+  // When npm fails, the plugin that was there stays.
+  makePackage('again', { vocator, dependencies: { nothing: 'file:./not-here.tgz' } });
+  expect(() => addPlugin(pluginsDir, source)).toThrow('npm could not finish');
+  expect(title()).toBe('After');
+  expect(readdirSync(pluginsDir)).not.toContain('.previous');
+});
+
 /** The server part of a plugin that sends email with a file, so a test can see what it got. */
 const providerPlugin = (id: string, env = `${id.toUpperCase()}_LOFT`, more = '') => `
   import { appendFileSync } from 'node:fs'
@@ -1168,7 +1195,7 @@ test.each([
   expect(kinds.map(({ id }: { id: string }) => id)).toEqual(['smtp', 'ses', 'mailjet']);
 });
 
-test('a plugin adds a card and a column to contacts', async () => {
+test('a plugin adds parts to pages, such as a card and a column to contacts', async () => {
   const send = await startApp();
   const [plugin] = await (await send('/auth/api/plugins')).json();
   const words = { title: 'Greetings', titles: { nl: 'Groeten' }, permission: 'hello.greet' };
@@ -1177,6 +1204,9 @@ test('a plugin adds a card and a column to contacts', async () => {
     { place: 'contacts.column', key: 'greetings', ...words },
     expect.objectContaining({ place: 'dashboard.part', key: 'latest' }),
     expect.objectContaining({ place: 'settings.page', key: 'settings' }),
+    expect.objectContaining({ place: 'account.section', key: 'you' }),
+    expect.objectContaining({ place: 'users.section', key: 'colleagues' }),
+    expect.objectContaining({ place: 'email.section', key: 'email' }),
   ]);
   const json = { email: 'ada@example.com' };
   const { id } = await (await send('/auth/api/contacts', { json })).json();

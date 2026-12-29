@@ -1,6 +1,13 @@
 import { useEffect, useState } from 'react';
 
-import { api, useApi, type ContactPartProps, type Parts } from '@vocator/plugin-kit/screen';
+import {
+  api,
+  useApi,
+  useUser,
+  type ContactPartProps,
+  type OpenEmail,
+  type Parts,
+} from '@vocator/plugin-kit/screen';
 import {
   Button,
   Content,
@@ -22,6 +29,8 @@ const words = {
     wordHint: 'Such as hello or good morning.',
     save: 'Save',
     saved: 'Saved',
+    hello: (name: string) => `Hello, ${name}!`,
+    greetIn: (name: string) => `Add the block Greeting to say hello in “${name}”.`,
     greeted: (count: number) =>
       count
         ? plural('en', count, { one: 'Greeted once', other: `Greeted ${count} times` })
@@ -34,6 +43,8 @@ const words = {
     wordHint: 'Zoals hallo of goedemorgen.',
     save: 'Opslaan',
     saved: 'Opgeslagen',
+    hello: (name: string) => `Hallo, ${name}!`,
+    greetIn: (name: string) => `Voeg het blok Begroeting toe om hallo te zeggen in ‘${name}’.`,
     greeted: (count: number) =>
       count
         ? plural('nl', count, { one: 'Eén keer begroet', other: `${count} keer begroet` })
@@ -119,6 +130,16 @@ function WordForm({ saved }: { saved: string }) {
   );
 }
 
+/** Below Your account, and below the list of users. */
+function Hello() {
+  return <p>{useWords(words).hello(useUser().name)}</p>;
+}
+
+/** Below the editor of an email. */
+function GreetInEmail({ email }: { email: OpenEmail }) {
+  return <p>{useWords(words).greetIn(email.name)}</p>;
+}
+
 /** Has the parts of this plugin, by their key in the package.json. */
 export const parts: Parts = {
   greet: { Part: GreetCard },
@@ -126,4 +147,7 @@ export const parts: Parts = {
   greetings: { load, Cell: ({ value = 0 }: { value: number }) => value },
   latest: { Part: LatestGreetings },
   settings: { Part: HelloSettings },
+  you: { Part: Hello },
+  colleagues: { Part: Hello },
+  email: { Part: GreetInEmail },
 };

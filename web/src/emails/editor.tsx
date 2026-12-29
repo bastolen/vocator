@@ -120,6 +120,7 @@ export function Editor({
   onCode,
   inPattern,
   direction: given,
+  hasMoreBelow,
 }: {
   content: Content;
   onChange: (made: Made) => void;
@@ -131,6 +132,8 @@ export function Editor({
   inPattern?: 'synced' | 'normal';
   /** Which way someone reads it. Without it, the words say so. */
   direction?: 'ltr' | 'rtl';
+  /** Lets the page scroll to what is below the editor. */
+  hasMoreBelow?: boolean;
 }) {
   const text = useEditorWords(emailWords);
   const inPage = useInPage();
@@ -183,7 +186,7 @@ export function Editor({
   const middle = useRef<HTMLDivElement>(null);
   const free = useRef<HTMLSpanElement>(null);
   // The space below it is that of `Page`.
-  const { element: desk, room } = useRoom({ least: 200 });
+  const { element: desk, room } = useRoom({ least: 200, hasMoreBelow });
   const history = useHistory<Block, Made>({ blocks, style, theme: content.theme }, onChange);
   const rootName = inPattern ? ofPattern.pattern : text.email;
   const rootIcon = inPattern ? blockIcons.pattern : inPage ? BrowserIcon : EnvelopeSimpleIcon;

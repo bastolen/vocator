@@ -325,6 +325,30 @@
           "nl": "Instellingen"
         },
         "permission": "settings"
+      },
+      {
+        "place": "account.section",
+        "key": "you",
+        "title": "Hello",
+        "titles": {
+          "nl": "Hallo"
+        }
+      },
+      {
+        "place": "users.section",
+        "key": "colleagues",
+        "title": "Hello",
+        "titles": {
+          "nl": "Hallo"
+        }
+      },
+      {
+        "place": "email.section",
+        "key": "email",
+        "title": "Hello",
+        "titles": {
+          "nl": "Hallo"
+        }
       }
     ]
   },

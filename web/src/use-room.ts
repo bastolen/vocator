@@ -2,10 +2,11 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 
 /**
  * How high something can be to end at the bottom of the window, and keeps the page itself from
- * scrolling, so nothing can be below it. It is empty on a phone, and when someone zooms in so far that less than `least` is left. The page
- * then scrolls as usual, so everything stays in reach.
+ * scrolling. With `hasMoreBelow` the page does scroll, because nobody could reach what is below it
+ * then. It is empty on a phone, and when someone zooms in so far that less than `least` is left. The
+ * page then scrolls as usual, so everything stays in reach.
  */
-export function useRoom({ least }: { least: number }) {
+export function useRoom({ least, hasMoreBelow }: { least: number; hasMoreBelow?: boolean }) {
   const element = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState<number>();
   const measure = useCallback(() => {
@@ -31,7 +32,7 @@ export function useRoom({ least }: { least: number }) {
     };
   }, [measure]);
 
-  const fills = room !== undefined;
+  const fills = room !== undefined && !hasMoreBelow;
   // The page then cannot scroll at all, whatever is on it, see style.css.
   useLayoutEffect(() => {
     if (!fills) {

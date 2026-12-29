@@ -1,0 +1,11 @@
+{
+  "format": 3,
+  "name": "Test lines",
+  "names": { "nl": "Testregels" },
+  "category": "Test plugin",
+  "categories": { "nl": "Testplugin" },
+  "blocks": [
+    { "type": "text", "lines": [{ "text": [{ "type": "text", "text": "Two test lines," }] }] },
+    { "type": "text", "lines": [{ "text": [{ "type": "text", "text": "under each other." }] }] }
+  ]
+}
