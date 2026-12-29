@@ -54,6 +54,7 @@ import { coreAttention, coreParts } from './dashboard-parts.ts';
 import { createDashboard, type Source } from './dashboard.ts';
 import { migrate } from './database.ts';
 import { openCountry } from './default-country.ts';
+import { openDevices } from './devices.ts';
 import { findTxt as askDns, type FindTxt } from './dns.ts';
 import { createDomainCheck } from './domain-check.ts';
 import { duplicatesRouter } from './duplicates-routes.ts';
@@ -254,15 +255,17 @@ export async function createApp({
   const isColleague = async (request: Request, response: Response) =>
     Boolean(request.headers.cookie && (await auth.findUser(request, response)).user);
   // Where the links in emails go, which count clicks.
+  const devices = openDevices(secret);
   const emailClicks = createEmailClicks({
-    ...{ db, publicUrl, isColleague },
+    ...{ db, publicUrl, isColleague, devices },
     patience: clickPatience,
   });
   app.use('/r', emailClicks.router);
   app.use('/unsubscribe', unsubscribeRouter(db));
   // The script for websites, and the views that it sends. Every visitor has to get it, from any address.
   const tracker = createTracker({
-    ...{ db, publicUrl, isColleague, settings: tracking, timeZone: timeZone.current },
+    ...{ db, publicUrl, isColleague, devices },
+    ...{ settings: tracking, timeZone: timeZone.current },
   });
   app.use(scriptPath, tracker.router);
   // Where mail services tell what happened to an email. The address has a secret in it.

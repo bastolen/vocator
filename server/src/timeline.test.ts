@@ -242,6 +242,7 @@ test('counts what each choice in the filter shows', async () => {
       campaigns: 0,
       emails: 0,
       forms: 0,
+      visits: 0,
       plugins: 1,
     },
   });

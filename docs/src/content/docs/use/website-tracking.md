@@ -97,8 +97,6 @@ When someone changes their mind, call `vo('mode', 'count')` or `vo('mode', 'off'
 Vocator does not recognize that browser any more. Earlier visits stay with the contact until they are too old, or until
 someone deletes the contact.
 
-The [timeline](contacts.md) of the contact says when and on which website someone agreed or withdrew it.
-
 ### From Google Tag Manager
 
 1. Find out which event your cookie notice sends when someone agrees. Its documentation says so.
@@ -143,6 +141,28 @@ Safari deletes a cookie of a script after 7 days without a visit, and sometimes 
 the domain of your website, such as `vocator.example.com` for `example.com`, its server sets `vocator_visitor` again with
 each page. Your landing pages then also know the same visitors and their answer.
 
+## In the timeline
+
+The [timeline](contacts.md#timeline-and-notes) of a contact has one line for each visit, such as "Visited example.com, 5 pages".
+Next to it is where this person came from: another website, or a link with `utm_campaign` or `utm_source` in it. **Show
+visit** opens the pages with their times, and the device. It shows the first 50 pages. Whoever may see the contact sees this.
+
+The timeline also says when and on which website someone agreed or withdrew it.
+
+### What Vocator stores
+
+| About                | What Vocator stores                                                              | What it never stores                  |
+| -------------------- | -------------------------------------------------------------------------------- | ------------------------------------- |
+| Page                 | The address and the title                                                        | What comes after the `?`              |
+| Where they came from | The name of the other website, and the UTM values in the address                 | The full address on the other website |
+| Device               | Computer, phone or tablet, browser, system, `User-Agent` header and languages    | A fingerprint of the device           |
+| IP address           | Without the last part, such as `203.0.113.0`, and a hash made with your `SECRET` | The full address                      |
+
+This is only stored for someone whom Vocator follows. Only administrators see this **Anonymized IP address**, and nobody sees the
+hash. The languages are those of the browser, and never change a field of the contact.
+
+To delete the visits of one contact, see [Delete website visits](contacts.md#delete-website-visits).
+
 ## How long visits stay
 
 - Visits stay for two years. Change it under **Days that visits stay**.
@@ -150,7 +170,8 @@ each page. Your landing pages then also know the same visitors and their answer.
   under **Days that anonymous visitors stay**.
 
 The command [`visit:clean-up`](../install/commands.md#clean-up-visits) deletes them, so put it on a schedule. The views per
-page stay, because nothing in them is about a person. When you delete a contact, their visits go too.
+page stay, because nothing in them is about a person. The devices go together with the visits. When you delete a contact,
+their visits go too.
 
 ## Send views yourself
 

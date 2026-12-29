@@ -285,6 +285,11 @@ async function moveOwn(
     .set({ contactId })
     .where('contactId', '=', oldId)
     .execute();
+  await db
+    .updateTable('contactDevices')
+    .set({ contactId })
+    .where('contactId', '=', oldId)
+    .execute();
   await db.updateTable('websiteVisits').set({ contactId }).where('contactId', '=', oldId).execute();
   const { rows: tags } = await sql<{ name: string }>`
     with added as (

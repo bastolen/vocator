@@ -117,7 +117,7 @@ sidebar:
 - **Website tracking.** `vo.js` is the script for websites, and `tracking.ts` serves it at `/vo.js` and counts what it sends to
   that same address. Everyone can send something there, so it checks the website, the limit and the length of everything,
   and the answer never says anything about who looks. `website-visits.ts` stores the visits of a browser that is followed,
-  and only has a hash of the number in its cookie. `tracking-settings.ts` has the settings, and `tracking-routes.ts` the
+  and only has a hash of the number in its cookie. `devices.ts` stores the device of a visit, a click or an open. `tracking-settings.ts` has the settings, and `tracking-routes.ts` the
   routes for the screen.
 - **Campaigns.** `campaign-content.ts` says what a campaign is made of: the start, and the steps after it. What a kind of
   step does is in `campaign-steps.ts`, where the steps of Vocator use the same interface as those of plugins. On the

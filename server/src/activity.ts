@@ -158,6 +158,7 @@ export const kinds = [
   'page.discarded',
   'page.deleted',
   'contact.deleted',
+  'contact.visits',
   'contact.blocked',
   'contact.unblocked',
   'contact.merged',

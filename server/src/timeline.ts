@@ -4,10 +4,12 @@ import { z } from 'zod';
 
 import type { Database, PluginContext, User } from '@vocator/plugin-kit/server';
 
+import { record } from './activity.ts';
 import { readRuns } from './campaign-history.ts';
 import { addEvent, type ContactChanges } from './contact-events.ts';
 import { maySeeSensitive, readFields, type ContactField } from './contact-fields.ts';
 import { currentId, mayDo, noContact, titleOf } from './contacts.ts';
+import type { DeviceKind } from './devices.ts';
 import { Words } from './email-content.ts';
 import { fail } from './errors.ts';
 import { openFields, showAnswers, type ShownAnswer } from './form-entries.ts';
@@ -15,6 +17,7 @@ import { findClosed } from './rule-access.ts';
 import type { PluginRules } from './rule-query.ts';
 import { sure } from './sure.ts';
 import { runsOf } from './timeline-runs.ts';
+import { forgetVisits, readVisits } from './website-visits.ts';
 
 /** How long a note can be. The screen has the same number. */
 const mostText = 10_000;
@@ -22,7 +25,17 @@ const mostText = 10_000;
 export const Note = z.object({ text: Words(mostText).pipe(z.string().trim().min(1)) });
 const Filter = z.object({
   only: z
-    .enum(['people', 'notes', 'changes', 'segments', 'campaigns', 'emails', 'forms', 'plugins'])
+    .enum([
+      'people',
+      'notes',
+      'changes',
+      'segments',
+      'campaigns',
+      'emails',
+      'forms',
+      'visits',
+      'plugins',
+    ])
     .optional(),
   /** A longer list is always the whole list, so nothing is in it twice after a change. */
   limit: z.coerce.number().int().min(1).max(10_000).default(25),
@@ -39,6 +52,7 @@ const choices = {
   campaigns: sql<SqlBool>`(kind like 'campaign.%' or details ? 'campaign')`,
   emails: sql<SqlBool>`kind like 'email.%'`,
   forms: sql<SqlBool>`kind = 'form.sent'`,
+  visits: sql<SqlBool>`kind like 'visitor.%'`,
   plugins: sql<SqlBool>`kind like '%:%'`,
 };
 
@@ -118,6 +132,15 @@ export function timelineRouter({ db, allow, rules }: Options) {
       ),
       rules,
     );
+    const visits = await readVisits(
+      db,
+      rows.flatMap(({ details }) => (details as ContactChanges).visit ?? []),
+    );
+    const devices = await readDevices(
+      db,
+      user,
+      rows.flatMap(({ details }) => (details as ContactChanges).device ?? []),
+    );
     const events = rows.map(({ details, userId, userName, ...event }) => ({
       ...event,
       // It was the import that did it. Who started that is on its own page.
@@ -143,6 +166,8 @@ export function timelineRouter({ db, allow, rules }: Options) {
                 : details,
       /** What the run of a campaign did, for who may see campaigns. */
       run: runs.get((details as ContactChanges).campaign?.run ?? ''),
+      visit: visits.get((details as ContactChanges).visit ?? ''),
+      device: devices.get((details as ContactChanges).device ?? ''),
       /** What someone filled in, for who may see entries. */
       answers:
         event.kind === 'form.sent'
@@ -178,6 +203,29 @@ export function timelineRouter({ db, allow, rules }: Options) {
         Object.entries(counts).map(([name, count]) => [name, Number(count)]),
       ),
     });
+  });
+
+  /** The contact stays, and so do the lines that say whether they agreed. */
+  router.delete('/:id/visits', allow('contacts.delete'), async (request, response) => {
+    const { user, params, ip } = request;
+    const contactId = await currentId(db, Contact.parse(params).id);
+    await db.transaction().execute(async (transaction) => {
+      const contact = await transaction
+        .selectFrom('contacts')
+        .select('id')
+        .where('id', '=', contactId)
+        .where(user.reach('contacts.delete', 'contacts.ownerId'))
+        .forUpdate()
+        .executeTakeFirst();
+      if (!contact) {
+        throw noContact();
+      }
+      if (await forgetVisits(transaction, contactId)) {
+        await addEvent(transaction, { contactId, kind: 'visitor.forgotten', userId: user.id });
+        await record(transaction, { kind: 'contact.visits', userId: user.id, address: ip });
+      }
+    });
+    response.json({ id: contactId });
   });
 
   router.post('/:id/notes', allow('contacts.edit'), async ({ user, params, body }, response) => {
@@ -235,6 +283,28 @@ export function timelineRouter({ db, allow, rules }: Options) {
   });
 
   return router;
+}
+
+/** Only administrators see IP addresses, and nobody sees the hash. */
+async function readDevices(db: Kysely<Database>, user: User, ids: string[]) {
+  if (!ids.length) {
+    return new Map<string, ShownDevice>();
+  }
+  const devices = await db
+    .selectFrom('contactDevices')
+    .select(['id', 'kind', 'browser', 'system', 'languages'])
+    .$if(user.admin, (query) => query.select('shortAddress as address'))
+    .where('id', 'in', ids)
+    .execute();
+  return new Map<string, ShownDevice>(devices.map(({ id, ...device }) => [id, device]));
+}
+export interface ShownDevice {
+  kind: DeviceKind;
+  browser: string | null;
+  system: string | null;
+  languages: string;
+  /** Without its last part, and only for administrators. */
+  address?: string | null;
 }
 
 /** The contact, if this person may change it. */

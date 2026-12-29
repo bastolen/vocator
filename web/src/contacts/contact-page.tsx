@@ -180,6 +180,10 @@ function Person({
     ...(contact.mayDelete
       ? [
           {
+            ...{ label: text.deleteVisits, icon: TrashIcon },
+            onSelect: () => setOpen('visits'),
+          },
+          {
             ...{ label: text.deleteContact, icon: TrashIcon, danger: true },
             onSelect: () => setOpen('delete'),
           },
@@ -310,6 +314,18 @@ function Person({
           onAdded={() => {
             close();
             reload();
+          }}
+        />
+      )}
+      {open === 'visits' && (
+        <DeleteVisits
+          contact={contact}
+          name={isolated}
+          onClose={close}
+          onDeleted={() => {
+            close();
+            reload();
+            toast({ title: text.visitsDeleted });
           }}
         />
       )}
@@ -483,6 +499,43 @@ function OwnerCard({ contact, about, change }: CardProps) {
       ]}
       onChange={(value) => value !== (ownerId ?? '') && void change({ ownerId: value || null })}
     />
+  );
+}
+
+function DeleteVisits({
+  contact,
+  name,
+  onClose,
+  onDeleted,
+}: {
+  contact: OneContact;
+  name: string;
+  onClose: () => void;
+  onDeleted: () => void;
+}) {
+  const text = useWords(contactWords);
+  const own = useWords(words);
+  const quickly = useQuickTask();
+  const [busy, setBusy] = useState(false);
+  return (
+    <DeleteDialog
+      open
+      busy={busy}
+      onClose={onClose}
+      title={text.deleteVisitsQuestion(name)}
+      deleteLabel={text.deleteVisits}
+      keepLabel={own.cancel}
+      onDelete={async () => {
+        setBusy(true);
+        await quickly(async () => {
+          await api(`/contacts/${contact.id}/visits`, { method: 'DELETE' });
+          onDeleted();
+        });
+        setBusy(false);
+      }}
+    >
+      {text.deleteVisitsText}
+    </DeleteDialog>
   );
 }
 

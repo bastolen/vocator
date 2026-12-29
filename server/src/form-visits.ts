@@ -64,7 +64,14 @@ interface From {
 }
 export type Visits = ReturnType<typeof createVisits>;
 
-const campaign = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'utm_id'];
+export const campaign = [
+  'utm_source',
+  'utm_medium',
+  'utm_campaign',
+  'utm_term',
+  'utm_content',
+  'utm_id',
+] as const;
 
 /**
  * The page with the form, and the campaign in its address. Everything else behind the question mark

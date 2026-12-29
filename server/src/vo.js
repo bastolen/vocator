@@ -22,6 +22,9 @@ function start(asked) {
   /** The server already counted this view, because it made the page. */
   let isCounted = own ? 'counted' in own.dataset : false;
   let lastPath = location.pathname;
+  /** Where someone came from, for the view of the page itself and the first one of the website. */
+  const origin = originOf();
+  let hasSentOwn = false;
 
   /** The website can have said something in another tab too, so this looks each time. */
   const answer = () => {
@@ -116,7 +119,9 @@ function start(asked) {
 
   function add(view) {
     whenShown(() => {
-      const full = { title: document.title, ...withoutEmpty(view) };
+      const isFirst = view.automatic ? view.address === origin.path : !hasSentOwn;
+      hasSentOwn ||= !view.automatic;
+      const full = { title: document.title, ...withoutEmpty(view), ...(isFirst && { origin }) };
       if (modeNow() === 'off') {
         waiting.push(full);
       } else {
@@ -126,12 +131,14 @@ function start(asked) {
   }
 
   /** Only says which browser it is when that is allowed. */
-  function deliver(view) {
+  function deliver({ origin: from, ...view }) {
     const visitor = modeNow() === 'follow' ? findVisitor() : undefined;
-    anonymous = visitor ? undefined : { ...view, counted: true };
+    anonymous = visitor ? undefined : { ...view, origin: from, counted: true };
     if (visitor) {
       const agreed = answer() === 'follow';
-      send({ type: 'view', ...view, title: String(view.title), visitor, agreed, domain });
+      const more = { source: from?.source, utm: from?.utm, touch: navigator.maxTouchPoints > 1 };
+      const who = { visitor, agreed, domain };
+      send({ type: 'view', ...view, title: String(view.title), ...withoutEmpty(more), ...who });
     } else if (!view.counted) {
       send({ type: 'view', ...view, title: String(view.title) });
     }
@@ -200,6 +207,18 @@ function pathOf(address) {
   return address === undefined
     ? location.pathname
     : new URL(String(address), location.href).pathname;
+}
+
+/** The name of the other website, and the values for campaigns. Never the rest of an address. */
+function originOf() {
+  const utm = {};
+  for (const [name, value] of new URLSearchParams(location.search)) {
+    if (/^utm_(source|medium|campaign|term|content|id)$/.test(name) && value.trim()) {
+      utm[name] = value.trim().slice(0, 200);
+    }
+  }
+  const source = URL.canParse(document.referrer) ? new URL(document.referrer).host : undefined;
+  return { path: location.pathname, source, utm: Object.keys(utm).length ? utm : undefined };
 }
 
 function withoutEmpty(view) {

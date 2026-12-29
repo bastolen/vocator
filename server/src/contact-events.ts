@@ -83,6 +83,10 @@ export interface ContactChanges {
   began?: { title: string; titles: Record<string, string> };
   /** The website that someone visited, in `contact.added` and in what they said there. */
   website?: string;
+  /** The visit of `visitor.visited`. Its pages are read from the visit itself. */
+  visit?: string;
+  /** With what someone visited a website, or opened or clicked in an email. */
+  device?: string;
   /** Why it did not go out, such as `recipient`. */
   problem?: string;
   /** Why something of a plugin held the email back. */
@@ -109,7 +113,7 @@ interface NewEvent {
     | 'campaign.started'
     | `email.${'sent' | 'waiting' | 'failed' | 'held' | 'unclear' | 'opened' | 'clicked'}`
     | `email.${'bounced' | 'spam'}`
-    | `visitor.${'agreed' | 'withdrew'}`
+    | `visitor.${'agreed' | 'withdrew' | 'visited' | 'forgotten'}`
     | 'note'
     | `${string}:${string}`;
   /** The colleague who did it. */

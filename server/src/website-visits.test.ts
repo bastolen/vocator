@@ -3,7 +3,7 @@ import { afterAll, beforeEach, expect, onTestFinished, test } from 'vitest';
 
 import { runBackground } from './background-commands.ts';
 import { sure } from './sure.ts';
-import { createTestDatabase, startVocator } from './testing.ts';
+import { createTestDatabase, startVocator, type Send } from './testing.ts';
 import { mostNewVisitors } from './tracking.ts';
 
 const { db, drop } = await createTestDatabase();
@@ -80,10 +80,10 @@ test('someone who agreed becomes an anonymous visitor with visits', async () => 
   const saved = await db.selectFrom('websiteBrowsers').selectAll().executeTakeFirstOrThrow();
   expect(saved.agreedOn).toBe('example.com');
   expect(JSON.stringify(saved)).not.toContain(code);
-  expect(await kinds()).toEqual(['contact.added', 'visitor.agreed']);
+  expect(await kinds()).toEqual(['contact.added', 'visitor.agreed', 'visitor.visited']);
   const admin = await logInAsAdmin();
   const { events } = await (await admin(`/auth/api/contacts/${contact.id}/events`)).json();
-  expect(events[0].details).toMatchObject({ website: 'example.com' });
+  expect(events[1].details).toMatchObject({ website: 'example.com' });
 
   // After half an hour, the next page is a new visit.
   await sql`update website_visits set last_view_at = now() - interval '31 minutes'`.execute(db);
@@ -110,7 +110,7 @@ test('without permission it only counts, and a browser can refuse', async () => 
   expect((await visits()).length).toBe(0);
   await everyone.view(newCode(), '/b', { agreed: false });
   expect((await visits()).length).toBe(1);
-  expect(await kinds()).toEqual(['contact.added']);
+  expect(await kinds()).toEqual(['contact.added', 'visitor.visited']);
 });
 
 test('after withdrawing, the same number is not recognized any more', async () => {
@@ -121,7 +121,9 @@ test('after withdrawing, the same number is not recognized any more', async () =
   expect((await post({ type: 'withdraw', visitor: code }, elsewhere)).status).toBe(204);
   // Not known, or not any more, and the answer does not tell.
   expect((await post({ type: 'withdraw', visitor: code })).status).toBe(204);
-  expect(await kinds()).toEqual(['contact.added', 'visitor.agreed', 'visitor.withdrew']);
+  expect(await kinds()).toEqual([
+    ...['contact.added', 'visitor.agreed', 'visitor.visited', 'visitor.withdrew'],
+  ]);
   const saved = await db.selectFrom('websiteBrowsers').selectAll().executeTakeFirstOrThrow();
   expect(saved.withdrawnAt).not.toBeNull();
   // A page that was still on its way counts, without who it was.
@@ -173,6 +175,76 @@ test('merging contacts takes the visits and the browsers along', async () => {
   expect(contacts.map((contact) => contact.id)).toContain(visitor);
 });
 
+const timeline = async (send: Send, id: string) =>
+  (await (await send(`/auth/api/contacts/${id}/events`)).json()).events;
+
+test('the timeline has one line for a visit, with its pages, where it began and the device', async () => {
+  const { view, logInAsAdmin, logInWithRole } = await start();
+  const from = {
+    'X-Forwarded-For': '203.0.113.77',
+    'Accept-Language': 'nl-NL,nl;q=0.9,en;q=0.8',
+  };
+  const code = newCode();
+  const origin = { source: 'www.google.com', utm: { utm_campaign: 'spring' } };
+  await view(code, '/a', origin, from);
+  await view(code, '/b', {}, from);
+  const { id } = await db.selectFrom('contacts').select('id').executeTakeFirstOrThrow();
+  const admin = await logInAsAdmin();
+  const [visit] = await timeline(admin, id);
+  const only = await (await admin(`/auth/api/contacts/${id}/events?only=visits`)).json();
+  expect(only.events.map(({ kind }: { kind: string }) => kind)).toEqual([
+    ...['visitor.visited', 'visitor.agreed'],
+  ]);
+  expect(only.counts.visits).toBe(2);
+  expect(visit).toMatchObject({
+    kind: 'visitor.visited',
+    details: { website: 'example.com' },
+    visit: {
+      ...{ count: 2, source: 'google.com', utm: { utm_campaign: 'spring' } },
+      pages: [{ address: '/a', title: 'A page' }, { address: '/b' }],
+    },
+    device: {
+      ...{ kind: 'computer', browser: 'Chrome', system: 'macOS' },
+      ...{ languages: from['Accept-Language'], address: '203.0.113.0' },
+    },
+  });
+  // Only administrators see the address, and nobody sees the whole one.
+  const editor = await logInWithRole({ 'contacts.view': 'all' });
+  const [seen] = await timeline(editor, id);
+  expect(seen.device).toMatchObject({ browser: 'Chrome' });
+  expect(JSON.stringify(seen)).not.toContain('203.0.113');
+  const stored = await db.selectFrom('contactDevices').selectAll().execute();
+  expect(JSON.stringify(stored)).not.toContain('203.0.113.77');
+  expect(stored).toHaveLength(1);
+});
+
+test('someone who comes from the same website came from nowhere else', async () => {
+  const { view } = await start();
+  await view(newCode(), '/a', { source: 'www.example.com' });
+  const { source } = await db
+    .selectFrom('websiteVisitPages')
+    .select('source')
+    .executeTakeFirstOrThrow();
+  expect(source).toBeNull();
+});
+
+test('deletes only the visits of a contact, and says so in the timeline', async () => {
+  const { view, logInAsAdmin, logInWithRole } = await start();
+  await view(newCode());
+  const { id } = await db.selectFrom('contacts').select('id').executeTakeFirstOrThrow();
+  const forget = (send: Send) =>
+    send(`/auth/api/contacts/${id}/visits`, { method: 'DELETE' }).then(({ status }) => status);
+  expect(await forget(await logInWithRole({ 'contacts.view': 'all' }))).toBe(403);
+  const admin = await logInAsAdmin();
+  expect(await forget(admin)).toBe(200);
+  expect(await visits()).toEqual([]);
+  expect(await db.selectFrom('contactDevices').selectAll().execute()).toEqual([]);
+  expect(await kinds()).toEqual(['contact.added', 'visitor.agreed', 'visitor.forgotten']);
+  // Nothing is left, so nothing happened.
+  expect(await forget(admin)).toBe(200);
+  expect(await kinds()).toHaveLength(3);
+});
+
 test('visit:clean-up deletes what is too old, and leaves the rest', async () => {
   const { view, cleanUp } = await start({
     TRACKING_VISIT_DAYS: '100',
@@ -190,8 +262,14 @@ test('visit:clean-up deletes what is too old, and leaves the rest', async () => 
     .execute();
   const age = (days: number, id = '') =>
     Promise.all(
-      (['website_visits', 'website_browsers'] as const).map((table) =>
-        sql`update ${sql.table(table)} set last_view_at = now() - ${days}::int * interval '1 day'
+      (
+        [
+          ['website_visits', 'last_view_at'],
+          ['website_browsers', 'last_view_at'],
+          ['contact_devices', 'at'],
+        ] as const
+      ).map(([table, column]) =>
+        sql`update ${sql.table(table)} set ${sql.ref(column)} = now() - ${days}::int * interval '1 day'
           where contact_id = ${id}`.execute(db),
       ),
     );
@@ -203,10 +281,16 @@ test('visit:clean-up deletes what is too old, and leaves the rest', async () => 
     .defaultValues()
     .returning('id')
     .executeTakeFirstOrThrow();
-  expect(await cleanUp()).toEqual(['Deleted 1 anonymous visitors, 1 visits, 1 browsers.']);
+  expect(await cleanUp()).toEqual([
+    'Deleted 1 anonymous visitors, 1 visits, 1 devices, 1 browsers.',
+  ]);
   const left = (await db.selectFrom('contacts').select('id').execute()).map(({ id }) => id);
   expect(left.sort()).toEqual([known, fresh, other].sort());
   expect((await visits()).map(({ contactId }) => contactId)).toEqual([fresh]);
+  const told = db.selectFrom('contactEvents').select('contactId');
+  expect(await told.where('kind', '=', 'visitor.visited').execute()).toEqual([
+    { contactId: fresh },
+  ]);
   expect(await countViews()).toBe(3);
   expect(await cleanUp()).toEqual(['There was nothing to delete.']);
 });

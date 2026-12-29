@@ -661,7 +661,9 @@ const events = (db: Kysely<Database>) =>
     .leftJoin('users', 'users.id', 'contactEvents.userId')
     .select(['contactEvents.id', 'at', 'kind', 'details', 'note', 'changedAt'])
     .select((row) => row.fn.coalesce('users.name', 'userName').as('userName'))
-    .select(exactly('at'));
+    .select(exactly('at'))
+    // Which pages someone visited is not for every app that may see contacts.
+    .where('kind', '<>', 'visitor.visited');
 
 /** One more than fits, to know whether there are older ones. */
 function readEvents(

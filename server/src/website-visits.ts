@@ -1,11 +1,13 @@
 import { createHash } from 'node:crypto';
 
+import type { Request } from 'express';
 import { sql, type Generated, type Kysely } from 'kysely';
 
 import type { Database } from '@vocator/plugin-kit/server';
 
 import { addEvent } from './contact-events.ts';
 import { contactWasActive } from './contacts.ts';
+import type { Devices } from './devices.ts';
 
 /** Who opened which pages, for browsers that Vocator may follow. */
 
@@ -26,6 +28,7 @@ declare module '@vocator/plugin-kit/server' {
       id: Generated<string>;
       contactId: string;
       browserId: string | null;
+      deviceId: string | null;
       website: string;
       startedAt: Generated<Date>;
       lastViewAt: Generated<Date>;
@@ -36,6 +39,9 @@ declare module '@vocator/plugin-kit/server' {
       at: Generated<Date>;
       address: string;
       title: string;
+      /** The website that someone came from, such as `google.com`. */
+      source: string | null;
+      utm: Generated<Partial<Record<string, string>>>;
     };
   }
 }
@@ -52,6 +58,12 @@ interface Followed {
   website: string;
   address: string;
   title: string;
+  /** The website that they came from, and what was in the address of `utm_source` and the others. */
+  source?: string;
+  utm: Partial<Record<string, string>>;
+  hasTouch: boolean;
+  request: Request;
+  devices: Devices;
   /** Whether this person said yes. Without it, Vocator follows everyone. */
   agreed: boolean;
   /** Whether there is room for one more visitor. Only asked for a browser that is new. */
@@ -64,7 +76,7 @@ interface Followed {
  */
 export const follow = (
   db: Kysely<Database>,
-  { code, website, address, title, agreed, mayAdd }: Followed,
+  { code, website, address, title, source, utm, agreed, mayAdd, ...from }: Followed,
 ) =>
   db.transaction().execute(async (transaction) => {
     const codeHash = hashOf(code);
@@ -100,18 +112,31 @@ export const follow = (
         .where('lastViewAt', '>', sql<Date>`now() - ${pause}::int * interval '1 minute'`)
         .returning('id')
         .executeTakeFirst()) ??
-      (await transaction
-        .insertInto('websiteVisits')
-        .values({ contactId, browserId, website })
-        .returning('id')
-        .executeTakeFirstOrThrow());
+      (await addVisit(transaction, { contactId, browserId, website }, from));
     await transaction
       .insertInto('websiteVisitPages')
-      .values({ visitId: visit.id, address, title })
+      .values({ visitId: visit.id, address, title, source, utm: { ...utm } })
       .execute();
     await contactWasActive(transaction, contactId);
     return true;
   });
+
+async function addVisit(
+  db: Kysely<Database>,
+  visit: { contactId: string; browserId: string; website: string },
+  { devices, request, hasTouch }: Pick<Followed, 'devices' | 'request' | 'hasTouch'>,
+) {
+  const { contactId, website } = visit;
+  const device = await devices.save(db, contactId, request, hasTouch);
+  const { id } = await db
+    .insertInto('websiteVisits')
+    .values({ ...visit, deviceId: device })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  const details = { website, visit: id, ...(device && { device }) };
+  await addEvent(db, { contactId, kind: 'visitor.visited', details });
+  return { id };
+}
 
 /** Nobody can merge or delete the contact until the page is saved. */
 const findBrowser = (db: Kysely<Database>, codeHash: Buffer) =>
@@ -152,6 +177,69 @@ export const withdraw = (db: Kysely<Database>, code: string, website: string) =>
     }
   });
 
+/** Deletes the visits of a contact, and gives how many there were. The contact stays. */
+export async function forgetVisits(db: Kysely<Database>, contactId: string) {
+  await db
+    .deleteFrom('contactDevices')
+    .where('id', 'in', (row) =>
+      row
+        .selectFrom('websiteVisits')
+        .select('deviceId')
+        .where('contactId', '=', contactId)
+        .where('deviceId', 'is not', null)
+        .$castTo<{ deviceId: string }>(),
+    )
+    .execute();
+  await db
+    .deleteFrom('contactEvents')
+    .where('contactId', '=', contactId)
+    .where('kind', '=', 'visitor.visited')
+    .execute();
+  const { numDeletedRows } = await db
+    .deleteFrom('websiteVisits')
+    .where('contactId', '=', contactId)
+    .executeTakeFirst();
+  return Number(numDeletedRows);
+}
+
+export interface ShownVisit {
+  lastViewAt: Date;
+  /** The first ones, in the order that someone opened them. */
+  pages: { at: string; address: string; title: string }[];
+  /** How many there are of all. */
+  count: number;
+  source: string | null;
+  utm: Partial<Record<string, string>>;
+}
+/** So many pages of one visit show. */
+export const mostShownPages = 50;
+
+/** The visits of these ids that are still there. */
+export async function readVisits(db: Kysely<Database>, ids: string[]) {
+  if (!ids.length) {
+    return new Map<string, ShownVisit>();
+  }
+  const { rows } = await sql<ShownVisit & { id: string }>`
+    select id, last_view_at, pages.*, first.source, coalesce(first.utm, '{}') as utm
+    from website_visits,
+      lateral (
+        select count(*)::int as count,
+          jsonb_agg(jsonb_build_object('at', at, 'address', address, 'title', title) order by number)
+            filter (where number <= ${mostShownPages}) as pages
+        from (
+          select *, row_number() over (order by at, id) as number
+          from website_visit_pages where visit_id = website_visits.id
+        ) numbered
+      ) pages
+      left join lateral (
+        select source, utm from website_visit_pages
+        where visit_id = website_visits.id and (source is not null or utm <> '{}')
+        order by at, id limit 1
+      ) first on true
+    where id = any(${ids}::uuid[])`.execute(db);
+  return new Map(rows.map(({ id, ...visit }) => [id, visit]));
+}
+
 interface Keep {
   /** How many days visits stay. */
   visitDays: number;
@@ -184,8 +272,20 @@ export async function cleanUpVisits(
         limit 1000
       ) returning id`,
     visits: sql`
-      delete from website_visits where id in (
-        select id from website_visits where last_view_at < ${before(visitDays)} limit 1000
+      with gone as (
+        delete from website_visits where id in (
+          select id from website_visits where last_view_at < ${before(visitDays)} limit 1000
+        ) returning id, contact_id
+      ), events as (
+        delete from contact_events using gone
+        where contact_events.contact_id = gone.contact_id and kind = 'visitor.visited'
+          and details ->> 'visit' = gone.id::text
+      )
+      select id from gone`,
+    // Also of opens and clicks in emails.
+    devices: sql`
+      delete from contact_devices where id in (
+        select id from contact_devices where at < ${before(visitDays)} limit 1000
       ) returning id`,
     browsers: sql`
       delete from website_browsers where id in (

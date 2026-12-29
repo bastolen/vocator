@@ -6,6 +6,8 @@ import type { RunShown, StepDone } from '../../../server/src/campaign-history.ts
 import type { ContactChanges } from '../../../server/src/contact-events.ts';
 import type { ShownAnswer } from '../../../server/src/form-entries.ts';
 import type { SegmentMove } from '../../../server/src/segment-uses.ts';
+import type { ShownDevice } from '../../../server/src/timeline.ts';
+import type { ShownVisit } from '../../../server/src/website-visits.ts';
 
 /** As the browser gets it. */
 export type Run = Omit<RunShown, 'endedAt' | 'steps'> & {
@@ -27,6 +29,10 @@ export interface ContactEvent {
   answers?: ShownAnswer[];
   /** What a run of a campaign did, when this person may see campaigns. */
   run?: Run;
+  /** The pages of a visit to a website. */
+  visit?: Omit<ShownVisit, 'lastViewAt'>;
+  /** With what someone visited a website, or opened or clicked in an email. */
+  device?: ShownDevice;
   details: Omit<ContactChanges, 'import' | 'form' | 'email' | 'broadcast' | 'campaign'> &
     Partial<SegmentMove> & {
       what?: string;
@@ -51,7 +57,16 @@ export interface ContactEvent {
 }
 
 export type Only =
-  '' | 'people' | 'notes' | 'changes' | 'segments' | 'campaigns' | 'emails' | 'forms' | 'plugins';
+  | ''
+  | 'people'
+  | 'notes'
+  | 'changes'
+  | 'segments'
+  | 'campaigns'
+  | 'emails'
+  | 'forms'
+  | 'visits'
+  | 'plugins';
 
 interface Answer {
   events: ContactEvent[];
