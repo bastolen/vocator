@@ -13,9 +13,9 @@ in **Settings**, under **Websites**.
 
 ## Set it up
 
-1. Add your websites under **Websites**. Only these can send views, and an empty list allows none. `example.com` also
+1. Choose **Edit** next to **Websites**, and add yours. Only these can send views, and an empty list allows none. `example.com` also
    allows `www.example.com` and `shop.example.com`.
-2. Switch on **Website tracking**, and save.
+2. Choose **Edit** next to **Website tracking**, and switch it on.
 3. Copy the code under **Put this on every page**, and paste it on every page of your website, just before `</head>`.
 4. Open a page of your website in a private window. The website is then in the list **Seen on**.
 
@@ -184,7 +184,7 @@ them.
 Besides pages, Vocator can remember what someone does on your website. It only does so for people whom it
 [follows](#follow-visitors), so usually after they agreed. What someone did before that is not kept.
 
-The script notices this by itself. Each has its own switch in the settings, under **What the script notices**:
+The script notices this by itself. Each has its own switch in the settings, next to **What the script notices**:
 
 | Event                         | When                                                                                                       | What Vocator stores                                       |
 | ----------------------------- | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
@@ -338,10 +338,10 @@ pages have an address of their own, where nobody can sign in to Vocator:
 
 1. Choose a domain that you do not use yet, such as `pages.example.com`, and
    [point it at Vocator](../install/domain.md#an-address-for-landing-pages).
-2. As an administrator, go to **Settings**, **Websites**. Fill in the domain under **Address of landing pages** and
-   save it. Vocator first checks that it answers there. After that, landing pages open at the new address, and links to the
+2. As an administrator, go to **Settings**, **Websites**. Choose **Edit** next to **Address of landing pages**, and
+   fill in the domain. Vocator first checks that it answers there. After that, landing pages open at the new address, and links to the
    old one go there by themselves.
-3. Paste the code under **Code of your tag manager**. Google Tag Manager gives you two pieces. Only use the first one, for
+3. Paste the code at **Code of your tag manager**. Google Tag Manager gives you two pieces. Only use the first one, for
    the `<head>`.
 
 The code then goes on every landing page. When you do not want it on a page, switch off **Load the tag manager** in its

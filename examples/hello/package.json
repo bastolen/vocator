@@ -33,6 +33,17 @@
         "descriptions": {
           "nl": "Iemand bij naam begroeten."
         }
+      },
+      {
+        "key": "settings",
+        "title": "Change the settings",
+        "titles": {
+          "nl": "De instellingen wijzigen"
+        },
+        "description": "Choose the word that it greets with.",
+        "descriptions": {
+          "nl": "Het woord kiezen waarmee het groet."
+        }
       }
     ],
     "activity": [
@@ -45,6 +56,17 @@
         "sentence": "{who} greeted {what}",
         "sentences": {
           "nl": "{who} heeft {what} begroet"
+        }
+      },
+      {
+        "key": "word",
+        "label": "Word to greet with changed",
+        "labels": {
+          "nl": "Woord om te groeten gewijzigd"
+        },
+        "sentence": "{who} changed the word to greet with to {what}",
+        "sentences": {
+          "nl": "{who} heeft het woord om te groeten gewijzigd in {what}"
         }
       }
     ],
@@ -294,6 +316,15 @@
           "nl": "Wie het laatst begroet is."
         },
         "permission": "view"
+      },
+      {
+        "place": "settings.page",
+        "key": "settings",
+        "title": "Settings",
+        "titles": {
+          "nl": "Instellingen"
+        },
+        "permission": "settings"
       }
     ]
   },

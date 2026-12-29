@@ -38,8 +38,7 @@ async function open(
       country: { ...setting, value: '' },
       formWebsites: { ...setting, value: 'example.com,school.test' },
       allowedHosts: { ...setting, value: 'erp.internal,*.example.com' },
-      unsubscribeEn: { ...setting, value: 'Bye? [Stop]' },
-      unsubscribeNl: { ...setting, value: 'Dag? [Stop]' },
+      unsubscribeLine: { ...setting, value: 'Bye? {{email:unsubscribe_link|Stop}}' },
       countries: ['NL'],
       ...change,
     });
@@ -111,17 +110,20 @@ test('chooses the websites that may show forms', async () => {
 test('the line to unsubscribe needs a link', async () => {
   const user = { may: (key: string) => key.startsWith('general.') };
   const sent = await open(<MailDefaultsPage />, { user });
-  await button('Edit Line to unsubscribe in Dutch').click();
+  await button('Edit Text with the link').click();
   const line = dialog.getByRole('textbox');
+  await expect.element(line).toHaveTextContent('Bye? {{email:unsubscribe_link|Stop}}');
   await line.fill('No link');
   await dialog.getByRole('button', { name: 'Save' }).click();
-  await expect.element(page.getByText(/^Put one link between/)).toBeVisible();
+  await expect.element(page.getByText(/^Put one link in the text/)).toBeVisible();
   expect(sent).not.toHaveBeenCalled();
-  await line.fill('Geen zin meer? [Stop]');
+  await line.fill('Geen zin meer? {{email:unsubscribe_link|Meld je af}}.');
   await dialog.getByRole('button', { name: 'Save' }).click();
   await vi.waitFor(() =>
     expect(sent).toHaveBeenCalledWith({
-      unsubscribeNl: { value: 'Geen zin meer? [Stop]', version: 0 },
+      unsubscribeLine: {
+        ...{ value: 'Geen zin meer? {{email:unsubscribe_link|Meld je af}}.', version: 0 },
+      },
     }),
   );
 });

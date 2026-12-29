@@ -21,7 +21,7 @@ export function SettingsMenu() {
           title: group.title,
           items: group.pages.map((page) => ({
             ...{ to: page.to, title: page.title, icon: page.icon },
-            withBelow: true,
+            withBelow: !page.isAlone,
           })),
         })),
       ]}

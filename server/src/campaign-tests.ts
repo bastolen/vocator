@@ -46,7 +46,7 @@ import type { PluginRules } from './rule-query.ts';
 import type { RuleGroup } from './rules.ts';
 import { withContext } from './run-values.ts';
 import { sure } from './sure.ts';
-import { needsLine, withLine, type LineFor } from './unsubscribe-line.ts';
+import { needsLine, withLine, type CurrentLine } from './unsubscribe-line.ts';
 import { refusalFor } from './unsubscribing.ts';
 
 /**
@@ -126,7 +126,7 @@ interface Options {
   rules: PluginRules;
   maker: Maker;
   mail: Mail;
-  lineFor: LineFor;
+  currentLine: CurrentLine;
   timeZone: () => Promise<string>;
   momentFor: CampaignRuns['momentFor'];
   findExit: Exits['findExit'];
@@ -135,7 +135,7 @@ interface Options {
 }
 
 export function addTestRoutes(router: Router, options: Options) {
-  const { db, allow, steps, rules, maker, mail, lineFor, timeZone } = options;
+  const { db, allow, steps, rules, maker, mail, currentLine, timeZone } = options;
   const { momentFor, findExit, problemsOf, typesOf } = options;
 
   router.post(
@@ -468,10 +468,7 @@ export function addTestRoutes(router: Router, options: Options) {
       .executeTakeFirstOrThrow();
     const { subject, replyTo = '' } = withSources(newest.content);
     const made = await findNewestHtml(db, newest.id);
-    const { language } = contact.fields;
-    const line = needsLine({ ...made, kind })
-      ? await lineFor(typeof language === 'string' ? language : null)
-      : null;
+    const line = needsLine({ ...made, kind }) ? await currentLine() : null;
     const { html, plain } = line ? withLine(made, line) : made;
     const pieces = subject.map((part) => (part.type === 'text' ? part.text : part));
     const used = [...new Set([html, plain, pieces].flatMap(fieldsIn))];

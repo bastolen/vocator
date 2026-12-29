@@ -12,8 +12,8 @@ import { countries } from './fuzzy.ts';
 import { notAllowed } from './permissions.ts';
 import { inEnv } from './settings.ts';
 import { TimeZone, type openTimeZone } from './time-zone.ts';
-import type { openUnsubscribeLines } from './unsubscribe-line.ts';
-import { lineLanguages, LineText } from './unsubscribe-text.ts';
+import type { openUnsubscribeLine } from './unsubscribe-line.ts';
+import { LineText } from './unsubscribe-text.ts';
 
 /** What someone chose, and the version of the setting that they saw. */
 const changed = (value: z.ZodType<string, string>) =>
@@ -26,8 +26,7 @@ const Change = z.object({
   country: changed(Country),
   formWebsites: changed(Websites),
   allowedHosts: changed(Hosts),
-  unsubscribeEn: changed(LineText),
-  unsubscribeNl: changed(LineText),
+  unsubscribeLine: changed(LineText),
 });
 
 interface Options {
@@ -37,14 +36,14 @@ interface Options {
   country: ReturnType<typeof openCountry>;
   formWebsites: ReturnType<typeof openFormWebsites>;
   allowedHosts: ReturnType<typeof openAllowedHosts>;
-  unsubscribeLines: ReturnType<typeof openUnsubscribeLines>['groups'];
+  unsubscribeLine: ReturnType<typeof openUnsubscribeLine>;
   /** Looks for duplicates right away, when that is little work. */
   checkFew: () => Promise<void>;
 }
 
 /** The routes for the general settings, at `/auth/api/general`. */
 export function generalRouter(options: Options) {
-  const { db, allow, timeZone, country, formWebsites, allowedHosts, unsubscribeLines, checkFew } =
+  const { db, allow, timeZone, country, formWebsites, allowedHosts, unsubscribeLine, checkFew } =
     options;
   const router = Router();
 
@@ -55,7 +54,7 @@ export function generalRouter(options: Options) {
       | typeof country
       | typeof formWebsites
       | typeof allowedHosts
-      | typeof unsubscribeLines.en,
+      | typeof unsubscribeLine,
   ) => ({
     value: String((await group.current()) ?? ''),
     version: (await group.saved()).version,
@@ -68,8 +67,7 @@ export function generalRouter(options: Options) {
       country: await read(country),
       formWebsites: await read(formWebsites),
       allowedHosts: await read(allowedHosts),
-      unsubscribeEn: await read(unsubscribeLines.en),
-      unsubscribeNl: await read(unsubscribeLines.nl),
+      unsubscribeLine: await read(unsubscribeLine),
       countries,
     });
   });
@@ -77,10 +75,7 @@ export function generalRouter(options: Options) {
   router.put('/', allow('general.edit'), async (request, response) => {
     const change = Change.parse(request.body);
     const { timeZone: zone, country: land, formWebsites: websites, allowedHosts: hosts } = change;
-    const lines = lineLanguages.flatMap((language) => {
-      const wanted = { en: change.unsubscribeEn, nl: change.unsubscribeNl }[language];
-      return wanted ? [{ wanted, group: unsubscribeLines[language] }] : [];
-    });
+    const { unsubscribeLine: line } = change;
     if (zone && timeZone.env) {
       throw inEnv();
     }
@@ -97,7 +92,7 @@ export function generalRouter(options: Options) {
     if (hosts && allowedHosts.env) {
       throw inEnv();
     }
-    if (lines.some(({ group }) => group.env)) {
+    if (line && unsubscribeLine.env) {
       throw inEnv();
     }
     const before = {
@@ -105,6 +100,7 @@ export function generalRouter(options: Options) {
       land: (await country.current()) ?? '',
       websites: (await formWebsites.current()).join(', '),
       hosts: (await allowedHosts.current()).join(', '),
+      line: await unsubscribeLine.current(),
     };
     await db.transaction().execute(async (transaction) => {
       const write = async (kind: Kind, from: string, to: string) => {
@@ -130,10 +126,9 @@ export function generalRouter(options: Options) {
         await allowedHosts.save(transaction, { hosts: hosts.value }, hosts.version);
         await write('general.allowed-hosts', before.hosts, hosts.value);
       }
-      for (const { group, wanted } of lines) {
-        const old = await group.current();
-        await group.save(transaction, { text: wanted.value }, wanted.version);
-        await write('general.unsubscribe-line', old, wanted.value);
+      if (line) {
+        await unsubscribeLine.save(transaction, { text: line.value }, line.version);
+        await write('general.unsubscribe-line', before.line, line.value);
       }
     });
     if (land) {

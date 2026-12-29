@@ -162,6 +162,11 @@ export interface PartPlaces {
   'dashboard.part': { Part: ComponentType<{ data: Unchecked }> };
   /** A way to place a form on a website: a tab after those of Vocator, for a published form. */
   'form.place': { Part: ComponentType<{ form: PlacedForm }> };
+  /**
+   * A page in the settings, under "From plugins". More of them are tabs of one page. Vocator shows the
+   * title above it. Without a permission it is only for administrators.
+   */
+  'settings.page': { Part: ComponentType };
 }
 
 export type Parts = Record<string, PartPlaces[keyof PartPlaces]>;

@@ -13,6 +13,7 @@ declare module '@vocator/plugin-kit/server' {
   interface Database {
     helloGreetings: { id: Generated<string>; name: string; userId: string };
     helloContacts: { contactId: string; greetings: number };
+    helloSettings: { word: string };
   }
 }
 
@@ -20,6 +21,7 @@ const Greeting = z.object({ name: z.string().min(1) });
 const Greetings = z.object({
   data: z.array(z.object({ id: z.uuid(), name: z.string().describe('Who was greeted.') })),
 });
+const Settings = z.object({ word: z.string().trim().min(1).max(40) });
 const Contact = z.object({ id: z.uuid() });
 const Contacts = z.object({ ids: z.array(z.uuid()).max(100) });
 
@@ -152,6 +154,10 @@ const plugin: ServerPlugin = async ({
           greetings int not null
         )`.execute(db);
     },
+    '0003-settings': async function (db) {
+      await sql`create table hello_settings (word text not null)`.execute(db);
+      await sql`insert into hello_settings (word) values ('hello')`.execute(db);
+    },
   });
 
   // Two contacts become one, so the greetings of both count for the one that stays.
@@ -258,6 +264,25 @@ const plugin: ServerPlugin = async ({
     },
   });
 
+  const readSettings = () =>
+    db.selectFrom('helloSettings').select('word').executeTakeFirstOrThrow();
+
+  // GET and PUT /auth/api/plugins/hello/settings, for the page in the settings.
+  router.get('/settings', allow('hello.settings'), async (_request, response) => {
+    response.json(await readSettings());
+  });
+  router.put('/settings', allow('hello.settings'), async (request, response) => {
+    const { word } = Settings.parse(request.body);
+    await db.transaction().execute(async (transaction) => {
+      await transaction.updateTable('helloSettings').set({ word }).execute();
+      await record(transaction, {
+        ...{ kind: 'word', userId: request.user.id, address: request.ip },
+        subject: { name: word },
+      });
+    });
+    response.json({ word });
+  });
+
   const isAnyoneGreeted = async () =>
     Boolean(await db.selectFrom('helloGreetings').select('id').limit(1).executeTakeFirst());
 
@@ -311,7 +336,8 @@ const plugin: ServerPlugin = async ({
       .selectFrom('helloGreetings')
       .select((row) => row.fn.countAll<string>().as('count'))
       .executeTakeFirstOrThrow();
-    response.json({ from: request.user.name, to: name, count: Number(count) });
+    const { word } = await readSettings();
+    response.json({ from: request.user.name, word, to: name, count: Number(count) });
   });
 
   // POST /auth/api/plugins/hello/contacts, for the column and the card.

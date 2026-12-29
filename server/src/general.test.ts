@@ -119,24 +119,25 @@ test('only an administrator chooses the allowed hosts, and .env wins', async () 
 
 test('the line to unsubscribe needs a link, and an empty one is that of Vocator', async () => {
   const admin = await (await start()).logInAsAdmin();
-  const own = (await read(admin)).unsubscribeNl.value;
-  expect(own).toContain('[Uitschrijven]');
+  const own = (await read(admin)).unsubscribeLine.value;
+  const link = (words: string) => `{{email:unsubscribe_link|${words}}}`;
+  expect(own).toContain('{{email:unsubscribe_link|');
   const choose = (value: string, version: number) =>
-    put(admin, { unsubscribeNl: { value, version } });
-  for (const wrong of ['No link', '[One] and [two]', '[ ]']) {
-    expect((await choose(wrong, 0)).status, wrong).toBe(400);
+    put(admin, { unsubscribeLine: { value, version } });
+  const wrong = ['No link', '[Stop]', link(' '), '{{email:unsubscribe_link}}'];
+  for (const text of [...wrong, link('One') + link('Two'), '{{contact:first_name|Stop}}']) {
+    expect((await choose(text, 0)).status, text).toBe(400);
   }
-  expect((await choose('Geen zin meer? [Meld je af].', 0)).status).toBe(200);
-  expect(await read(admin)).toMatchObject({
-    unsubscribeNl: { value: 'Geen zin meer? [Meld je af].' },
-    unsubscribeEn: { version: 0 },
-  });
+  const mine = `Geen zin meer? ${link('Meld je af')}.`;
+  expect((await choose(mine, 0)).status).toBe(200);
+  expect(await read(admin)).toMatchObject({ unsubscribeLine: { value: mine } });
   expect((await choose('', 1)).status).toBe(200);
-  expect((await read(admin)).unsubscribeNl.value).toBe(own);
+  expect((await read(admin)).unsubscribeLine.value).toBe(own);
 
-  const later = await (await start({ UNSUBSCRIBE_LINE_EN: 'Bye? [Stop]' })).logInAsAdmin();
-  expect(await read(later)).toMatchObject({ unsubscribeEn: { inEnv: true, value: 'Bye? [Stop]' } });
-  const refused = await put(later, { unsubscribeEn: { value: '', version: 0 } });
+  const value = `Bye? ${link('Stop')}`;
+  const later = await (await start({ UNSUBSCRIBE_LINE: value })).logInAsAdmin();
+  expect(await read(later)).toMatchObject({ unsubscribeLine: { inEnv: true, value } });
+  const refused = await put(later, { unsubscribeLine: { value: '', version: 2 } });
   expect(refused.status).toBe(409);
 });
 

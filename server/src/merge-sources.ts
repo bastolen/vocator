@@ -10,6 +10,7 @@ import { readEntrySource } from './entry-values.ts';
 import { samples } from './field-samples.ts';
 import { guard } from './guards.ts';
 import { notAllowed } from './permissions.ts';
+import { unsubscribeLink } from './unsubscribe-text.ts';
 
 /** Something that an email can fill in for each person, such as `{{contact:first_name}}`. */
 export interface MergeField {
@@ -60,7 +61,6 @@ function fromField({ name, title, type, options, least }: ContactField): MergeFi
 
 /** What belongs to one email that someone gets. */
 export const viewLink = 'email:view_online_link';
-export const unsubscribeLink = 'email:unsubscribe_link';
 const email = (publicUrl: string): MergeSource => ({
   ...{ id: 'email', title: 'This email', titles: { nl: 'Deze e-mail' } },
   fields: [

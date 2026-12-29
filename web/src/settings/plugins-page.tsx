@@ -16,6 +16,7 @@ import {
 } from '@vocator/ui-kit';
 
 import type { Plugin } from '../app.tsx';
+import { usePluginSettings } from '../plugin-parts.tsx';
 import { TerminalContext, useCommand } from '../terminal.ts';
 import { words } from '../words.ts';
 import { SettingsPage } from './settings-pages.tsx';
@@ -82,6 +83,7 @@ function PluginRow({ plugin }: { plugin: Plugin }) {
   const websites = new Set(
     blocks.flatMap(({ websites: { data, frames } }) => [...data, ...frames]),
   );
+  const hasSettings = usePluginSettings().some((one) => one.id === id);
   const adds = [
     screen && text.oneMenuItem,
     permissions.length > 0 && text.permissions(permissions.length, number(permissions.length)),
@@ -122,6 +124,7 @@ function PluginRow({ plugin }: { plugin: Plugin }) {
             <p>{adds.join(', ')}</p>
           </>
         )}
+        {hasSettings && <TextLink to={`/settings/plugins/${id}`}>{text.itsSettings}</TextLink>}
       </div>
       <div className="max-lg:col-start-3 max-lg:row-start-1">
         {error && <Status tone="bad">{text.stateBroken}</Status>}

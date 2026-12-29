@@ -140,8 +140,7 @@ function Lines() {
       <Content {...general} kind="form">
         {(data) => (
           <SettingRows>
-            <LineRow language="en" data={data} reload={general.reload} />
-            <LineRow language="nl" data={data} reload={general.reload} />
+            <LineRow data={data} reload={general.reload} />
           </SettingRows>
         )}
       </Content>

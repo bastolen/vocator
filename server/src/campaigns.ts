@@ -46,7 +46,7 @@ import { campaignSubjects, readSubjects, type PluginRules } from './rule-query.t
 import type { Subject } from './rules.ts';
 import type { Vault } from './secrets.ts';
 import { sure } from './sure.ts';
-import type { LineFor } from './unsubscribe-line.ts';
+import type { CurrentLine } from './unsubscribe-line.ts';
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
@@ -159,7 +159,7 @@ interface Options {
   runs: Pick<CampaignRuns, 'startByHand' | 'momentFor' | 'findExit'>;
   maker: Maker;
   mail: Mail;
-  lineFor: LineFor;
+  currentLine: CurrentLine;
   following: EmailFollowing['current'];
   vault: Vault;
   /** The hosts that an administrator allows. */

@@ -74,19 +74,9 @@ export function PluginPartsProvider({
 
 /** The parts of plugins for a place, by the title of the plugin. They come after those of Vocator. */
 export function usePluginParts<Place extends keyof PartPlaces>(place: Place): AddedPart<Place>[] {
-  const { plugins, loaded, load } = useContext(PartsContext);
+  const { loaded, load } = useContext(PartsContext);
   const { language } = useLanguage();
-  const { may } = useUser();
-  const here = plugins
-    .filter(({ screen, error }) => screen && !error)
-    .map((plugin) => ({
-      plugin,
-      parts: plugin.parts.filter(
-        ({ place: other, permission }) => other === place && (!permission || may(permission)),
-      ),
-    }))
-    .filter(({ parts }) => parts.length)
-    .toSorted((one, other) => one.plugin.title.localeCompare(other.plugin.title));
+  const here = usePluginsWith(place);
   const ids = here.map(({ plugin }) => plugin.id).join();
   const now = useNewest({ here, load });
   useEffect(() => now.current.here.forEach(({ plugin }) => now.current.load(plugin)), [ids, now]);
@@ -103,6 +93,32 @@ export function usePluginParts<Place extends keyof PartPlaces>(place: Place): Ad
       };
     }),
   );
+}
+
+/** The plugins with a part for this place that this person may see. It does not load their code. */
+function usePluginsWith(place: keyof PartPlaces) {
+  const { plugins } = useContext(PartsContext);
+  const { admin, may } = useUser();
+  return plugins
+    .filter(({ screen, error }) => screen && !error)
+    .map((plugin) => ({
+      plugin,
+      parts: plugin.parts.filter(
+        ({ place: other, permission }) =>
+          other === place && (permission ? may(permission) : place !== 'settings.page' || admin),
+      ),
+    }))
+    .filter(({ parts }) => parts.length)
+    .toSorted((one, other) => one.plugin.title.localeCompare(other.plugin.title));
+}
+
+/** The plugins with pages in the settings, with the title of each page. */
+export function usePluginSettings() {
+  const { language } = useLanguage();
+  return usePluginsWith('settings.page').map(({ plugin: { id, title }, parts }) => ({
+    ...{ id, title },
+    pages: parts.map(({ key, title, titles }) => ({ key, title: titles[language] ?? title })),
+  }));
 }
 
 /** The types of contact fields of the plugins that run now. */
