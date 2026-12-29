@@ -36,8 +36,9 @@ administrator.
 - **Install:** [quick start](docs/src/content/docs/install/quick-start.md),
   [settings](docs/src/content/docs/install/settings.md),
   [commands](docs/src/content/docs/install/commands.md),
-  [your own domain](docs/src/content/docs/install/domain.md) and
-  [upgrading](docs/src/content/docs/install/upgrade.md)
+  [your own domain](docs/src/content/docs/install/domain.md),
+  [upgrading](docs/src/content/docs/install/upgrade.md) and
+  [backups](docs/src/content/docs/install/backup.md)
 - **Use:** [contacts](docs/src/content/docs/use/contacts.md),
   [segments](docs/src/content/docs/use/segments.md), [emails](docs/src/content/docs/use/emails.md),
   [users](docs/src/content/docs/use/users.md) and [roles](docs/src/content/docs/use/roles.md)

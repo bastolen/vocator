@@ -102,6 +102,23 @@ while read -r minute hour day month weekday command; do
   [[ "$minute" == '#' ]] || sh -c "$command" < /dev/null || fail "This line of the crontab fails: $command"
 done < "$main/crontab.txt"
 
+step 'Make a backup and put it back, as in the documentation'
+in_app sh -c 'echo kept > /files/kept'
+compose exec -T db pg_dump -U vocator -Fc vocator < /dev/null > "$folder/database.dump"
+compose run --rm -T app tar -cC / files plugins < /dev/null > "$folder/files.tar"
+in_app sh -c 'rm /files/kept; echo new > /files/new'
+compose exec -T db psql -U vocator -c 'create table added_later ()' < /dev/null > /dev/null
+compose stop app
+compose exec -T db dropdb -U vocator vocator < /dev/null
+compose exec -T db createdb -U vocator vocator < /dev/null
+compose exec -T db pg_restore -U vocator -d vocator --exit-on-error < "$folder/database.dump"
+compose run --rm -T app sh -c 'find /files /plugins -mindepth 1 -delete && tar -xC /' < "$folder/files.tar"
+compose up --detach --wait
+[[ "$(in_app sh -c 'cat /files/kept; ls /files')" == kept*kept* ]] || fail 'The files did not come back.'
+in_app test ! -e /files/new || fail 'A file from after the backup is still there.'
+[[ "$(compose exec -T db psql -U vocator -Atc "select to_regclass('added_later') is null" < /dev/null)" == t ]] ||
+  fail 'The database is not the one of the backup.'
+
 step 'Refuse a second installation with the same name'
 mkdir -p "$folder/other/$name"
 if (cd "$folder/other/$name" && VOCATOR_ASK=no sh "$installer") > /dev/null 2>&1; then fail 'It took over the first one.'; fi

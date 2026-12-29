@@ -5,7 +5,8 @@ sidebar:
   order: 1
 ---
 
-You need a server or computer with [Docker](https://docs.docker.com/get-started/get-docker/) and Docker Compose.
+You need a server or computer with [Docker](https://docs.docker.com/get-started/get-docker/) and Docker Compose, and
+[2 GB of memory](#memory).
 
 1. Make a folder for Vocator, and run the install script in it:
 
@@ -94,8 +95,33 @@ such as `%40` for `@`.
 It can run on another server, or on this one outside Docker. For one on this server, write `localhost`. On Linux,
 Vocator then uses the network of the server, so your PostgreSQL does not have to listen to anyone else.
 
+Vocator does not need a superuser. As an administrator of your PostgreSQL, make a user that can only use this
+database:
+
+```sql
+create role vocator login password 'a-long-password';
+create database vocator owner vocator;
+```
+
+Its address is then `postgres://vocator:a-long-password@localhost:5432/vocator`. Vocator makes its own tables in it, and
+the extension `pg_trgm`, which comes with PostgreSQL. On some systems that is in a package of its own, such as
+`postgresql18-contrib`.
+
+## Memory
+
+| What runs                             | Memory       |
+| ------------------------------------- | ------------ |
+| Vocator                               | About 210 MB |
+| The PostgreSQL in Docker              | 50 to 200 MB |
+| Each command, for as long as it takes | About 270 MB |
+
+These were measured with up to 114,000 contacts. With the usual crontab, at most two commands start together, so
+2 GB is enough for a server with only Vocator. With more than 12 times per hour, more commands can run at
+once. Take 4 GB then.
+
 ## What is next
 
 - [Open it to other people](domain.md), with your own domain and https.
 - [Set up email](settings.md#email), so Vocator can send invitations.
+- [Make a backup every night](backup.md#every-night).
 - [Invite people](../use/users.md).

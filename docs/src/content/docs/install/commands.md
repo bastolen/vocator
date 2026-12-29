@@ -2,7 +2,7 @@
 title: Commands
 description: What you can do in the terminal of the server.
 sidebar:
-  order: 5
+  order: 6
 ---
 
 Run these in the folder of Vocator, while it runs. With Docker, put `docker compose exec app` in front of each
@@ -73,6 +73,15 @@ With the usual 12 times per hour, they look like this:
 They start one minute after each other, in the order that they need: first what changes contacts, then segments, then
 campaigns, and then emails. So an imported contact can get the first email of a campaign within one round. The last five run once a day,
 at 3:00, 3:30, 3:45, 7:30 and 8:00 in the time zone of the server.
+
+### Change the schedule
+
+Run `crontab -e`, and change the lines there. `crontab.txt` is only a copy.
+
+- **More or less often:** the number behind `/` is the number of minutes between two rounds. For every 10 minutes, change
+  each `/5` to `/10`, and keep the numbers in front, so the order stays the same.
+- **A command that you do not need:** put a `#` in front of its line. The table below says what then no longer happens.
+- **After you moved the folder:** change the folder in each line.
 
 Without Docker, the lines look like this:
 
