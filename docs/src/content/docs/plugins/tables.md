@@ -6,7 +6,10 @@ sidebar:
 ---
 
 Vocator and plugins change the database in the same way: with a list of migrations. Each one runs
-once, in order of their names, when Vocator starts.
+once, in order of their names, with the command [`database:migrate`](../install/commands.md#update-the-tables).
+With `pnpm dev` that happens by itself.
+
+Until someone runs that command, your plugin does not start, and Vocator says why.
 
 ```ts title="src/server.ts"
 await migrate({

@@ -3,6 +3,8 @@ import { useEffect, type ReactNode } from 'react';
 import { api, ApiError, useApi, type CurrentUser } from '@vocator/plugin-kit/screen';
 import { Content, type Mode } from '@vocator/ui-kit';
 
+import type { Terminal } from './terminal.ts';
+
 type User = Omit<CurrentUser, 'may'> & { permissions: Record<string, string> };
 
 export interface Session {
@@ -12,6 +14,8 @@ export interface Session {
   settingUp: User | null;
   needsSetup: boolean;
   canEmail: boolean;
+  /** Only for a user. */
+  terminal: Terminal | null;
 }
 
 /**

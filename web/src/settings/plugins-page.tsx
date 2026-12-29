@@ -1,5 +1,5 @@
 import { PlusIcon, PuzzlePieceIcon } from '@phosphor-icons/react';
-import { useState } from 'react';
+import { use, useState } from 'react';
 
 import { useUser } from '@vocator/plugin-kit/screen';
 import {
@@ -17,6 +17,7 @@ import {
 } from '@vocator/ui-kit';
 
 import type { Plugin } from '../app.tsx';
+import { TerminalContext, useCommand } from '../terminal.ts';
 import { words } from '../words.ts';
 
 export function PluginsPage({ plugins }: { plugins: Plugin[] }) {
@@ -24,6 +25,11 @@ export function PluginsPage({ plugins }: { plugins: Plugin[] }) {
   const { admin } = useUser();
   const [adding, setAdding] = useState(false);
   const close = () => setAdding(false);
+  const whole = useCommand();
+  const { restart } = use(TerminalContext);
+  const install = [whole('plugin:add <name>'), whole('database:migrate'), restart]
+    .filter(Boolean)
+    .join('\n');
   return (
     <Page
       title={text.plugins}
@@ -59,12 +65,10 @@ export function PluginsPage({ plugins }: { plugins: Plugin[] }) {
         open={adding}
         onClose={close}
         title={text.installPlugin}
-        intro={text.installPluginText}
+        intro={`${text.installPluginText}${restart ? '' : ` ${text.thenRestart}`}`}
         actions={<Button onClick={close}>{text.done}</Button>}
       >
-        <Code>
-          {'docker compose exec vocator vocator plugin:add <name>\ndocker compose restart vocator'}
-        </Code>
+        <Code>{install}</Code>
       </Dialog>
     </Page>
   );

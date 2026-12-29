@@ -128,5 +128,5 @@ own translations:
 [Run Vocator from the code](../develop/start.md), build your plugin and install its folder:
 
 ```bash
-pnpm vocator plugin:add ./examples/hello
+pnpm dev:plugin:add ./examples/hello
 ```

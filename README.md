@@ -25,7 +25,8 @@ You need Docker and Git.
 git clone https://github.com/bastolen/vocator.git
 cd vocator
 ./setup.sh
-docker compose up --detach --build
+docker compose run --rm app vocator database:migrate
+docker compose up --detach --wait
 ```
 
 Open http://localhost:4000 and make your own account right away, because the first visitor becomes the

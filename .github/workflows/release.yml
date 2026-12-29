@@ -1,0 +1,241 @@
+# When a release is published: builds its Docker image, publishes it on Docker Hub (bastolen/vocator) and in
+# GitHub's registry (ghcr.io/bastolen/vocator), and then moves the `production` branch to it, where the install
+# script comes from. Merging the pull request of Release Please publishes a release. See "Releases" in
+# CONTRIBUTING.md for what has to be set up once.
+#
+# By hand (Actions, Release, Run workflow) it publishes the image of an existing release again.
+name: Release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The tag of a published release, such as v0.1.0
+        required: true
+        type: string
+
+# Every job asks for what it needs.
+permissions: {}
+
+# One at a time, in the order of the releases.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ github.event.release.tag_name || inputs.tag }}
+
+jobs:
+  # Finds the commit once, so everything after this uses the same one.
+  find:
+    name: Find the release
+    # A fork cannot publish to these places.
+    if: ${{ github.repository == 'bastolen/vocator' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      commit: ${{ steps.find.outputs.commit }}
+      version: ${{ steps.find.outputs.version }}
+    steps:
+      - name: Find the commit of the tag
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "This is not the tag of a release: $TAG"
+            exit 1
+          fi
+          state=$(gh release view "$TAG" --json isDraft,isPrerelease --jq '"\(.isDraft) \(.isPrerelease)"')
+          if [[ "$state" != 'false false' ]]; then
+            echo "$TAG is a draft or a pre-release."
+            exit 1
+          fi
+          # refs/tags/, so never a branch with the same name.
+          commit=$(gh api "repos/$GH_REPO/commits/refs/tags/$TAG" --jq .sha)
+          [[ "$commit" =~ ^[0-9a-f]{40}$ ]]
+          printf 'commit=%s\nversion=%s\n' "$commit" "${TAG#v}" | tee -a "$GITHUB_OUTPUT"
+
+  # Each kind of processor on a machine of its own. The image gets no tag yet, so nobody can download half
+  # of it.
+  build:
+    name: Build for ${{ matrix.processor }}
+    needs: find
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        include:
+          - processor: amd64
+            machine: ubuntu-latest
+          - processor: arm64
+            machine: ubuntu-24.04-arm
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      amd64: ${{ steps.digest.outputs.amd64 }}
+      arm64: ${{ steps.digest.outputs.arm64 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.find.outputs.commit }}
+          persist-credentials: false
+
+      - name: Check that the version is right
+        env:
+          VERSION: ${{ needs.find.outputs.version }}
+        run: |
+          [[ "$(jq -r .version package.json)" == "$VERSION" ]]
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      # Adds a list of everything inside (an SBOM) and how it was built.
+      - name: Build and upload
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/${{ matrix.processor }}
+          tags: |
+            docker.io/bastolen/vocator
+            ghcr.io/bastolen/vocator
+          outputs: type=image,push-by-digest=true,name-canonical=true,push=true
+          # The source connects the package on GitHub to this repository.
+          labels: |
+            org.opencontainers.image.title=Vocator
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ needs.find.outputs.commit }}
+            org.opencontainers.image.version=${{ needs.find.outputs.version }}
+            org.opencontainers.image.licenses=GPL-3.0-or-later
+          provenance: mode=max
+          sbom: true
+
+      - name: Remember the digest
+        id: digest
+        env:
+          PROCESSOR: ${{ matrix.processor }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          echo "$PROCESSOR=$DIGEST" >> "$GITHUB_OUTPUT"
+
+  # Makes one image of both, with the version as its tag.
+  publish:
+    name: Publish the image
+    needs: [find, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      packages: write
+      # To sign that this repository made the image.
+      id-token: write
+      attestations: write
+    steps:
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Add the tags
+        id: tag
+        env:
+          VERSION: ${{ needs.find.outputs.version }}
+          AMD64: ${{ needs.build.outputs.amd64 }}
+          ARM64: ${{ needs.build.outputs.arm64 }}
+          # Publishing an older release again must not make it the latest.
+          LATEST: ${{ github.event_name == 'release' }}
+        run: |
+          for image in docker.io/bastolen/vocator ghcr.io/bastolen/vocator; do
+            tags=(--tag "$image:$VERSION")
+            if [[ "$LATEST" == true ]]; then tags+=(--tag "$image:latest"); fi
+            docker buildx imagetools create "${tags[@]}" "$image@$AMD64" "$image@$ARM64"
+            digest=$(docker buildx imagetools inspect "$image:$VERSION" --format '{{.Manifest.Digest}}')
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+            echo "${image%%.*}=$digest" | tee -a "$GITHUB_OUTPUT"
+          done
+
+      # The proof that GitHub made it from this repository, which `gh attestation verify` checks.
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: docker.io/bastolen/vocator
+          subject-digest: ${{ steps.tag.outputs.docker }}
+          push-to-registry: true
+          # Only for organisations.
+          create-storage-record: false
+
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ghcr.io/bastolen/vocator
+          subject-digest: ${{ steps.tag.outputs.ghcr }}
+          push-to-registry: true
+          # Only for organisations.
+          create-storage-record: false
+
+  # After the image, so the install script never names an image that is not there yet. It works as the app of
+  # Release Please, because the rules of the branch let nobody else but an administrator move it.
+  production:
+    name: Move the production branch
+    needs: [find, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Get a token for the release app
+        id: app-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+
+      - name: Move the branch to the release
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          GH_REPO: ${{ github.repository }}
+          COMMIT: ${{ needs.find.outputs.commit }}
+        run: |
+          branch=$(gh api "repos/$GH_REPO/git/matching-refs/heads/production" \
+            --jq '.[] | select(.ref == "refs/heads/production") | .object.sha')
+          if [[ -z "$branch" ]]; then
+            gh api "repos/$GH_REPO/git/refs" -f ref=refs/heads/production -f sha="$COMMIT" --silent
+            echo "Made production at $TAG."
+            exit
+          fi
+          # An older release leaves the branch where it is.
+          status=$(gh api "repos/$GH_REPO/compare/$branch...$COMMIT" --jq .status)
+          case "$status" in
+            ahead)
+              # Without force, so it only moves forward.
+              gh api --method PATCH "repos/$GH_REPO/git/refs/heads/production" -f sha="$COMMIT" -F force=false --silent
+              echo "Moved production to $TAG."
+              ;;
+            identical | behind) echo "Production already has $TAG." ;;
+            *)
+              echo "Production is not on the history of $TAG: $status"
+              exit 1
+              ;;
+          esac

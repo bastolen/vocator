@@ -39,7 +39,8 @@ runs them on every pull request, along with the linters, the builds and a check 
 problems in the packages Vocator uses.
 
 A pull request that only changes the documentation or the linters skips the tests, and one that can't
-affect the UI kit skips the tests of its stories. The rules are in `.github/tests-to-run.sh`: add a new folder there
+affect the UI kit skips the tests of its stories. When a change can affect the Docker image, GitHub also builds
+it and tries it with `.github/check-image.sh`, which you can run yourself too. The rules are in `.github/tests-to-run.sh`: add a new folder there
 if it can skip tests too. After a merge, `main` skips the tests when the pull request already passed
 with exactly the same files, and runs all of them otherwise.
 
@@ -54,3 +55,31 @@ A Git hook checks that commit messages have this form:
 Common types: `feat` (new feature), `fix` (bug fix), `docs`, `style`, `refactor`, `test`, `chore`,
 `ci`. Add `!` after the type (such as `feat!:`) for a breaking change. Pull request titles have the
 same form, and CI checks them, because a pull request lands on `main` as one commit with its title.
+
+## Releases
+
+Release Please keeps a pull request open with the next version and the changelog, made from the commit messages on
+`main`. Merging it publishes the release, and then `.github/workflows/release.yml`:
+
+1. builds the Docker image for Intel/AMD and ARM from the commit of the release
+2. publishes it as `bastolen/vocator` on Docker Hub, with a copy at `ghcr.io/bastolen/vocator`, with the version as its
+   tag and as `latest`
+3. moves the `production` branch to the release
+
+When a step fails, choose **Re-run failed jobs**. An image comes with a list of what is inside, and with proof that
+GitHub made it from this repository:
+
+```bash
+gh attestation verify oci://docker.io/bastolen/vocator:<version> --repo bastolen/vocator
+docker buildx imagetools inspect bastolen/vocator:<version> --format '{{ json .SBOM }}'
+```
+
+An administrator of the repository sets this up once:
+
+- **The GitHub app for Release Please**, with write access to contents, issues and pull requests. Its client ID is the
+  variable `RELEASE_APP_CLIENT_ID`, and its private key the secret `RELEASE_APP_PRIVATE_KEY`.
+- **Docker Hub**: the public repository `bastolen/vocator` and an access token that can read and write. Your name there is
+  the variable `DOCKERHUB_USERNAME`, and the token the secret `DOCKERHUB_TOKEN`.
+- **The rules of `production`**: import `.github/rulesets/production.json` under **Settings → Rules → Rulesets**, and add
+  the GitHub app to its bypass list. Then only a release or an administrator can move that branch.
+- **The package on GitHub**: make it public after the first release.

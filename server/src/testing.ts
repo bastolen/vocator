@@ -50,6 +50,7 @@ export const skipSecondStep = (db: Kysely<Database>, email: string) =>
 interface Options {
   db: Kysely<Database>;
   pluginsDir?: string;
+  updateTables?: boolean;
   sendMail?: SendMail;
   webDir?: string;
   /** What is in .env. */
@@ -75,6 +76,7 @@ export const password = 'correct horse battery';
 export async function startVocator({
   db,
   pluginsDir = '/nowhere',
+  updateTables = true,
   sendMail,
   webDir = '/nowhere',
   env,
@@ -94,6 +96,7 @@ export async function startVocator({
     secret,
     sendMail,
     pluginsDir,
+    updateTables,
     webDir,
     activityDays,
     rules,

@@ -6,6 +6,7 @@ import { page } from 'vitest/browser';
 import { LanguageProvider } from '@vocator/ui-kit';
 
 import '../style.css';
+import { TerminalContext } from '../terminal.ts';
 import { CommandsPage } from './commands-page.tsx';
 
 let stop = () => {};
@@ -23,6 +24,11 @@ const command = (name: string, last: object | null, scheduled = true) => ({
   ...{ description: `About ${name}`, descriptions: { nl: `Over ${name}` } },
 });
 
+const terminal = {
+  start: 'docker compose exec app vocator ',
+  restart: 'docker compose restart app',
+};
+
 async function open(...commands: object[]) {
   vi.spyOn(window, 'fetch').mockImplementation(async () => Response.json(commands));
   const place = document.body.appendChild(document.createElement('div'));
@@ -30,7 +36,9 @@ async function open(...commands: object[]) {
   root.render(
     <LanguageProvider>
       <MemoryRouter>
-        <CommandsPage />
+        <TerminalContext value={terminal}>
+          <CommandsPage />
+        </TerminalContext>
       </MemoryRouter>
     </LanguageProvider>,
   );
@@ -75,6 +83,8 @@ test('says since when a command runs, also on a phone', async () => {
 test('copies the whole command', async () => {
   const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
   await open(command('short:run', null));
-  await page.getByRole('button', { name: 'Copy vocator short:run' }).click();
-  expect(write).toHaveBeenCalledWith('vocator short:run');
+  await page
+    .getByRole('button', { name: 'Copy docker compose exec app vocator short:run' })
+    .click();
+  expect(write).toHaveBeenCalledWith('docker compose exec app vocator short:run');
 });

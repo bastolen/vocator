@@ -17,7 +17,8 @@ const repository = 'https://github.com/bastolen/vocator';
 const install = `git clone ${repository}.git
 cd vocator
 ./setup.sh
-docker compose up --detach --build`;
+docker compose run --rm app vocator database:migrate
+docker compose up --detach --wait`;
 
 const plugin = `const plugin = async ({ router, allow }) => {
   router.get(

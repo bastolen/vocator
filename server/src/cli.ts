@@ -1,10 +1,13 @@
 #!/usr/bin/env node
+import { readFileSync } from 'node:fs';
+
 import { allowAllAddresses } from './allow-all-addresses.ts';
 import { backgroundCommand, isBackground } from './background-commands.ts';
 import { isCommand, type CommandName } from './commands.ts';
 import { config } from './config.ts';
 import { createAdmin } from './create-admin.ts';
 import { connect } from './database.ts';
+import { migrateDatabase } from './migrate-database.ts';
 import { addPlugin, listPlugins, removePlugin } from './plugins.ts';
 import { resetTwoStep } from './reset-two-step.ts';
 import { runOnce } from './run-once.ts';
@@ -13,9 +16,8 @@ import { updateSegments } from './update-segments.ts';
 
 const startHelp = `Starts Vocator, and keeps running until you stop it. In Docker this happens by itself.
 
-First it makes everything ready:
-  - It brings the tables in the database up to date, so an update needs nothing else.
-  - It loads the plugins.
+It never changes the tables in the database. When those are of another version, it stops and says what
+to do.
 
 It only shows the app. For work that takes long, there are commands to run on a schedule, such as
 bulk-change:run and cleanup:run.
@@ -41,11 +43,16 @@ const help = `Usage:
   vocator bounce:read
   vocator domain:check
   vocator cleanup:run
+  vocator database:migrate
   vocator plugin:list
   vocator plugin:add <npm package, .tgz file, folder or URL>
   vocator plugin:remove <package name>
 
-Add --help to a command to read more about it.`;
+Add --help to a command to read more about it, and use vocator --version to see which version this is.`;
+
+/** Release Please raises it in the package.json of the whole repository. */
+const readVersion = (): string =>
+  JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version;
 
 /** Runs the command that someone typed, or shows the help. */
 async function run([command, ...args]: string[]) {
@@ -55,6 +62,9 @@ async function run([command, ...args]: string[]) {
   }
   if (command === '--help' || command === '-h') {
     return console.log(help);
+  }
+  if (command === '--version' || command === '-v') {
+    return console.log(readVersion());
   }
   if (!isCommand(command) || (command.startsWith('plugin:') && wantsHelp)) {
     if (wantsHelp) {
@@ -67,7 +77,7 @@ async function run([command, ...args]: string[]) {
       ? await runCommand(command, args)
       : await runAndSave(command, () => runCommand(command, args));
   // A plugin can keep running after a command that started it, so nothing waits for it to stop.
-  if (isBackground(command) || command === 'segment:update') {
+  if (isBackground(command) || ['segment:update', 'database:migrate'].includes(command)) {
     process.exit(good ? 0 : 1);
   }
 }
@@ -105,6 +115,9 @@ async function runCommand(command: CommandName, args: string[]): Promise<boolean
   if (command === 'segment:update') {
     return updateSegments(args);
   }
+  if (command === 'database:migrate') {
+    return migrateDatabase(args);
+  }
   if (isBackground(command)) {
     return backgroundCommand(command, args);
   }
@@ -122,7 +135,9 @@ async function runCommand(command: CommandName, args: string[]): Promise<boolean
     throw new Error(help);
   } else if (command === 'plugin:add') {
     addPlugin(config.pluginsDir, target);
-    console.log('Installed. Restart Vocator to use it.');
+    console.log(
+      `Installed. To use it, run this command and then restart Vocator: ${config.terminal.start}database:migrate`,
+    );
   } else {
     removePlugin(config.pluginsDir, target);
     console.log('Removed. Restart Vocator to finish.');

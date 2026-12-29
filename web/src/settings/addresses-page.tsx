@@ -31,6 +31,7 @@ import {
   useWords,
 } from '@vocator/ui-kit';
 
+import { useCommand } from '../terminal.ts';
 import { useTask } from '../use-task.ts';
 import { words } from '../words.ts';
 
@@ -80,6 +81,7 @@ export function AddressesPage() {
 
 function Settings({ data, reload }: { data: Addresses; reload: () => void }) {
   const text = useWords(words);
+  const whole = useCommand();
   const [task, setTask] = useState<Task>();
   const { run, problem, clear } = useTask();
   const { version, on, source, allowed, address, listed } = data;
@@ -189,7 +191,7 @@ function Settings({ data, reload }: { data: Addresses; reload: () => void }) {
       <SourceForm data={data} save={save} />
 
       <Section title={text.nobodyGetsIn} intro={text.nobodyGetsInText}>
-        <Code>docker compose exec vocator vocator ip-list:disable</Code>
+        <Code>{whole('ip-list:disable')}</Code>
       </Section>
 
       {task?.kind === 'edit' && (

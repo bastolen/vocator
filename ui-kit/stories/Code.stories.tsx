@@ -23,7 +23,7 @@ export const Examples = meta.story(function Example() {
       <Code label="Copy snippet">
         {'<script src="https://vocator.example.com/track.js" async></script>'}
       </Code>
-      <Code>docker compose restart vocator</Code>
+      <Code>docker compose restart app</Code>
     </Stack>
   );
 });

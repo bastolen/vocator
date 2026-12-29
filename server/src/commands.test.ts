@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
 
 import { afterAll, beforeAll, expect, test } from 'vitest';
 
@@ -32,6 +33,12 @@ function run(args: string[], databaseUrl = url) {
     program.on('close', (code) => resolve({ code, output })),
   );
 }
+
+test('tells only users how to run a command here', async () => {
+  const terminal = async (send: Send) => (await (await send('/auth/api/session')).json()).terminal;
+  expect(await terminal(admin)).toEqual({ start: 'pnpm ', restart: null });
+  expect(await terminal(vocator.visitor)).toBe(null);
+});
 
 const read = async () => {
   const all: { name: string; last: object | null }[] = await (
@@ -68,6 +75,14 @@ test('a command that failed says so, and nobody keeps what was typed after it', 
   expect((await read())['user:two-step:reset']).toMatchObject({ failed: true, running: false });
   const saved = await db.selectFrom('commandRuns').selectAll().execute();
   expect(JSON.stringify(saved)).not.toContain('secret');
+});
+
+test('says its version without a database', async () => {
+  const file = await readFile(new URL('../../package.json', import.meta.url), 'utf8');
+  expect(await run(['--version'], '')).toEqual({
+    code: 0,
+    output: `${JSON.parse(file).version}\n`,
+  });
 });
 
 test('asking for help is not a run', async () => {
