@@ -163,7 +163,9 @@ export function timelineRouter({ db, allow, rules }: Options) {
               ? withCampaign(details, user)
               : event.kind.startsWith('email.')
                 ? withBroadcast(withCampaign(withEmail(details, user), user), broadcasts)
-                : details,
+                : event.kind === 'visitor.recognized'
+                  ? withEmail(withForm(details, entries), user)
+                  : details,
       /** What the run of a campaign did, for who may see campaigns. */
       run: runs.get((details as ContactChanges).campaign?.run ?? ''),
       visit: visits.get((details as ContactChanges).visit ?? ''),

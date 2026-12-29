@@ -15,6 +15,7 @@ import {
   FlowArrowIcon,
   FunnelSimpleIcon,
   GlobeIcon,
+  IdentificationBadgeIcon,
   ListChecksIcon,
   MegaphoneIcon,
   NoteIcon,
@@ -449,6 +450,12 @@ function useItem(
         }),
       };
     }
+    if (kind === 'visitor.recognized') {
+      return {
+        title: text.recognized(isolate(details.website ?? '')),
+        icon: IdentificationBadgeIcon,
+      };
+    }
     if (kind === 'visitor.forgotten') {
       return { title: text.forgotten, icon: TrashIcon };
     }
@@ -729,6 +736,7 @@ function useReason(fields: ContactField[]) {
     const itsApp = details.app && text.byApp(isolate(details.app.name));
     const more = [
       why && <bdi>{why}</bdi>,
+      details.byBrowser && text.byBrowser,
       cause === 'merge' && text.byMerging,
       cause === 'spam' && text.asSpam,
       cause === 'bounce' && (bounce ? sent.bounceReasons[bounce.reason] : text.noArrival),
@@ -827,7 +835,11 @@ function useReason(fields: ContactField[]) {
       return { icon: UserCircleIcon, title: text.byThemselves, detail: stack(...more) };
     }
     if (kind === 'visitor.visited') {
-      const { source, utm = {} } = visit ?? {};
+      const { source, utm = {}, email } = visit ?? {};
+      if (email) {
+        const title = text.emailLink(isolate(email.name));
+        return { icon: EnvelopeSimpleIcon, title, detail: stack(...more) };
+      }
       const campaign = utm.utm_campaign ?? utm.utm_source;
       const from = source && text.cameFrom(isolate(source));
       if (campaign) {
@@ -837,6 +849,10 @@ function useReason(fields: ContactField[]) {
       return from
         ? { icon: GlobeIcon, title: from, detail: stack(...more) }
         : { icon: UserCircleIcon, title: text.byThemselves, detail: stack(...more) };
+    }
+    if (kind === 'visitor.recognized' && details.email) {
+      const title = text.emailLink(isolate(details.email.name));
+      return { icon: EnvelopeSimpleIcon, title, detail: stack(...more) };
     }
     if (kind === 'contact.added' && details.website) {
       const title = text.byVisiting(isolate(details.website));

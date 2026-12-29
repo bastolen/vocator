@@ -8,7 +8,7 @@ import {
   type RuleGroup,
   type Subject,
 } from '../../../server/src/rules.ts';
-import { closedWords, segmentWords, wordsOfDetail } from './words.ts';
+import { closedWords, segmentWords, unitOf, wordsOfDetail } from './words.ts';
 
 /** Says rules as one sentence, such as "Country is one of Belgium and Age is more than 18". */
 export function useSayRules(subjects: Subject[], gone: string) {
@@ -24,18 +24,22 @@ export function useSayRules(subjects: Subject[], gone: string) {
       return `${isolate(subject.title)} (${closedWords(text, on)})`;
     }
     const which = (subject.details ?? []).flatMap(({ key, title, options, free }) =>
-      where[key]?.is === 'contains'
-        ? `${wordsOfDetail(text, { key, title })?.label ?? title} ${text.operators.usual.contains} ${isolate(String(where[key].value))}`
+      where[key]?.is === 'contains' || where[key]?.is === 'starts'
+        ? `${wordsOfDetail(text, { key, title })?.label ?? title} ${text.operators.usual[where[key].is]} ${isolate(String(where[key].value))}`
         : ((where[key]?.value ?? []) as string[]).map((chosen) => {
             const option = options.find(({ value }) => value === chosen);
-            const own = option?.whole && wordsOfDetail(text, { key, title })?.whole[chosen];
-            return isolate(own ?? option?.label ?? (free ? chosen : text.unknown));
+            const own = wordsOfDetail(text, { key, title });
+            if (free && key !== 'link') {
+              return `${own?.label ?? title} ${text.operators.usual.is} ${isolate(chosen)}`;
+            }
+            return isolate(
+              (option && own?.whole[chosen]) ?? option?.label ?? (free ? chosen : text.unknown),
+            );
           }),
     );
     const about = which.length ? ` (${list(which)})` : '';
     const times = value as number;
-    const unit = on.startsWith('email:') ? text.emails.unit : text.times;
-    const count = is === 'never' ? '' : `${number(times)} ${unit(times)}`;
+    const count = is === 'never' ? '' : `${number(times)} ${unitOf(text, on, times)}`;
     const period = when && sayPeriod(when);
     const said = [text.operators.usual[is], count, period].filter(Boolean).join(' ');
     return `${isolate(subject.title)}${about}: ${said}`;

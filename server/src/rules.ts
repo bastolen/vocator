@@ -26,7 +26,8 @@ export interface Subject {
   /**
    * `contact:city` for a field, `hello:greetings` for a rule of a plugin, and one word for what else
    * Vocator knows: `tags`, `owner`, `segment`, `added`, `activity`, and `unsubscribed` and
-   * `blocked` with their `-reason`. Everything with `email:` is an event, such as `email:opened`.
+   * `blocked` with their `-reason`. Everything with `email:` is an event, such as
+   * `email:opened`, and so is what someone did on a website, such as `visit:page`.
    * Only in a campaign, there is also `entry:course` for an answer, `start:total` for what the start of
    * a plugin gave, and `campaign` and `campaign-done` for other campaigns.
    */
@@ -68,7 +69,7 @@ export interface Detail {
    */
   options: (Option & { whole?: true; unknown?: true })[];
   /**
-   * People write what it is, such as an address in an email: exactly, or with `contains` a part of it.
+   * People write what it is, such as an address in an email: exactly, or with `contains` or `starts` a part of it.
    * There are no `options` then.
    */
   free?: true;
@@ -267,7 +268,7 @@ export const isGoodWhen = (when: Rule['when']) =>
 const isGoodWhere = (where: Rule['where'] = {}, details: Detail[] = []) =>
   Object.entries(where).every(([key, { is, value }]) => {
     const detail = details.find((detail) => detail.key === key);
-    return is === 'contains'
+    return is === 'contains' || is === 'starts'
       ? detail?.free && inputs.text.safeParse(value).success
       : detail && is === 'any' && inputs.list.safeParse(value).success;
   });

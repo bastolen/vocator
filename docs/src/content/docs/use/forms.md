@@ -183,7 +183,8 @@ someone sent it.
 The entry is always saved first, and visitors never wait for an email. When an action fails, nothing is lost: see
 [What happened with an entry](form-entries.md#what-happened-with-an-entry).
 
-Tags and segments need a contact. Without an email address or an external ID in the form, Vocator skips those actions.
+Tags and segments need a contact. Without an email address or an external ID in the form, Vocator skips those actions,
+unless [website tracking](website-tracking.md#recognize-people) recognizes a contact.
 
 You can only choose a segment that you may change yourself, and a colleague who may see entries. To email the person, you
 need the permission **Send to one person** for emails.

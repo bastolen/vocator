@@ -38,6 +38,12 @@ export function shortLink(link: string) {
   return short.length > 40 ? `${short.slice(0, 39)}…` : short;
 }
 
+/** `/` alone is the first page, so that one stays. */
+const shortPage = (page: string) => {
+  const address = page.trim().replace(/^https?:\/\/(www\.)?/i, '');
+  return address.length > 40 ? `${address.slice(0, 39)}…` : address;
+};
+
 /** How long someone waits, such as "At most 2 weeks". */
 export const sayLimit = (
   { amount, unit }: UntilSettings,
@@ -83,6 +89,10 @@ export function sayUntil(settings: UntilSettings, tools: OwnTools): string | und
       const segment = nameIn(tools.segments, settings.segment);
       return segment && text.inSegment(isolate(segment));
     }
+    case 'page':
+      return settings.page.trim()
+        ? text.visits[settings.is](isolate(shortPage(settings.page)))
+        : undefined;
     case 'contact':
       return settings.rules.rules.length ? text.fits : undefined;
     case 'plugin':
@@ -114,6 +124,8 @@ export function isWaitChosen({ type, settings }: Pick<CampaignStep, 'type' | 'se
       return Boolean(until.form && isSameChosen);
     case 'segment':
       return Boolean(until.segment);
+    case 'page':
+      return Boolean(until.page.trim());
     case 'contact':
       return until.rules.rules.length > 0;
     case 'plugin':

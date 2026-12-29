@@ -30,6 +30,8 @@ export function useTitleOf() {
           'email:not-opened': text.emails.notOpened,
           'email:not-clicked': text.emails.notClicked,
         },
+        ...{ 'visit:last': text.visits.last, 'visit:page': text.visits.page },
+        ...{ 'visit:utm': text.visits.utm, 'visit:device': text.visits.device },
         ...{ campaign: text.inCampaign, 'campaign-done': text.throughCampaign },
       };
       return title || titles[on] || on;

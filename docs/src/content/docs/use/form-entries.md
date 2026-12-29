@@ -42,7 +42,8 @@ do not find the entry by it either.
 Every answer with a contact field replaces what the contact had. An empty answer replaces nothing. An answer that the
 field cannot hold only stays with the entry, and the entry says so.
 
-Without an email address and an external ID, nobody knows who sent the entry. It then has no contact.
+Without an email address and an external ID, nobody knows who sent the entry. It then has no contact, unless
+[website tracking](website-tracking.md#recognize-people) recognizes the browser. Then the answers do not change the contact.
 
 The [timeline](contacts.md#timeline-and-notes) of the contact shows which form someone sent, with their answers and what
 changed. The IP address is not there.

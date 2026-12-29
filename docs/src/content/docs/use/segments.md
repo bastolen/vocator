@@ -35,6 +35,7 @@ A rule has three parts: what it is about, what it says, and a value. For example
 - Whether Vocator [unsubscribed](contacts.md#addresses-that-do-not-work) them by itself, and why
 - Other segments
 - The [emails](#emails) that someone received, opened or clicked in
+- The [websites](#website-visits) that someone visited, and with which device
 - What a [plugin](../plugins/contacts.md#add-a-rule-for-segments) adds
 
 Rules about dates can move along with today, such as **is in the next** 30 days. For a birthday, choose **is today, in
@@ -92,6 +93,33 @@ What Vocator knows depends on the settings of the email:
 You can still use the rule. It then says for which of the emails you chose this is so. You change it under
 **Advanced** in the [details](emails.md#details-of-an-email) of the email, and that only counts for emails that go out
 after you publish it.
+
+### Website visits
+
+With [website tracking](website-tracking.md), you find people by what they did on your websites and landing pages:
+
+| Rule                        | What you can choose                                              | What it counts                    |
+| --------------------------- | ---------------------------------------------------------------- | --------------------------------- |
+| **Visited a page**          | The address of the page: exactly, how it starts, or a part of it | Every time that the page opened   |
+| **Came from a UTM value**   | `utm_source`, `utm_medium`, `utm_campaign`, and the others       | Visits                            |
+| **Visited with a device**   | Computer, phone or tablet                                        | Visits                            |
+| **Last visit to a website** | A period, such as **was more than** 30 days ago                  | The last page that someone opened |
+
+As with emails, you choose how many times and when. For example: visited a page that starts with `/pricing` at least 3 times
+in the last 30 days.
+
+- `/pricing` is that page on every website. `example.com/pricing` is only the one on `example.com`. You can also paste
+  the whole address.
+- Capitals, `www.` and a slash at the end make no difference. What comes after the `?` does not count, because Vocator does
+  not store it.
+- With more than one UTM value in a rule, all of them have to be in the same link.
+
+Only visits of people who [agreed to being followed](website-tracking.md#follow-visitors) count, and only as long as
+[Vocator keeps them](website-tracking.md#how-long-visits-stay). **At most** and **never** also fit people who never visited, or whom
+Vocator does not follow. Anonymous visitors are never in a segment. When Vocator [recognizes](website-tracking.md#recognize-people)
+one, their earlier visits count too.
+
+You can use these rules in the filter above the contacts and in campaigns as well, such as in a split.
 
 ### Time zone
 

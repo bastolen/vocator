@@ -65,7 +65,7 @@ sidebar:
   `timeline-runs.ts` finds the segments that belong in one item. On the screen, `web/src/contacts/timeline.tsx` says
   for each kind of event what happened in `useItem`, and who did it or what caused it in `useReason`.
 - **Filters and segments.** Both use the same rules. `rules.ts` has their shape and is also for the screens, and
-  `rule-query.ts` makes a query of them. `segments.ts` has the routes. `segment-updates.ts` finds out who is in a
+  `rule-query.ts` makes a query of them, with `email-events.ts` and `visit-events.ts` for what people did. `segments.ts` has the routes. `segment-updates.ts` finds out who is in a
   segment, and only runs from the command `segment:update`.
 - **Many contacts at once.** `bulk-changes.ts` works in small parts and keeps in the database how far it is. At most
   500 contacts are done right away, and the command `bulk-change:run` does more.
@@ -118,7 +118,7 @@ sidebar:
 - **Website tracking.** `vo.js` is the script for websites, and `tracking.ts` serves it at `/vo.js` and counts what it sends to
   that same address. Everyone can send something there, so it checks the website, the limit and the length of everything,
   and the answer never says anything about who looks. `website-visits.ts` stores the visits of a browser that is followed,
-  and only has a hash of the number in its cookie. `devices.ts` stores the device of a visit, a click or an open. `tracking-settings.ts` has the settings, and `tracking-routes.ts` the
+  and only has a hash of the number in its cookie. `devices.ts` stores the device of a visit, a click or an open. `visitors.ts` gives a browser to a contact, after a form or a link in an email. `tracking-settings.ts` has the settings, and `tracking-routes.ts` the
   routes for the screen.
 - **Campaigns.** `campaign-content.ts` says what a campaign is made of: the start, and the steps after it. What a kind of
   step does is in `campaign-steps.ts`, where the steps of Vocator use the same interface as those of plugins. On the

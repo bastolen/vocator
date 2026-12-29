@@ -408,3 +408,17 @@ test('shows the device of an opened email', async () => {
   expect(plain()).toContain('Firefox');
   expect(plain()).not.toContain('IP address');
 });
+
+test('says how someone was recognized', async () => {
+  const website = 'example.com';
+  open([
+    event({
+      ...{ kind: 'visitor.recognized' },
+      details: { website, form: { id: 'f', name: 'Brochure', entry: 'e' } },
+    }),
+    event({ kind: 'visitor.recognized', details: { website, email: { name: 'Welcome' } } }),
+  ]);
+  await expect.element(page.getByText(/^Recognized on/).first()).toBeVisible();
+  expect(plain()).toContain('Brochure');
+  expect(plain()).toMatch(/Link in the email .*Welcome/);
+});
