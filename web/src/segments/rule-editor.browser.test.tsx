@@ -8,6 +8,7 @@ import { LanguageProvider } from '@vocator/ui-kit';
 
 import type { Kind, Rule, RuleGroup, Subject } from '../../../server/src/rules.ts';
 import '../style.css';
+import { sure } from '../sure.ts';
 import { RuleEditor } from './rule-editor.tsx';
 
 const subject = (on: string, kind: Kind, title = ''): Subject => ({
@@ -230,4 +231,28 @@ test('who may not see emails sees that there is a rule, and cannot make one', as
   await userEvent.keyboard('{Enter}');
   await expect.element(page.getByRole('option', { name: 'City' })).toBeVisible();
   expect(page.getByRole('option', { name: 'Received an email' }).elements()).toHaveLength(0);
+});
+
+test('says for which emails Vocator does not find out who opened them', async () => {
+  const detail = sure(emails.details?.[0]);
+  const options = detail.options.map((option) =>
+    option.value === 'autumn' ? { ...option, unknown: true as const } : option,
+  );
+  const of = (on: string): Subject => ({ ...emails, on, details: [{ ...detail, options }] });
+  const where = (...value: string[]) => ({ where: { email: { is: 'any' as const, value } } });
+  const rule = { ...received, on: 'email:opened' };
+  const subjects = [of('email:opened'), of('email:clicked')];
+
+  open({ match: 'all', rules: [{ ...rule, ...where('autumn', 'open-day') }] }, false, subjects);
+  await expect.element(page.getByText(/does not see who opens these emails/)).toBeVisible();
+  const link = page.getByRole('link', { name: 'Autumn newsletter' });
+  await expect.element(link).toHaveAttribute('href', '/emails/autumn');
+  expect(page.getByRole('link', { name: 'Open day' }).elements()).toHaveLength(0);
+  await select('How many', 'never');
+  await expect.element(page.getByText(/People who did not receive an email/)).toBeVisible();
+  stop();
+
+  open({ match: 'all', rules: [rule, { ...received, on: 'email:clicked' }] }, false, subjects);
+  await expect.element(page.getByText(/Only emails that count opens per person/)).toBeVisible();
+  await expect.element(page.getByText(/Emails that do not follow clicks/)).toBeVisible();
 });

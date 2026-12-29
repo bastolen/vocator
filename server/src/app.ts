@@ -392,7 +392,13 @@ export async function createApp({
     '/contacts/export',
     exportRouter({ db, allow, confirmChanges, rules, timeZone: zone, formats }),
   );
-  api.use('/contacts', contactsRouter({ db, allow, fieldTypes, ways, rules, timeZone: zone }));
+  api.use(
+    '/contacts',
+    contactsRouter({
+      ...{ db, allow, fieldTypes, ways, rules, timeZone: zone },
+      following: following.current,
+    }),
+  );
   api.use(
     '/duplicates',
     duplicatesRouter({ db, allow, ways, country: country.current, checkFew: checkNow }),
@@ -404,7 +410,13 @@ export async function createApp({
   const imports = createImportWork(db, { fieldTypes, ways, rules, mail, publicUrl });
   api.use('/imports', importsRouter({ db, allow, sources: importSources, work: imports, rules }));
   api.use('/contact-fields', contactFieldsRouter({ db, allow, fieldTypes, checkFew: checkNow }));
-  api.use('/segments', segmentsRouter({ db, allow, rules, timeZone: timeZone.current }));
+  api.use(
+    '/segments',
+    segmentsRouter({
+      ...{ db, allow, rules, timeZone: timeZone.current },
+      following: following.current,
+    }),
+  );
   // Plugins start later, and add their blocks then.
   const maker = { publicUrl, plugins: createPluginBlocks() };
   api.use(

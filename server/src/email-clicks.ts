@@ -8,7 +8,7 @@ import type { ClickedEmail, Database } from '@vocator/plugin-kit/server';
 
 import { addEvent, type ContactChanges } from './contact-events.ts';
 import { contactWasActive } from './contacts.ts';
-import type { OpensWay } from './email-following.ts';
+import { usualPatience, type OpensWay } from './email-following.ts';
 import {
   addressOf,
   asTag,
@@ -48,8 +48,6 @@ declare module '@vocator/plugin-kit/server' {
   }
 }
 
-/** So long after a click it is clear whether a person did it, in milliseconds. */
-const usualPatience = 10_000;
 /** Clicks on other links in this time say that a program goes through all of them. */
 const together = 5;
 const manyLinks = 3;

@@ -286,7 +286,7 @@ export function campaignsRouter({
   router.get('/about', allow('campaigns.view'), async ({ user }, response) => {
     const may = (key: string) =>
       ['contacts.sensitive', 'emails.view'].includes(key) || user.may(key);
-    const about = await aboutRules(db, { ...user, may }, rules);
+    const about = await aboutRules(db, { ...user, may }, { rules, following });
     const subjects = [...about.subjects, ...(await campaignSubjects(db))];
     response.json({ ...about, subjects });
   });

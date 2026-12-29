@@ -180,7 +180,17 @@ const en = {
   closedRule:
     'Your role does not let you see emails, so it does not say here which ones it is about.',
   emails: {
-    received: 'Received an email',
+    ...{ received: 'Received an email', opened: 'Opened an email' },
+    clicked: 'Clicked in an email',
+    /** Before the names of emails for which Vocator does not find it out. */
+    unknownOpens:
+      'Vocator does not see who opens these emails, so only people who click in them count:',
+    unknownClicks: 'Vocator does not follow the links in these emails, so nobody counts for them:',
+    changeIt: 'You can change it under Advanced, in the details of the email.',
+    anyOpened:
+      'Only emails that count opens per person count here. Someone who clicked counts as well.',
+    anyClicked: 'Emails that do not follow clicks do not count here.',
+    neverOpened: 'People who did not receive an email are in it too.',
     unit: (count: number) => plural('en', count, { one: 'email', other: 'emails' }),
   },
   details: {
@@ -378,7 +388,16 @@ const nl: typeof en = {
   oneOf: 'een van',
   closedRule: 'Je rol laat je geen e-mails zien, dus staat hier niet over welke de regel gaat.',
   emails: {
-    received: 'Ontving een e-mail',
+    ...{ received: 'Ontving een e-mail', opened: 'Opende een e-mail' },
+    clicked: 'Klikte in een e-mail',
+    unknownOpens:
+      'Vocator ziet niet wie deze e-mails opent, dus alleen mensen die erin klikken tellen mee:',
+    unknownClicks: 'Vocator volgt de links in deze e-mails niet, dus niemand telt ervoor mee:',
+    changeIt: 'Je kunt het wijzigen onder Geavanceerd, in de details van de e-mail.',
+    anyOpened:
+      'Alleen e-mails die openingen per persoon tellen, tellen hier mee. Wie klikte, telt ook mee.',
+    anyClicked: 'E-mails die geen klikken volgen, tellen hier niet mee.',
+    neverOpened: 'Mensen die geen e-mail ontvingen, zitten er ook in.',
     unit: (count) => plural('nl', count, { one: 'e-mail', other: 'e-mails' }),
   },
   details: {

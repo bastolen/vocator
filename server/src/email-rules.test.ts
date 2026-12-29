@@ -309,3 +309,112 @@ test('an app hears what is not right about a rule', async () => {
   const shoes = { shoe: { is: 'any' as const, value: ['red'] } };
   expect((await wrong(received('never', 0, { where: shoes })))[0]).toBe(400);
 });
+
+/** As if someone clicked in the last email that this contact got, so many seconds ago. */
+async function click(contactId: string, seconds = 3600, more: object = {}) {
+  const { id } = await db
+    .selectFrom('sentEmails')
+    .select('id')
+    .where('contactId', '=', contactId)
+    .orderBy('id', 'desc')
+    .limit(1)
+    .executeTakeFirstOrThrow();
+  const at = new Date(Date.now() - seconds * 1000);
+  await db
+    .insertInto('emailClicks')
+    .values({ sentId: id, number: 1, link: 'https://example.com', at, ...more })
+    .execute();
+}
+const day = 86_400;
+const opened = (...more: Parameters<typeof received>): Rule => ({
+  ...{ ...received(...more), on: 'email:opened' },
+});
+const clicked = (...more: Parameters<typeof received>): Rule => ({
+  ...{ ...received(...more), on: 'email:clicked' },
+});
+
+test('counts who opened, also when only a click says so', async () => {
+  const news = await email('News');
+  const [open, both, click1, nothing] = [
+    await contact('open'),
+    await contact('both'),
+    await contact('click'),
+    await contact('nothing'),
+  ];
+  const openedAt = new Date(Date.now() - 2 * day * 1000);
+  await got(open, news, 9, { opens: 'person', openedAt });
+  await got(both, news, 9, { opens: 'person', openedAt });
+  await click(both);
+  await click(both, 60);
+  await got(click1, news, 9, { opens: 'totals' });
+  await click(click1);
+  await got(nothing, news, 9, { opens: 'person' });
+
+  expect(await fits(opened())).toEqual(['both', 'click', 'open']);
+  // Several clicks in one email are still one email.
+  expect(await fits(opened('at-least', 2))).toEqual([]);
+  expect(await fits(opened('never'))).toEqual(['nothing']);
+  expect(await fits(received(), opened('never'))).toEqual(['nothing']);
+  // The first time counts, so the click of today does not move an open of two days ago.
+  expect(await fits(opened('at-least', 1, { when: { is: 'last', value: 1 } }))).toEqual(['click']);
+  await got(open, news, 1, { opens: 'person', openedAt: new Date() });
+  expect(await fits(opened('at-least', 2))).toEqual(['open']);
+});
+
+test('only counts clicks of people, once it is clear that a person did it', async () => {
+  const [news, invoice] = [await email('News'), await email('Invoice', 'service')];
+  const [person, program, early, other] = [
+    await contact('person'),
+    await contact('program'),
+    await contact('early'),
+    await contact('other'),
+  ];
+  for (const one of [person, program, early]) {
+    await got(one, news);
+  }
+  await got(other, invoice, 0, { kind: 'service' });
+  await click(person, 40 * day);
+  await click(person);
+  await click(program, 3600, { automatic: true });
+  await click(early, 2);
+  await click(other);
+
+  expect(await fits(clicked())).toEqual(['other', 'person']);
+  expect(await fits(clicked('never'))).toEqual(['early', 'program']);
+  expect(await fits(clicked('at-least', 1, oneOf(news)))).toEqual(['person']);
+  expect(await fits(clicked('at-least', 1, oneOf('service')))).toEqual(['other']);
+  expect(await fits(clicked('at-least', 2))).toEqual([]);
+  const recent = { when: { is: 'last' as const, value: 7 } };
+  expect(await fits(clicked('at-least', 1, recent))).toEqual(['other']);
+  expect(await listed(all(clicked()))).toEqual(['other', 'person']);
+});
+
+test('says for which emails it does not find out who opened or clicked', async () => {
+  const version = async (name: string, content: object) => {
+    const id = await email(name);
+    await db
+      .insertInto('emailVersions')
+      .values([
+        { emailId: id, number: 1, content: { opens: 'off', clicks: false }, makerName: 'Ada' },
+        { emailId: id, number: 2, content, makerName: 'Ada' },
+      ] as never)
+      .execute();
+    return id;
+  };
+  const person = await version('Person', { opens: 'person' });
+  const totals = await version('Totals', { opens: 'totals', clicks: true });
+  // Without a choice of its own, the usual setting counts: opens only in the totals.
+  const usual = await version('Usual', {});
+  const none = await version('None', { opens: 'person', clicks: false });
+  const { subjects } = await ok(admin(`${segments}/about`));
+  const unknown = (on: string) =>
+    subjects
+      .find((subject: Json) => subject.on === on)
+      .details[0].options.filter(({ unknown }: Json) => unknown)
+      .map(({ value }: Json) => value)
+      .toSorted();
+  expect(unknown('email:received')).toEqual([]);
+  expect(unknown('email:opened')).toEqual([totals, usual].toSorted());
+  expect(unknown('email:clicked')).toEqual([none]);
+  expect(person).toBeTruthy();
+});

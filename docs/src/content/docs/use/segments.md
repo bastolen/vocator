@@ -34,7 +34,7 @@ A rule has three parts: what it is about, what it says, and a value. For example
 - Whether someone [unsubscribed](contacts.md#unsubscribed) or is on do not contact, and the reason
 - Whether Vocator [unsubscribed](contacts.md#addresses-that-do-not-work) them by itself, and why
 - Other segments
-- The [emails](#emails) that someone received
+- The [emails](#emails) that someone received, opened or clicked in
 - What a [plugin](../plugins/contacts.md#add-a-rule-for-segments) adds
 
 Rules about dates can move along with today, such as **is in the next** 30 days. For a birthday, choose **is today, in
@@ -42,13 +42,14 @@ any year**. Someone born on 29 February has their birthday on 28 February in oth
 
 ### Emails
 
-With **Received an email**, you find people by the emails that Vocator sent them. Such a rule says:
+With **Received an email**, **Opened an email** and **Clicked in an email**, you find people by the emails that Vocator
+sent them. Such a rule says:
 
 - **Which emails**: any email, any marketing email, any service email, or one or more emails that you choose.
 - **How many**: at least, at most or exactly a number of emails, or never.
-- **When** they went out: at any time, or in a period such as **in the last** 90 days.
+- **When** it was: at any time, or in a period such as **in the last** 90 days.
 
-For example: received at least 3 marketing emails in the last 30 days, or never received the email Open day.
+For example: opened at least 3 marketing emails in the last 30 days, or never received the email Open day.
 
 Every version of an email counts, and every way to send it: a broadcast, a campaign, a form, an app, or an email to one
 person. Someone who got the same email twice received 2 emails. An email that did not go out, or that came back, does
@@ -57,7 +58,26 @@ not count, and neither does a test.
 With several emails in one rule, one of them is enough. To find people who received all of them, make a rule for each
 email with **and** between them.
 
-**At most** also fits people who received nothing.
+**At most** and **never** also fit people who received nothing. To leave them out, add the rule **Received an email**
+with **and**.
+
+#### Opens and clicks
+
+An open counts from the first time that someone opened the email, and a click from their first click in it. Opening an
+email five times is still one email. Whoever clicked also opened it. The same clicks count as in the
+[results](emails.md#clicks), so not those of programs and colleagues. A new click counts after 10 seconds.
+
+[Opens are an estimate](emails.md#opens): some inboxes open every email by themselves, and others never tell it. For
+anything important, use a rule about clicks.
+
+What Vocator knows depends on the settings of the email:
+
+- When opens only count in the totals or not at all, only people who clicked count for **Opened an email**.
+- Without **Follow clicks**, nobody counts for **Clicked in an email**.
+
+You can still use the rule. It then says for which of the emails you chose this is so. You change it under
+**Advanced** in the [details](emails.md#details-of-an-email) of the email, and that only counts for emails that go out
+after you publish it.
 
 You can use these rules in the [filter](contacts.md) above the contacts and in [campaigns](campaigns.md) too. You need
 a role that can see emails to make one. Without it, you see that a segment has a rule about emails, but not which ones.

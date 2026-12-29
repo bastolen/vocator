@@ -68,7 +68,7 @@ A segment has one group of rules. With `all`, someone has to fit every rule, and
 
 ### Rules about emails
 
-A rule about something that people did, such as `email:received`, counts how many times it happened. This one is for
+The rules `email:received`, `email:opened` and `email:clicked` count in how many emails it happened. This one is for
 people who received at least 2 of these emails in the last 90 days:
 
 ```json
