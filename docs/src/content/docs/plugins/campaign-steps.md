@@ -110,6 +110,24 @@ When `run` throws an error, Vocator tries again later, for a day at most. When a
 twice for the same person. Give the `key` to another system, so that it does something only once. Without `run`, people go
 right on to the next step.
 
+## Send something to another system
+
+Use `callSystem` when your step sends data to an address that someone filled in:
+
+```ts title="src/server.ts"
+const { status, content } = await callSystem({
+  address: 'https://shop.example.com/orders',
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key },
+  content: JSON.stringify({ course }),
+})
+```
+
+It only sends to the [hosts that an administrator allows](../use/campaigns.md#allowed-hosts), so tell people which host to add. It
+never follows a redirect. When there is no answer within ten seconds or
+the host is not allowed, it throws an error, and Vocator tries the step again later. Any status is an answer, so check
+it yourself. You get `callSystem` in the same place as `db`, so routes and commands can use it too.
+
 ## In a test
 
 Someone can [test a campaign with one person](../use/campaigns.md#test-with-one-person). Vocator then never calls `run`. Add

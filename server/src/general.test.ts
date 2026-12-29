@@ -92,6 +92,28 @@ test('the websites that may show forms can be chosen and removed, and .env wins'
   expect((await put(later, { formWebsites: { value: '', version: 2 } })).status).toBe(409)
 })
 
+test('only an administrator chooses the allowed hosts, and .env wins', async () => {
+  const vocator = await start()
+  const admin = await vocator.logInAsAdmin()
+  const choose = (value: string, version: number, from = admin) =>
+    put(from, { allowedHosts: { value, version } })
+  const editor = await vocator.logInWithRole({ 'general.view': 'all', 'general.edit': 'all' })
+  expect((await choose('example.com', 0, editor)).status).toBe(403)
+  expect((await choose('not a host', 0)).status).toBe(400)
+  expect((await choose('*.Example.com,10.0.0.0/24', 0)).status).toBe(200)
+  expect(await read(admin)).toMatchObject({ allowedHosts: { value: '*.example.com,10.0.0.0/24' } })
+  const [entry] = await db
+    .selectFrom('activity')
+    .select('details')
+    .where('kind', '=', 'general.allowed-hosts')
+    .execute()
+  expect(entry?.details).toEqual({ from: '', to: '*.example.com, 10.0.0.0/24' })
+
+  const later = await (await start({ ALLOWED_HOSTS: 'crm.internal' })).logInAsAdmin()
+  expect(await read(later)).toMatchObject({ allowedHosts: { inEnv: true, value: 'crm.internal' } })
+  expect((await put(later, { allowedHosts: { value: '', version: 1 } })).status).toBe(409)
+})
+
 test('the line to unsubscribe needs a link, and an empty one is that of Vocator', async () => {
   const admin = await (await start()).logInAsAdmin()
   const own = (await read(admin)).unsubscribeNl.value

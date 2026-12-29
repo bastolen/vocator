@@ -273,7 +273,7 @@ const en = {
   joined: (path: string, step: string) => `The path ${path} goes on at ${step}`,
   ends: (path: string) => `The path ${path} ends here`,
   noContactText:
-    'Suspected spam has no contact. On its route you can use Wait, Split on data and Tell a colleague.',
+    'Suspected spam has no contact. On its route you can use Wait, Split on data, Tell a colleague and Tell a system.',
   /** The two paths from the start of a form. */
   routes: ['Normal entries', 'Suspected spam'],
   advanced: 'Advanced',
@@ -777,7 +777,7 @@ const nl: CampaignWords = {
   joined: (path, step) => `Het pad ${path} gaat verder bij ${step}`,
   ends: (path) => `Het pad ${path} eindigt hier`,
   noContactText:
-    'Vermoedelijke spam heeft geen contact. Op die route kun je Wachten, Splitsen op gegevens en Een collega inlichten gebruiken.',
+    'Vermoedelijke spam heeft geen contact. Op die route kun je Wachten, Splitsen op gegevens, Een collega inlichten en Een systeem inlichten gebruiken.',
   routes: ['Gewone inzendingen', 'Vermoedelijke spam'],
   advanced: 'Geavanceerd',
   spamRoute: 'Route voor vermoedelijke spam',

@@ -960,6 +960,18 @@ export interface PluginContext {
    */
   whenContactsMerge(move: ContactsMerged): void
   /**
+   * Sends a request to another system, such as a web shop. It only goes to the hosts that an administrator
+   * allows, so nobody can send data somewhere else. It never follows a redirect. When there is no answer within ten
+   * seconds, or the address is not allowed, it throws an error. Vocator itself uses this for campaigns.
+   */
+  callSystem(request: {
+    address: string
+    /** Such as `POST`. */
+    method: string
+    headers?: Record<string, string>
+    content?: string
+  }): Promise<{ status: number; content: string }>
+  /**
    * Adds a contact, or changes the one that is there already. The duplicate rules decide which. Give it
    * your transaction to save something of your own along with it, and keep that short, because others
    * who save a contact wait for it.

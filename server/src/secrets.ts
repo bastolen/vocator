@@ -78,6 +78,7 @@ const encrypted = ['secret', 'newSecret', 'backupCodes'] as const
  */
 export async function useNewestSecret(db: Kysely<Database>, vault: Vault) {
   await renewSettings(db, vault)
+  await renewCampaignSecrets(db, vault)
   const rows = await db
     .selectFrom('secondSteps')
     .select(['userId', ...encrypted])
@@ -131,5 +132,25 @@ async function renewSettings(db: Kysely<Database>, vault: Vault) {
       // Someone can have changed it in the meantime.
       .where('version', '=', version)
       .execute()
+  }
+}
+
+/** The same for the keys that campaigns send to other systems, see campaign-secrets.ts. */
+async function renewCampaignSecrets(db: Kysely<Database>, vault: Vault) {
+  const rows = await db.selectFrom('campaignSecrets').select(['id', 'value']).execute()
+  let unreadable = 0
+  for (const { id, value } of rows) {
+    if (vault.hasNewestSecret(value)) continue
+    const text = await vault.decrypt(value).catch(() => undefined)
+    if (text === undefined) unreadable++
+    else {
+      const renewed = await vault.encrypt(text)
+      await db.updateTable('campaignSecrets').set({ value: renewed }).where('id', '=', id).execute()
+    }
+  }
+  if (unreadable) {
+    console.warn(
+      `Vocator cannot read ${unreadable} secret values in campaigns, because the secret they were made with is not in SECRET.`,
+    )
   }
 }

@@ -100,6 +100,7 @@ export const kinds = [
   'general.time-zone',
   'general.country',
   'general.form-websites',
+  'general.allowed-hosts',
   'general.unsubscribe-line',
   'pattern.made',
   'pattern.renamed',

@@ -41,6 +41,7 @@ You never have to line up anything, because Vocator places the steps itself.
 | **Split on an email** | Chooses a path by what someone did with an email of this campaign |
 | **Split at random** | Divides people over paths by percentages |
 | **Tell a colleague** | Sends an email about the contact to a colleague, the owner or another address |
+| **Tell a system** | Sends data to a web address, such as that of a web shop |
 | **Change fields** | Fills in, changes or empties [contact fields](contact-fields.md) |
 | **Change tags** | Adds and removes tags |
 | **Change owner** | Gives the contact another owner, or none |
@@ -154,6 +155,69 @@ The email has your message, the name of the contact and a link to the contact. I
 contact or to another address. An email to another address has no link. Without an owner, nobody gets an email and the contact
 goes on.
 
+### Tell a system
+
+This step sends a request to another system, such as a web shop or an accounting program. The documentation of that system
+says what it wants to get. Fill in:
+
+- the **method**, usually `POST`
+- the **address**, which starts with `https://`. Its host has to be in the list of [allowed hosts](#allowed-hosts)
+- the **content**, as JSON or something else. A `GET` has none
+- **headers**, such as `Authorization` for a key
+
+You can use [merge tags](emails.md#merge-tags) in all of them, except in the name of the system. For example:
+
+```json
+{
+  "email": "{{contact:email}}",
+  "course": "{{entry:course}}",
+  "total": {{event:order.total}}
+}
+```
+
+Vocator writes every value in the right way for JSON. Between quotes it becomes text. Without quotes, a number stays a number,
+and `null` means that there is nothing. A date is written as `2027-03-04`.
+
+Switch on **Keep it secret** for a key or a password. Vocator stores it encrypted, and nobody can read it again. It only goes
+to the address that was there when you saved it. When you change the address, fill it in again.
+
+What happens next depends on the answer:
+
+| Answer | What Vocator does |
+| --- | --- |
+| A status from 200 to 299 | The contact goes on. Vocator does nothing with the content of the answer |
+| 408, 425, 429, or 500 and higher, or no answer within ten seconds | Tries again for up to a day |
+| Anything else, also a redirect | The contact stays at the step, and [you can see why](#when-something-goes-wrong) |
+
+In rare cases the same request arrives twice, such as when the server stops halfway. Both then have the same
+`Idempotency-Key` header, so the other system can leave out the second one.
+
+The data leaves Vocator, also the values of sensitive fields when the step uses them. Whoever may put campaigns live can do
+that, and an administrator decides to which hosts. In a test, sensitive values stay hidden for people who may not see them.
+
+#### Allowed hosts
+
+Vocator only sends data to hosts that an administrator allows, so nobody can send it somewhere else by mistake or on purpose.
+Without a list, it sends nothing. An administrator adds the hosts under **Settings**, **General**, or in
+[`.env`](../install/settings.md) as `ALLOWED_HOSTS`. The list is for every campaign and every plugin.
+
+| Type | What it allows |
+| --- | --- |
+| `shop.example.com` | Only this domain |
+| `*.example.com` | Every subdomain, such as `shop.example.com`, but not `example.com` itself |
+| `10.0.0.5` | An IP address |
+| `10.0.0.0/24` | Every IP address in a subnet |
+| `erp.internal:8080` | Only this port. Without a port, every port is allowed |
+
+When you remove a host, contacts stay at the steps that send something to it, and
+[you can see why](#when-something-goes-wrong).
+
+Addresses start with `https://`. Only an IP address in your own network, and a name that only works there, such as `erp` or
+`erp.internal`, can use `http://`.
+
+A domain such as `erp.example.com` can also point to a system in your own network. Then add its IP address or subnet too. This
+stops the owner of another domain from letting it point to a program on your server.
+
 ### Start campaign
 
 The rules of the other campaign say whether this person may start, such as **Contacts can start this campaign again**. When
@@ -218,6 +282,7 @@ Suspected spam has no contact, so this route only has steps that work without on
 - **Wait**. It can also wait for a date in the form.
 - **Split on data**, with rules about the answers of the form.
 - **Tell a colleague**. The email has a link to the entry for a colleague who may see entries. It cannot go to the owner of the contact.
+- **Tell a system**, with the answers of the form.
 
 The route never joins the normal one. Who leaves early and how often someone can start do not count for it, and a test does not
 go through it. The numbers of the campaign show suspected spam apart.
@@ -310,6 +375,7 @@ the contact and press a button for each step. You never wait: Vocator shows when
 - **Split on data** takes the path that fits this contact. For **Split at random**, you choose the path.
 - For **Split on an email** and **Wait until**, you say what this contact does.
 - **Who leaves early** counts too, with the date in the test.
+- **Tell a system** sends nothing. You see what the system would get, without the headers.
 - Steps that change something, tell a colleague, or start or leave another campaign do nothing. So a split after them sees the
   contact as it is now.
 

@@ -10,6 +10,7 @@ import type {
   RandomSettings,
   ResponseSettings,
   SplitSettings,
+  SystemSettings,
   UntilSettings,
 } from './campaign-content.ts'
 import { titleOf } from './contacts.ts'
@@ -26,13 +27,18 @@ import {
   type PluginRules,
 } from './rule-query.ts'
 import type { RuleGroup, Subject } from './rules.ts'
+import type { Vault } from './secrets.ts'
 import type { Sending, SendProblem } from './sending.ts'
+import { createSystemStep } from './campaign-system.ts'
 import { createWaits } from './campaign-waits.ts'
 
 interface Options extends ChangeTools {
   sending: Sending
   mail: Mail
   publicUrl: string
+  vault: Vault
+  /** The hosts that an administrator allows. */
+  hosts: () => Promise<string[]>
 }
 
 /** What a step does when it is the turn of someone. */
@@ -45,9 +51,10 @@ const ofPerson: SendProblem[] = ['no-address', 'recipient']
 const afterTry = 30_000
 
 /** What the steps of Vocator do. How they are made is in campaign-steps.ts. */
-export function createStepRuns({ sending, mail, publicUrl, ...tools }: Options): Record<string, StepRun> {
+export function createStepRuns({ sending, mail, publicUrl, vault, hosts, ...tools }: Options): Record<string, StepRun> {
   const { rules, timeZone } = tools
   const waits = createWaits(tools)
+  const tellSystem = createSystemStep({ ...tools, vault, hosts })
   const changes = Object.entries(createContactSteps(tools)).map(([type, work]) => [
     type,
     (async (settings, run) => ({
@@ -102,6 +109,11 @@ export function createStepRuns({ sending, mail, publicUrl, ...tools }: Options):
         change: (db, contactId) =>
           run.startNext(db, contactId, other ? campaign! : run.campaign.id),
       }
+    },
+
+    async system(settings: SystemSettings, run) {
+      await tellSystem(settings, run)
+      return { details: { told: 'sent' } }
     },
 
     async colleague(settings: ColleagueSettings, { db, contactId, campaign, context, isSpam }) {

@@ -6,6 +6,8 @@ import { record, type Kind } from './activity.ts'
 import { Country, type openCountry } from './default-country.ts'
 import { FormWebsites, type openFormWebsites } from './form-websites.ts'
 import { countries } from './fuzzy.ts'
+import { AllowedHosts, type openAllowedHosts } from './allowed-hosts.ts'
+import { notAllowed } from './permissions.ts'
 import { inEnv } from './settings.ts'
 import type { openUnsubscribeLines } from './unsubscribe-line.ts'
 import { lineLanguages, LineText } from './unsubscribe-text.ts'
@@ -16,10 +18,12 @@ const changed = (value: z.ZodType<string, string>) =>
   z.object({ value, version: z.int() }).optional()
 /** Saved as the names alone, so what someone pasted around them is gone. */
 const Websites = FormWebsites.transform((websites) => websites.join(', '))
+const Hosts = AllowedHosts.transform((hosts) => hosts.join(', '))
 const Change = z.object({
   timeZone: changed(TimeZone),
   country: changed(Country),
   formWebsites: changed(Websites),
+  allowedHosts: changed(Hosts),
   unsubscribeEn: changed(LineText),
   unsubscribeNl: changed(LineText),
 })
@@ -30,6 +34,7 @@ interface Options {
   timeZone: ReturnType<typeof openTimeZone>
   country: ReturnType<typeof openCountry>
   formWebsites: ReturnType<typeof openFormWebsites>
+  allowedHosts: ReturnType<typeof openAllowedHosts>
   unsubscribeLines: ReturnType<typeof openUnsubscribeLines>['groups']
   /** Looks for duplicates right away, when that is little work. */
   checkFew: () => Promise<void>
@@ -37,12 +42,17 @@ interface Options {
 
 /** The routes for the general settings, at `/auth/api/general`. */
 export function generalRouter(options: Options) {
-  const { db, allow, timeZone, country, formWebsites, unsubscribeLines, checkFew } = options
+  const { db, allow, timeZone, country, formWebsites, allowedHosts, unsubscribeLines, checkFew } = options
   const router = Router()
 
   /** One of them can be in .env, and the other one not. */
   const read = async (
-    group: typeof timeZone | typeof country | typeof formWebsites | typeof unsubscribeLines.en,
+    group:
+      | typeof timeZone
+      | typeof country
+      | typeof formWebsites
+      | typeof allowedHosts
+      | typeof unsubscribeLines.en,
   ) => ({
     value: String((await group.current()) ?? ''),
     version: (await group.saved()).version,
@@ -54,6 +64,7 @@ export function generalRouter(options: Options) {
       timeZone: await read(timeZone),
       country: await read(country),
       formWebsites: await read(formWebsites),
+      allowedHosts: await read(allowedHosts),
       unsubscribeEn: await read(unsubscribeLines.en),
       unsubscribeNl: await read(unsubscribeLines.nl),
       countries,
@@ -62,7 +73,7 @@ export function generalRouter(options: Options) {
 
   router.put('/', allow('general.edit'), async (request, response) => {
     const change = Change.parse(request.body)
-    const { timeZone: zone, country: land, formWebsites: websites } = change
+    const { timeZone: zone, country: land, formWebsites: websites, allowedHosts: hosts } = change
     const lines = lineLanguages.flatMap((language) => {
       const wanted = { en: change.unsubscribeEn, nl: change.unsubscribeNl }[language]
       return wanted ? [{ wanted, group: unsubscribeLines[language] }] : []
@@ -70,11 +81,15 @@ export function generalRouter(options: Options) {
     if (zone && timeZone.env) throw inEnv()
     if (land && country.env) throw inEnv()
     if (websites && formWebsites.env) throw inEnv()
+    // It decides where data can go, so a role is not enough.
+    if (hosts && !request.user.admin) throw notAllowed()
+    if (hosts && allowedHosts.env) throw inEnv()
     if (lines.some(({ group }) => group.env)) throw inEnv()
     const before = {
       zone: await timeZone.current(),
       land: (await country.current()) ?? '',
       websites: (await formWebsites.current()).join(', '),
+      hosts: (await allowedHosts.current()).join(', '),
     }
     await db.transaction().execute(async (transaction) => {
       const write = async (kind: Kind, from: string, to: string) => {
@@ -93,6 +108,10 @@ export function generalRouter(options: Options) {
       if (websites) {
         await formWebsites.save(transaction, { websites: websites.value }, websites.version)
         await write('general.form-websites', before.websites, websites.value)
+      }
+      if (hosts) {
+        await allowedHosts.save(transaction, { hosts: hosts.value }, hosts.version)
+        await write('general.allowed-hosts', before.hosts, hosts.value)
       }
       for (const { group, wanted } of lines) {
         const old = await group.current()

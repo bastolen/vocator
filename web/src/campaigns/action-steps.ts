@@ -1,5 +1,6 @@
 import {
   EnvelopeSimpleOpenIcon,
+  PlugsConnectedIcon,
   FlowArrowIcon,
   FunnelSimpleIcon,
   NoteIcon,
@@ -20,6 +21,7 @@ import type {
   OwnerSettings,
   SegmentSettings,
   SubscriptionSettings,
+  SystemSettings,
   TagsSettings,
 } from '../../../server/src/campaign-content.ts'
 import { actionWords as formWords } from '../forms/action-words.ts'
@@ -36,6 +38,7 @@ import {
 } from './action-fields.tsx'
 import { actionWords } from './action-words.ts'
 import type { OwnTools } from './context.ts'
+import { SystemFields } from './system-fields.tsx'
 
 type Screen<Settings> = Omit<CampaignStepScreen<Settings>, 'title' | 'Settings'> & {
   title?: (settings: Settings, tools: OwnTools) => string | undefined
@@ -134,6 +137,17 @@ const colleague = (language: 'en' | 'nl'): Screen<ColleagueSettings> => ({
   Settings: ColleagueFields,
 })
 
+const system: Screen<SystemSettings> = {
+  icon: PlugsConnectedIcon,
+  start: { method: 'POST', address: [], headers: [], format: 'json', content: [] },
+  title: ({ address }) =>
+    // A long name goes on the next line after a dot.
+    startOf(address)
+      .match(/^https?:\/\/([^/?#]+)/i)?.[1]
+      ?.replaceAll('.', '.\u200b'),
+  Settings: SystemFields,
+}
+
 const otherName = ({ campaign }: OtherSettings, { language, campaigns }: OwnTools) =>
   campaign && (nameIn(campaigns, campaign) ?? wordsIn(actionWords, language).goneCampaign)
 
@@ -157,6 +171,7 @@ export const leave: Screen<OtherSettings> = {
 export const actionSteps = (language: string) =>
   [
     ['colleague', colleague(language === 'nl' ? 'nl' : 'en')],
+    ['system', system],
     ['fields', fields, 'contacts.edit'],
     ['tags', tags, 'contacts.edit'],
     ['owner', owner, 'contacts.edit'],
@@ -190,6 +205,11 @@ export function isChosen({ type, settings }: Pick<CampaignStep, 'type' | 'settin
       return Boolean(settings.segment)
     case 'colleague':
       return Boolean((settings.user || settings.address) && startOf(settings.text as TextPart[]))
+    case 'system':
+      return Boolean(
+        startOf(settings.address as TextPart[]) &&
+        (settings.method === 'GET' || startOf(settings.content as TextPart[])),
+      )
     case 'start':
     case 'leave':
       return Boolean(settings.campaign)

@@ -213,6 +213,27 @@ export const ColleagueSettings = z.object({
 })
 export type ColleagueSettings = z.infer<typeof ColleagueSettings>
 
+export const systemMethods = ['POST', 'PUT', 'PATCH', 'DELETE', 'GET'] as const
+/** A request to another system, with merge tags in everything. */
+export const SystemSettings = z.object({
+  method: z.enum(systemMethods),
+  address: PlainParts,
+  headers: z
+    .array(
+      z.object({
+        name: Words(100),
+        value: PlainParts,
+        /** The id of a value that nobody can read again, see campaign-secrets.ts. It replaces `value`. */
+        secret: z.uuid().toLowerCase().optional(),
+      }),
+    )
+    .max(20),
+  /** In JSON, Vocator writes each value in the right way. */
+  format: z.enum(['json', 'text']),
+  content: PlainParts,
+})
+export type SystemSettings = z.infer<typeof SystemSettings>
+
 /** Without a campaign, it is about the one that has this step. */
 export const OtherSettings = z.object({
   other: z.literal(true).optional(),
@@ -233,7 +254,7 @@ const StepType = z.union([
   z.enum([
     ...(['email', 'wait', 'until', 'split', 'random', 'response', 'leave'] as const),
     ...(['fields', 'tags', 'owner', 'segment', 'subscription', 'note'] as const),
-    ...(['colleague', 'start'] as const),
+    ...(['colleague', 'system', 'start'] as const),
   ]),
   z.string().regex(/^[a-z][a-z0-9-]{0,99}:[a-z][\w-]{0,99}$/i),
 ])
@@ -243,7 +264,7 @@ const ownSettings: Record<string, z.ZodType> = {
   ...{ response: ResponseSettings, until: UntilSettings },
   ...{ fields: FieldsSettings, tags: TagsSettings, owner: OwnerSettings },
   ...{ segment: SegmentSettings, subscription: SubscriptionSettings, note: NoteSettings },
-  ...{ colleague: ColleagueSettings, start: OtherSettings },
+  ...{ colleague: ColleagueSettings, system: SystemSettings, start: OtherSettings },
 }
 
 const OneStep = z.object({
@@ -377,7 +398,7 @@ export const kindOfStart = (start: CampaignStart) =>
   start.type === 'plugin' ? start.start : start.type
 
 /** The steps that work without a contact, for the route of suspected spam. */
-export const spamSteps = ['wait', 'split', 'colleague'] as const
+export const spamSteps = ['wait', 'split', 'colleague', 'system'] as const
 export const worksForSpam = ({ type }: Pick<CampaignStep, 'type'>) =>
   (spamSteps as readonly string[]).includes(type)
 

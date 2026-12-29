@@ -9,6 +9,7 @@ import type {
   CampaignStep,
   EmailSettings,
   SplitSettings,
+  SystemSettings,
   UntilSettings,
   WaitSettings,
 } from './campaign-content.ts'
@@ -22,6 +23,7 @@ import { closedRules, exitOf } from './campaign-history.ts'
 import { endsHere, waysOf } from './campaign-paths.ts'
 import { valuesOf, type CampaignRuns, type Context } from './campaign-runs.ts'
 import type { CampaignSteps } from './campaign-steps.ts'
+import { writeRequest } from './campaign-system.ts'
 import { takePath } from './campaign-work.ts'
 import { noContact } from './contacts.ts'
 import { mayEmail } from './email-limits.ts'
@@ -83,6 +85,8 @@ export interface TestDone {
   /** What the plugin of the step says that it would do. */
   text?: string
   texts?: Record<string, string>
+  /** What another system would get. */
+  request?: { method: string; address: string; content?: string }
   /** The step would change something, or tell someone. */
   isChange?: true
   /** A step of a plugin that says nothing about tests. */
@@ -202,6 +206,13 @@ export function addTestRoutes(router: Router, options: Options) {
         // It only says what the step is called. The contact stays as it is.
         if (changesContact(step) || ['leave', 'start', 'colleague'].includes(step.type)) {
           return { ...done, isChange: true }
+        }
+        if (step.type === 'system') {
+          const { method, address, content } = await writeRequest(
+            ...([db, contactId, step.settings as unknown as SystemSettings, context] as const),
+            ...([{ maker, timeZone }, user] as const),
+          )
+          return { ...done, request: { method, address: address.replaceAll(encodeURIComponent(hidden), hidden), content } }
         }
         if (step.type === 'random') return chosen('chance')
         if (step.type === 'response') return chosen('email')

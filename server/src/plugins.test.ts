@@ -1,5 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, relative, resolve } from 'node:path'
 import { afterAll, beforeAll, expect, onTestFinished, test, vi } from 'vitest'
@@ -1512,6 +1514,31 @@ const event = {
   ...{ key: 'workshop', title: 'Event', titles: { nl: 'Evenement' } },
   fields: [{ name: 'title', title: 'Event title', sample: 'Wheel throwing' }],
 }
+
+test('a plugin only reaches another system at an address that is allowed', async () => {
+  const system = createServer((request, response) => response.end(`${request.method} ${request.url}`))
+  await new Promise<void>((resolve) => system.listen(0, '127.0.0.1', resolve))
+  const own = `127.0.0.1:${(system.address() as AddressInfo).port}`
+  const server = `export default ({ router, allow, callSystem }) => {
+    router.post('/call', allow('signed-in'), async (request, response) => {
+      response.json(await callSystem(request.body).catch(({ message }) => ({ message })))
+    })
+  }`
+  addPlugin(pluginsDir, makePackage('caller', { vocator: { id: 'caller', title: 'Caller' } }, server))
+  const vocator = await startVocator({ db, pluginsDir, env: { ALLOWED_HOSTS: own } })
+  onTestFinished(() => {
+    removePlugin(pluginsDir, 'caller')
+    vocator.stop()
+    system.close()
+  })
+  const admin = await vocator.logInAsAdmin()
+  const call = async (address: string) =>
+    (await admin('/auth/api/plugins/caller/call', { json: { address, method: 'PUT' } })).json()
+  expect(await call(`http://${own}/a`)).toEqual({ status: 200, content: 'PUT /a' })
+  expect(await call('https://example.com/a')).toEqual({
+    message: 'example.com is not one of the allowed hosts.',
+  })
+})
 
 test('a plugin sends emails, fills in its own fields, and can hold an email back', async () => {
   const server = `export default ({ router, allow, db, sendEmail, holdBackEmails, whenEmailSent, whenEmailClicked, addMergeValues }) => {
