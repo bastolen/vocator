@@ -375,6 +375,13 @@ test('shows a visit with its pages, where it began and the device', async () => 
       visit: {
         ...{ count: 51, source: 'google.com', utm: { utm_campaign: 'spring' } },
         pages: [{ at, address: '/courses', title: 'Courses' }],
+        events: [
+          { at, kind: 'bottom', name: '', details: {} },
+          { at, kind: 'download', name: 'example.com/brochure.pdf', details: {} },
+          { at, kind: 'search', name: '', details: {} },
+          { at, kind: 'event', name: 'added to cart', details: { product: 'Mug', price: '9' } },
+        ],
+        eventCount: 5,
       },
       device: {
         ...{ kind: 'phone', browser: 'Safari', system: 'iOS', address: '203.0.113.0' },
@@ -387,6 +394,12 @@ test('shows a visit with its pages, where it began and the device', async () => 
   await expect.element(page.getByText(/^Came from/)).toBeVisible();
   await page.getByRole('button', { name: /^Show visit/ }).click();
   await expect.element(page.getByText('/courses')).toBeVisible();
+  await expect.element(page.getByText('Scrolled to the bottom')).toBeVisible();
+  await expect.element(page.getByText(/^Downloaded .*brochure\.pdf/)).toBeVisible();
+  await expect.element(page.getByText('Searched on the website')).toBeVisible();
+  await expect.element(page.getByText('added to cart')).toBeVisible();
+  await expect.element(page.getByText('product: Mug, price: 9')).toBeVisible();
+  await expect.element(page.getByText('1 more event')).toBeVisible();
   await expect.element(page.getByText('50 more pages')).toBeVisible();
   await expect.element(page.getByText('utm_campaign=spring')).toBeVisible();
   await expect.element(page.getByText('203.0.113.0')).toBeVisible();

@@ -10,6 +10,17 @@
 export const trackingModes = ['count', 'off', 'follow'] as const;
 export type TrackingMode = (typeof trackingModes)[number];
 
+/** What someone can do on a website besides opening pages. `event` is one that the website sends itself. */
+export const eventKinds = ['bottom', 'link', 'download', 'search', 'event'] as const;
+export type EventKind = (typeof eventKinds)[number];
+
+/** What the script notices by itself, each with its own setting. */
+export const noticed = ['bottom', 'links', 'downloads', 'searches', 'searchWords'] as const;
+export type Noticed = (typeof noticed)[number];
+
+/** How much a website can send with an event of its own. */
+export const eventLimits = { name: 100, details: 20, value: 500 };
+
 export const limits = {
   /** How many views count in a minute from one IP address. Many people can share one. */
   perAddress: { least: 10, usual: 1200, most: 1_000_000 },

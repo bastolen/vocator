@@ -90,6 +90,8 @@ Someone goes on as soon as something happens. Choose what:
 - **Someone visits a page** on one of your websites or a landing page. You choose the address in the same way as in a
   [segment](segments.md#website-visits). A visit counts from the start of the campaign, and only of someone whom
   [website tracking](website-tracking.md#follow-visitors) follows.
+- **Someone does something on a website**: any of the [events](website-tracking.md#events), such as a download, or one that
+  your website sends itself. It counts in the same way as a visit to a page.
 - Something in a [plugin](../plugins/campaign-starts.md), such as an order. It also counts from the start of the campaign.
 
 For a form and for a plugin, **Add what is the same** compares what comes in with what this person started with or with a contact

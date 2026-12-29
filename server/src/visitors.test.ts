@@ -20,16 +20,17 @@ const agent = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.3
 const start = async () => {
   const vocator = await startVocator({
     db,
-    env: { TRACKING: 'on', TRACKING_WEBSITES: 'example.com' },
+    env: { TRACKING: 'on', TRACKING_WEBSITES: 'example.com, example.org' },
   });
   onTestFinished(vocator.stop);
-  const tell = async (message: object) => {
+  const tell = async (message: object, headers = {}) => {
     const response = await fetch(`${vocator.publicUrl}/vo.js`, {
       method: 'POST',
       body: JSON.stringify(message),
-      headers: { 'User-Agent': agent, Origin: 'https://example.com' },
+      headers: { 'User-Agent': agent, Origin: 'https://example.com', ...headers },
     });
-    expect(response.status).toBe(204);
+    expect(response.ok).toBe(true);
+    return response;
   };
   const view = (visitor: string, address = '/', code?: string) =>
     tell({ type: 'view', address, title: 'A page', visitor, agreed: true, code });
@@ -228,4 +229,72 @@ test('a link works for an hour', async () => {
     .execute();
   await view(newCode(), '/', code);
   expect(await countContacts()).toBe(2);
+});
+
+/** What the script does at a link to another website. */
+const linkCode = () => 'c'.repeat(12) + newCode().slice(0, 20);
+const browsersOf = async (contactId: string) =>
+  (
+    await db
+      .selectFrom('websiteBrowsers')
+      .select('website')
+      .where('contactId', '=', contactId)
+      .orderBy('createdAt')
+      .execute()
+  ).map(({ website }) => website);
+const shop = { Origin: 'https://example.org' };
+
+test('stays the same visitor on another website, and becomes known on both', async () => {
+  const { tell, send } = await start();
+  const [here, there, code] = [newCode(), newCode(), linkCode()];
+  const view = (visitor: string, address: string, more = {}, headers = {}) =>
+    tell({ type: 'view', address, title: '', visitor, agreed: true, ...more }, headers);
+  await view(here, '/a');
+  await tell({ type: 'leave', visitor: here, code });
+  await view(there, '/b', { code }, shop);
+  expect(await countContacts()).toBe(1);
+  const { id } = await db.selectFrom('contacts').select('id').executeTakeFirstOrThrow();
+  expect(await browsersOf(id)).toEqual(['example.com', 'example.org']);
+  expect((await eventsOf(id)).find(({ kind }) => kind === 'visitor.recognized')).toMatchObject({
+    details: { website: 'example.org', from: 'example.com' },
+  });
+  // It works once.
+  await view(newCode(), '/c', { code }, shop);
+  expect(await countContacts()).toBe(2);
+  await send(await addForm(), { email: 'anna@example.com', _visitor: there });
+  const anna = await contactOf('anna@example.com');
+  expect(await visitsOf(anna.id)).toEqual(['/a', '/b']);
+});
+
+test('a link to a website that knows someone tells who the visitor was before', async () => {
+  const { tell, send } = await start();
+  const [here, there, code] = [newCode(), newCode(), linkCode()];
+  const view = (visitor: string, address: string, more = {}, headers = {}) =>
+    tell({ type: 'view', address, title: '', visitor, agreed: true, ...more }, headers);
+  await view(there, '/b', {}, shop);
+  await send(await addForm(), { email: 'anna@example.com', _visitor: there });
+  await view(here, '/a');
+  await tell({ type: 'leave', visitor: here, code });
+  await view(there, '/c', { code }, shop);
+  const anna = await contactOf('anna@example.com');
+  expect(await visitsOf(anna.id)).toEqual(['/b', '/a', '/c']);
+  expect(await countContacts()).toBe(1);
+});
+
+test('only a landing page hears whether someone agreed elsewhere', async () => {
+  const { tell, publicUrl } = await start();
+  const [visitor, code] = [newCode(), linkCode()];
+  await tell({ type: 'view', address: '/', title: '', visitor, agreed: true });
+  await tell({ type: 'leave', visitor, code });
+  const ask = async (headers: object, asked = code) =>
+    (await tell({ type: 'arrive', code: asked }, headers)).json();
+  expect(await ask({ Origin: publicUrl })).toEqual({ agreed: true });
+  expect(await ask(shop)).toEqual({ agreed: false });
+  expect(await ask({ Origin: publicUrl }, linkCode())).toEqual({ agreed: false });
+  // Not after they changed their mind, and nothing for a browser that is not followed.
+  await tell({ type: 'withdraw', visitor });
+  expect(await ask({ Origin: publicUrl })).toEqual({ agreed: false });
+  await db.deleteFrom('visitorCodes').execute();
+  await tell({ type: 'leave', visitor, code });
+  expect(await db.selectFrom('visitorCodes').select('expiresAt').execute()).toEqual([]);
 });

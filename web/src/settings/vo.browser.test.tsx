@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest';
 
 import source from '../../../server/src/vo.js?raw';
 
@@ -30,10 +30,12 @@ beforeEach(() => {
     sent(JSON.parse(String(init?.body)));
     return new Response(null, { status: 204 });
   });
-  vi.spyOn(window, 'addEventListener').mockImplementation((name: string, work: unknown) => {
-    addEventListener.call(window, name, work as EventListener);
-    listeners.push(() => window.removeEventListener(name, work as EventListener));
-  });
+  vi.spyOn(window, 'addEventListener').mockImplementation(
+    (name: string, work: unknown, how?: unknown) => {
+      addEventListener.call(window, name, work as EventListener, how as boolean);
+      listeners.push(() => window.removeEventListener(name, work as EventListener, how as boolean));
+    },
+  );
   vi.spyOn(console, 'warn').mockImplementation(warned);
 });
 
@@ -55,8 +57,9 @@ const run = (settings: object = {}, data: Record<string, string> = {}) => {
   const script = document.createElement('script');
   Object.assign(script.dataset, data);
   const cookies = { visitor: 'vocator_visitor', choice: 'vocator_choice' };
+  const notices = { bottom: true, links: true, downloads: true, searches: true };
   const all = JSON.stringify({
-    ...{ on: true, mode: 'count', address: receiver, cookies, code: 'vo' },
+    ...{ on: true, mode: 'count', address: receiver, cookies, notices, code: 'vo', websites: [] },
     ...settings,
   });
   script.textContent = `(() => { const settings = ${all}\n${source}\n})()`;
@@ -223,4 +226,186 @@ test('tells the forms of Vocator who it is, only for someone whom it follows', (
   expect(visitor()).toMatch(/^[\da-f]{32}$/);
   vo('mode', 'count');
   expect(visitor()).toBeUndefined();
+});
+
+const events = () =>
+  (views() as Record<string, unknown>[]).flatMap(({ type, kind, name, details }) =>
+    type === 'event' ? [[kind, name, details].filter((part) => part !== undefined)] : [],
+  );
+/** Adds something to the page for one test. */
+function show(html: string) {
+  const place = document.createElement('div');
+  place.innerHTML = html;
+  place.addEventListener('click', (event) => event.preventDefault());
+  document.body.append(place);
+  onTestFinished(() => place.remove());
+  return (id: string) => place.querySelector<HTMLElement>(`#${id}`);
+}
+
+test('sends an event of the website with its values, only for someone whom it follows', async () => {
+  window.vo = Object.assign(() => {}, {
+    // Someone can agree just after the event.
+    q: [
+      ['event', 'signed up', { plan: 'Pro', seats: 3, coupon: undefined }],
+      ['mode', 'follow'],
+    ],
+  });
+  run();
+  await vi.waitFor(() =>
+    expect(events()).toEqual([['event', 'signed up', { plan: 'Pro', seats: '3' }]]),
+  );
+  expect(views().at(-1)).toMatchObject({
+    ...{ address: start, agreed: true, visitor: cookie('vocator_visitor') },
+  });
+  vo('mode', 'count');
+  vo('event', 'left');
+  await Promise.resolve();
+  expect(events()).toHaveLength(1);
+});
+
+test('notices links to other websites and downloads, without what is after the question mark', () => {
+  const at = show(`
+    <a id="other" href="https://shop.example.org/mugs?email=x@example.com"><b id="inside">Shop</b></a>
+    <a id="file" href="/files/brochure.PDF?key=1">Brochure</a>
+    <a id="named" href="/export" download>Export</a>
+    <a id="own" href="/courses">Courses</a>
+    <a id="mail" href="mailto:x@example.com">Mail</a>`);
+  const press = (id: string) => at(id)?.click();
+  run();
+  press('other');
+  expect(events()).toEqual([]);
+  vo('mode', 'follow');
+  ['inside', 'file', 'named', 'own', 'mail'].forEach(press);
+  const { host } = window.location;
+  expect(events()).toEqual([
+    ['link', 'shop.example.org/mugs'],
+    ['download', `${host}/files/brochure.PDF`],
+    ['download', `${host}/export`],
+  ]);
+  expect(JSON.stringify(views())).not.toContain('x@example');
+});
+
+test('notices nothing that is off in the settings', () => {
+  const at = show(`
+    <a id="other" href="https://shop.example.org/mugs">Shop</a>
+    <a id="file" href="/files/brochure.pdf">Brochure</a>`);
+  window.history.replaceState(null, '', '/find?q=mugs');
+  run({ notices: {} });
+  vo('mode', 'follow');
+  at('other')?.click();
+  at('file')?.click();
+  expect(events()).toEqual([]);
+});
+
+test('notices once per page that someone came to the bottom', async () => {
+  show('<div style="height: 5000px"></div>');
+  run();
+  vo('mode', 'follow');
+  window.scrollTo(0, 100);
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  expect(events()).toEqual([]);
+  window.scrollTo(0, 5000);
+  await vi.waitFor(() => expect(events()).toEqual([['bottom']]));
+  window.scrollTo(0, 0);
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  window.scrollTo(0, 5000);
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  expect(events()).toHaveLength(1);
+});
+
+test('notices a search, and only says for what when the settings allow it', async () => {
+  document.cookie = 'vocator_choice=follow; path=/';
+  window.history.replaceState(null, '', '/find?q=blue+mugs');
+  run();
+  await vi.waitFor(() => expect(events()).toEqual([['search']]));
+  // The same words on another page of results are no new search.
+  window.history.pushState(null, '', '/find?q=blue+mugs&page=2');
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  expect(events()).toHaveLength(1);
+  delete window.vo;
+  Object.assign(window.history, { pushState, replaceState });
+  run({ notices: { searches: true, searchWords: true } });
+  await vi.waitFor(() => expect(events().at(-1)).toEqual(['search', 'blue mugs']));
+});
+
+test('takes a visitor along to another website of ours, and to a landing page', () => {
+  const at = show(`
+    <a id="other" href="https://shop.example.org/mugs?size=1#top">Shop</a>
+    <a id="landing" href="https://vocator.example.com/spring">Spring</a>
+    <a id="stranger" href="https://elsewhere.example/">Elsewhere</a>`);
+  const hrefs: string[] = [];
+  const press = (id: string) => {
+    const link = at(id) as HTMLAnchorElement;
+    link.addEventListener('click', () => hrefs.push(link.href), { once: true });
+    link.click();
+  };
+  run({ notices: {}, websites: ['example.org'] });
+  press('other');
+  expect(hrefs.pop()).toBe('https://shop.example.org/mugs?size=1#top');
+  vo('mode', 'follow');
+  press('other');
+  const [, code] =
+    /^https:\/\/shop\.example\.org\/mugs\?size=1&vo=([\w-]{32})#top$/.exec(hrefs[0] ?? '') ?? [];
+  expect(views().at(-1)).toEqual({ type: 'leave', visitor: cookie('vocator_visitor'), code });
+  press('landing');
+  expect(hrefs[1]).toMatch(/^https:\/\/vocator\.example\.com\/spring\?vo=[\w-]{32}$/);
+  press('stranger');
+  expect(hrefs[2]).toBe('https://elsewhere.example/');
+});
+
+test('the page is as it was after a click on such a link', async () => {
+  const at = show('<a id="other" href="https://shop.example.org/mugs">Shop</a>');
+  run({ websites: ['example.org'] });
+  vo('mode', 'follow');
+  at('other')?.click();
+  await vi.waitFor(() =>
+    expect(at('other')?.getAttribute('href')).toBe('https://shop.example.org/mugs'),
+  );
+});
+
+test('a landing page takes over the answer from the website that someone came from', async () => {
+  const code = 'b'.repeat(32);
+  const address = `${window.location.origin}/vo.js`;
+  let agreed = false;
+  vi.mocked(window.fetch).mockImplementation(async (_url, init) => {
+    const message = JSON.parse(String(init?.body));
+    sent(message);
+    return message.type === 'arrive'
+      ? Response.json({ agreed })
+      : new Response(null, { status: 204 });
+  });
+  window.history.replaceState(null, '', `/spring?vo=${code}`);
+  run({ address }, { counted: '' });
+  await vi.waitFor(() => expect(views()).toEqual([{ type: 'arrive', code }]));
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(cookie('vocator_visitor')).toBeUndefined();
+
+  delete window.vo;
+  Object.assign(window.history, { pushState, replaceState });
+  agreed = true;
+  window.history.replaceState(null, '', `/spring?vo=${code}`);
+  run({ address }, { counted: '' });
+  await vi.waitFor(() =>
+    expect(views().at(-1)).toMatchObject({ type: 'view', code, agreed: true, counted: true }),
+  );
+});
+
+test('tells who signed in, once the page may follow them', async () => {
+  run();
+  vo('identify', { email: 'eva@example.com' });
+  expect(warned).toHaveBeenCalledOnce();
+  vo('identify', '{"externalId":"10442"}', 'abc');
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(views().at(-1)).toMatchObject({ type: 'view' });
+  vo('mode', 'follow');
+  const told = () => views().filter((view) => (view as { type: string }).type === 'identify');
+  await vi.waitFor(() => expect(told()).toHaveLength(1));
+  expect(told()[0]).toEqual({
+    ...{ type: 'identify', person: '{"externalId":"10442"}', signature: 'abc', agreed: true },
+    visitor: window.vo?.visitor?.(),
+  });
+  // Once for each page.
+  vo('mode', 'follow');
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(told()).toHaveLength(1);
 });

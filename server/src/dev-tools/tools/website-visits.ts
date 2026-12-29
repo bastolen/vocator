@@ -14,6 +14,17 @@ const pages = [
   ['/open-day', 'Open day'],
   ['/contact', 'Contact'],
 ] as const;
+const events = [
+  { kind: 'bottom', name: '' },
+  { kind: 'link', name: 'instagram.com/ateliernoord' },
+  { kind: 'download', name: `${website}/files/spring-brochure.pdf` },
+  { kind: 'search', name: 'pottery wheel' },
+  {
+    kind: 'event',
+    name: 'added to cart',
+    details: { product: 'Clay starter set', price: '34.50' },
+  },
+] as const;
 /** An empty one came by itself. */
 const sources = ['google.com', 'duckduckgo.com', 'instagram.com', '', ''];
 const campaigns = [{ utm_source: 'newsletter', utm_campaign: 'spring-courses' }, {}, {}];
@@ -25,7 +36,7 @@ const agents = [
 
 export default {
   title: 'Website visits',
-  description: 'Visits of contacts who agreed to it, with pages and devices.',
+  description: 'Visits of contacts who agreed to it, with pages, events and devices.',
   order: 7,
   count: 50,
   async add(db, count) {
@@ -83,6 +94,11 @@ export default {
               ...(n === 0 && { source: pick(sources) || null, utm: { ...pick(campaigns) } }),
             })),
           )
+          .execute();
+        const [{ page: [address] = ['/'], at: openedAt = at } = {}] = opened.slice(-1);
+        await db
+          .insertInto('websiteVisitEvents')
+          .values({ visitId, address, at: new Date(openedAt.getTime() + 20_000), ...pick(events) })
           .execute();
         const details = { website, visit: visitId, device: deviceId };
         await db

@@ -222,6 +222,8 @@ export function UntilFields({ settings, onChange, tools }: Props<UntilSettings>)
       onChange({ for: kind, ...limit });
     } else if (kind === 'page') {
       onChange({ for: kind, is: 'is', page: '', ...limit });
+    } else if (kind === 'event') {
+      onChange({ for: kind, event: 'event', is: 'any', text: '', ...limit });
     } else if (kind === 'contact') {
       onChange({ for: kind, rules: { match: 'all', rules: [] }, ...limit });
     } else {
@@ -310,6 +312,38 @@ export function UntilFields({ settings, onChange, tools }: Props<UntilSettings>)
             value={settings.page}
             onChange={({ target }) => onChange({ page: target.value })}
           />
+        </>
+      )}
+      {settings.for === 'event' && (
+        <>
+          <SelectField
+            label={text.happens}
+            hint={text.eventsHint}
+            options={pick(text.events)}
+            value={settings.event}
+            // The text was about something else.
+            onChange={(event) =>
+              onChange({ event: event as typeof settings.event, is: 'any', text: '' })
+            }
+          />
+          <SelectField
+            label={text.about[settings.event]}
+            options={pick(text.aboutIs)}
+            value={settings.is}
+            onChange={(is) =>
+              onChange({ is: is as typeof settings.is, ...(is === 'any' && { text: '' }) })
+            }
+          />
+          {settings.is !== 'any' && (
+            <Field
+              hideLabel
+              label={text.textOf(text.about[settings.event])}
+              autoComplete="off"
+              maxLength={500}
+              value={settings.text}
+              onChange={({ target }) => onChange({ text: target.value })}
+            />
+          )}
         </>
       )}
       {settings.for === 'contact' && (

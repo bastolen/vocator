@@ -83,6 +83,10 @@ export interface ContactChanges {
   began?: { title: string; titles: Record<string, string> };
   /** The website that someone visited, in `contact.added` and in what they said there. */
   website?: string;
+  /** The other website with the link that they clicked. */
+  from?: string;
+  /** They signed in on the website, in `visitor.recognized`. */
+  signedIn?: boolean;
   /** Only the browser said who sent the form, so nothing of the contact changed. */
   byBrowser?: boolean;
   /** The visit of `visitor.visited`. Its pages are read from the visit itself. */
