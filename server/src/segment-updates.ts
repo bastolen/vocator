@@ -106,8 +106,12 @@ const update = (db: Kysely<Database>, plugins: PluginRules, timeZone: string, id
           on choice.contact_id = contacts.id and choice.segment_id = ${id}
         where contacts.known and coalesce(choice.included, ${condition})
       ), gone as (
-        delete from segment_members member where segment_id = ${id}
-          and not exists (select from wanted where wanted.id = member.contact_id)
+        -- A list first. PostgreSQL knows little about a new segment, and could otherwise compare
+        -- everyone in it with everyone who fits, which hardly ends for a large one.
+        delete from segment_members where segment_id = ${id} and contact_id = any(array(
+          select contact_id from segment_members where segment_id = ${id}
+          except select id from wanted
+        ))
         returning contact_id
       ), added as (
         insert into segment_members (segment_id, contact_id, joined_at)
