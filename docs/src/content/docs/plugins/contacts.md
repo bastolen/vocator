@@ -519,7 +519,7 @@ When a contact does something themselves, such as placing an order, report it. T
 right, and they are first in the list:
 
 ```ts title="src/server.ts"
-await vocator.contactWasActive(db, contactId, order.createdAt);
+await contactWasActive(db, contactId, order.createdAt);
 ```
 
 Without a date it is now. The date only goes forward, so you can also report things that happened earlier. Do not

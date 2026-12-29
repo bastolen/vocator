@@ -31,14 +31,15 @@ You need a server or computer with [Docker](https://docs.docker.com/get-started/
 
 4. Open the address that you chose, such as http://localhost:4000, and make your own account. You are the first administrator.
 
-:::caution
-Make your account right away. Until there is one, anyone who can open the address can become the
-administrator.
-:::
+   :::caution
+   Make your account right away. Until there is one, anyone who can open the address can become the
+   administrator.
+   :::
 
-The [setup](setup.md) then takes you through the first settings.
+   The [setup](setup.md) then takes you through the first settings.
 
-5. Add the lines in `crontab.txt` to your crontab. Without them, Vocator sends no broadcasts and updates no segments:
+5. Add the lines in `crontab.txt` to your crontab. Without them, segments stay as they are, campaigns do nothing and
+   broadcasts only go out while someone keeps the page open:
 
    ```bash
    (crontab -l 2>/dev/null; cat crontab.txt) | crontab -

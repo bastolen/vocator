@@ -17,7 +17,7 @@ The newest entries are at the top, and you can filter on a person, a kind of ent
 - Authenticator apps, codes by email, backup codes and passkeys, but never the codes
 - Changes to users and roles, with the old and the new value
 - Requests for another email address, and who approved, declined or withdrew them
-- Changes to the list of [IP addresses](../install/ip-addresses.md)
+- Changes to the list of [IP addresses](../install/ip-addresses.md), and to where Vocator reads the address of a visitor
 - [Imports](import.md) of contacts, but only how many contacts and never who they were
 - Contacts that were deleted, also by an [app](apps.md), but only how many and never who they were
 - Contacts that were [exported](export.md), but only how many and not who they were
@@ -42,6 +42,8 @@ The newest entries are at the top, and you can filter on a person, a kind of ent
 - Changes to the [time zone](segments.md#time-zone), the [default country](duplicates.md#exact-or-fuzzy) and the
   [websites that may show forms](forms.md#allowed-websites)
 - Changes to [website tracking](website-tracking.md), but not which IP addresses it leaves out
+- Changes to the [address of landing pages](../install/domain.md#an-address-for-landing-pages) and to the code of the tag manager
+- Changes to the [allowed hosts](campaigns.md#allowed-hosts)
 - Changes to the [line to unsubscribe](emails.md#the-link-to-unsubscribe)
 - [Apps for the API](apps.md) that were made, changed or deleted, or got a new key, but never the key
 - Apps that someone connected to their account or disconnected

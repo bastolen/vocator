@@ -447,8 +447,8 @@ is one plan at a time: another one takes its place.
 With an **End date**, nobody new starts after that moment. Whoever is in the campaign then finishes it. The end belongs to
 the version, so for the next version you choose it again.
 
-Dates and times are in the [time zone](../install/settings.md) of Vocator. The version goes live within a minute or so after the time, when
-[`campaign:run`](../install/commands.md#do-the-steps-of-campaigns) runs every minute.
+Dates and times are in the [time zone](segments.md#time-zone) of Vocator. The version goes live the first time that
+[`campaign:run`](../install/commands.md#do-the-steps-of-campaigns) runs after it.
 
 ### Pause
 

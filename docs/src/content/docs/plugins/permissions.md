@@ -41,7 +41,8 @@ router.post('/greetings', allow('hello.greet'), async (request, response) => { â
 ```
 
 So a plugin cannot replace a permission of Vocator or of another plugin. The id of a plugin cannot be
-`contacts`, `campaigns`, `emails`, `patterns`, `forms`, `pages`, `themes`, `users`, `mail`, `plugins`, `apps` or `activity`, because Vocator uses those itself.
+`contacts`, `fields`, `duplicates`, `segments`, `campaigns`, `emails`, `patterns`, `forms`, `entries`, `pages`, `themes`,
+`users`, `general`, `mail`, `plugins`, `apps` or `activity`, because Vocator uses those itself.
 
 Every route starts with `allow`. For one that is for everyone who is signed in, use
 `allow('signed-in')`.
@@ -56,7 +57,7 @@ for making new items too.
 
 Set `category` to put a permission somewhere else:
 
-- **In a part of Vocator**: `contacts`, `campaigns`, `emails`, `patterns`, `forms`, `pages`, `themes`, `users`, `mail`, `plugins` or `activity`. The title of your plugin is then behind
+- **In a part of Vocator**, with one of the ids above. The title of your plugin is then behind
   the title of the permission.
 - **In another part of your own**, which you add to `categories`:
 

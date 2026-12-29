@@ -1,13 +1,13 @@
 ---
 title: Emails
-description: Write an email, publish versions of it, and send yourself a test.
+description: Write an email, publish it, send it to one contact or to segments, and see what came of it.
 sidebar:
   order: 6
 ---
 
 You find your emails in the menu, under **Content** and then **Emails**. What you can do there depends on your
-[role](roles.md). Vocator cannot send emails to contacts yet. You can send a test, or copy the finished
-HTML and use it somewhere else.
+[role](roles.md). You can send an email [to one contact](#send-it-to-a-contact) or [to segments](#send-it-to-segments), let a
+[campaign](campaigns.md) send it, or copy the finished HTML and use it somewhere else.
 
 ## Write an email
 
@@ -273,7 +273,8 @@ The campaign changes with the name of the email, until you write your own. **Fol
 its own source and medium, and a copy keeps all tags, with a campaign for its new name.
 
 Below the fields you see what a link of the email becomes. An empty field adds nothing. A link that already has a tag
-keeps its own. Your website needs its own program for statistics to read them.
+keeps its own. [Website tracking](website-tracking.md) shows the campaign and the source with a visit, and other programs for
+statistics on your website can read the tags too.
 
 ## Columns
 
@@ -623,7 +624,7 @@ an estimate, such as “About 240,000 people get it”.
 ### In the background or in your browser
 
 With **In the background**, the server sends the emails, and you can close the page. For this, the command
-[`email:send`](../install/commands.md#send-emails-that-wait) has to run every minute. A planned broadcast always goes in
+[`email:send`](../install/commands.md#send-emails-that-wait) has to run on a schedule. A planned broadcast always goes in
 the background.
 
 Without it, the page itself sends them. Keep it open until everything is sent. When you close it or go to another page,
@@ -664,7 +665,7 @@ You also see how many emails bounced, so did not arrive, and how many were marke
 when your [mail service tells it](email.md#bounces-and-spam-reports). It says that the server of the inbox took the
 email, which can still be the spam folder.
 
-You need the permission **See** for emails. The list of people only has the contacts that your role lets you see.
+You need the permission **View** for emails. The list of people only has the contacts that your role lets you see.
 
 ### Clicks
 
@@ -707,5 +708,5 @@ The menu with the three dots has **Make a copy** and **Delete**. A copy starts w
 versions. You choose its [kind](#marketing-or-service) again. When you delete an email, all its versions go too. You cannot undo that. What contacts already got stays
 in their timeline.
 
-You cannot delete an email while a [segment](segments.md#emails) or a live campaign has a rule about it. Vocator shows
+You cannot delete an email while a [segment](segments.md#emails) has a rule about it, or while a live campaign uses it. Vocator shows
 which segments.

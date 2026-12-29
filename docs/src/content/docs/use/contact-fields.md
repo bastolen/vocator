@@ -78,8 +78,9 @@ Every field can be in the rules of a [segment](segments.md).
 
 ## Delete a field
 
-You cannot delete a field while an email, a [pattern](patterns.md), a [form](forms.md) or a [segment](segments.md) uses it. Vocator shows
-which ones, with a link to each. The draft and the newest version of an email both count, so take the field out and publish the email again. Older
+You cannot delete a field while an email, a [pattern](patterns.md), a [form](forms.md), a [segment](segments.md), a
+[duplicate rule](duplicates.md#rules) or a live [campaign](campaigns.md) uses it. Vocator shows which emails, patterns, forms and segments,
+with a link to each. The draft and the newest version of an email both count, so take the field out and publish the email again. Older
 versions do not count.
 
 You first see how many contacts have the field filled in. After you delete it, nobody sees it any more. For 30 days
