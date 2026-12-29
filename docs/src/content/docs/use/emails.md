@@ -691,3 +691,6 @@ the device of who opens or clicks.
 The menu with the three dots has **Make a copy** and **Delete**. A copy starts with the draft and has no
 versions. You choose its [kind](#marketing-or-service) again. When you delete an email, all its versions go too. You cannot undo that. What contacts already got stays
 in their timeline.
+
+You cannot delete an email while a [segment](segments.md#emails) or a live campaign has a rule about it. Vocator shows
+which segments.

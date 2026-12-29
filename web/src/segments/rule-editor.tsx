@@ -2,7 +2,9 @@ import {
   CalendarBlankIcon,
   CheckSquareIcon,
   FunnelSimpleIcon,
+  EnvelopeSimpleIcon,
   HashIcon,
+  LightningIcon,
   ListBulletsIcon,
   PathIcon,
   PlusIcon,
@@ -12,15 +14,11 @@ import {
   TextTIcon,
   UserIcon,
 } from '@phosphor-icons/react';
-import { Fragment, useCallback, useRef, useState, type ComponentProps } from 'react';
+import { Fragment, useRef } from 'react';
 
 import {
   Button,
   ChoiceField,
-  ChoicesField,
-  DateField,
-  Field,
-  NumberField,
   Row,
   Rule as RuleLine,
   RuleGroup as GroupCard,
@@ -42,13 +40,12 @@ import {
   type Operator,
   type Rule,
   type RuleGroup,
-  type RuleValue,
   type Subject,
 } from '../../../server/src/rules.ts';
-import { stopWords } from '../contacts/contactable-words.ts';
-import { contactWords } from '../contacts/words.ts';
 import { sure } from '../sure.ts';
-import { words } from '../words.ts';
+import { EventRule } from './event-rule.tsx';
+import { useTitleOf } from './rule-titles.ts';
+import { Value } from './rule-value.tsx';
 import type { AboutRules } from './use-segments.ts';
 import { segmentWords } from './words.ts';
 
@@ -62,31 +59,8 @@ const icons: Record<Kind, Icon> = {
   ...{ text: TextTIcon, number: HashIcon, date: CalendarBlankIcon, 'date-time': CalendarBlankIcon },
   ...{ 'yes-no': CheckSquareIcon, choice: ListBulletsIcon, choices: ListBulletsIcon },
   ...{ tags: TagIcon, owner: UserIcon, segment: FunnelSimpleIcon, campaign: PathIcon },
+  event: LightningIcon,
 };
-
-/** The words for what a rule is about. Fields and plugins bring their own title. */
-export function useTitleOf() {
-  const text = useWords(segmentWords);
-  const contact = useWords(contactWords);
-  const own = useWords(words);
-  const stops = useWords(stopWords);
-  return useCallback(
-    ({ on, title }: Subject) => {
-      const titles: Record<string, string> = {
-        ...{ 'contact:first_name': contact.firstName, 'contact:last_name': contact.lastName },
-        ...{ 'contact:email': own.email, 'contact:phone': contact.phone },
-        ...{ 'contact:external_id': contact.externalId, tags: text.tags, owner: text.owner },
-        ...{ added: text.added, activity: text.activity, segment: text.segment },
-        ...{ unsubscribed: stops.unsubscribed, 'unsubscribed-reason': stops.unsubscribedReason },
-        'unsubscribed-cause': stops.unsubscribedCause,
-        ...{ blocked: stops.blocked, 'blocked-reason': stops.blockedReason },
-        ...{ campaign: text.inCampaign, 'campaign-done': text.throughCampaign },
-      };
-      return title || titles[on] || on;
-    },
-    [text, contact, own, stops],
-  );
-}
 
 interface Shared {
   about: AboutRules;
@@ -267,11 +241,13 @@ function OneRule({
       ? (plugin.titles[language] ?? plugin.title)
       : on.startsWith('entry:')
         ? text.groupAnswers
-        : !on.startsWith('contact:')
-          ? text.groupMore
-          : title
-            ? text.groupFields
-            : text.groupPerson;
+        : on.startsWith('email:')
+          ? text.groupEmails
+          : !on.startsWith('contact:')
+            ? text.groupMore
+            : title
+              ? text.groupFields
+              : text.groupPerson;
   const says = (kind: Kind, operator: Operator) =>
     text.operators.of[kind]?.[operator] ?? text.operators.usual[operator];
   const { not } = rule;
@@ -282,7 +258,8 @@ function OneRule({
       return;
     }
     const next = sure(about.subjects.find((subject) => subject.on === on));
-    onChange({ on, is: sure(operatorsOf(next)[0]), ...keep });
+    const is = sure(operatorsOf(next)[0]);
+    onChange({ on, is, ...(next.kind === 'event' && { value: 1 }), ...keep });
   }
   function say(is: Operator) {
     const stays = inputOf(sure(subject).kind, is) === inputOf(sure(subject).kind, rule.is);
@@ -297,10 +274,12 @@ function OneRule({
         placeholder={text.chooseAbout}
         error={tried && !subject ? text.notFinished : undefined}
         value={rule.on}
-        options={about.subjects.map((subject) => ({
-          ...{ value: subject.on, label: titleOf(subject) },
-          group: flat ? undefined : groupOf(subject),
-        }))}
+        options={about.subjects
+          .filter(({ closed }) => !closed)
+          .map((subject) => ({
+            ...{ value: subject.on, label: titleOf(subject) },
+            group: flat ? undefined : groupOf(subject),
+          }))}
         onChange={choose}
       />
     </span>
@@ -310,6 +289,18 @@ function OneRule({
       <RuleLine icon={QuestionIcon} label={text.newRule} onRemove={onRemove}>
         {aboutField}
       </RuleLine>
+    );
+  }
+  if (subject.kind === 'event') {
+    const icon = subject.plugin
+      ? PuzzlePieceIcon
+      : subject.on.startsWith('email:')
+        ? EnvelopeSimpleIcon
+        : icons.event;
+    return (
+      <EventRule {...{ rule, subject, about, isWrong, icon, onChange, onRemove }}>
+        {aboutField}
+      </EventRule>
     );
   }
   return (
@@ -338,217 +329,6 @@ function OneRule({
       />
     </RuleLine>
   );
-}
-
-/**
- * Keeps what someone types, because a number on its way to 0.05 is 0.0 for a moment. As a number, that
- * is 0, and the next digit would make it 5.
- */
-function NumberInput({
-  value,
-  onChange,
-  ...props
-}: Omit<ComponentProps<typeof NumberField>, 'value' | 'onChange'> & {
-  value: unknown;
-  onChange: (value?: number) => void;
-}) {
-  const [typed, setTyped] = useState('');
-  const read = (text: string) => (text === '' ? undefined : Number(text));
-  return (
-    <NumberField
-      {...props}
-      value={read(typed) === (value ?? undefined) ? typed : String(value ?? '')}
-      onChange={({ target }) => {
-        setTyped(target.value);
-        onChange(read(target.value));
-      }}
-    />
-  );
-}
-
-/** What someone fills in after the operator. */
-function Value({
-  subject,
-  rule: { is, value },
-  about,
-  segmentId,
-  isWrong,
-  onChange,
-}: {
-  subject: Subject;
-  rule: Rule;
-  about: AboutRules;
-  segmentId?: string;
-  isWrong: boolean;
-  onChange: (value?: RuleValue) => void;
-}) {
-  const text = useWords(segmentWords);
-  const titleOf = useTitleOf();
-  const stops = useWords(stopWords);
-  const wrong = (isEmpty: boolean) => {
-    if (isWrong) {
-      return isEmpty ? text.notFinished : text.notRight;
-    }
-  };
-  const shared = { hideLabel: true, error: wrong(value === undefined) };
-  /** Two values, of which one can still be empty. Then only that one says so. */
-  const pair = (Array.isArray(value) ? value : []) as (string | number | null)[];
-  const isHalf = pair[0] == null || pair[1] == null;
-  const errorOf = (place: number) => {
-    const isEmpty = pair[place] == null;
-    return { hideLabel: true, error: isHalf && !isEmpty ? undefined : wrong(isEmpty) };
-  };
-  const both = (index: number, one: string | number | null) =>
-    onChange([0, 1].map((place) => (place === index ? one : (pair[place] ?? null))) as RuleValue);
-
-  switch (inputOf(subject.kind, is)) {
-    case 'nothing':
-      return null;
-    case 'text':
-      return (
-        <Field
-          {...shared}
-          label={text.value}
-          autoComplete="off"
-          maxLength={500}
-          value={String(value ?? '')}
-          onChange={({ target }) => onChange(target.value || undefined)}
-        />
-      );
-    case 'number':
-      return (
-        <NumberInput {...shared} label={text.value} step="any" value={value} onChange={onChange} />
-      );
-    case 'count':
-      return (
-        <NumberInput
-          {...shared}
-          label={text.number}
-          min={1}
-          unit={is === 'longer-ago' ? text.daysAgo : text.days}
-          value={value}
-          onChange={onChange}
-        />
-      );
-    case 'numbers':
-      return (
-        <>
-          <NumberInput
-            {...errorOf(0)}
-            label={text.from}
-            step="any"
-            value={pair[0]}
-            onChange={(number) => both(0, number ?? null)}
-          />
-          {text.and}
-          <NumberInput
-            {...errorOf(1)}
-            label={text.until}
-            step="any"
-            value={pair[1]}
-            onChange={(number) => both(1, number ?? null)}
-          />
-        </>
-      );
-    case 'day':
-      return (
-        <DateField
-          {...shared}
-          anyYear
-          label={text.value}
-          value={String(value ?? '')}
-          onChange={(day) => onChange(day || undefined)}
-        />
-      );
-    case 'days':
-      return (
-        <>
-          <DateField
-            {...errorOf(0)}
-            anyYear
-            label={text.from}
-            value={String(pair[0] ?? '')}
-            onChange={(day) => both(0, day || null)}
-          />
-          {text.and}
-          <DateField
-            {...errorOf(1)}
-            anyYear
-            label={text.until}
-            value={String(pair[1] ?? '')}
-            onChange={(day) => both(1, day || null)}
-          />
-        </>
-      );
-    case 'field': {
-      const fields = about.subjects.filter(
-        ({ on, kind }) => on.startsWith('contact:') && kind === subject.kind,
-      );
-      const isGone = value !== undefined && !fields.some(({ on }) => on === value);
-      return (
-        <span className="w-64 max-sm:w-full">
-          <ChoiceField
-            {...shared}
-            label={text.contactField}
-            placeholder={text.chooseField}
-            value={String(value ?? '')}
-            options={[
-              ...fields.map((field) => ({
-                value: field.on,
-                label: text.ofContact(`\u2068${titleOf(field)}\u2069`),
-              })),
-              ...(isGone ? [{ value: String(value), label: text.unknown }] : []),
-            ]}
-            onChange={onChange}
-          />
-        </span>
-      );
-    }
-    case 'yes-no':
-      return (
-        <SelectField
-          {...shared}
-          label={text.value}
-          placeholder=" "
-          value={value === undefined ? '' : value ? 'yes' : 'no'}
-          options={[
-            { value: 'yes', label: text.yes },
-            { value: 'no', label: text.no },
-          ]}
-          onChange={(chosen) => onChange(chosen === 'yes')}
-        />
-      );
-    case 'list': {
-      const chosen = (Array.isArray(value) ? value : []) as string[];
-      const known = optionsOf(subject, about)
-        .filter(({ value }) => value !== segmentId)
-        .map((option) =>
-          subject.on === 'unsubscribed-cause'
-            ? { ...option, label: stops[option.value as 'bounce' | 'spam'] }
-            : option,
-        );
-      // Someone who was deleted, for example. It stays visible, so the rule says what it does.
-      const gone = chosen.filter((id) => !known.some(({ value }) => value === id));
-      return (
-        <span className="w-64 max-sm:w-full">
-          <ChoicesField
-            {...shared}
-            label={text.value}
-            values={chosen}
-            options={[...known, ...gone.map((value) => ({ value, label: text.unknown }))]}
-            onChange={(values) => onChange(values.length ? values : undefined)}
-          />
-        </span>
-      );
-    }
-  }
-}
-
-function optionsOf({ kind, options }: Subject, { tags, owners, segments }: AboutRules) {
-  const lists: Partial<Record<Kind, { id: string; name: string }[]>> = {
-    ...{ tags, owner: owners, segment: segments },
-  };
-  return lists[kind]?.map(({ id, name }) => ({ value: id, label: name })) ?? options;
 }
 
 /** Whether every rule says something, so it can be saved. */

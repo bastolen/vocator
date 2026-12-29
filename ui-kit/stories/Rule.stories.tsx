@@ -28,6 +28,7 @@ const choices = (...labels: string[]) => labels.map((label) => ({ value: label, 
  * Rules for a segment, a filter or a split, written as a sentence.
  *
  * - A rule reads aloud as a sentence: "opened any email in the last 30 days". Give its fields `hideLabel`.
+ * - With `more`, a rule has a second line, for how many and when.
  * - `RuleGroup` holds rules that belong together. Put a group in a group for "this, or that and that". Segments go up to five deep.
  * - `RuleJoin` stands between two rules or groups and says how they go together. Inside one group it is "or" everywhere, or a mix of "and" and "and not".
  */
@@ -49,15 +50,25 @@ export const Examples = meta.story(function Example() {
       </RuleGroup>
       <RuleJoin value={outside} onChange={setOutside} />
       <RuleGroup label="What they did">
-        <Rule icon={EnvelopeSimpleIcon} label="the rule about emails" onRemove={nothing}>
+        <Rule
+          icon={EnvelopeSimpleIcon}
+          label="the rule about emails"
+          onRemove={nothing}
+          more={
+            <>
+              <SelectField hideLabel label="How many" options={choices('at least', 'never')} />
+              <NumberField hideLabel label="Number of emails" defaultValue={1} unit="email" />
+              in the last
+              <NumberField hideLabel label="Number of days" defaultValue={30} unit="days" />
+            </>
+          }
+        >
           <SelectField hideLabel label="What" options={choices('opened', 'clicked in')} />
           <SelectField
             hideLabel
             label="Which email"
             options={choices('any email', 'Spring programme')}
           />
-          in the last
-          <NumberField hideLabel label="Number of days" defaultValue={30} unit="days" />
         </Rule>
         <RuleJoin value={inside} onChange={setInside} options={['and', 'or']} />
         <RuleGroup label="Asked for something">

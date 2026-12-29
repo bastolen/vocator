@@ -117,6 +117,8 @@ const en = {
     'segment-in-broadcast':
       'A broadcast that did not start yet uses this segment, so you cannot delete it.',
     'email-in-broadcast': 'Stop the broadcast of this email before you delete it.',
+    'email-in-segment':
+      'A segment has a rule about this email. Change that segment before you delete the email.',
     'no-broadcast': 'This broadcast does not exist.',
     'moment-past': 'Choose a moment that is still to come.',
     'moment-far': 'Choose a moment within a year.',
@@ -932,6 +934,8 @@ const nl: typeof en = {
     'segment-in-broadcast':
       'Een broadcast die nog niet is begonnen gebruikt dit segment, dus je kunt het niet verwijderen.',
     'email-in-broadcast': 'Stop de broadcast van deze e-mail voordat je hem verwijdert.',
+    'email-in-segment':
+      'Een segment heeft een regel over deze e-mail. Wijzig dat segment voordat je de e-mail verwijdert.',
     'no-broadcast': 'Deze broadcast bestaat niet.',
     'moment-past': 'Kies een moment dat nog moet komen.',
     'moment-far': 'Kies een moment binnen een jaar.',

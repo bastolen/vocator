@@ -34,10 +34,33 @@ A rule has three parts: what it is about, what it says, and a value. For example
 - Whether someone [unsubscribed](contacts.md#unsubscribed) or is on do not contact, and the reason
 - Whether Vocator [unsubscribed](contacts.md#addresses-that-do-not-work) them by itself, and why
 - Other segments
+- The [emails](#emails) that someone received
 - What a [plugin](../plugins/contacts.md#add-a-rule-for-segments) adds
 
 Rules about dates can move along with today, such as **is in the next** 30 days. For a birthday, choose **is today, in
 any year**. Someone born on 29 February has their birthday on 28 February in other years.
+
+### Emails
+
+With **Received an email**, you find people by the emails that Vocator sent them. Such a rule says:
+
+- **Which emails**: any email, any marketing email, any service email, or one or more emails that you choose.
+- **How many**: at least, at most or exactly a number of emails, or never.
+- **When** they went out: at any time, or in a period such as **in the last** 90 days.
+
+For example: received at least 3 marketing emails in the last 30 days, or never received the email Open day.
+
+Every version of an email counts, and every way to send it: a broadcast, a campaign, a form, an app, or an email to one
+person. Someone who got the same email twice received 2 emails. An email that did not go out, or that came back, does
+not count, and neither does a test.
+
+With several emails in one rule, one of them is enough. To find people who received all of them, make a rule for each
+email with **and** between them.
+
+**At most** also fits people who received nothing.
+
+You can use these rules in the [filter](contacts.md) above the contacts and in [campaigns](campaigns.md) too. You need
+a role that can see emails to make one. Without it, you see that a segment has a rule about emails, but not which ones.
 
 ### Time zone
 

@@ -3,6 +3,7 @@ import { sql, type Expression, type Kysely, type RawBuilder, type SqlBool } from
 import type { ContactRuleValue, Database } from '@vocator/plugin-kit/server';
 
 import { readFields } from './contact-fields.ts';
+import { emailEvents, emailSubjects } from './email-events.ts';
 import type { FieldType } from './field-types.ts';
 import {
   comparedWith,
@@ -68,17 +69,29 @@ export async function readSubjects(db: Kysely<Database>, plugins: PluginRules): 
     ...fields.map(({ name, title, type, options, sensitive }) => ({
       ...{ on: `contact:${name}`, kind: kindOf(type), title, titles: {}, options, sensitive },
     })),
+    ...(await emailSubjects(db)),
     ...[...plugins.values()].map(({ subject }) => subject),
   ];
 }
 
-/** Only for the rules of a campaign. */
-export interface InCampaign {
-  /** What the rules about an entry or another start look at, by the name of the field. */
+interface Around {
+  /**
+   * The condition is for everyone, and not for one contact or for who is in a campaign. Then it is
+   * faster to first make a list of who did something. Use `makeRoom` before that.
+   */
+  everyone?: boolean;
+  /** In a campaign: what the rules about an entry or another start look at, by the name of the field. */
   answers?: object;
-  /** This run, which does not count when a rule asks whether someone is in a campaign. */
+  /** In a campaign: this run, which does not count when a rule asks whether someone is in one. */
   run?: string | Sql;
 }
+
+/**
+ * Gives a transaction the memory for a list of everyone who did something. PostgreSQL otherwise reads
+ * the whole list again for each contact when it expects that it does not fit.
+ */
+export const makeRoom = (transaction: Kysely<Database>) =>
+  sql`set local work_mem = '64MB'`.execute(transaction);
 
 /** The rules of one segment cannot be used, for example because the plugin of a rule is off. */
 export class UnknownRule extends Error {
@@ -100,7 +113,7 @@ export function toCondition(
   plugins: PluginRules,
   timeZone: string,
   now = new Date(),
-  { answers = {}, run }: InCampaign = {},
+  { answers = {}, run, everyone = false }: Around = {},
 ): Expression<SqlBool> {
   const about = new Map(subjects.map((subject) => [subject.on, subject]));
   const today = dayIn(timeZone, now);
@@ -123,6 +136,9 @@ export function toCondition(
     }
     if (subject.kind === 'campaign') {
       return ofCampaign(rule, run);
+    }
+    if (subject.kind === 'event') {
+      return ofEvent(rule, { today, timeZone, everyone });
     }
     const own = valueOf(rule.on, plugins, answers);
     const field = comparedWith(rule);
@@ -248,6 +264,33 @@ function ofCampaign({ on, is, value }: Rule, run?: string | Sql): RawBuilder<Sql
     where contact_id = contacts.id and campaign_id = any(${value as string[]}::uuid[]) and ${state}
   )`;
   return is === 'none' ? sql`not ${found}` : found;
+}
+
+/** Who did something so many times in a period. */
+function ofEvent(
+  { on, is, value, where = {}, when }: Rule,
+  { today, timeZone, everyone }: { today: string; timeZone: string; everyone: boolean },
+): RawBuilder<SqlBool> {
+  const find = emailEvents[on];
+  if (!find) {
+    throw new UnknownRule(on);
+  }
+  const during = when
+    ? within(
+        sql`at`,
+        rangeOf(when.is, when.value, today),
+        (day) => sql`${startOfDay(timeZone, day)}::timestamptz`,
+      )
+    : sql`true`;
+  const events = sql`from (${find(where)}) event where ${during}`;
+  // Someone who never did it is in no list, so "at most" and "never" are about who did it more often.
+  const isOpposite = is === 'at-most' || is === 'never';
+  const times = is === 'never' ? 0 : (value as number);
+  const enough = sql`count(*) ${sql.raw(isOpposite ? '>' : is === 'exactly' ? '=' : '>=')} ${times}::int`;
+  const found = everyone
+    ? sql<SqlBool>`contacts.id in (select contact_id ${events} group by contact_id having ${enough})`
+    : sql<SqlBool>`(select ${enough} ${events} and contact_id = contacts.id)`;
+  return isOpposite ? sql`not ${found}` : found;
 }
 
 /** `none` is the opposite of `any`, also for someone without a value. */

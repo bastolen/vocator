@@ -1,0 +1,34 @@
+import { useCallback } from 'react';
+
+import { useWords } from '@vocator/ui-kit';
+
+import type { Subject } from '../../../server/src/rules.ts';
+import { stopWords } from '../contacts/contactable-words.ts';
+import { contactWords } from '../contacts/words.ts';
+import { words } from '../words.ts';
+import { segmentWords } from './words.ts';
+
+/** The words for what a rule is about. Fields and plugins bring their own title. */
+export function useTitleOf() {
+  const text = useWords(segmentWords);
+  const contact = useWords(contactWords);
+  const own = useWords(words);
+  const stops = useWords(stopWords);
+  return useCallback(
+    ({ on, title }: Subject) => {
+      const titles: Record<string, string> = {
+        ...{ 'contact:first_name': contact.firstName, 'contact:last_name': contact.lastName },
+        ...{ 'contact:email': own.email, 'contact:phone': contact.phone },
+        ...{ 'contact:external_id': contact.externalId, tags: text.tags, owner: text.owner },
+        ...{ added: text.added, activity: text.activity, segment: text.segment },
+        ...{ unsubscribed: stops.unsubscribed, 'unsubscribed-reason': stops.unsubscribedReason },
+        'unsubscribed-cause': stops.unsubscribedCause,
+        ...{ blocked: stops.blocked, 'blocked-reason': stops.blockedReason },
+        'email:received': text.emails.received,
+        ...{ campaign: text.inCampaign, 'campaign-done': text.throughCampaign },
+      };
+      return title || titles[on] || on;
+    },
+    [text, contact, own, stops],
+  );
+}

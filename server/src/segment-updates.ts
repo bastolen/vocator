@@ -4,7 +4,13 @@ import type { Database } from '@vocator/plugin-kit/server';
 
 import { endLeft, startJoined } from './campaign-segments.ts';
 import { sensitiveSegments } from './rule-access.ts';
-import { readSubjects, toCondition, UnknownRule, type PluginRules } from './rule-query.ts';
+import {
+  makeRoom,
+  readSubjects,
+  toCondition,
+  UnknownRule,
+  type PluginRules,
+} from './rule-query.ts';
 import { movedDetails, segmentsIn } from './segment-uses.ts';
 import { sure } from './sure.ts';
 
@@ -84,13 +90,16 @@ const update = (db: Kysely<Database>, plugins: PluginRules, timeZone: string, id
     let condition;
     try {
       const subjects = await readSubjects(transaction, plugins);
-      condition = toCondition(segment.rules, subjects, plugins, timeZone);
+      condition = toCondition(segment.rules, subjects, plugins, timeZone, new Date(), {
+        everyone: true,
+      });
     } catch (error) {
       if (error instanceof UnknownRule) {
         return { problem: 'unknown-rule' as const, rule: error.on };
       }
       throw error;
     }
+    await makeRoom(transaction);
     // The clock of the database, like for a change by hand, so their order is always right.
     const { rows: clock } = await sql<{ at: Date }>`select clock_timestamp() as at`.execute(
       transaction,
@@ -106,8 +115,12 @@ const update = (db: Kysely<Database>, plugins: PluginRules, timeZone: string, id
           on choice.contact_id = contacts.id and choice.segment_id = ${id}
         where contacts.known and coalesce(choice.included, ${condition})
       ), gone as (
-        delete from segment_members member where segment_id = ${id}
-          and not exists (select from wanted where wanted.id = member.contact_id)
+        -- A list first. PostgreSQL knows little about a new segment, and could otherwise compare
+        -- everyone in it with everyone who fits, which hardly ends for a large one.
+        delete from segment_members where segment_id = ${id} and contact_id = any(array(
+          select contact_id from segment_members where segment_id = ${id}
+          except select id from wanted
+        ))
         returning contact_id
       ), added as (
         insert into segment_members (segment_id, contact_id, joined_at)

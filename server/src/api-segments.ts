@@ -10,9 +10,9 @@ import { byApp } from './by.ts';
 import { maySeeSensitive } from './contact-fields.ts';
 import { currentId } from './contacts.ts';
 import { notAllowed } from './permissions.ts';
-import { findClosed, noSegment } from './rule-access.ts';
+import { findClosed, isOpen, noSegment } from './rule-access.ts';
 import { readSubjects } from './rule-query.ts';
-import { Operator, operatorsOf } from './rules.ts';
+import { moment, Operator, operatorsOf } from './rules.ts';
 import {
   addSegment,
   changeSegment,
@@ -39,6 +39,19 @@ const OneRule = z
       .union([z.string(), z.number(), z.boolean(), z.array(z.union([z.string(), z.number()]))])
       .optional()
       .describe('Some rules have none, such as `filled`.'),
+    where: z
+      .record(z.string(), z.object({ is: z.literal('any'), value: z.array(z.string()) }))
+      .optional()
+      .describe(
+        'Only for an `event`: which ones count, by the `key` of its `details`. Without it, all of them.',
+      ),
+    when: z
+      .object({
+        is: Operator,
+        value: z.union([z.string(), z.number(), z.array(z.string())]).optional(),
+      })
+      .optional()
+      .describe('Only for an `event`: when it was, such as in the last 90 days. Without it, ever.'),
     not,
   })
   .describe('A rule.');
@@ -103,6 +116,16 @@ const Subject = z.object({
   operators: z.array(Operator).describe('What can be in `is`.'),
   options: z.array(z.object({ label: z.string(), value: z.string() })),
   sensitive: z.boolean(),
+  details: z
+    .array(
+      z.object({
+        key: z.string().describe('What goes in `where` of a rule.'),
+        title: z.string().nullable().describe('What people call it, for a plugin.'),
+        options: z.array(z.object({ label: z.string(), value: z.string() })),
+      }),
+    )
+    .describe('Only for an `event`: what a rule can choose about it, such as which emails.'),
+  periods: z.array(Operator).describe('Only for an `event`: what can be in `is` of `when`.'),
 });
 
 const byHand = z
@@ -335,7 +358,7 @@ export const segmentRequests = (tools: ApiTools): Record<string, ApiRequest> => 
     ...{ method: 'GET', path: '/segment-subjects', permission: 'segments.view' },
     title: 'List what rules can be about',
     description:
-      'Gives everything that a rule of a segment can be about, and what it can say. Tags, owners and segments go by their ID. Sensitive fields are only in it for an app that may see them.',
+      'Gives everything that a rule of a segment can be about, and what it can say. Tags, owners and segments go by their ID. Sensitive fields are only in it for an app that may see them, and emails only with **View** for emails.',
     query: Page,
     answer: pageOf(Subject),
     example: {
@@ -344,7 +367,7 @@ export const segmentRequests = (tools: ApiTools): Record<string, ApiRequest> => 
           {
             ...{ on: 'contact:city', title: 'City', kind: 'text' },
             operators: operatorsOf({ kind: 'text' }),
-            ...{ options: [], sensitive: false },
+            ...{ options: [], sensitive: false, details: [], periods: [] },
           },
         ],
         next: null,
@@ -353,7 +376,7 @@ export const segmentRequests = (tools: ApiTools): Record<string, ApiRequest> => 
     async run({ app, db, query: { after } }) {
       const [from] = readCursor(after, z.tuple([z.string()])) ?? [];
       const rows = (await readSubjects(db, tools.rules))
-        .filter(({ sensitive }) => !sensitive || maySeeSensitive(app))
+        .filter((subject) => (!subject.sensitive || maySeeSensitive(app)) && isOpen(subject, app))
         .filter(({ on }) => from === undefined || on > from)
         .toSorted((one, other) => (one.on < other.on ? -1 : 1));
       return tools.page(
@@ -368,6 +391,11 @@ export const segmentRequests = (tools: ApiTools): Record<string, ApiRequest> => 
             options: subject.options,
             sensitive: subject.sensitive,
           },
+          details: (subject.details ?? []).map(({ key, title, options }) => ({
+            ...{ key, title: title || null },
+            options: options.map(({ label, value }) => ({ label, value })),
+          })),
+          periods: subject.kind === 'event' ? operatorsOf(moment) : [],
         }),
       );
     },

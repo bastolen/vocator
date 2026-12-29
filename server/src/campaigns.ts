@@ -281,10 +281,11 @@ export function campaignsRouter({
 
   /**
    * What the rules of a split can be about, next to the answers. Everyone who works on campaigns can
-   * use a sensitive field, but never sees what is in it.
+   * use a sensitive field, but never sees what is in it. They can choose an email too, as in a step.
    */
   router.get('/about', allow('campaigns.view'), async ({ user }, response) => {
-    const may = (key: string) => key === 'contacts.sensitive' || user.may(key);
+    const may = (key: string) =>
+      ['contacts.sensitive', 'emails.view'].includes(key) || user.may(key);
     const about = await aboutRules(db, { ...user, may }, rules);
     const subjects = [...about.subjects, ...(await campaignSubjects(db))];
     response.json({ ...about, subjects });

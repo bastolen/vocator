@@ -48,6 +48,7 @@ import { findPatternProblems } from './patterns.ts';
 import { notAllowed } from './permissions.ts';
 import { findGone, keepPictures, picturesOf } from './pictures.ts';
 import type { Maker } from './plugin-blocks.ts';
+import { lockRules, segmentsWithEmail } from './segment-uses.ts';
 import { startContent, themeOf, type UsedTheme } from './themes.ts';
 import { withLineIfNeeded, type LineFor } from './unsubscribe-line.ts';
 import { emailKinds, type EmailKind } from './unsubscribing.ts';
@@ -363,12 +364,25 @@ export function emailsRouter(options: Options) {
     response.json({ id });
   });
 
+  /** The segments with a rule about it, which have to change before someone can delete it. */
+  router.get('/:id/segments', allow('emails.delete'), async ({ user, params }, response) => {
+    const segments = await segmentsWithEmail(db, Id.parse(params).id);
+    // Without their names for who may not see segments.
+    response.json({ count: segments.length, segments: user.may('segments.view') ? segments : [] });
+  });
+
   router.delete('/:id', allow('emails.delete'), async (request, response) => {
     const { id } = Id.parse(request.params);
     await db.transaction().execute(async (transaction) => {
       await lockHtml(transaction, 'all');
       if (await isInBroadcast(transaction, { email: id })) {
         throw fail(409, 'Stop the broadcast of this email first.', 'email-in-broadcast');
+      }
+      // Before anything else about rules, so nobody makes one about it in the meantime.
+      await lockRules(transaction);
+      // Without it, "never received this email" would suddenly be everyone.
+      if ((await segmentsWithEmail(transaction, id)).length) {
+        throw fail(409, 'A segment has a rule about this email.', 'email-in-segment');
       }
       await refuseWhileLive(transaction, { type: 'email', id });
       const html = await listHtml(transaction, id);

@@ -99,8 +99,8 @@ within a minute or so. During a [pause](#pause), nobody goes on. What happens me
 ### Split on data
 
 Each path has rules that say who takes it, such as a course start date in the next 30 days. They work like the rules of a
-[segment](segments.md), and can be about the answers of the form, a contact field, a tag, the owner or a segment. Choose
-**Choose who** to write them.
+[segment](segments.md), and can be about the answers of the form, a contact field, a tag, the owner, a segment or the
+[emails](segments.md#emails) that someone received. Choose **Choose who** to write them.
 
 Two kinds of rules are only in campaigns:
 

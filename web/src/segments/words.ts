@@ -10,6 +10,14 @@ export interface OperatorWords {
   of: Partial<Record<Kind, Says>>;
 }
 
+/** The words for something that a rule about an event can choose. */
+interface DetailWords {
+  label: string;
+  any: string;
+  /** By the value of an option that stands for many. */
+  whole: Record<string, string>;
+}
+
 const operators: OperatorWords = {
   usual: {
     ...{ is: 'is', 'is-not': 'is not', contains: 'contains', 'contains-not': 'does not contain' },
@@ -21,6 +29,7 @@ const operators: OperatorWords = {
     ...{ any: 'is one of', all: 'is all of', none: 'is none of' },
     ...{ filled: 'is filled in', empty: 'is not filled in' },
     ...{ same: 'is the same as', differs: 'is not the same as' },
+    ...{ 'at-least': 'at least', 'at-most': 'at most', exactly: 'exactly', never: 'never' },
   },
   of: {
     choices: { any: 'includes one of', all: 'includes all of', none: 'includes none of' },
@@ -75,6 +84,8 @@ const en = {
     'The rules are gone for good, and so is who was in it and when. The contacts themselves stay.',
   inUseTitle: (name: string) => `${name} is in use`,
   inUse: 'You cannot delete it while these segments have a rule about it:',
+  inUseHidden:
+    'You cannot delete it while a segment has a rule about it. Ask a colleague who may see segments.',
   close: 'Close',
   closedTitle: 'You cannot look into this segment',
   closedText:
@@ -151,6 +162,34 @@ const en = {
   ofContact: (field: string) => `${field} of the contact`,
   contactField: 'Contact field',
   chooseField: 'Choose a field',
+
+  // Rules about something that people did
+  groupEmails: 'Emails',
+  howMany: 'How many',
+  howManyNumber: 'Number',
+  times: (count: number) => plural('en', count, { one: 'time', other: 'times' }),
+  when: 'When',
+  whenever: 'at any time',
+  periods: {
+    ...{ today: 'today', last: 'in the last', 'longer-ago': 'more than' },
+    ...{ on: 'on', before: 'before', after: 'after', between: 'between' },
+  } as Says,
+  which: (what: string) => `Which ones: ${what}`,
+  any: 'any',
+  oneOf: 'one of',
+  closedRule:
+    'Your role does not let you see emails, so it does not say here which ones it is about.',
+  emails: {
+    received: 'Received an email',
+    unit: (count: number) => plural('en', count, { one: 'email', other: 'emails' }),
+  },
+  details: {
+    email: {
+      label: 'Emails',
+      any: 'any email',
+      whole: { marketing: 'any marketing email', service: 'any service email' },
+    },
+  } as Record<string, DetailWords>,
 
   // People
   show: 'Which people',
@@ -248,6 +287,8 @@ const nl: typeof en = {
     'De regels zijn dan definitief weg, en ook wie er wanneer in zat. De contacten zelf blijven.',
   inUseTitle: (name) => `${name} is in gebruik`,
   inUse: 'Je kunt het niet verwijderen zolang deze segmenten er een regel over hebben:',
+  inUseHidden:
+    'Je kunt het niet verwijderen zolang een segment er een regel over heeft. Vraag een collega die segmenten mag zien.',
   close: 'Sluiten',
   closedTitle: 'Je kunt niet in dit segment kijken',
   closedText:
@@ -321,6 +362,32 @@ const nl: typeof en = {
   ofContact: (field) => `${field} van het contact`,
   contactField: 'Contactveld',
   chooseField: 'Kies een veld',
+
+  groupEmails: 'E-mails',
+  howMany: 'Hoeveel',
+  howManyNumber: 'Aantal',
+  times: () => 'keer',
+  when: 'Wanneer',
+  whenever: 'op elk moment',
+  periods: {
+    ...{ today: 'vandaag', last: 'in de afgelopen', 'longer-ago': 'meer dan' },
+    ...{ on: 'op', before: 'voor', after: 'na', between: 'tussen' },
+  },
+  which: (what) => `Welke: ${what}`,
+  any: 'alle',
+  oneOf: 'een van',
+  closedRule: 'Je rol laat je geen e-mails zien, dus staat hier niet over welke de regel gaat.',
+  emails: {
+    received: 'Ontving een e-mail',
+    unit: (count) => plural('nl', count, { one: 'e-mail', other: 'e-mails' }),
+  },
+  details: {
+    email: {
+      label: 'E-mails',
+      any: 'elke e-mail',
+      whole: { marketing: 'elke marketingmail', service: 'elke servicemail' },
+    },
+  },
   operators: {
     usual: {
       ...{ is: 'is', 'is-not': 'is niet', contains: 'bevat', 'contains-not': 'bevat niet' },
@@ -333,6 +400,7 @@ const nl: typeof en = {
       ...{ any: 'is een van', all: 'is alle van', none: 'is geen van' },
       ...{ filled: 'is ingevuld', empty: 'is niet ingevuld' },
       ...{ same: 'is hetzelfde als', differs: 'is niet hetzelfde als' },
+      ...{ 'at-least': 'minstens', 'at-most': 'hoogstens', exactly: 'precies', never: 'nooit' },
     },
     of: {
       choices: { any: 'bevat een van', all: 'bevat alle van', none: 'bevat geen van' },
@@ -397,3 +465,7 @@ const nl: typeof en = {
 };
 
 export const segmentWords = { en, nl };
+
+/** Only for the details of Vocator. Those of a plugin bring their own title. */
+export const wordsOfDetail = ({ details }: typeof en, key: string): DetailWords | undefined =>
+  Object.hasOwn(details, key) ? details[key] : undefined;

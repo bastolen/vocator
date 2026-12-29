@@ -66,6 +66,33 @@ A segment has one group of rules. With `all`, someone has to fit every rule, and
 - `"not": true` turns a rule or a group around.
 - In the place of a rule, there can be a group with its own `match` and `rules`, up to five levels deep.
 
+### Rules about emails
+
+A rule about something that people did, such as `email:received`, counts how many times it happened. This one is for
+people who received at least 2 of these emails in the last 90 days:
+
+```json
+{
+  "on": "email:received",
+  "is": "at-least",
+  "value": 2,
+  "where": {
+    "email": {
+      "is": "any",
+      "value": ["0199f1c9-52d0-7a44-b1c7-0d9e8f7a6b51", "0199f1ca-0c3e-7f12-a2d8-1e0f9a8b7c62"]
+    }
+  },
+  "when": { "is": "last", "value": 90 }
+}
+```
+
+- `is` can be `at-least`, `at-most`, `exactly` or `never`. With `never`, there is no `value`.
+- `where` says which emails count: their IDs, or `marketing` or `service` for every email of that kind. Without it,
+  every email counts. `GET /segment-subjects` gives the choices in `details`.
+- `when` says in which period. Without it, that is at any time. The choices are in `periods`.
+
+For these rules, the app needs **View** for emails too.
+
 When a rule is not right, the answer is `segment-rules`, and `errors` says where, such as `rules.rules.1.value`.
 
 New rules count from the next [update](../use/segments.md#when-people-come-in). Until then, `updatedAt` is

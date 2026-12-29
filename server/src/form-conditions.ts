@@ -12,6 +12,7 @@ import {
 import {
   allRules,
   comparedWith,
+  goneFrom,
   isComplete,
   isGroup,
   type Kind,
@@ -104,6 +105,9 @@ export const isGoodCondition = (condition: RuleGroup, subjects: Subject[]) =>
   allRules(condition).every((rule) => {
     const subject = subjects.find(({ on }) => on === rule.on);
     if (!isComplete(rule, subject)) {
+      return false;
+    }
+    if (goneFrom(rule, sure(subject))) {
       return false;
     }
     const field = comparedWith(rule);

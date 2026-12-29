@@ -3,6 +3,7 @@ import { sql, type Kysely } from 'kysely';
 import type { Database } from '@vocator/plugin-kit/server';
 
 import { allRules, type RuleGroup } from './rules.ts';
+import { emailKinds } from './unsubscribing.ts';
 
 /** The segments that a rule is about. */
 export const segmentsIn = (rules: RuleGroup) =>
@@ -12,6 +13,33 @@ export const segmentsIn = (rules: RuleGroup) =>
 export const usersOf = async (db: Kysely<Database>, id: string) =>
   (await db.selectFrom('segments').select(['id', 'name', 'rules']).orderBy('name').execute())
     .filter(({ rules }) => segmentsIn(rules).includes(id))
+    .map(({ id, name }) => ({ id, name }));
+
+/**
+ * Rules point to other things, such as segments and emails, so only one change of rules goes at a time.
+ * Two changes could otherwise make a circle together, or point to something that someone deletes.
+ */
+export const lockRules = (db: Kysely<Database>) =>
+  sql`select pg_advisory_xact_lock(hashtext('segments.rules'))`.execute(db);
+
+/** The emails that a rule is about. A kind of email is not one of them. */
+export const emailsIn = (rules: RuleGroup) =>
+  allRules(rules).flatMap(({ where }) =>
+    ((where?.email?.value as string[] | undefined) ?? []).filter(
+      (id) => !emailKinds.some((kind) => kind === id),
+    ),
+  );
+
+/** The segments with a rule about this email. */
+export const segmentsWithEmail = async (db: Kysely<Database>, id: string) =>
+  (
+    await db
+      .selectFrom('segments')
+      .select(['id', 'name', 'rules'])
+      .orderBy((row) => row.fn('lower', ['name']))
+      .execute()
+  )
+    .filter(({ rules }) => emailsIn(rules).includes(id))
     .map(({ id, name }) => ({ id, name }));
 
 /** The segments with a rule about a contact field. With `option`, only about that option of it. */
