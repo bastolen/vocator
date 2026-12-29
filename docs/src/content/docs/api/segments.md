@@ -91,11 +91,27 @@ people who received at least 2 of these emails in the last 90 days:
 - `where` says which emails count: their IDs, or `marketing` or `service` for every email of that kind. Without it,
   every email counts. `GET /segment-subjects` gives the choices in `details`.
 - For `email:clicked`, `where` can also have a `link`: with `is` as `any` and a list of addresses, or with `is` as
-  `contains` and a text, such as `"link": { "is": "contains", "value": "/courses/ceramics" }`. An address is the same
+  `contains` or `starts` and a text, such as `"link": { "is": "contains", "value": "/courses/ceramics" }`. An address is the same
   as in the email, so with the merge tags still in it.
 - `when` says in which period. Without it, that is at any time. The choices are in `periods`.
 
 For these rules, the app needs **View** for emails too.
+
+### Rules about website visits
+
+`visit:page`, `visit:utm` and `visit:device` [count](../use/segments.md#website-visits) in the same way, and `visit:last` is a date:
+
+```json
+{
+  "on": "visit:page",
+  "is": "at-least",
+  "value": 3,
+  "where": { "page": { "is": "starts", "value": "/pricing" } },
+  "when": { "is": "last", "value": 30 }
+}
+```
+
+A `page`, and a UTM value such as `utm_source`, can have `any` with a list of whole values, or `starts` or `contains` with a text.
 
 When a rule is not right, the answer is `segment-rules`, and `errors` says where, such as `rules.rules.1.value`.
 
