@@ -1,4 +1,5 @@
-import { sql, type RawBuilder, type SqlBool } from 'kysely'
+import type { Database } from '@vocator/plugin-kit/server'
+import { sql, type Kysely, type RawBuilder, type SqlBool } from 'kysely'
 import { z } from 'zod'
 import type { Settings } from './settings.ts'
 import { dayIn, startOfDay } from './time-zone.ts'
@@ -25,6 +26,7 @@ export const Limit = {
 /** How many marketing emails someone can have had, from this moment on. */
 export interface ReachedAt {
   emails: number
+  days: number
   since: Date
 }
 
@@ -47,11 +49,35 @@ export function openLimit(settings: Settings, timeZone: () => Promise<string>) {
       // Whole days, so a newsletter of every Monday at ten is not a few seconds too early.
       const zone = await timeZone()
       const first = Temporal.PlainDate.from(dayIn(zone, now)).subtract({ days: days - 1 })
-      return { emails, since: startOfDay(zone, first.toString()) }
+      return { emails, days, since: startOfDay(zone, first.toString()) }
     },
   }
 }
 export type EmailLimit = ReturnType<typeof openLimit>
+
+/** The day that this contact can get a marketing email again. Nothing when they can get one now. */
+export async function fullUntil(
+  db: Kysely<Database>,
+  contactId: string,
+  { emails, days, since }: ReachedAt,
+  timeZone: string,
+) {
+  // When this one no longer counts, there is room for one more.
+  const last = await db
+    .selectFrom('sentEmails')
+    .select('startedAt')
+    .where('contactId', '=', contactId)
+    .where('kind', '=', 'marketing')
+    .where('status', 'in', ['sending', 'sent', 'unclear'])
+    .where('startedAt', '>=', since)
+    .orderBy('startedAt', 'desc')
+    .offset(emails - 1)
+    .limit(1)
+    .executeTakeFirst()
+  if (!last?.startedAt) return
+  const day = Temporal.PlainDate.from(dayIn(timeZone, last.startedAt)).add({ days })
+  return startOfDay(timeZone, day.toString())
+}
 
 /** Whether this contact got so many marketing emails, whoever sent them. */
 export const reachedLimit = (contactId: RawBuilder<unknown>, { emails, since }: ReachedAt) =>

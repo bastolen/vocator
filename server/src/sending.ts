@@ -18,7 +18,7 @@ import { fail } from './errors.ts'
 import { fieldsIn, fill, fillHtml, fillSubject } from './email-render.ts'
 import { followedLink, newOpenCode, storedOpens, withPixel } from './email-clicks.ts'
 import { followingOf, type EmailFollowing } from './email-following.ts'
-import { reachedLimit, type EmailLimit } from './email-limit.ts'
+import { fullUntil, reachedLimit, type EmailLimit } from './email-limit.ts'
 import type { Pacer } from './email-pace.ts'
 import { findNewestHtml, lockHtml } from './finished-html.ts'
 import type { Failure, Mail } from './mail.ts'
@@ -108,6 +108,8 @@ export interface SendResult {
   id: string
   status: SentStatus
   problem: SendProblem | null
+  /** An email of a campaign that was not added, because this person can get no more until then. */
+  fullUntil?: Date
 }
 
 /** Looks at an email right before it goes out. */
@@ -145,7 +147,7 @@ interface Options {
   pacer: Pacer
   /** What counts when an email says nothing about it. */
   following: EmailFollowing['current']
-  /** After how many marketing emails a broadcast leaves someone out. */
+  /** After how many marketing emails a broadcast leaves someone out, and a campaign waits. */
   limit: EmailLimit['today']
   bounces: Pick<Bounces, 'refused'>
 }
@@ -189,7 +191,8 @@ export function createSending(options: Options) {
     })
     if (added) {
       await pacer.skip()
-      await attempt(added.id)
+      const { fullUntil } = await attempt(added.id)
+      if (fullUntil) return { id: added.id, status: 'waiting', problem: 'enough', fullUntil }
     }
     return resultOf(db, added ?? { once: once! })
   }
@@ -286,7 +289,7 @@ export function createSending(options: Options) {
       return { went: false, problem: 'broken' }
     }
     if (!ready) return { went: false }
-    if ('problem' in ready) return { went: false, problem: ready.problem }
+    if ('problem' in ready) return { went: false, ...ready }
     const { email, message, broadcastId } = ready
     // From here on it can have gone out, so it never goes back to waiting without an answer.
     const answer = await mail.attempt(message)
@@ -379,10 +382,20 @@ export function createSending(options: Options) {
     const { kind } = newest
     // Another broadcast can have sent them something while this one waited. Two at the same moment
     // take turns, so together they never send too many.
-    const most = broadcastId && kind === 'marketing' ? await limit() : undefined
+    const isCampaign = source.type === 'campaign'
+    const most =
+      (broadcastId || isCampaign) && kind === 'marketing' ? await limit() : undefined
     if (most) {
       const turn = `email-limit ${contactId}`
       await sql`select pg_advisory_xact_lock(hashtextextended(${turn}, 0))`.execute(transaction)
+      if (isCampaign) {
+        const until = await fullUntil(transaction, contactId, most, await timeZone())
+        if (until) {
+          // The campaign adds it again then, so that its days and hours count too.
+          await forget(transaction, id, contactId)
+          return { problem: 'enough' as const, fullUntil: until }
+        }
+      }
       const { rows } = await sql<{ reached: boolean }>`
         select ${reachedLimit(sql`${contactId}::uuid`, most)} as reached`.execute(transaction)
       if (rows[0]?.reached) {
@@ -511,6 +524,20 @@ export function createSending(options: Options) {
     return { newest: { ...newest, emailId }, language, address }
   }
 
+  /** Takes away an email that did not go out, with what the timeline says about it. */
+  async function forget(transaction: Kysely<Database>, id: string, contactId: string) {
+    await dropEvents(transaction, id, contactId)
+    await transaction.deleteFrom('sentEmails').where('id', '=', id).execute()
+  }
+
+  const dropEvents = (from: Kysely<Database>, id: string, contactId: string) =>
+    from
+      .deleteFrom('contactEvents')
+      .where('contactId', '=', contactId)
+      .where('kind', 'in', statuses.map((status) => `email.${status}`))
+      .where(sql<boolean>`details #>> '{email,sent}' = ${id}`)
+      .execute()
+
   /** Lets an email wait for a next try, or gives up after a day. */
   async function later(id: string, problem: SendProblem) {
     const row = await db
@@ -561,12 +588,7 @@ export function createSending(options: Options) {
         .executeTakeFirst()
       if (!row) return
       const { contactId, emailId, name, version, source } = row
-      await transaction
-        .deleteFrom('contactEvents')
-        .where('contactId', '=', contactId)
-        .where('kind', 'in', statuses.map((status) => `email.${status}`))
-        .where(sql<boolean>`details #>> '{email,sent}' = ${id}`)
-        .execute()
+      await dropEvents(transaction, id, contactId)
       const details: ContactChanges = {
         email: {
           ...{ name, sent: id },
@@ -656,6 +678,8 @@ export function createSending(options: Options) {
 interface Attempt {
   went: boolean
   problem?: SendProblem
+  /** Since a campaign adds it again then, this email is gone. */
+  fullUntil?: Date
   /** The mail service takes nothing for now, whoever it is for. */
   isServiceBusy?: boolean
   broadcastId?: string | null

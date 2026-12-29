@@ -170,8 +170,8 @@ const looked: string[] = []
 const results = {
   ...{ runs: 1200, people: 1100, runsNow: 40, spam: 0, spamNow: 0, atEnd: 0 },
   steps: {
-    one: { done: 1200, waiting: 0, failed: 0, paths: {} },
-    two: { done: 1160, waiting: 40, failed: 0, paths: {} },
+    one: { done: 1200, waiting: 3, full: 3, failed: 0, paths: {} },
+    two: { done: 1160, waiting: 40, full: 0, failed: 0, paths: {} },
   },
   emails: {
     one: {
@@ -184,12 +184,13 @@ const results = {
 const waits = {
   ...{ run: 'run-1', contact: { id: 'ada', name: 'Ada Jansen' }, entry: null, version: 2 },
   ...{ startedAt: '2026-12-03T10:00:00Z', endedAt: null, reason: null, step: 'two' },
-  ...{ since: '2026-12-03T10:01:00Z', dueAt: '2099-12-05T10:00:00Z', failed: false },
+  ...{ since: '2026-12-03T10:01:00Z', dueAt: '2099-12-05T10:00:00Z', fullUntil: null, failed: false },
 }
 const ways = {
   ...{ id: 'run-1', campaign: 'c', version: 2, startedAt: '2026-12-03T10:00:00Z' },
   ...{ endedAt: null, reason: null, failed: false, isAtEnd: false, step: 'two' },
   dueAt: '2099-12-05T10:00:00Z',
+  fullUntil: '2099-12-06T10:00:00Z',
   steps: [
     {
       ...{ at: '2026-12-03T10:00:00Z', status: 'sent' },
@@ -1288,6 +1289,10 @@ test('a live campaign shows what came of each step, and who is there', async () 
   await open({ state: isLive })
   await expect.element(page.getByText('58% opened')).toBeVisible()
   await expect.element(page.getByText('40 waiting')).toBeVisible()
+  await at('one').click()
+  await expect
+    .element(page.getByText('waiting, because they reached the frequency limit'))
+    .toBeVisible()
   await at('two').click()
   await expect.element(page.getByRole('link', { name: 'Ada Jansen' })).toBeVisible()
   expect(looked.at(-1)).toContain('step=two')
@@ -1306,6 +1311,7 @@ test('someone finds a person and who left', async () => {
   await page.getByRole('dialog').getByLabelText('Contact').first().click()
   await page.getByRole('option', { name: /Ada/ }).click()
   await expect.element(page.getByText('The brochure')).toBeVisible()
+  await expect.element(page.getByText(/Reached the frequency limit, so waits until/)).toBeVisible()
 })
 
 test('without the permission for contacts, there are numbers and no names', async () => {

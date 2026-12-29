@@ -36,6 +36,8 @@ export interface StepResults {
   done: number
   /** How many are there now, without those that stay because it does not work. */
   waiting: number
+  /** How many of those wait because they got enough marketing emails. */
+  full: number
   failed: number
   /** How many took each path, by its id. */
   paths: Record<string, number>
@@ -94,6 +96,8 @@ export interface RunPerson {
   since: Date
   /** When they go on. A step that does not work has no such moment. */
   dueAt: Date | null
+  /** They wait until then because they got enough marketing emails. */
+  fullUntil: Date | null
   failed: boolean
 }
 
@@ -142,7 +146,7 @@ export function addResultRoutes(router: Router, { db, allow, rules }: Options) {
       if (!found) throw noContact()
       const runs = await db
         .selectFrom('campaignRuns')
-        .select(['id', 'startedAt', 'step', 'dueAt'])
+        .select(['id', 'startedAt', 'step', 'dueAt', 'fullUntil'])
         .where('campaignId', '=', id)
         .where('contactId', '=', contact)
         .orderBy('startedAt', 'desc')
@@ -173,6 +177,7 @@ export type PersonRun = RunShown & {
   /** Where they are now, and until when. */
   step: string | null
   dueAt: Date | null
+  fullUntil: Date | null
 }
 
 interface Chosen {
@@ -203,8 +208,9 @@ export async function readResults(db: Kysely<Database>, chosen: Chosen): Promise
         count(entry_id) filter (where ended_at is null)::int as spam_now,
         count(*) filter (where ended_at is null and step is null)::int as at_end
       from campaign_runs where ${isChosen}`.execute(db),
-    sql<{ step: string; waiting: number; failed: number }>`
+    sql<{ step: string; waiting: number; full: number; failed: number }>`
       select step, count(*) filter (where not failed)::int as waiting,
+        count(*) filter (where not failed and full_until is not null)::int as full,
         count(*) filter (where failed)::int as failed
       from campaign_runs where ${isChosen} and ended_at is null and step is not null
       group by step`.execute(db),
@@ -250,8 +256,8 @@ export async function readResults(db: Kysely<Database>, chosen: Chosen): Promise
       : { gone: 0 },
   ])
   const steps: Record<string, StepResults> = {}
-  const at = (step: string) => (steps[step] ??= { done: 0, waiting: 0, failed: 0, paths: {} })
-  for (const { step, waiting, failed } of now.rows) Object.assign(at(step), { waiting, failed })
+  const at = (step: string) => (steps[step] ??= { done: 0, waiting: 0, full: 0, failed: 0, paths: {} })
+  for (const { step, ...here } of now.rows) Object.assign(at(step), here)
   for (const { step, path, runs } of done.rows) {
     const one = at(step)
     one.done += runs
@@ -279,7 +285,7 @@ export async function listPeople(
     .innerJoin('campaignVersions', 'campaignVersions.id', 'versionId')
     .leftJoin('contacts', 'contacts.id', 'contactId')
     .select(['campaignRuns.id as run', 'number as version', 'startedAt', 'endedAt', 'reason'])
-    .select(['campaignRuns.step', 'dueAt', 'failed', 'contacts.id as contactId', 'entryId'])
+    .select(['campaignRuns.step', 'dueAt', 'fullUntil', 'failed', 'contacts.id as contactId', 'entryId'])
     .select(['firstName', 'lastName', 'email', 'externalId', 'versionId', 'context'])
     .select(sql<string | null>`context #>> '{entry,form,id}'`.as('form'))
     .select(
@@ -303,7 +309,7 @@ export async function listPeople(
     )
     .$if(now, (all) => all.where('endedAt', 'is', null))
     // At a step, whoever goes on first is first. Otherwise, that is the newest one.
-    .$if(step !== undefined, (all) => all.orderBy('failed').orderBy('dueAt'))
+    .$if(step !== undefined, (all) => all.orderBy('failed').orderBy(sql`coalesce(full_until, due_at)`))
     .orderBy('startedAt', 'desc')
     .orderBy('campaignRuns.id', 'desc')
     .limit(limit)

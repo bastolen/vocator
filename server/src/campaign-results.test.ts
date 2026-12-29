@@ -188,9 +188,9 @@ test('the results say what the runs did, where they are and what the email did',
   const found = await results(id)
   expect(found).toMatchObject({ runs: 2, people: 2, runsNow: 1, spam: 0, atEnd: 0 })
   expect(found.steps).toEqual({
-    email: { done: 2, waiting: 0, failed: 0, paths: {} },
-    wait: { done: 1, waiting: 1, failed: 0, paths: {} },
-    split: { done: 1, waiting: 0, failed: 0, paths: { click: 1 } },
+    email: { done: 2, waiting: 0, full: 0, failed: 0, paths: {} },
+    wait: { done: 1, waiting: 1, full: 0, failed: 0, paths: {} },
+    split: { done: 1, waiting: 0, full: 0, failed: 0, paths: { click: 1 } },
   })
   expect(found.emails).toEqual({
     email: {

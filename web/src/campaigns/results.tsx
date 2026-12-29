@@ -31,10 +31,11 @@ type Days = (typeof periods)[number]
 const pageSize = 25
 
 /** As the browser gets it. */
-type Person = Omit<RunPerson, 'startedAt' | 'endedAt' | 'since' | 'dueAt'> &
+type Person = Omit<RunPerson, 'startedAt' | 'endedAt' | 'since' | 'dueAt' | 'fullUntil'> &
   Record<'startedAt' | 'since', string> &
-  Record<'endedAt' | 'dueAt', string | null>
-type WayOf = Run & Pick<PersonRun, 'id' | 'step'> & { startedAt: string; dueAt: string | null }
+  Record<'endedAt' | 'dueAt' | 'fullUntil', string | null>
+type WayOf = Run &
+  Pick<PersonRun, 'id' | 'step'> & { startedAt: string } & Record<'dueAt' | 'fullUntil', string | null>
 
 /** Keeps what is there while other numbers load, so the page does not jump. */
 function useSteady<T>(path: string) {
@@ -91,7 +92,10 @@ export function PeriodChoice() {
   )
 }
 
-const nothing: CampaignResults['steps'][string] = { done: 0, waiting: 0, failed: 0, paths: {} }
+const nothing: CampaignResults['steps'][string] = {
+  ...{ done: 0, waiting: 0, full: 0, failed: 0 },
+  paths: {},
+}
 
 /** The numbers of a step and who waits there, above its settings. */
 export function StepResults({
@@ -109,7 +113,7 @@ export function StepResults({
   const { number } = useLanguage()
   const { may } = useUser()
   const { days } = usePeriod()
-  const { done, waiting, failed, paths } = results.steps[step.id] ?? nothing
+  const { done, waiting, full, failed, paths } = results.steps[step.id] ?? nothing
   const email = results.emails[step.id]
   const { tools } = useCampaign()
   const kinds = useStepKinds()
@@ -130,7 +134,8 @@ export function StepResults({
             count: paths[step.paths![index]!.id] ?? 0,
           }))
         : [{ name: names.done, count: done }]),
-    ...(waiting ? [{ name: names.waiting, count: waiting }] : []),
+    ...(waiting > full ? [{ name: names.waiting, count: waiting - full }] : []),
+    ...(full ? [{ name: names.full, count: full }] : []),
     ...(failed ? [{ name: names.failed, count: failed }] : []),
   ]
   return (
@@ -159,17 +164,22 @@ export function StepResults({
   )
 }
 
+const isAhead = (moment: string | null): moment is string =>
+  moment !== null && Date.parse(moment) > Date.now()
+
 /** Until when someone waits, and since when. */
 function Until({ person }: { person: Person }) {
   const text = useWords(resultWords)
   const { date } = useLanguage()
   const short = { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' } as const
-  const { failed, dueAt, since } = person
+  const { failed, fullUntil, dueAt, since } = person
   const until = failed
     ? text.stuck
-    : dueAt && Date.parse(dueAt) > Date.now()
-      ? text.until(date(dueAt, short))
-      : text.soon
+    : isAhead(fullUntil)
+      ? text.fullUntil(date(fullUntil, short))
+      : isAhead(dueAt)
+        ? text.until(date(dueAt, short))
+        : text.soon
   return (
     <>
       <span className="block">{until}</span>
@@ -360,16 +370,20 @@ function Runs({ path }: { path: string }) {
         <div className="flex flex-col gap-7">
           {runs.map((run) => {
             const title = text.run(own.version(number(run.version)), date(run.startedAt, moment))
-            const { dueAt, failed } = run
+            const { dueAt, fullUntil, failed } = run
             return (
               <section key={run.id} aria-label={title}>
                 <h3 className="font-semibold">{title}</h3>
                 <p className="mb-3 text-small text-text-muted">
                   {[
                     runState(run, own),
-                    !failed && dueAt && Date.parse(dueAt) > Date.now()
-                      ? text.until(date(dueAt, moment))
-                      : '',
+                    failed
+                      ? ''
+                      : isAhead(fullUntil)
+                        ? text.fullUntil(date(fullUntil, moment))
+                        : isAhead(dueAt)
+                          ? text.until(date(dueAt, moment))
+                          : '',
                   ]
                     .filter(Boolean)
                     .join('. ')}

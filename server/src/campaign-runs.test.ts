@@ -113,9 +113,9 @@ const words: Content = {
     },
   ],
 }
-async function addEmail() {
+async function addEmail(kind = 'service') {
   const emails = '/auth/api/emails'
-  const { id } = await answer(admin(emails, { json: { name: 'Your brochure' } }), 201)
+  const { id } = await answer(admin(emails, { json: { name: 'Your brochure', kind } }), 201)
   const { revision } = await answer(admin(`${emails}/${id}`))
   const to = newRevision()
   const json = { name: 'Your brochure', content: words, from: [revision], to }
@@ -425,6 +425,86 @@ test('nobody can delete what a live campaign needs, or the campaign itself', asy
   await expectRefused(admin(`/auth/api/emails/${email}`, remove), 409, 'campaign-live')
   await answer(admin(`${path}/${id}/stop`, { json: { endRuns: true } }))
   expect((await admin(`/auth/api/emails/${email}`, remove)).status).toBe(200)
+})
+
+test('someone who got enough marketing emails waits for the next one', async () => {
+  const limitTo = async (emails: number) => {
+    const { limit } = await answer(admin('/auth/api/mail'))
+    const json = { emails: String(emails), days: '7', version: limit.version }
+    await answer(admin('/auth/api/mail/limit', { method: 'PUT', json }))
+  }
+  const service = await addEmail()
+  const first = await addEmail('marketing')
+  const second = await addEmail('marketing')
+  // Only on the day of the week that it was yesterday, so never on the day that there is room again.
+  const yesterday = ((new Date().getUTCDay() + 5) % 7) + 1
+  const when = { type: 'now', only: { days: [yesterday], from: '', to: '' } }
+  await limitTo(1)
+  const { id, form } = await start([
+    ...[step('service', 'email', { email: service }), step('first', 'email', { email: first })],
+    step('second', 'email', { email: second }),
+    step('third', 'email', { email: second }, { when }),
+  ])
+  await fillIn(form, { email: newPerson() })
+  await run()
+  expect(await did(id)).toEqual(['service', 'first'])
+  const waits = async () =>
+    db
+      .selectFrom('campaignRuns')
+      .select(['step', 'dueAt', 'fullUntil', 'failed', 'contactId'])
+      .where('campaignId', '=', id)
+      .executeTakeFirstOrThrow()
+  const waiting = await waits()
+  const inDays = (days: number) => {
+    const day = new Date()
+    day.setUTCHours(0, 0, 0, 0)
+    return new Date(day.getTime() + days * 86_400_000)
+  }
+  expect(waiting).toMatchObject({ step: 'second', fullUntil: inDays(7), failed: false })
+  // It looks more often, because the limit can change.
+  expect(waiting.dueAt!.getTime()).toBeLessThan(Date.now() + 61 * 60_000)
+  const { steps } = await answer(admin(`${path}/${id}/results`))
+  expect(steps.second).toMatchObject({ waiting: 1, full: 1 })
+  // Nothing stays behind that `email:send` could send at another moment.
+  const count = async () =>
+    (await db.selectFrom('sentEmails').select('id').where('contactId', '=', waiting.contactId).execute())
+      .length
+  expect(await count()).toBe(2)
+  await letTimePass()
+  await run()
+  expect(await waits()).toMatchObject({ step: 'second', fullUntil: inDays(7) })
+  // As if the first one was a week ago. The third one also has to fit its days.
+  await sql`update sent_emails set started_at = started_at - interval '7 days'`.execute(db)
+  await letTimePass()
+  await run()
+  expect(await did(id)).toEqual(['service', 'first', 'second'])
+  expect(await waits()).toMatchObject({ step: 'third', fullUntil: null })
+  await limitTo(0)
+  expect(await count()).toBe(3)
+})
+
+test('two campaigns at the same moment never send too many together', async () => {
+  const { limit } = await answer(admin('/auth/api/mail'))
+  const json = { emails: '1', days: '7', version: limit.version }
+  await answer(admin('/auth/api/mail/limit', { method: 'PUT', json }))
+  const form = await addForm()
+  const email = await addEmail('marketing')
+  const made = [
+    await start([step('email', 'email', { email })], { form }),
+    await start([step('email', 'email', { email })], { form }),
+  ]
+  await fillIn(form, { email: newPerson() })
+  await run()
+  expect(mails).toHaveLength(1)
+  const ended = await Promise.all(made.map(async ({ id }) => (await runs(id))[0]!.reason))
+  expect(ended.toSorted()).toEqual(['end', null])
+  // Without a limit, the other one goes out the next time that it looks.
+  const { limit: now } = await answer(admin('/auth/api/mail'))
+  const none = { emails: '0', days: '7', version: now.version }
+  await answer(admin('/auth/api/mail/limit', { method: 'PUT', json: none }))
+  await letTimePass()
+  await run()
+  expect(mails).toHaveLength(2)
 })
 
 test('an email that has to wait holds the run, and one that is refused does not', async () => {

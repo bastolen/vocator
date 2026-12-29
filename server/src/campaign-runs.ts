@@ -107,6 +107,8 @@ declare module '@vocator/plugin-kit/server' {
       startedAt: Generated<Date>
       step: string | null
       dueAt: Date | null
+      /** Until when it waits because this person got enough marketing emails. */
+      fullUntil: Date | null
       tries: Generated<number>
       failingSince: Date | null
       problem: string | null
@@ -149,6 +151,8 @@ export interface StepResult {
   leave?: true
   /** It is not done yet, so this looks again then. */
   later?: Date
+  /** This person got enough marketing emails, and can get the next one then. */
+  fullUntil?: Date
   details?: StepDetails
   /** What it changes in Vocator, in the transaction that brings the run to its next step. */
   change?: (
@@ -182,6 +186,9 @@ export class CannotGoOn extends Error {}
 
 /** The run ended while its step was busy. */
 class RunGone extends Error {}
+
+/** How often it looks whether someone can get a marketing email again. */
+const limitCheck = 60 * 60_000
 
 /** After how many minutes it tries a step again. The last one repeats, until a day has passed. */
 const pauses = [1, 5, 15, 30, 60, 120, 240, 480]
@@ -562,8 +569,15 @@ export function createCampaignRuns({ db, steps, starts, rules, timeZone, mail, p
         startNext: (db, contactId, campaign) => startNext(db, run, contactId, campaign),
         leaveOther,
       })
+      if (result.fullUntil) {
+        // Someone can change the limit meanwhile, so it looks more often than that.
+        const soon = new Date(Date.now() + limitCheck)
+        const fullUntil = await allowedAt(step, contactId, result.fullUntil)
+        await stay(run, { dueAt: fullUntil < soon ? fullUntil : soon, fullUntil })
+        return 'later'
+      }
       if (result.later) {
-        await stay(run, { dueAt: result.later })
+        await stay(run, { dueAt: result.later, fullUntil: null })
         return 'later'
       }
       if (way.paths && !(result.path !== undefined && Object.hasOwn(way.paths, result.path))) {
@@ -578,10 +592,10 @@ export function createCampaignRuns({ db, steps, starts, rules, timeZone, mail, p
     }
   }
 
-  async function allowedAt(step: CampaignStep, contactId: string | null) {
+  /** The first moment from then on that the days and hours of the step allow. */
+  async function allowedAt(step: CampaignStep, contactId: string | null, from = new Date()) {
     const time = timeOf(step)
-    const now = new Date()
-    if (!time?.only) return now
+    if (!time?.only) return from
     const contact =
       contactId &&
       (await db
@@ -589,7 +603,7 @@ export function createCampaignRuns({ db, steps, starts, rules, timeZone, mail, p
         .select('fields')
         .where('id', '=', contactId)
         .executeTakeFirst())
-    return nextAllowed(now, time.only, await zoneOf((contact && contact.fields) || {}, time.ownZone))
+    return nextAllowed(from, time.only, await zoneOf((contact && contact.fields) || {}, time.ownZone))
   }
 
   /** Only while it is still at this step, because someone can have ended the run meanwhile. */
@@ -600,7 +614,8 @@ export function createCampaignRuns({ db, steps, starts, rules, timeZone, mail, p
       .where('step', '=', step)
       .where('endedAt', 'is', null)
 
-  const stay = (run: Run, set: { dueAt: Date }) => isStill(db, run).set(set).execute()
+  const stay = (run: Run, set: { dueAt: Date; fullUntil?: Date | null }) =>
+    isStill(db, run).set(set).execute()
 
   async function go(
     run: Run,
@@ -641,6 +656,7 @@ export function createCampaignRuns({ db, steps, starts, rules, timeZone, mail, p
           : 'end'
       await isStill(transaction, run)
         .set({ tries: 0, failingSince: null, problem: null, failedAt: null, skip: false })
+        .set({ fullUntil: null })
         .set({ step: following?.id ?? null })
         .set({
           dueAt: following ? await dueAt(transaction, following, now.contactId, run.context) : null,
@@ -664,6 +680,7 @@ export function createCampaignRuns({ db, steps, starts, rules, timeZone, mail, p
     if (!(error instanceof CannotGoOn)) console.error(`A step of the run ${run.id} failed.`, error)
     await isStill(db, run)
       .set({ tries, failingSince: since, problem, failed: isOver, failedAt: new Date() })
+      .set({ fullUntil: null })
       .set(isOver ? {} : { dueAt: next })
       .execute()
     await pauseWhenManyFail(db, run)
