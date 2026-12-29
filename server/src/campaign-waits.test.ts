@@ -351,6 +351,35 @@ test('waiting for a segment or for a change in the contact, also during a pause'
   expect(await did(changes.id)).toEqual(['until>happened']);
 });
 
+test('waiting for a visit to a page counts from the start of the campaign', async () => {
+  const { id, email } = await start([until({ for: 'page', is: 'starts', page: '/pricing' })]);
+  const { id: contactId } = await db
+    .selectFrom('contacts')
+    .select('id')
+    .where('email', '=', email)
+    .executeTakeFirstOrThrow();
+  const visit = async (address: string, at = new Date()) => {
+    const values = { contactId, website: 'example.com', startedAt: at, lastViewAt: at } as never;
+    const { id: visitId } = await db
+      .insertInto('websiteVisits')
+      .values(values)
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    await db
+      .insertInto('websiteVisitPages')
+      .values({ visitId, address, title: '', at } as never)
+      .execute();
+  };
+  await run();
+  await visit('/pricing', new Date(Date.now() - 86_400_000));
+  await visit('/about');
+  await run();
+  expect(await did(id)).toEqual([]);
+  await visit('/pricing/teams');
+  await run();
+  expect(await did(id)).toEqual(['until>happened']);
+});
+
 test('says what is missing or does not work', async () => {
   const said = async (steps: CampaignStep[]) => {
     const { problems } = await make(steps);
@@ -378,6 +407,9 @@ test('says what is missing or does not work', async () => {
   expect(await said([until({ for: 'segment', amount: 0 })])).toEqual([
     'until: no-amount',
     'until: Choose a segment.',
+  ]);
+  expect(await said([until({ for: 'page', is: 'is', page: ' ' })])).toEqual([
+    'until: Write the address of a page.',
   ]);
   const same = [{ value: 'size', as: 'entry:course' }];
   const { form } = await make([]);

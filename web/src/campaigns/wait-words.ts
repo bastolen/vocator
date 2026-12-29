@@ -38,6 +38,7 @@ const en = {
     email: 'Someone does something with an email',
     form: 'Someone sends a form',
     segment: 'Someone is in a segment',
+    page: 'Someone visits a page',
     contact: 'The contact fits rules',
   },
   ofPlugins: 'From plugins',
@@ -45,6 +46,15 @@ const en = {
   formHint:
     'An entry counts from the start of the campaign. The entry that started it does not count.',
   segmentHint: 'Whoever is in it already goes on right away.',
+  page: 'Page',
+  pageIs: {
+    is: 'The address is',
+    starts: 'The address starts with',
+    contains: 'The address contains',
+  },
+  address: 'Address',
+  pageHint:
+    'Such as /pricing on every website, or example.com/pricing on one. A visit counts from the start of the campaign, and only of someone who agreed to being followed.',
   eventHint: 'It counts from the start of the campaign.',
   rules: 'Rules',
   rulesHint: 'Whoever fits them already goes on right away.',
@@ -72,6 +82,11 @@ const en = {
   sent: (form: string) => `Form sent: ${form}`,
   atMost: (time: string) => `At most ${time}`,
   inSegment: (segment: string) => `In ${segment}`,
+  visits: {
+    is: (page: string) => `Visits ${page}`,
+    starts: (page: string) => `Visits a page that starts with ${page}`,
+    contains: (page: string) => `Visits a page with ${page} in it`,
+  },
   fits: 'The contact fits the rules',
 };
 export type WaitWords = typeof en;
@@ -114,6 +129,7 @@ const nl: WaitWords = {
     email: 'Iemand iets doet met een e-mail',
     form: 'Iemand een formulier verstuurt',
     segment: 'Iemand in een segment zit',
+    page: 'Iemand een pagina bezoekt',
     contact: 'Het contact bij regels past',
   },
   ofPlugins: 'Van plugins',
@@ -121,6 +137,11 @@ const nl: WaitWords = {
   formHint:
     'Een inzending telt vanaf de start van de campagne. De inzending die de campagne startte, telt niet mee.',
   segmentHint: 'Wie er al in zit, gaat meteen verder.',
+  page: 'Pagina',
+  pageIs: { is: 'Het adres is', starts: 'Het adres begint met', contains: 'Het adres bevat' },
+  address: 'Adres',
+  pageHint:
+    'Zoals /prijzen op elke website, of example.com/prijzen op één. Een bezoek telt vanaf de start van de campagne, en alleen van wie akkoord ging met volgen.',
   eventHint: 'Het telt vanaf de start van de campagne.',
   rules: 'Regels',
   rulesHint: 'Wie er al bij past, gaat meteen verder.',
@@ -147,6 +168,11 @@ const nl: WaitWords = {
   sent: (form) => `Formulier verstuurd: ${form}`,
   atMost: (time) => `Hoogstens ${time}`,
   inSegment: (segment) => `In ${segment}`,
+  visits: {
+    is: (page) => `Bezoekt ${page}`,
+    starts: (page) => `Bezoekt een pagina die begint met ${page}`,
+    contains: (page) => `Bezoekt een pagina met ${page} erin`,
+  },
   fits: 'Het contact past bij de regels',
 };
 

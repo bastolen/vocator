@@ -187,7 +187,8 @@ To delete the visits of one contact, see [Delete website visits](contacts.md#del
 ## In segments and campaigns
 
 You can make [rules](segments.md#website-visits) about the pages that someone visited, their last visit, the UTM values that
-they came from, and their device. They work in segments, in the filter above the contacts, and in campaigns. To start a
+they came from, and their device. They work in segments, in the filter above the contacts, and in campaigns. The step
+[**Wait until**](campaigns.md#wait-until) can also wait for a visit to a page. To start a
 [campaign](campaigns.md) after a visit, let it start with a segment that has such a rule.
 
 ## How long visits stay

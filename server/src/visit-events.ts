@@ -50,7 +50,7 @@ export const tidyPage = (typed: string) =>
 const withoutSlash = (page: string) => page.replace(/(?!^)\/+$/, '');
 
 /** `/pricing` is on every website, and `example.com/pricing` only on that one. */
-function ofPage(part?: Part) {
+export function ofPage(part?: Part) {
   if (!part) {
     return sql`true`;
   }
@@ -65,6 +65,15 @@ function ofPage(part?: Part) {
   const where = part.is === 'starts' && value.startsWith('/') ? address : full;
   return fits(where, { ...part, value });
 }
+
+/** Whether the contact of a `run` of a campaign visited this page after the run started. */
+export const visitedInRun = (
+  is: 'is' | 'starts' | 'contains',
+  page: string,
+) => sql<boolean>`exists (
+  select from website_visits visit join website_visit_pages page on page.visit_id = visit.id
+  where visit.contact_id = run.contact_id and page.at >= run.started_at
+    and ${ofPage(is === 'is' ? { is: 'any', value: [page] } : { is, value: page })})`;
 
 const plain = { title: '', titles: {}, options: [], sensitive: false };
 const free = (key: string): Detail => ({
