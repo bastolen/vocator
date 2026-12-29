@@ -76,7 +76,10 @@ jobs:
       - name: Type-check
         run: pnpm typecheck
 
+      # ESLint reads the types of all code, which needs more than the 2 GB that Node takes here.
       - name: Lint (ESLint and Stylelint)
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
         run: pnpm lint
 
       - name: Check formatting
