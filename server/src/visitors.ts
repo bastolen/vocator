@@ -123,7 +123,7 @@ export async function recognize(
   db: Kysely<Database>,
   browser: Browser,
   contactId: string,
-  how: Pick<ContactChanges, 'form' | 'email' | 'website' | 'from' | 'signedIn'>,
+  how: Pick<ContactChanges, 'form' | 'email' | 'website' | 'from' | 'signedIn' | 'plugin'>,
   movers: Movers,
 ) {
   const { id, contactId: oldId, known, website } = browser;

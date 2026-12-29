@@ -99,6 +99,12 @@ people who may give an app that permission.
 For campaigns there is also **Start through the API**. It is for an [app](apps.md) that [starts campaigns](../api/campaigns.md) for
 contacts, and for the people who may give an app that permission. Pausing a campaign and ending runs needs **Run**.
 
+## See website visits through the API
+
+For contacts there is also **See website visits through the API**. It is for an [app](apps.md) that [reads visits](../api/contacts.md#website-visits),
+and for the people who may give an app that permission. In Vocator itself, everyone who can see a contact also sees their
+[visits](website-tracking.md#in-the-timeline).
+
 ## Sensitive fields
 
 For contacts there is also **See sensitive fields**. Without it, someone does not see the values of

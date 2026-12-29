@@ -16,6 +16,7 @@ import { apiRequest, type ApiTools } from './api-request.ts';
 import { segmentRequests } from './api-segments.ts';
 import { sentEmailRequests } from './api-sent-emails.ts';
 import { userRequests } from './api-users.ts';
+import { visitRequests } from './api-visits.ts';
 
 const App = z.object({
   id: z.uuid(),
@@ -74,6 +75,7 @@ export const coreRequests = (
     run: async () => (await describe()) as Record<string, unknown>,
   }),
   ...contactRequests(tools),
+  ...visitRequests(tools),
   ...fieldRequests(tools),
   ...segmentRequests(tools),
   ...campaignRequests(tools),

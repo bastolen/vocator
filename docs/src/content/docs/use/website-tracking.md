@@ -269,6 +269,8 @@ The [timeline](contacts.md#timeline-and-notes) of a contact has one line for eac
 Next to it is where this person came from: an email, another website, or a link with `utm_campaign` or `utm_source` in it. **Show
 visit** opens the pages and [events](#events) with their times, and the device. It shows the first 50 pages and the first 50 events. Whoever may see the contact sees this.
 
+An [app](apps.md) can read the visits too, with [a permission of its own](../api/contacts.md#website-visits).
+
 The timeline also says when and on which website someone agreed or withdrew it, and how Vocator recognized them.
 
 ### What Vocator stores

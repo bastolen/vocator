@@ -658,6 +658,7 @@ export async function createApp({
     const tells: Parameters<typeof sending.whenSent>[0][] = [];
     const bounceTells: Parameters<typeof bounces.whenBounced>[0][] = [];
     const clickTells: Parameters<typeof emailClicks.whenClicked>[0][] = [];
+    const visitTells: Parameters<typeof tracker.whenVisited>[0][] = [];
     const fillers = new Map<string, MergeValues>();
     if (!problem) {
       try {
@@ -725,6 +726,9 @@ export async function createApp({
           },
           whenEmailSent: (tell) => void tells.push(tell),
           whenEmailClicked: (tell) => void clickTells.push(tell),
+          whenContactVisits: (tell) => void visitTells.push(tell),
+          addVisit: (visit) => tracker.addVisit(visit, { id, title }),
+          recognizeVisitor: (visitor) => tracker.recognizeVisitor(visitor, title),
           whenEmailBounced: (tell) => void bounceTells.push(tell),
           addMergeValues(source, read) {
             if (!mergeSources.some((known) => known.id === source)) {
@@ -996,6 +1000,7 @@ export async function createApp({
       tells.forEach(sending.whenSent);
       clickTells.forEach(emailClicks.whenClicked);
       bounceTells.forEach(bounces.whenBounced);
+      visitTells.forEach(tracker.whenVisited);
       for (const rule of ownRules) {
         const subject = { ...rule, sensitive: false, plugin: { title, titles } };
         rules.set(rule.on, { subject, ...sure(values.get(rule.on)) });

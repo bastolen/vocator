@@ -5,9 +5,10 @@ import express, { Router, type Request, type Response } from 'express';
 import { sql, type Generated, type Kysely } from 'kysely';
 import { z } from 'zod';
 
-import type { Database } from '@vocator/plugin-kit/server';
+import type { ContactVisit, Database, NewContactVisit } from '@vocator/plugin-kit/server';
 
 import { rangesCover } from './addresses.ts';
+import { currentId } from './contacts.ts';
 import type { Devices } from './devices.ts';
 import { readWebsite } from './form-place.ts';
 import { campaign, networkOf } from './form-visits.ts';
@@ -31,7 +32,7 @@ import {
 import type { Tracking, TrackingSettings } from './tracking-settings.ts';
 import { tidyPage } from './visit-events.ts';
 import { hasAgreed, hashOf, keepLink, visitorCode, withVisitor } from './visitors.ts';
-import { follow, signIn, withdraw } from './website-visits.ts';
+import { addToVisit, follow, lockCode, signIn, withdraw } from './website-visits.ts';
 
 /**
  * Website tracking: the script at `/vo.js` for websites and landing pages, and the views that it sends
@@ -201,6 +202,55 @@ function createLimit() {
   };
 }
 
+const Website = z.string().transform((text, context) => {
+  const website = readWebsite(text);
+  if (!website) {
+    context.addIssue({
+      code: 'custom',
+      message: 'has to look like a website, such as example.com',
+    });
+  }
+  return website ?? '';
+});
+const Address = z.string().transform((text, context) => {
+  const address = pathOf(text);
+  if (!address) {
+    context.addIssue({ code: 'custom', message: 'has to be an address, such as /courses' });
+  }
+  return address ?? '';
+});
+const Name = z.string().trim().min(1).max(eventLimits.name);
+const AddedVisit = z
+  .object({
+    contactId: z.uuid(),
+    website: Website,
+    at: z.date().optional(),
+    page: z
+      .object({
+        address: Address,
+        title: z.string().default('').transform(tidyTitle),
+        source: z.string().max(200).optional(),
+        utm: z.record(z.string().max(50), z.string().max(200)).default({}),
+      })
+      .optional(),
+    event: z
+      .object({
+        name: Name,
+        address: Address.default('/'),
+        details: z
+          .record(Name, z.string().max(eventLimits.value))
+          .refine((details) => Object.keys(details).length <= eventLimits.details, {
+            message: `can have at most ${eventLimits.details} values`,
+          })
+          .default({}),
+      })
+      .optional(),
+  })
+  .refine(({ page, event }) => page ?? event, 'Give a page, an event, or both');
+const KnownVisitor = z.object({ visitor: Code, website: Website });
+
+type Told = (visit: ContactVisit) => Promise<unknown>;
+
 interface Options {
   db: Kysely<Database>;
   publicUrl: string;
@@ -230,6 +280,7 @@ export function createTracker({
 }: Options) {
   const router = Router();
   const own = new URL(publicUrl);
+  const listeners: Told[] = [];
   const hasRoom = createLimit();
   const hasRoomForVisitor = createLimit();
   const mayAddVisitor = createLimit();
@@ -372,7 +423,7 @@ export function createTracker({
     if (message.visitor && mayFollow) {
       const code = message.visitor;
       const place = website ?? own.host;
-      const isFollowed = await follow(db, {
+      const visit = await follow(db, {
         ...{ code, website: place, isLanding: isOwn, agreed: message.agreed, event },
         page: view && {
           address,
@@ -384,12 +435,22 @@ export function createTracker({
         ...{ devices, request, hasTouch: message.touch, movers, from: view?.code },
         mayAdd: () => mayAddVisitor(network, mostNewVisitors),
       });
-      if (isFollowed) {
+      if (visit) {
+        tell(visit);
         keepCookie(response, { code, domain: message.domain, website: place });
       }
     }
     response.end();
   });
+
+  /** Nobody waits for it, and a mistake in one changes nothing for the others. */
+  function tell(visit: ContactVisit) {
+    for (const run of listeners) {
+      Promise.resolve(visit)
+        .then(run)
+        .catch((error) => console.error('Something could not react to a visit.', error));
+    }
+  }
 
   /**
    * Safari keeps a cookie of a script for a week. One from a server under the same domain stays longer, so
@@ -461,6 +522,43 @@ export function createTracker({
 
   return {
     router,
+    /** Runs after someone who is followed opened a page or did something. */
+    whenVisited: (run: Told) => void listeners.push(run),
+    /** A page or an event that a plugin tells about. Gives whether it was added. */
+    async addVisit(added: NewContactVisit, plugin: { id: string; title: string }) {
+      const { page, event, at, ...given } = AddedVisit.parse(added);
+      if (!(await settings.current()).on) {
+        return false;
+      }
+      const visit = await db.transaction().execute(async (transaction) => {
+        const contactId = await currentId(transaction, given.contactId);
+        // Two of them at the same moment are one visit.
+        await lockCode(transaction, `${contactId} ${given.website}`);
+        return addToVisit(transaction, {
+          ...{ contactId, website: given.website, page, at, plugin },
+          event: event && { kind: 'event', ...event },
+        });
+      });
+      tell(visit);
+      return true;
+    },
+    /** A plugin knows who uses a browser. Gives whether Vocator may follow it. */
+    async recognizeVisitor(
+      given: { visitor: string; contactId: string; website: string },
+      plugin: string,
+    ) {
+      const { visitor, website } = KnownVisitor.parse(given);
+      if (!(await settings.current()).on) {
+        return false;
+      }
+      const contactId = await currentId(db, given.contactId);
+      return signIn(db, {
+        ...{ code: visitor, website, contactId, plugin, movers },
+        // The script only gives the number when it may follow this person.
+        agreed: false,
+        mayAdd: () => true,
+      });
+    },
     /**
      * The address of a link in an email, with a code that says who clicked. Only for websites with the
      * script, which uses it after permission.
