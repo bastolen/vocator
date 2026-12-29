@@ -578,6 +578,14 @@ END
 # in Vocator, and until then nothing goes to other systems.
 #ALLOWED_HOSTS='shop.example.com, *.example.org, 10.0.0.0/24'
 
+# From which IP addresses people can open Vocator. IP_LIST is on or off, and the addresses and ranges have a
+# comma between them. Behind a web server, IP_ADDRESS_HEADER is the header with the address of the visitor,
+# or connection for none. Each works without the others. Without them, administrators choose them in
+# Vocator, and until then every address can open it. Put your own address on the list before you use on.
+#IP_LIST=on
+#IP_LIST_ADDRESSES='192.0.2.7, 198.51.100.0/24'
+#IP_ADDRESS_HEADER=X-Forwarded-For
+
 # Website tracking. Without these, someone chooses them in Vocator, and until then it is off. The websites
 # that may send views, and those of them that send every view themselves, have a comma between them.
 # TRACKING_MODE is count, or off to wait until the website allows it. With follow, Vocator stores who

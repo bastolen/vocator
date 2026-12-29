@@ -16,7 +16,8 @@ declare module '@vocator/plugin-kit/server' {
 /** Something to set, in .env or in Vocator itself. It is text in both, as in .env. */
 export interface Setting<T = unknown> {
   /**
-   * Its name in .env. A new one also goes in .env.example, install.sh and the documentation.
+   * Its name in .env. A new one also goes in .env.example, install.sh, the documentation and
+   * server-status.ts.
    * Without a name it is only in Vocator.
    */
   env?: string;
@@ -60,9 +61,13 @@ export type Settings = ReturnType<typeof createSettings>;
 
 /** The settings that can be in .env and in Vocator itself. What is in .env always wins. */
 export function createSettings(db: Kysely<Database>, vault: Vault, env: Env) {
+  /** What all of them are called in .env. */
+  const names = new Set<string>();
+
   /** Throws when it is not right in .env, so Vocator says so when it starts. */
-  return function open<S extends Record<string, Setting>>({ name, settings }: SettingsGroup<S>) {
+  function open<S extends Record<string, Setting>>({ name, settings }: SettingsGroup<S>) {
     const fromEnv = readEnv(settings, env);
+    namesOf(settings).forEach((one) => names.add(one));
 
     /** What someone saved in Vocator, also when .env wins. */
     async function saved(from: Kysely<Database> = db): Promise<Saved<S>> {
@@ -113,7 +118,9 @@ export function createSettings(db: Kysely<Database>, vault: Vault, env: Env) {
         throw changedMeanwhile();
       },
     };
-  };
+  }
+
+  return Object.assign(open, { names });
 }
 
 export const changedMeanwhile = () =>
@@ -123,7 +130,8 @@ export const changedMeanwhile = () =>
 export const inEnv = () =>
   fail(409, 'This is set in the .env file on the server, so change it there.', 'set-in-env');
 
-function readEnv<S extends Record<string, Setting>>(settings: S, env: Env) {
+/** What is in .env of these settings. Throws when something is not right, or only a part is there. */
+export function readEnv<S extends Record<string, Setting>>(settings: S, env: Env) {
   // Docker Compose passes on what is not in .env as an empty text.
   const names = namesOf(settings);
   const texts = Object.entries(settings).map(([key, { env: name }]) => [

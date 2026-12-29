@@ -22,14 +22,15 @@ async function open(
   await page.viewport(1200, 1000);
   const sent = vi.fn<(body: unknown) => void>();
   vi.spyOn(window, 'fetch').mockImplementation(async (url, init) => {
+    if (init?.method === 'PUT') {
+      sent(JSON.parse(String(init.body)));
+    }
     if (String(url).endsWith('/addresses')) {
       return Response.json({
         ...{ version: 0, on: false, source: 'connection', allowed: [], listed: false },
         ...{ address: '192.0.2.1', connection: '192.0.2.1' },
+        inEnv: { on: true, source: false, allowed: false },
       });
-    }
-    if (init?.method === 'PUT') {
-      sent(JSON.parse(String(init.body)));
     }
     const setting = { version: 0, inEnv: false };
     return Response.json({
@@ -130,6 +131,17 @@ test('someone with a role can only read the allowed hosts', async () => {
   await expect.element(page.getByText('erp.internal, *.example.com')).toBeVisible();
   expect(button('Edit Allowed hosts').elements()).toHaveLength(0);
   expect(page.getByText('IP addresses').elements()).toHaveLength(0);
+});
+
+test('an administrator changes the list of IP addresses, except what is in .env', async () => {
+  const sent = await open(<NetworkPage />, { user: { admin: true } });
+  await expect.element(page.getByText('IP_LIST', { exact: true })).toBeVisible();
+  expect(button('Edit Only let in addresses on the list').elements()).toHaveLength(0);
+  await button('Edit Read the address from').click();
+  await dialog.getByRole('radio', { name: /^CF-Connecting-IP/ }).click();
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  const all = { version: 0, on: false, allowed: [] };
+  await vi.waitFor(() => expect(sent).toHaveBeenCalledWith({ ...all, source: 'cf-connecting-ip' }));
 });
 
 test('an administrator adds and removes allowed hosts, one in each row', async () => {

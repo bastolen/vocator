@@ -10,6 +10,7 @@ import { record, type Kind } from './activity.ts';
 import { fail } from './errors.ts';
 import { isPage } from './redirects.ts';
 import { refusalPage } from './refusal-page.ts';
+import { inEnv, readEnv, type Env, type Setting } from './settings.ts';
 import {
   addressHeader,
   addressInHeader,
@@ -36,8 +37,8 @@ const Source = z
   .string()
   .trim()
   .toLowerCase()
-  .regex(/^[a-z0-9-]+$/)
-  .max(100);
+  .regex(/^[a-z0-9-]+$/, 'has to be the name of a header, or connection.')
+  .max(100, 'is too long.');
 const Change = z.object({
   version: z.int(),
   on: z.boolean(),
@@ -52,17 +53,51 @@ const Change = z.object({
     .max(200),
 });
 
+/** The same settings in .env, where each of them can be without the others. */
+const envSettings = {
+  on: {
+    env: 'IP_LIST',
+    rule: z.enum(['on', 'off'], 'has to be on or off.').transform((text) => text === 'on'),
+  },
+  source: {
+    env: 'IP_ADDRESS_HEADER',
+    rule: Source,
+  },
+  allowed: {
+    env: 'IP_LIST_ADDRESSES',
+    rule: z.string().transform((text, context): Allowed[] => {
+      try {
+        const typed = text.split(',').map((one) => one.trim());
+        return tidy(typed.filter(Boolean).map((address) => ({ address, name: '' })));
+      } catch {
+        context.addIssue({
+          code: 'custom',
+          message: 'has to be IP addresses or ranges with a comma between them, each of them once.',
+        });
+        return z.NEVER;
+      }
+    }),
+  },
+} satisfies Record<keyof Settings, Setting>;
+
+/** Throws when something in .env is not right, so Vocator says so when it starts. */
+export function readAddressesEnv(env: Env): Partial<Settings> {
+  const { on, source, allowed } = envSettings;
+  return { ...readEnv({ on }, env), ...readEnv({ source }, env), ...readEnv({ allowed }, env) };
+}
+
 /** For so long a copy of Vocator does not look whether another one, or the command, changed the list. */
 const keepFor = 2000;
 
 export type Addresses = ReturnType<typeof createAddresses>;
 
 /** Finds the address of each visitor, and keeps out who is not on the list. */
-export function createAddresses(db: Kysely<Database>) {
+export function createAddresses(db: Kysely<Database>, env: Env) {
+  const fromEnv = readAddressesEnv(env);
   let latest: { at: number; settings: ReturnType<typeof readForVisitors> } | undefined;
 
   async function readForVisitors() {
-    const { on, source, allowed } = await readSettings(db);
+    const { on, source, allowed } = { ...(await readSettings(db)), ...fromEnv };
     return { on, source, covers: makeList(allowed) };
   }
 
@@ -109,15 +144,16 @@ export function createAddresses(db: Kysely<Database>) {
     throw fail(403, text, 'address-refused');
   };
 
-  return { findVisitor, keepOut, forget: () => void (latest = undefined) };
+  return { fromEnv, findVisitor, keepOut, forget: () => void (latest = undefined) };
 }
 
 /** The routes for the list, at `/auth/api/addresses`. Only for administrators. */
 export function addressesRouter(db: Kysely<Database>, addresses: Addresses) {
   const router = Router();
+  const { fromEnv } = addresses;
 
   router.get('/', async (request, response) => {
-    const { version, on, source, allowed } = await readSettings(db);
+    const { version, on, source, allowed } = { ...(await readSettings(db)), ...fromEnv };
     const address = addressOfVisitor(request, source);
     response.json({
       version,
@@ -127,6 +163,11 @@ export function addressesRouter(db: Kysely<Database>, addresses: Addresses) {
       address,
       listed: makeList(allowed)(address),
       connection: connectionOf(request),
+      inEnv: {
+        on: fromEnv.on !== undefined,
+        source: fromEnv.source !== undefined,
+        allowed: fromEnv.allowed !== undefined,
+      },
     });
   });
 
@@ -141,9 +182,15 @@ export function addressesRouter(db: Kysely<Database>, addresses: Addresses) {
     const { version, ...change } = Change.parse(request.body);
     const after = { ...change, allowed: tidy(change.allowed) };
     await db.transaction().execute(async (transaction) => {
-      const before = await readSettings(transaction, true);
+      const saved = await readSettings(transaction, true);
+      const before = { ...saved, ...fromEnv };
       if (before.version !== version) {
         throw fail(409, 'Someone else changed this in the meantime.', 'changed-meanwhile');
+      }
+      const isOther = (key: keyof Settings) =>
+        key in fromEnv && JSON.stringify(after[key]) !== JSON.stringify(before[key]);
+      if (isOther('on') || isOther('source') || isOther('allowed')) {
+        throw inEnv();
       }
       const address = addressOfVisitor(request, after.source);
       if (after.on && !makeList(after.allowed)(address)) {
@@ -152,9 +199,14 @@ export function addressesRouter(db: Kysely<Database>, addresses: Addresses) {
         const other = after.source !== before.source;
         throw fail(409, text, other ? 'own-address-source' : 'own-address');
       }
+      // What is in .env does not take the place of what someone saved, which counts again later.
+      const { on, source, allowed } = saved;
+      const kept = Object.fromEntries(
+        Object.entries({ on, source, allowed }).filter(([key]) => key in fromEnv),
+      );
       await transaction
         .updateTable('settings')
-        .set({ value: after, version: version + 1 })
+        .set({ value: { ...after, ...kept }, version: version + 1 })
         .where('name', '=', 'addresses')
         .execute();
       for (const [kind, details] of differences(before, after)) {
