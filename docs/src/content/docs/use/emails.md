@@ -683,8 +683,16 @@ in the browser does not. See it as an estimate: some inboxes load all pictures b
 Under **Advanced**, choose whether opens count per person, only in the totals or not at all. With only totals, Vocator
 does not keep who opened the email, also not in the database. An open counts for 90 days.
 
-A change counts for emails that go out after you [publish](#publish-a-version) it. Vocator never keeps the IP address or
-the device of who opens or clicks.
+A change counts for emails that go out after you [publish](#publish-a-version) it.
+
+### Devices
+
+With clicks and opens that count per person, the timeline also shows the device under **Show device**: a computer, phone or
+tablet, with the browser, the system and the languages of the browser. Administrators also see the
+**Anonymized IP address**, which is the address without its last part. Vocator stores [the same details](website-tracking.md#what-vocator-stores) as for a visit to a website, and the
+command [`visit:clean-up`](../install/commands.md#clean-up-visits) deletes them after the same number of days.
+
+Some inboxes, such as Gmail, load the pictures themselves. Then nobody knows the device of an open.
 
 ## Copy or delete
 

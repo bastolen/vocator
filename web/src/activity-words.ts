@@ -691,6 +691,10 @@ const en = {
       sentence: (who, _what, { contacts }) =>
         `${who} deleted ${plural('en', Number(contacts), { one: '1 contact', other: `${contacts} contacts` })}`,
     },
+    'contact.visits': {
+      label: 'Visits of a contact deleted',
+      sentence: (who) => `${who} deleted the website visits of a contact`,
+    },
     'contact.blocked': {
       label: 'Contact blocked',
       sentence: (who) => `${who} put a contact on do not contact`,
@@ -1504,6 +1508,10 @@ const nl: typeof en = {
       label: 'Contacten verwijderd',
       sentence: (who, _what, { contacts }) =>
         `${who} heeft ${plural('nl', Number(contacts), { one: '1 contact', other: `${contacts} contacten` })} verwijderd`,
+    },
+    'contact.visits': {
+      label: 'Bezoeken van een contact verwijderd',
+      sentence: (who) => `${who} heeft de websitebezoeken van een contact verwijderd`,
     },
     'contact.blocked': {
       label: 'Contact geblokkeerd',

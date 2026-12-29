@@ -197,6 +197,8 @@ The page of a contact has a timeline, with the newest first. It shows:
   got, if your role lets you see emails
 - which links in those emails someone [clicked](emails.md#clicks), and when they opened an email that counts
   [opens](emails.md#opens) per person
+- which websites they [visited](website-tracking.md#in-the-timeline) after they agreed to it, and when they agreed or
+  withdrew that
 - which emails did not arrive and why, and which they marked as spam. **Show the answer** has the words of the other
   server
 - when someone [unsubscribed](#unsubscribed), subscribed again or was put on do not contact, and why
@@ -228,6 +230,14 @@ a sensitive field.
 
 You can write a note when your [role](roles.md) lets you edit the contact. Only you can edit your notes. You and
 administrators can delete them, and then they are gone for good. An app can only change and delete its own notes.
+
+## Delete website visits
+
+Choose **Delete website visits** in the menu with the three dots, for example when someone asks for it. The pages that they
+opened and the devices go for good, and the contact stays. The timeline says who did it. It still says when this person
+agreed to being followed. You need the permission to delete the contact.
+
+Vocator stores new visits as long as this person agrees. They stop that on [your website](website-tracking.md#pass-on-permission).
 
 ## Delete a contact
 

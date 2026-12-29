@@ -16,6 +16,7 @@ import {
   FunnelSimpleIcon,
   GlobeIcon,
   ListChecksIcon,
+  MegaphoneIcon,
   NoteIcon,
   PaperPlaneTiltIcon,
   PencilSimpleIcon,
@@ -57,6 +58,7 @@ import {
 import type { Match } from '../../../server/src/contact-events.ts';
 import type { FieldValue } from '../../../server/src/field-types.ts';
 import { runsOf } from '../../../server/src/timeline-runs.ts';
+import type { ShownDevice } from '../../../server/src/timeline.ts';
 import { RunSteps, runState } from '../campaigns/run-steps.tsx';
 import { campaignWords } from '../campaigns/words.ts';
 import { ShownValue } from '../fields/field-value.tsx';
@@ -125,6 +127,7 @@ export function ContactTimeline({
     ...(may('campaigns.view') ? ['campaigns' as const] : []),
     ...(may('emails.view') ? ['emails' as const] : []),
     ...(may('forms.view') ? ['forms' as const] : []),
+    'visits',
     ...(plugins.length ? ['plugins' as const] : []),
   ];
   const nameOf = (choice: Only) =>
@@ -271,6 +274,29 @@ export function ContactTimeline({
 /** Keeps a name from mixing up the direction of the sentence around it, as `<bdi>` does. */
 const isolate = (name: string) => `\u2068${name}\u2069`;
 
+/** Such as `utm_source=newsletter`, as it was in the address. */
+const utmOf = (utm: Partial<Record<string, string>>) => (
+  <span className="flex flex-col">
+    {Object.entries(utm).map(([name, value]) => (
+      <bdi key={name} dir="ltr">{`${name}=${value}`}</bdi>
+    ))}
+  </span>
+);
+
+/** The names of the languages in the `Accept-Language` header, in the order that someone wants them. */
+function languagesOf(header: string, locale: string) {
+  const names = new Intl.DisplayNames(locale, { type: 'language' });
+  const codes = header.split(',').map((part) => sure(part.split(';')[0]).trim());
+  return [
+    ...new Set(
+      // Anyone can send anything here, and only a code such as `nl-BE` has a name.
+      codes
+        .filter((code) => /^[a-z]{2,3}(-[a-z]{4})?(-([a-z]{2}|\d{3}))?$/i.test(code))
+        .map((code) => names.of(code) ?? code),
+    ),
+  ];
+}
+
 /** What belongs together becomes one item, but joining and leaving a segment never do. */
 const itemsOf = (events: ContactEvent[]) =>
   runsOf(events).flatMap((run) => [...Map.groupBy(run, ({ kind }) => kind).values()]);
@@ -295,6 +321,27 @@ function useItem(
   const moment = (at: string) => date(at, { dateStyle: 'long', timeStyle: 'short' });
   const listOf = (names: string[]) =>
     new Intl.ListFormat(locale, { type: 'unit' }).format(names.map(isolate));
+
+  /** What Vocator knows about the device, with the name of each part. */
+  function deviceOf(device?: ShownDevice) {
+    if (!device) {
+      return [];
+    }
+    const { kind, browser, system, address } = device;
+    const languages = languagesOf(device.languages, locale);
+    return [
+      {
+        name: text.device,
+        now: listOf([
+          text.devices[kind],
+          ...(browser ? [browser] : []),
+          ...(system ? [system] : []),
+        ]),
+      },
+      ...(languages.length ? [{ name: text.languages, now: listOf(languages) }] : []),
+      ...(address ? [{ name: text.address, now: <bdi dir="ltr">{address}</bdi> }] : []),
+    ];
+  }
 
   /** The changes of an event: their names always show, and someone can open the values. */
   function changed(event: ContactEvent, isNamed = false) {
@@ -359,6 +406,52 @@ function useItem(
     if (kind === 'contact.added') {
       return { title: text.added, icon: UserPlusIcon, ...changed(event) };
     }
+    if (kind === 'visitor.visited') {
+      const { visit, device } = event;
+      const website = isolate(details.website ?? '');
+      const time = (at: string) => date(at, { timeStyle: 'short' });
+      return {
+        title: visit
+          ? text.visited(website, visit.count, number(visit.count))
+          : text.visitGone(website),
+        icon: GlobeIcon,
+        ...(visit && {
+          fold: {
+            ...{ show: text.showVisit, hide: text.hideVisit },
+            content: (
+              <span className="flex flex-col gap-3">
+                <Changes
+                  items={visit.pages.map(({ at, address, title }) => ({
+                    name: time(at),
+                    now: <bdi>{title || address}</bdi>,
+                    before: title && <bdi dir="ltr">{address}</bdi>,
+                  }))}
+                />
+                {visit.count > visit.pages.length && (
+                  <span className="text-small text-text-muted">
+                    {text.morePages(
+                      visit.count - visit.pages.length,
+                      number(visit.count - visit.pages.length),
+                    )}
+                  </span>
+                )}
+                <Changes
+                  items={[
+                    ...(Object.keys(visit.utm).length
+                      ? [{ name: text.campaignValues, now: utmOf(visit.utm) }]
+                      : []),
+                    ...deviceOf(device),
+                  ]}
+                />
+              </span>
+            ),
+          },
+        }),
+      };
+    }
+    if (kind === 'visitor.forgotten') {
+      return { title: text.forgotten, icon: TrashIcon };
+    }
     if (kind === 'visitor.agreed' || kind === 'visitor.withdrew') {
       const website = isolate(details.website ?? '');
       return kind === 'visitor.agreed'
@@ -395,9 +488,13 @@ function useItem(
     }
     if (kind === 'email.opened' || kind === 'email.clicked') {
       const { email, click, automatic } = details;
+      const fold = event.device && {
+        ...{ show: text.showDevice, hide: text.hideDevice },
+        content: <Changes items={deviceOf(event.device)} />,
+      };
       const name = isolate(email?.name ?? '');
       if (kind === 'email.opened') {
-        return { title: sent.opened(name), icon: EnvelopeOpenIcon };
+        return { title: sent.opened(name), icon: EnvelopeOpenIcon, ...(fold && { fold }) };
       }
       if (automatic) {
         return {
@@ -412,6 +509,7 @@ function useItem(
             {click.link}
           </bdi>
         ),
+        ...(fold && { fold }),
       };
     }
     if (kind === 'email.bounced' || kind === 'email.spam') {
@@ -622,7 +720,7 @@ function useReason(fields: ContactField[]) {
     return typeof sentence === 'string' ? sentence : sentence(titles.map(isolate).join(' + '));
   }
 
-  return ({ kind, userName, details }: ContactEvent): TimelineReason => {
+  return ({ kind, userName, details, visit }: ContactEvent): TimelineReason => {
     const { broadcast, bulk, reason, match, cause, why, bounce } = details;
     const isPlugin = kind.includes(':');
     const plugin =
@@ -727,6 +825,18 @@ function useReason(fields: ContactField[]) {
     }
     if (kind === 'visitor.agreed' || kind === 'visitor.withdrew') {
       return { icon: UserCircleIcon, title: text.byThemselves, detail: stack(...more) };
+    }
+    if (kind === 'visitor.visited') {
+      const { source, utm = {} } = visit ?? {};
+      const campaign = utm.utm_campaign ?? utm.utm_source;
+      const from = source && text.cameFrom(isolate(source));
+      if (campaign) {
+        const title = text.campaignLink(isolate(campaign));
+        return { icon: MegaphoneIcon, title, detail: stack(from, ...more) };
+      }
+      return from
+        ? { icon: GlobeIcon, title: from, detail: stack(...more) }
+        : { icon: UserCircleIcon, title: text.byThemselves, detail: stack(...more) };
     }
     if (kind === 'contact.added' && details.website) {
       const title = text.byVisiting(isolate(details.website));

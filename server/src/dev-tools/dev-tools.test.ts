@@ -129,7 +129,16 @@ test('every tool adds what someone asks for, and leaves the rest alone', async (
   const { tools } = await about();
   expect(tools.map(({ key }: { key: string }) => key)).toEqual([
     ...['contacts', 'contact-fields', 'visitors', 'emails', 'patterns'],
-    ...['forms', 'form-entries', 'pages', 'sent-emails', 'website-views', 'campaigns', 'dashboard'],
+    ...[
+      'forms',
+      'form-entries',
+      'pages',
+      'sent-emails',
+      'website-views',
+      'website-visits',
+      'campaigns',
+      'dashboard',
+    ],
   ]);
   const tables: Record<string, number> = {
     ...{

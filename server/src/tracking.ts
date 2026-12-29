@@ -8,8 +8,9 @@ import { z } from 'zod';
 import type { Database } from '@vocator/plugin-kit/server';
 
 import { rangesCover } from './addresses.ts';
+import type { Devices } from './devices.ts';
 import { readWebsite } from './form-place.ts';
-import { networkOf } from './form-visits.ts';
+import { campaign, networkOf } from './form-visits.ts';
 import { countView, isBrowser, today } from './page-views.ts';
 import {
   cookies,
@@ -79,6 +80,11 @@ const View = z.object({
   visitor: Code.optional(),
   /** Whether the person said yes. */
   agreed: z.boolean().default(false),
+  /** The website that they came from, such as `www.google.com`. */
+  source: z.string().max(300).optional(),
+  utm: z.partialRecord(z.enum(campaign), z.string().trim().min(1).max(200)).default({}),
+  /** Whether it has a touch screen. */
+  touch: z.boolean().default(false),
   /** Where the script put the cookie. */
   domain: z.string().max(300).optional(),
 });
@@ -130,13 +136,21 @@ interface Options {
   db: Kysely<Database>;
   publicUrl: string;
   settings: TrackingSettings;
+  devices: Devices;
   timeZone: () => Promise<string>;
   /** Whether someone who is logged in here looks. What they open does not count. */
   isColleague: (request: Request, response: Response) => Promise<boolean>;
 }
 export type Tracker = ReturnType<typeof createTracker>;
 
-export function createTracker({ db, publicUrl, settings, timeZone, isColleague }: Options) {
+export function createTracker({
+  db,
+  publicUrl,
+  settings,
+  devices,
+  timeZone,
+  isColleague,
+}: Options) {
   const router = Router();
   const own = new URL(publicUrl);
   const hasRoom = createLimit();
@@ -223,6 +237,8 @@ export function createTracker({ db, publicUrl, settings, timeZone, isColleague }
       const place = website ?? own.host;
       const isFollowed = await follow(db, {
         ...{ code, website: place, address, title, agreed: view.agreed },
+        ...{ source: sourceOf(view.source, place), utm: view.utm },
+        ...{ devices, request, hasTouch: view.touch },
         mayAdd: () => mayAddVisitor(network, mostNewVisitors),
       });
       if (isFollowed) {
@@ -324,6 +340,12 @@ export function createTracker({ db, publicUrl, settings, timeZone, isColleague }
       return { counts, ...(!untracked && { script }) };
     },
   };
+}
+
+/** Another website than this one. */
+function sourceOf(host: string | undefined, website: string) {
+  const source = readWebsite(host ?? '');
+  return source === website ? undefined : source;
 }
 
 /** What the website said last, when it shares its cookies with the landing pages. */

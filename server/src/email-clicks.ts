@@ -8,6 +8,7 @@ import type { ClickedEmail, Database } from '@vocator/plugin-kit/server';
 
 import { addEvent, type ContactChanges } from './contact-events.ts';
 import { contactWasActive } from './contacts.ts';
+import type { Devices } from './devices.ts';
 import { usualPatience, type OpensWay } from './email-following.ts';
 import {
   addressOf,
@@ -35,6 +36,7 @@ declare module '@vocator/plugin-kit/server' {
       link: string;
       at: Generated<Date>;
       automatic: Generated<boolean>;
+      deviceId: string | null;
     };
     /** How many people opened an email for the first time, for every hour. */
     emailOpens: { emailId: string; broadcastId: string | null; hour: Date; opens: number };
@@ -98,6 +100,7 @@ interface Options {
   publicUrl: string;
   /** Whether a colleague asks for it. What they click does not count. */
   isColleague: (request: Request, response: Response) => Promise<boolean>;
+  devices: Devices;
   patience?: number;
 }
 
@@ -105,12 +108,13 @@ type Told = (click: ClickedEmail) => Promise<unknown>;
 
 /**
  * Counts who clicks and opens. The links in an email go to `/r/<code>/<number>`, and the picture for
- * opens is at `/r/<code>.gif`. It stores nothing about the device or the address of who does it.
+ * opens is at `/r/<code>.gif`. Only when Vocator follows them per person, it stores the device.
  */
 export function createEmailClicks({
   db,
   publicUrl,
   isColleague,
+  devices,
   patience = usualPatience,
 }: Options) {
   const listeners: Told[] = [];
@@ -126,7 +130,7 @@ export function createEmailClicks({
     if (!isPerson(request)) {
       return;
     }
-    await quietly(() => opened(code));
+    await quietly(() => opened(code, request));
   });
 
   router.get('/:code/:number', async (request, response) => {
@@ -178,6 +182,7 @@ export function createEmailClicks({
       // Clicks on the same email wait for each other, so they always see the ones before.
       const sent = await transaction
         .selectFrom('sentEmails')
+        .select('contactId')
         .select(sql<boolean>`started_at > now() - ${early} * interval '1 second'`.as('isEarly'))
         .where('id', '=', sentId)
         .forUpdate()
@@ -187,7 +192,7 @@ export function createEmailClicks({
       }
       const before = await transaction
         .selectFrom('emailClicks')
-        .select(['id', 'number', 'automatic'])
+        .select(['id', 'number', 'automatic', 'deviceId'])
         .select(sql<number>`extract(epoch from clock_timestamp() - at)::float8`.as('ago'))
         .where('sentId', '=', sentId)
         .orderBy('at', 'desc')
@@ -210,22 +215,31 @@ export function createEmailClicks({
       if (isSame) {
         return;
       }
+      const device = automatic
+        ? undefined
+        : await devices.save(transaction, sent.contactId, request);
       const { id } = await transaction
         .insertInto('emailClicks')
-        .values({ sentId, number, link, automatic, at: sql`clock_timestamp()` })
+        .values({ sentId, number, link, automatic, deviceId: device, at: sql`clock_timestamp()` })
         .returning('id')
         .executeTakeFirstOrThrow();
       if (!automatic) {
-        await tellTimeline(transaction, sentId, { click: { id, link } });
+        await tellTimeline(transaction, sentId, { click: { id, link }, device });
         return id;
       }
       // The ones just before it were the same program.
-      const wrong = recent.filter((click) => !click.automatic).map(({ id }) => id);
+      const people = recent.filter((click) => !click.automatic);
+      const wrong = people.map(({ id }) => id);
       if (wrong.length) {
         await transaction
           .updateTable('emailClicks')
           .set({ automatic: true })
           .where('id', 'in', wrong)
+          .execute();
+        const wrongDevices = people.flatMap(({ deviceId }) => deviceId ?? []);
+        await transaction
+          .deleteFrom('contactDevices')
+          .where((is) => is('id', '=', is.fn.any(is.val(wrongDevices))))
           .execute();
         await eventsOf(transaction, sentId)
           .where(sql<boolean>`details #>> '{click,id}' = any(${wrong}::text[])`)
@@ -257,7 +271,7 @@ export function createEmailClicks({
     if (isCode(openCode)) {
       await openedInTotals(openCode);
     } else {
-      await openedByPerson({ id: sentId }, false);
+      await openedByPerson({ id: sentId });
     }
     await contactWasActive(db, contactId, at);
     const told: ClickedEmail = {
@@ -270,8 +284,8 @@ export function createEmailClicks({
   }
 
   /** The two kinds of codes look the same, and only one of them exists. */
-  const opened = async (code: string) =>
-    (await openedInTotals(code)) || (await openedByPerson({ code }, true));
+  const opened = async (code: string, request: Request) =>
+    (await openedInTotals(code)) || (await openedByPerson({ code }, request));
 
   const openedInTotals = (code: string) =>
     db.transaction().execute(async (transaction) => {
@@ -286,8 +300,11 @@ export function createEmailClicks({
       return Boolean(open);
     });
 
-  /** Only the first time counts. A click says so in the timeline itself. */
-  const openedByPerson = (which: { id: string } | { code: string }, tells: boolean) =>
+  /**
+   * Only the first time counts. Without the request it was a click, which says so in the timeline
+   * itself.
+   */
+  const openedByPerson = (which: { id: string } | { code: string }, request?: Request) =>
     db.transaction().execute(async (transaction) => {
       const open = await transaction
         .updateTable('sentEmails')
@@ -295,7 +312,7 @@ export function createEmailClicks({
         .where((is) => is.and(which))
         .where('opens', '=', 'person')
         .where('openedAt', 'is', null)
-        .returning(['id', 'emailId', 'broadcastId'])
+        .returning(['id', 'emailId', 'broadcastId', 'contactId'])
         .executeTakeFirst();
       if (!open) {
         return;
@@ -303,8 +320,9 @@ export function createEmailClicks({
       if (open.emailId) {
         await countOpen(transaction, { ...open, emailId: open.emailId });
       }
-      if (tells) {
-        await tellTimeline(transaction, open.id, {}, 'email.opened');
+      if (request) {
+        const device = await devices.save(transaction, open.contactId, request);
+        await tellTimeline(transaction, open.id, { device }, 'email.opened');
       }
     });
 
@@ -338,7 +356,7 @@ const countOpen = (
 async function tellTimeline(
   db: Kysely<Database>,
   sentId: string,
-  more: Pick<ContactChanges, 'click' | 'automatic'>,
+  more: Pick<ContactChanges, 'click' | 'automatic' | 'device'>,
   kind: 'email.clicked' | 'email.opened' = 'email.clicked',
 ) {
   const { contactId, emailId, name, version, broadcastId } = await db

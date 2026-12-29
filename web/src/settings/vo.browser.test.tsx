@@ -181,3 +181,19 @@ test('sends nothing for a page that Vocator counted, or while website tracking i
   vo('view');
   expect(sent).toHaveBeenCalledTimes(1);
 });
+
+test('says where someone came from, only for someone whom it follows', () => {
+  window.history.replaceState(null, '', '/spring?utm_campaign=Open+day&email=x@example.com');
+  vi.spyOn(document, 'referrer', 'get').mockReturnValue('https://www.google.com/search?q=secret');
+  run();
+  expect(views()[0]).not.toHaveProperty('utm');
+  expect(views()[0]).not.toHaveProperty('source');
+  vo('mode', 'follow');
+  const origin = { source: 'www.google.com', utm: { utm_campaign: 'Open day' } };
+  expect(views()[1]).toMatchObject({ address: '/spring', ...origin });
+  expect(JSON.stringify(views())).not.toMatch(/secret|x@example/);
+  vo('view', { address: '/step-1' });
+  expect(views()[2]).toMatchObject(origin);
+  vo('view', { address: '/step-2' });
+  expect(views()[3]).not.toHaveProperty('source');
+});

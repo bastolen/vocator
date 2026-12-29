@@ -23,6 +23,7 @@ const counts = {
   campaigns: 1,
   emails: 2,
   forms: 1,
+  visits: 1,
   plugins: 0,
 };
 
@@ -364,4 +365,46 @@ test('says on which website someone agreed to being followed, and withdrew it', 
   await expect.element(page.getByText(/^Agreed to being followed on/)).toBeVisible();
   await expect.element(page.getByText(/^Does not want to be followed any more on/)).toBeVisible();
   await expect.element(page.getByText(/^Visited/)).toBeVisible();
+});
+
+test('shows a visit with its pages, where it began and the device', async () => {
+  const at = '2027-01-14T09:30:00.000Z';
+  open([
+    event({
+      ...{ kind: 'visitor.visited', details: { website: 'example.com' } },
+      visit: {
+        ...{ count: 51, source: 'google.com', utm: { utm_campaign: 'spring' } },
+        pages: [{ at, address: '/courses', title: 'Courses' }],
+      },
+      device: {
+        ...{ kind: 'phone', browser: 'Safari', system: 'iOS', address: '203.0.113.0' },
+        languages: 'nl-NL,en;q=0.5,"><b>',
+      },
+    }),
+  ]);
+  await expect.element(page.getByText(/^Visited .*example\.com.*, 51 pages$/)).toBeVisible();
+  await expect.element(page.getByText(/^Campaign link/).first()).toBeVisible();
+  await expect.element(page.getByText(/^Came from/)).toBeVisible();
+  await page.getByRole('button', { name: /^Show visit/ }).click();
+  await expect.element(page.getByText('/courses')).toBeVisible();
+  await expect.element(page.getByText('50 more pages')).toBeVisible();
+  await expect.element(page.getByText('utm_campaign=spring')).toBeVisible();
+  await expect.element(page.getByText('203.0.113.0')).toBeVisible();
+  await expect.element(page.getByText('Anonymized IP address')).toBeVisible();
+  expect(plain()).toContain('Phone');
+  expect(plain()).toContain('Safari');
+  expect(plain()).toContain('Dutch');
+});
+
+test('shows the device of an opened email', async () => {
+  const device = {
+    kind: 'computer',
+    browser: 'Firefox',
+    system: 'Windows',
+    languages: '',
+  } as const;
+  open([event({ kind: 'email.opened', details: { email: { name: 'Welcome' } }, device })]);
+  await page.getByRole('button', { name: /^Show device/ }).click();
+  expect(plain()).toContain('Firefox');
+  expect(plain()).not.toContain('IP address');
 });

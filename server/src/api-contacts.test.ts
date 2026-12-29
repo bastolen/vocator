@@ -351,6 +351,16 @@ test('segments are only in the timeline of an app that may see segments', async 
   });
 });
 
+test('website visits are not in the timeline of an app', async () => {
+  const id = await add({ email: 'eva@example.com' });
+  const details = { website: 'example.com', visit: crypto.randomUUID() };
+  await db
+    .insertInto('contactEvents')
+    .values({ contactId: id, kind: 'visitor.visited', details })
+    .execute();
+  expect((await timeline(id, trusted)).map(({ kind }) => kind)).toEqual(['contact.added']);
+});
+
 test('an app writes notes, and only changes its own', async () => {
   const id = await add({ email: 'eva@example.com' });
   const path = `/contacts/${id}/notes`;

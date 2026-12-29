@@ -263,6 +263,7 @@ It deletes for good what is older than [the days that you chose](../use/website-
 
 - anonymous visitors who came from a website and did not send a form, with all their visits
 - visits of everyone else
+- the devices of visits, and of clicks and opens in emails
 
 The contacts with a name or email address stay, and so do the views per page.
 

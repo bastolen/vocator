@@ -65,6 +65,11 @@ const en = {
   goneText: 'It was deleted, or your role does not let you see it.',
   toContacts: 'Go to contacts',
 
+  deleteVisits: 'Delete website visits',
+  deleteVisitsQuestion: (name: string) => `Delete the website visits of ${name}?`,
+  deleteVisitsText:
+    'The pages that this person opened and the devices go for good. The contact stays. Vocator still stores new visits while this person agrees to it.',
+  visitsDeleted: 'The website visits are deleted',
   deleteContact: 'Delete contact',
   deleteText:
     'All details of this person are deleted for good, also for your colleagues. This cannot be undone.',
@@ -132,6 +137,11 @@ const nl: typeof en = {
   goneText: 'Het is verwijderd, of je rol laat het je niet zien.',
   toContacts: 'Naar contacten',
 
+  deleteVisits: 'Websitebezoeken verwijderen',
+  deleteVisitsQuestion: (name) => `Websitebezoeken van ${name} verwijderen?`,
+  deleteVisitsText:
+    'De pagina’s die deze persoon opende en de apparaten verdwijnen definitief. Het contact blijft. Vocator bewaart nieuwe bezoeken zolang deze persoon dat goedvindt.',
+  visitsDeleted: 'De websitebezoeken zijn verwijderd',
   deleteContact: 'Contact verwijderen',
   deleteText:
     'Alle gegevens van deze persoon worden definitief verwijderd, ook voor je collega’s. Je kunt dit niet ongedaan maken.',

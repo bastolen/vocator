@@ -130,7 +130,7 @@ async function resultsOf(id: string, query = '', from = admin) {
 const timeline = async (contactId: string) =>
   (await (await admin(`/auth/api/contacts/${contactId}/events?only=emails`)).json()).events as {
     kind: string;
-    details: { click?: { link: string }; automatic?: number };
+    details: { click?: { link: string }; automatic?: number; device?: string };
   }[];
 const kinds = async (contactId: string) => (await timeline(contactId)).map(({ kind }) => kind);
 
@@ -227,6 +227,13 @@ test('per person, the timeline says when someone opened it for the first time', 
   const { numbers } = await resultsOf(email);
   expect([numbers.opened, numbers.opensOfPeople]).toEqual([1, true]);
   expect(await kinds(contact)).toEqual(['email.opened', 'email.sent']);
+  const [event] = await timeline(contact);
+  const devices = await db
+    .selectFrom('contactDevices')
+    .selectAll()
+    .where('contactId', '=', contact)
+    .execute();
+  expect(devices.map(({ id }) => id)).toEqual([sure(event).details.device]);
 });
 
 test('without counting, the email has no picture and its own links', async () => {
@@ -292,6 +299,8 @@ test('programs that check links are not people', async () => {
   const events = await timeline(contact);
   expect(events.map(({ kind }) => kind)).toEqual(['email.clicked', 'email.sent']);
   expect(sure(events[0]).details.automatic).toBe(numbers.automatic);
+  const devices = db.selectFrom('contactDevices').select('id').where('contactId', '=', contact);
+  expect(await devices.execute()).toEqual([]);
 });
 
 test('many links at once were a program, also the first ones', async () => {
