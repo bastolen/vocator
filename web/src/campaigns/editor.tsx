@@ -35,7 +35,7 @@ import {
   worksForSpam,
 } from '../../../server/src/campaign-content.ts'
 import type { RuleGroup } from '../../../server/src/rules.ts'
-import { allSteps, endsHere } from '../../../server/src/campaign-paths.ts'
+import { allSteps, deletesContact, endsHere } from '../../../server/src/campaign-paths.ts'
 import type { CampaignResults } from '../../../server/src/campaign-results.ts'
 import type { CampaignChoices } from '../../../server/src/campaigns.ts'
 import { stepOf, useHistory } from '../editor/history.ts'
@@ -83,6 +83,7 @@ import { useStartLook } from './start-choice.tsx'
 import { describe, pathTitles, useStepKinds, type StepKind } from './steps.tsx'
 import { sayWhen } from './timing.ts'
 import { useSay } from './use-say.ts'
+import { actionWords } from './action-words.ts'
 import { campaignWords } from './words.ts'
 
 export type View = 'canvas' | 'list'
@@ -125,6 +126,8 @@ interface Shown {
   when?: string
   tile?: boolean
   problem?: string
+  /** What someone has to know about it, also when nothing is wrong. */
+  warning?: string
   /** What came of it, such as "58% opened". */
   result?: string
   /** How many people wait there now. */
@@ -157,6 +160,7 @@ export function CampaignEditor({
   const say = useSay()
   const sayResult = useSayResult(results)
   const resultText = useWords(resultWords)
+  const actions = useWords(actionWords)
   const [selected, setSelected] = useState<string>()
   /** The step that Tab goes to. The arrow keys go to the others. */
   const [focused, setFocused] = useState(startId)
@@ -193,6 +197,7 @@ export function CampaignEditor({
             ? sayLimit(step.settings as unknown as UntilSettings, { language, locale })
             : sayWhen({ language, locale }, step.when),
       problem: problemsOf(step.id).join(' ') || undefined,
+      warning: deletesContact(step) ? actions.cannotUndo : undefined,
       result: sayResult(step),
       waiting: results && step.type === 'wait' ? (results.steps[step.id]?.waiting ?? 0) : undefined,
     }
@@ -817,7 +822,7 @@ export function CampaignEditor({
                   {one.tile ? (
                     <StepTile {...picked(one)} {...props(one)} waiting={one.waiting} />
                   ) : (
-                    <StepCard {...picked(one)} {...props(one)} result={one.result} />
+                    <StepCard {...picked(one)} {...props(one)} result={one.result} warning={one.warning} />
                   )}
                 </span>
                 {step?.paths && (
@@ -1029,6 +1034,7 @@ function ListStep({
   title,
   when,
   problem,
+  warning,
   selected,
   place,
   id: _id,
@@ -1062,6 +1068,7 @@ function ListStep({
         <span className="block text-small text-text-muted">
           {[kind !== title && kind, when, result].filter(Boolean).join(' · ')}
         </span>
+        {warning && <span className="block text-small font-medium text-danger">{warning}</span>}
         {problem && <span className="block text-small text-danger">{problem}</span>}
       </span>
       {Boolean(place) && <span className="text-small text-text-muted">{place}</span>}

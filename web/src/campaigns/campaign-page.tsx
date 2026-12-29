@@ -36,6 +36,7 @@ import { useDraft, type Doc, type Home } from '../emails/draft.ts'
 import { NotSaved, useLeave } from '../emails/not-saved.tsx'
 import { lastAddress } from '../list-address.ts'
 import { usePhone } from '../use-phone.ts'
+import { deletesContact } from '../../../server/src/campaign-paths.ts'
 import { useTask } from '../use-task.ts'
 import { words } from '../words.ts'
 import { CampaignMenu } from './campaign-menu.tsx'
@@ -402,6 +403,7 @@ function OpenCampaign({
         <GoLive
           {...{ id, state: live, revision: state.revision }}
           startsWith={content.start.type}
+          deletes={stepsOf(content).some(deletesContact)}
           onClose={() => setAsked(undefined)}
           onDone={(version) => {
             look({ version: String(version) })

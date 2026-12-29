@@ -17,6 +17,10 @@ interface Entry {
 export const appOf = ({ userName, details }: Pick<Entry, 'userName' | 'details'>) =>
   !userName && typeof details.app === 'string' ? details.app : undefined
 
+/** The name of the campaign that did it with one of its steps. */
+export const campaignOf = ({ userName, details }: Pick<Entry, 'userName' | 'details'>) =>
+  !userName && typeof details.campaign === 'string' ? details.campaign : undefined
+
 /** The words that a plugin has for its own kind. */
 interface PluginWords {
   sentence: string
@@ -33,7 +37,12 @@ export function useSentence() {
 
   return ({ kind, userName, subjectName, details }: Entry, plugin?: PluginWords | null) => {
     const app = appOf({ userName, details })
-    const who = app ? common.theApp(isolate(app)) : isolate(userName ?? own.onServer)
+    const campaign = campaignOf({ userName, details })
+    const who = app
+      ? common.theApp(isolate(app))
+      : campaign
+        ? common.theCampaign(isolate(campaign))
+        : isolate(userName ?? own.onServer)
     const isBuiltIn = kind === 'field.moved' && subjectName !== null && isStandard(subjectName)
     // The first group has no name of its own until someone gives it one.
     const isFirstGroup = kind === 'field-group.deleted' && subjectName === ''

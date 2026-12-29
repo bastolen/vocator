@@ -34,7 +34,7 @@ import type {
   DashboardSegment,
 } from '../../../server/src/dashboard-parts.ts'
 import type { Attention } from '../../../server/src/dashboard.ts'
-import { appOf, isolate, useSentence } from '../activity-sentence.ts'
+import { appOf, campaignOf, isolate, useSentence } from '../activity-sentence.ts'
 import { useImportResult } from '../imports/use-imports.ts'
 import { importWords } from '../imports/words.ts'
 import { usePhone } from '../use-phone.ts'
@@ -315,7 +315,7 @@ function ActivityPart() {
   /** The name stands out in the sentence, wherever the language puts it. */
   function lineOf(entry: DashboardActivity) {
     const sentence = sentenceOf(entry, entry.words)
-    const by = entry.userName ?? appOf(entry)
+    const by = entry.userName ?? appOf(entry) ?? campaignOf(entry)
     const name = by && isolate(by)
     const at = name ? sentence.indexOf(name) : -1
     if (!name || at < 0) return sentence
@@ -344,7 +344,15 @@ function ActivityPart() {
                   entry.userName ? (
                     <Avatar name={entry.userName} size={38} />
                   ) : (
-                    <IconTile icon={appOf(entry) ? PlugsIcon : TerminalWindowIcon} />
+                    <IconTile
+                      icon={
+                        appOf(entry)
+                          ? PlugsIcon
+                          : campaignOf(entry)
+                            ? FlowArrowIcon
+                            : TerminalWindowIcon
+                      }
+                    />
                   )
                 }
                 title={<span className="font-normal wrap-anywhere">{lineOf(entry)}</span>}

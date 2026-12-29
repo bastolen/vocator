@@ -95,6 +95,9 @@ function changeOf(field: string, how: FieldChange['how']): FieldChange {
   return how === 'empty' ? { field, how } : { field, how, value: null }
 }
 
+/** There is nothing to choose, so it only says what goes with the contact. */
+export const DeleteFields = () => <Notice tone="bad">{useWords(actionWords).deleteText}</Notice>
+
 export function ChangeFields({ settings: { changes }, onChange }: Props<FieldsSettings>) {
   const text = useWords(actionWords)
   const fields = useChangeable()

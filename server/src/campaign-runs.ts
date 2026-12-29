@@ -158,8 +158,11 @@ export interface StepResult {
   change?: (
     db: Kysely<Database>,
     contactId: string,
-  ) => Promise<Pick<StepResult, 'leave' | 'details'> | void>
+  ) => Promise<Changed | void>
 }
+
+/** What came of a change. After `deleted`, the contact and the run are gone. */
+type Changed = Pick<StepResult, 'leave' | 'details'> & { deleted?: true }
 
 /**
  * What the steps of Vocator know about a run. Those of plugins get a part of it. On the route of
@@ -185,7 +188,7 @@ export interface RunTools extends RunOfPlugin {
 export class CannotGoOn extends Error {}
 
 /** The run ended while its step was busy. */
-class RunGone extends Error {}
+export class RunGone extends Error {}
 
 /** How often it looks whether someone can get a marketing email again. */
 const limitCheck = 60 * 60_000
@@ -626,7 +629,7 @@ export function createCampaignRuns({ db, steps, starts, rules, timeZone, mail, p
   ) {
     await db.transaction().execute(async (transaction) => {
       const following = next === undefined ? undefined : ways.get(next)!.step
-      let changed: Pick<StepResult, 'leave' | 'details'> | void = undefined
+      let changed: Changed | void = undefined
       if (change) {
         const known = await transaction
           .selectFrom('campaignRuns')
@@ -637,6 +640,7 @@ export function createCampaignRuns({ db, steps, starts, rules, timeZone, mail, p
         if (!known.contactId) throw new CannotGoOn('This step needs a contact.')
         // Before the run, because whoever deletes or merges a contact also takes that one first.
         changed = await change(transaction, known.contactId)
+        if (changed?.deleted) return
       }
       const { path, leave, details = {} } = { ...result, ...changed }
       // Two contacts can become one while the step was busy.

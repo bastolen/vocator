@@ -10,9 +10,12 @@ import type { CampaignStep } from './campaign-content.ts'
 export const allSteps = (steps: CampaignStep[]): CampaignStep[] =>
   steps.flatMap((step) => [step, ...(step.paths ?? []).flatMap(({ steps }) => allSteps(steps))])
 
+/** Whether this step deletes the contact for good. */
+export const deletesContact = ({ type }: Pick<CampaignStep, 'type'>) => type === 'delete'
+
 /** Whether the run ends at this step. Leaving another campaign does not end this one. */
 export const endsHere = ({ type, settings }: Pick<CampaignStep, 'type' | 'settings'>) =>
-  type === 'leave' && !settings.other
+  deletesContact({ type }) || (type === 'leave' && !settings.other)
 
 /** Where someone goes on after a step. Without a step there, they are at the end of their path. */
 export interface Way {

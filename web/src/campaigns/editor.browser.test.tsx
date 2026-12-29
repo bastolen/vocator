@@ -1068,6 +1068,18 @@ test('steps can follow after leaving another campaign, and not after leaving thi
   await vi.waitFor(() => expect(saved?.steps[0]!.settings).toEqual({}))
 })
 
+test('deleting a contact warns in the step, on the canvas and before it goes live', async () => {
+  await open({ steps: [act('one', 'tags', { add: ['Old'], remove: [] }), act('two', 'delete', {})] })
+  await expect.element(page.getByText('Can’t be undone')).toBeVisible()
+  // Nothing can come after it.
+  expect(page.getByRole('button', { name: /at the end/ }).query()).toBeNull()
+  await userEvent.click(at('two'))
+  await expect.element(page.getByText(/This deletes the contact for good/)).toBeVisible()
+  await page.getByRole('button', { name: 'Put live' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect.element(dialog.getByText(/deletes contacts for good/)).toBeVisible()
+})
+
 const secret = '0199f1e2-7d35-7c18-a0f4-3b9d5e6c2a81'
 test('a system gets data, and a secret value only stays as a number', async () => {
   const start = { method: 'POST', address: [], headers: [], format: 'json', content: [] }

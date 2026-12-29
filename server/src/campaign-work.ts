@@ -16,7 +16,7 @@ import type {
 import { titleOf } from './contacts.ts'
 import type { Mail } from './mail.ts'
 import { elsePath } from './campaign-content.ts'
-import { createContactSteps, writeNote, type ChangeTools } from './campaign-changes.ts'
+import { createContactSteps, deleteInRun, writeNote, type ChangeTools } from './campaign-changes.ts'
 import { kindOfGiven } from './campaign-plugin-starts.ts'
 import { CannotGoOn, type Context, type RunTools, type StepResult } from './campaign-runs.ts'
 import {
@@ -103,6 +103,13 @@ export function createStepRuns({ sending, mail, publicUrl, vault, hosts, ...tool
       if (!campaign) throw new CannotGoOn('No campaign was chosen.')
       return { change: async (db, contactId) => void (await run.leaveOther(db, contactId, campaign)) }
     },
+
+    delete: async (_settings, run) => ({
+      change: async (db, contactId) => {
+        await deleteInRun(db, contactId, run)
+        return { deleted: true }
+      },
+    }),
 
     async start({ other, campaign }: OtherSettings, run) {
       if (other && !campaign) throw new CannotGoOn('No campaign was chosen.')

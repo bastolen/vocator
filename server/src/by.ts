@@ -4,11 +4,13 @@ import type { Kysely } from 'kysely'
 import { record, type Kind } from './activity.ts'
 import type { AppName } from './contact-events.ts'
 
-/** Who changes something: a colleague, or an app of the API. */
+/** Who changes something: a colleague, an app of the API, or a campaign. */
 export interface By {
   user: Pick<User, 'may' | 'reach'>
   userId?: string
   app?: AppName
+  /** With the run of the person that it is about. */
+  campaign?: { id: string; name: string; run: string }
   /** The IP address, for the activity log. */
   address?: string
 }
@@ -23,12 +25,17 @@ export const byApp = ({ id, name, user, may, reach }: ApiApp, address?: string):
 /** Writes it in the activity log, with the name of the person or the app. */
 export const recordBy = (
   db: Kysely<Database>,
-  { userId, app, address }: By,
+  { userId, app, campaign, address }: By,
   kind: Kind,
   subject?: { id?: string; name: string },
   details?: Record<string, unknown>,
 ) =>
   record(db, {
     ...{ kind, userId, address, subject },
-    ...((details || app) && { details: { ...details, ...(app && { app: app.name }) } }),
+    ...((details || app || campaign) && {
+      details: {
+        ...{ ...details, ...(app && { app: app.name }) },
+        ...(campaign && { campaign: campaign.name }),
+      },
+    }),
   })

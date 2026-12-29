@@ -200,7 +200,7 @@ const isOf = ({ id, version, days }: Chosen) => sql<SqlBool>`(
 
 export async function readResults(db: Kysely<Database>, chosen: Chosen): Promise<CampaignResults> {
   const isChosen = isOf(chosen)
-  const [counts, now, done, emails, left, gone] = await Promise.all([
+  const [counts, now, done, emails, left, gone, deleted] = await Promise.all([
     sql<Omit<CampaignResults, 'steps' | 'emails' | 'left'>>`
       select count(contact_id)::int as runs, count(distinct contact_id)::int as people,
         count(contact_id) filter (where ended_at is null)::int as runs_now,
@@ -254,14 +254,25 @@ export async function readResults(db: Kysely<Database>, chosen: Chosen): Promise
           .$if(chosen.version !== undefined, (all) => all.where('number', '=', chosen.version!))
           .executeTakeFirstOrThrow()
       : { gone: 0 },
+    chosen.days === 'all'
+      ? db
+          .selectFrom('campaignDeletedSteps')
+          .innerJoin('campaignVersions', 'campaignVersions.id', 'versionId')
+          .select(['step', sql<string | null>`nullif(path, '')`.as('path')])
+          .select(sql<number>`sum(runs)::int`.as('runs'))
+          .where('campaignId', '=', chosen.id)
+          .$if(chosen.version !== undefined, (all) => all.where('number', '=', chosen.version!))
+          .groupBy(['step', 'path'])
+          .execute()
+      : [],
   ])
   const steps: Record<string, StepResults> = {}
   const at = (step: string) => (steps[step] ??= { done: 0, waiting: 0, full: 0, failed: 0, paths: {} })
   for (const { step, ...here } of now.rows) Object.assign(at(step), here)
-  for (const { step, path, runs } of done.rows) {
+  for (const { step, path, runs } of [...done.rows, ...deleted]) {
     const one = at(step)
     one.done += runs
-    if (path !== null) one.paths[path] = runs
+    if (path !== null) one.paths[path] = (one.paths[path] ?? 0) + runs
   }
   const all = counts.rows[0]!
   return {

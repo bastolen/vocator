@@ -20,7 +20,7 @@ import { changesContact } from './campaign-changes.ts'
 import { eventFields, givenWith, lastEvent } from './campaign-events.ts'
 import type { Exits } from './campaign-exits.ts'
 import { closedRules, exitOf } from './campaign-history.ts'
-import { endsHere, waysOf } from './campaign-paths.ts'
+import { deletesContact, endsHere, waysOf } from './campaign-paths.ts'
 import { valuesOf, type CampaignRuns, type Context } from './campaign-runs.ts'
 import type { CampaignSteps } from './campaign-steps.ts'
 import { writeRequest } from './campaign-system.ts'
@@ -202,6 +202,8 @@ export function addTestRoutes(router: Router, options: Options) {
         const chosen = (why: ChooseWhy) =>
           path === undefined ? { ...done, choose: why } : { ...done, path }
         if (step.type === 'wait') return done
+        // The contact stays, and a test ends where the campaign would.
+        if (deletesContact(step)) return { ...done, leave: true, isChange: true }
         if (endsHere(step)) return { ...done, leave: true }
         // It only says what the step is called. The contact stays as it is.
         if (changesContact(step) || ['leave', 'start', 'colleague'].includes(step.type)) {
