@@ -10,13 +10,13 @@ import { useEffect, useState } from 'react';
 import { api, ApiError, useApi } from '@vocator/plugin-kit/screen';
 import {
   Button,
+  Checkbox,
   Code,
   Content,
   DeleteDialog,
   Dialog,
   Empty,
   Field,
-  Form,
   IconButton,
   IconTile,
   List,
@@ -25,7 +25,8 @@ import {
   Notice,
   Radios,
   Section,
-  Switch,
+  SettingRow,
+  SettingRows,
   toast,
   useWords,
 } from '@vocator/ui-kit';
@@ -53,6 +54,8 @@ interface Addresses {
   listed: boolean;
   /** What connects to Vocator, such as the web server in front of it. */
   connection: string;
+  /** Which of them come from .env. */
+  inEnv: { on: boolean; source: boolean; allowed: boolean };
 }
 
 type Change = Partial<Pick<Addresses, 'on' | 'source'>> & {
@@ -64,7 +67,9 @@ type Save = (change: Change, reason: string, action: string) => Promise<void>;
 
 /** What a dialog on this screen is about. */
 type Task =
-  { kind: 'edit'; entry?: Allowed; address?: string } | { kind: 'remove'; entry: Allowed };
+  | { kind: 'on' | 'source' }
+  | { kind: 'edit'; entry?: Allowed; address?: string }
+  | { kind: 'remove'; entry: Allowed };
 
 /** From which addresses people can open Vocator. */
 export function AddressesSection() {
@@ -79,12 +84,12 @@ export function AddressesSection() {
   );
 }
 
+/** Whether the list is on, where addresses come from, the list, and what to do when nobody can get in. */
 function Settings({ data, reload }: { data: Addresses; reload: () => void }) {
   const text = useWords(words);
   const whole = useCommand();
   const [task, setTask] = useState<Task>();
-  const { run, problem, clear } = useTask();
-  const { version, on, source, allowed, address, listed } = data;
+  const { version, on, source, allowed, address, listed, inEnv } = data;
   const wide = allowed.filter((entry) => entry.wide);
 
   const save: Save = async (change, reason, action) => {
@@ -98,75 +103,104 @@ function Settings({ data, reload }: { data: Addresses; reload: () => void }) {
       throw error;
     }
     setTask(undefined);
-    clear();
     reload();
     toast({ title: text.saved });
   };
 
-  const turn = (on: boolean) =>
-    run(() =>
-      save(
-        { on },
-        on ? text.reasonAddressesOn : text.reasonAddressesOff,
-        on ? text.switchOn : text.switchOff,
-      ),
-    );
-
+  const close = () => setTask(undefined);
   return (
-    <div className="flex max-w-[680px] flex-col gap-8 [&>*+*]:border-t [&>*+*]:border-line [&>*+*]:pt-7">
-      <div className="flex flex-col gap-4">
-        <Switch label={text.onlyListed} hint={text.onlyListedText} on={on} onChange={turn} />
-        {problem && <Notice tone="bad" title={problem} />}
-        {wide.length > 0 && (
-          <Notice tone="wait" title={text.wideTitle}>
-            {text.wideText(wide.map((entry) => isolate(entry.address)).join(', '))}
-          </Notice>
-        )}
-        <Notice
-          title={text.yourAddress(isolate(address))}
-          action={
-            !listed && (
-              <Button kind="second" onClick={() => setTask({ kind: 'edit', address })}>
-                {text.addYours}
-              </Button>
-            )
-          }
-        >
-          {listed ? text.addressListed : text.addressNotListed}
-        </Notice>
-      </div>
-
-      <Section
-        title={text.allowedAddresses}
-        intro={text.allowedAddressesText}
-        actions={
-          <Button kind="second" icon={PlusIcon} onClick={() => setTask({ kind: 'edit' })}>
-            {text.addAddress}
-          </Button>
+    <div className="flex max-w-[860px] flex-col gap-9">
+      <SettingRows>
+        <SettingRow
+          name={text.onlyListed}
+          note={text.onlyListedNote}
+          value={on ? text.isOn : text.isOff}
+          env={inEnv.on ? 'IP_LIST' : undefined}
+          onEdit={() => setTask({ kind: 'on' })}
+        />
+        <SettingRow
+          name={text.sourceLabel}
+          note={text.sourceNote}
+          value={sourceName(source, text)}
+          env={inEnv.source ? 'IP_ADDRESS_HEADER' : undefined}
+          onEdit={() => setTask({ kind: 'source' })}
+        />
+      </SettingRows>
+      <Notice
+        title={text.yourAddress(isolate(address))}
+        action={
+          !listed &&
+          !inEnv.allowed && (
+            <Button kind="second" onClick={() => setTask({ kind: 'edit', address })}>
+              {text.addYours}
+            </Button>
+          )
         }
       >
-        {allowed.length ? (
-          <List>
-            {allowed.map((entry) => (
-              <ListItem
-                key={entry.address}
-                before={<IconTile icon={NetworkIcon} />}
-                title={entry.name || <Address>{entry.address}</Address>}
-                detail={entry.name && <Address>{entry.address}</Address>}
-                after={
+        {listed ? text.addressListed : text.addressNotListed}
+      </Notice>
+      {wide.length > 0 && (
+        <Notice tone="wait" title={text.wideTitle}>
+          {text.wideText(wide.map((entry) => isolate(entry.address)).join(', '))}
+        </Notice>
+      )}
+
+      <AllowedList data={data} onTask={setTask} />
+
+      <Section title={text.nobodyGetsIn} intro={text.nobodyGetsInText}>
+        <Code>{whole('ip-list:disable')}</Code>
+      </Section>
+
+      {task?.kind === 'on' && <OnDialog on={on} save={save} onClose={close} />}
+      {task?.kind === 'source' && <SourceDialog data={data} save={save} onClose={close} />}
+      {task?.kind === 'edit' && (
+        <EditDialog {...task} allowed={allowed} save={save} onClose={close} />
+      )}
+      {task?.kind === 'remove' && (
+        <RemoveDialog {...task} allowed={allowed} save={save} onClose={close} />
+      )}
+    </div>
+  );
+}
+
+function AllowedList({ data, onTask }: { data: Addresses; onTask: (task: Task) => void }) {
+  const text = useWords(words);
+  const { allowed, inEnv } = data;
+  return (
+    <Section
+      title={text.allowedAddresses}
+      intro={inEnv.allowed ? text.fromEnv('IP_LIST_ADDRESSES') : text.allowedAddressesText}
+      actions={
+        !inEnv.allowed && (
+          <Button kind="second" icon={PlusIcon} onClick={() => onTask({ kind: 'edit' })}>
+            {text.addAddress}
+          </Button>
+        )
+      }
+    >
+      {allowed.length ? (
+        <List>
+          {allowed.map((entry) => (
+            <ListItem
+              key={entry.address}
+              before={<IconTile icon={NetworkIcon} />}
+              title={entry.name || <Address>{entry.address}</Address>}
+              detail={entry.name && <Address>{entry.address}</Address>}
+              after={
+                !inEnv.allowed && (
                   <Menu
                     align="end"
                     items={[
                       {
                         label: text.change,
                         icon: PencilSimpleIcon,
-                        onSelect: () => setTask({ kind: 'edit', entry }),
+                        onSelect: () => onTask({ kind: 'edit', entry }),
                       },
                       {
                         label: text.remove,
                         icon: TrashIcon,
                         danger: true,
-                        onSelect: () => setTask({ kind: 'remove', entry }),
+                        onSelect: () => onTask({ kind: 'remove', entry }),
                       },
                     ]}
                     trigger={(open) => (
@@ -177,30 +211,17 @@ function Settings({ data, reload }: { data: Addresses; reload: () => void }) {
                       />
                     )}
                   />
-                }
-              />
-            ))}
-          </List>
-        ) : (
-          <Empty icon={NetworkIcon} title={text.noAddresses}>
-            {text.noAddressesText}
-          </Empty>
-        )}
-      </Section>
-
-      <SourceForm data={data} save={save} />
-
-      <Section title={text.nobodyGetsIn} intro={text.nobodyGetsInText}>
-        <Code>{whole('ip-list:disable')}</Code>
-      </Section>
-
-      {task?.kind === 'edit' && (
-        <EditDialog {...task} allowed={allowed} save={save} onClose={() => setTask(undefined)} />
+                )
+              }
+            />
+          ))}
+        </List>
+      ) : (
+        <Empty icon={NetworkIcon} title={text.noAddresses}>
+          {text.noAddressesText}
+        </Empty>
       )}
-      {task?.kind === 'remove' && (
-        <RemoveDialog {...task} allowed={allowed} save={save} onClose={() => setTask(undefined)} />
-      )}
-    </div>
+    </Section>
   );
 }
 
@@ -331,8 +352,67 @@ function RemoveDialog({
 const usual = ['connection', 'x-forwarded-for', 'cf-connecting-ip'] as const;
 type Choice = (typeof usual)[number] | 'other';
 
+const sourceName = (source: string, text: typeof words.en) =>
+  ({
+    connection: text.sources.connection,
+    'x-forwarded-for': 'X-Forwarded-For',
+    'cf-connecting-ip': text.sources.cloudflare,
+  })[source] ?? <bdi dir="ltr">{source}</bdi>;
+
+function OnDialog({ on, save, onClose }: { on: boolean; save: Save; onClose: () => void }) {
+  const text = useWords(words);
+  const [next, setNext] = useState(on);
+  const { busy, run, problem } = useTask();
+  const submit = () =>
+    run(() =>
+      save(
+        { on: next },
+        next ? text.reasonAddressesOn : text.reasonAddressesOff,
+        next ? text.switchOn : text.switchOff,
+      ),
+    );
+  return (
+    <Dialog
+      large
+      open
+      title={text.addresses}
+      onClose={onClose}
+      onSubmit={() => (next === on ? onClose() : void submit())}
+      actions={<Actions busy={busy} onClose={onClose} />}
+    >
+      {problem && <Notice tone="bad" title={problem} />}
+      <Checkbox
+        label={text.onlyListed}
+        hint={text.onlyListedText}
+        checked={next}
+        onChange={({ target }) => setNext(target.checked)}
+      />
+    </Dialog>
+  );
+}
+
+function Actions({ busy, onClose }: { busy: boolean; onClose: () => void }) {
+  const text = useWords(words);
+  return (
+    <>
+      <Button type="button" kind="second" onClick={onClose}>
+        {text.cancel}
+      </Button>
+      <Button busy={busy}>{text.save}</Button>
+    </>
+  );
+}
+
 /** Where Vocator reads the address of a visitor. */
-function SourceForm({ data, save }: { data: Addresses; save: Save }) {
+function SourceDialog({
+  data,
+  save,
+  onClose,
+}: {
+  data: Addresses;
+  save: Save;
+  onClose: () => void;
+}) {
   const text = useWords(words);
   const { source, connection } = data;
   const saved: Choice = usual.find((one) => one === source) ?? 'other';
@@ -344,67 +424,62 @@ function SourceForm({ data, save }: { data: Addresses; save: Save }) {
   const other = useSeen(typed, connection);
 
   const submit = () =>
-    run(() =>
-      save({ source: choice === 'other' ? typed : choice }, text.reasonSource, text.saveSource),
-    );
+    run(() => save({ source: choice === 'other' ? typed : choice }, text.reasonSource, text.save));
 
   return (
-    <Section title={text.source} intro={text.sourceText}>
-      <Form
-        className="max-w-none"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void submit();
-        }}
-      >
-        {problem && <Notice tone="bad" title={problem} />}
-        <Radios
-          label={text.sourceLabel}
-          value={choice}
-          onChange={setChoice}
-          options={[
-            {
-              value: 'connection',
-              label: text.sources.connection,
-              detail: `${text.sourceDetails.connection} ${text.seesNow(isolate(connection))}`,
-            },
-            {
-              value: 'x-forwarded-for',
-              label: 'X-Forwarded-For',
-              detail: `${text.sourceDetails.forwarded} ${forwarded}`,
-            },
-            {
-              value: 'cf-connecting-ip',
-              label: text.sources.cloudflare,
-              detail: `${text.sourceDetails.cloudflare} ${cloudflare}`,
-            },
-            { value: 'other', label: text.sources.other, detail: text.sourceDetails.other },
-          ]}
+    <Dialog
+      large
+      open
+      title={text.source}
+      intro={text.sourceText}
+      onClose={onClose}
+      onSubmit={() => void submit()}
+      actions={<Actions busy={busy} onClose={onClose} />}
+    >
+      {problem && <Notice tone="bad" title={problem} />}
+      <Radios
+        label={text.sourceLabel}
+        value={choice}
+        onChange={setChoice}
+        options={[
+          {
+            value: 'connection',
+            label: text.sources.connection,
+            detail: `${text.sourceDetails.connection} ${text.seesNow(isolate(connection))}`,
+          },
+          {
+            value: 'x-forwarded-for',
+            label: 'X-Forwarded-For',
+            detail: `${text.sourceDetails.forwarded} ${forwarded}`,
+          },
+          {
+            value: 'cf-connecting-ip',
+            label: text.sources.cloudflare,
+            detail: `${text.sourceDetails.cloudflare} ${cloudflare}`,
+          },
+          { value: 'other', label: text.sources.other, detail: text.sourceDetails.other },
+        ]}
+      />
+      {choice === 'other' && (
+        <Field
+          label={text.headerName}
+          hint={other || text.headerHint}
+          dir="ltr"
+          height={44}
+          autoComplete="off"
+          autoCapitalize="off"
+          spellCheck={false}
+          pattern="[A-Za-z0-9\-]+"
+          maxLength={100}
+          required
+          value={typed}
+          onChange={(event) => setTyped(event.target.value.trim())}
         />
-        {choice === 'other' && (
-          <Field
-            label={text.headerName}
-            hint={other || text.headerHint}
-            dir="ltr"
-            height={44}
-            autoComplete="off"
-            autoCapitalize="off"
-            spellCheck={false}
-            pattern="[A-Za-z0-9\-]+"
-            maxLength={100}
-            required
-            value={typed}
-            onChange={(event) => setTyped(event.target.value.trim())}
-          />
-        )}
-        <Notice tone="wait" title={text.safeHeader}>
-          {text.safeHeaderText}
-        </Notice>
-        <Button kind="second" busy={busy}>
-          {text.saveSource}
-        </Button>
-      </Form>
-    </Section>
+      )}
+      <Notice tone="wait" title={text.safeHeader}>
+        {text.safeHeaderText}
+      </Notice>
+    </Dialog>
   );
 }
 

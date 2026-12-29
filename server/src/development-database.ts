@@ -18,6 +18,6 @@ await main.destroy();
 // Not at the top, because development.ts has to set everything before config.ts reads it.
 const { config } = await import('./config.ts');
 config.updateTables = true;
-config.terminal = { start: 'pnpm dev:', startStopped: 'pnpm dev:', restart: null };
+config.terminal = { start: 'pnpm dev:', startStopped: 'pnpm dev:', restart: null, applyEnv: null };
 
 export { developmentDatabase };

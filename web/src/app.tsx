@@ -89,6 +89,7 @@ import { NetworkPage } from './settings/network-page.tsx';
 import { PluginsPage } from './settings/plugins-page.tsx';
 import { RolePage, RolesPage } from './settings/roles-page.tsx';
 import { SecurityPage } from './settings/security-page.tsx';
+import { ServerPage } from './settings/server-page.tsx';
 import { SettingsIndex, SettingsMenu } from './settings/settings-menu.tsx';
 import { Moved, movedSettings, useSettings } from './settings/settings-pages.tsx';
 import { ThemesPage } from './settings/themes-page.tsx';
@@ -355,6 +356,7 @@ function Workspace({
                             <Route path="/settings/server/commands" element={<CommandsPage />} />
                           </>
                         )}
+                        {user.admin && <Route path="/settings/server" element={<ServerPage />} />}
                         {(user.admin || user.may('general.view')) && (
                           <Route path="/settings/server/network" element={<NetworkPage />} />
                         )}

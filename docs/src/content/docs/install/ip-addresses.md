@@ -13,7 +13,7 @@ switch it on. Administrators find it in **Settings**, under **Server**, on the t
 1. Look at the address that Vocator sees for you, at the top of the page. If it is not yours, first
    choose [where Vocator reads it](#where-vocator-reads-the-address).
 2. Choose **Add yours**, and add the other addresses.
-3. Switch on **Only let in addresses on the list**.
+3. Choose **Edit** at **Only let in addresses on the list**, and switch it on.
 
 Vocator does not save a change that would keep yourself out.
 
@@ -49,7 +49,7 @@ that way.
 ## Where Vocator reads the address
 
 A web server in front of Vocator makes the connection to it, and passes on the address of the visitor
-in a header. The page shows for each choice which address Vocator would see for you now.
+in a header. Choose **Edit** at **Read the address from**. It shows for each choice which address Vocator would see for you now.
 
 | Choice                | When                                                                              |
 | --------------------- | --------------------------------------------------------------------------------- |
@@ -73,9 +73,23 @@ Vocator only reads a header when the web server is on the same computer or in a 
 the header is missing, it uses the address of the connection. That is the one of your web server, so
 never put that one on the list.
 
+## In `.env`
+
+You can also set this in [`.env`](settings.md), each line without the others:
+
+```bash
+IP_LIST=on
+IP_LIST_ADDRESSES='192.0.2.7, 198.51.100.0/24'
+IP_ADDRESS_HEADER=CF-Connecting-IP
+```
+
+What is there always wins, and is read-only in Vocator. Vocator cannot check whether you keep yourself out this way, so
+put your own address on the list. For no header, use `connection`.
+
 ## When nobody can get in
 
-[A command on the server](commands.md#let-every-ip-address-in) switches the list off.
+[A command on the server](commands.md#let-every-ip-address-in) switches the list off. When `IP_LIST` is `on` in `.env`, take that line out and start Vocator
+again.
 
 Vocator remembers the list for 2 seconds. When you run more than one copy of it, a change works in the
 others after that time. Without its database, Vocator lets nobody in.

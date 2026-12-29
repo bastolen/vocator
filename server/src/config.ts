@@ -15,6 +15,8 @@ export interface Terminal {
   start: string;
   /** The same for a Vocator that does not run. */
   startStopped: string;
+  /** Starts Vocator again with what is in .env now, which a restart in Docker does not do. */
+  applyEnv: string | null;
   /** Restarts Vocator. Nothing when that depends on the server. */
   restart: string | null;
 }
@@ -24,8 +26,9 @@ const terminal: Terminal = process.env.IN_DOCKER
       start: 'docker compose exec app vocator ',
       startStopped: 'docker compose run --rm app vocator ',
       restart: 'docker compose restart app',
+      applyEnv: 'docker compose up --detach',
     }
-  : { start: 'pnpm ', startStopped: 'pnpm ', restart: null };
+  : { start: 'pnpm ', startStopped: 'pnpm ', restart: null, applyEnv: null };
 
 const port = Number(process.env.PORT || 4000);
 

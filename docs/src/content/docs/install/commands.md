@@ -169,6 +169,8 @@ For when nobody on [the list of IP addresses](ip-addresses.md) can open Vocator 
 list off and works within a few seconds, without a restart. People still have to sign in. The list
 itself stays, so you can correct it and switch it on again.
 
+The command cannot win from `IP_LIST` in `.env`. It then says to take that line out.
+
 ## Send emails that wait
 
 ```bash

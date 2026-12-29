@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, beforeEach, expect, onTestFinished, test, vi } from 'vitest';
 
-import { normalRange } from './addresses.ts';
+import { normalRange, readAddressesEnv } from './addresses.ts';
 import { connect } from './database.ts';
 import { sure } from './sure.ts';
 import {
@@ -406,12 +406,13 @@ test('every change is in the activity log, and refused visitors are not', async 
   ]);
 });
 
-const run = (...args: string[]) =>
+const run = (...args: string[]) => runWith({}, ...args);
+const runWith = (env: Record<string, string>, ...args: string[]) =>
   new Promise<string>((resolve) =>
     execFile(
       process.execPath,
       [join(import.meta.dirname, 'cli.ts'), ...args],
-      { env: { ...process.env, DATABASE_URL: url, PUBLIC_URL: vocator.publicUrl } },
+      { env: { ...process.env, DATABASE_URL: url, PUBLIC_URL: vocator.publicUrl, ...env } },
       (_error, stdout, stderr) => resolve(stdout + stderr),
     ),
   );
@@ -440,6 +441,67 @@ test('a command on the server lets everyone in again, also in a copy that keeps 
     { kind: 'access.off', userName: null },
   ]);
   expect(await command()).toContain('already off');
+});
+
+test('what is in .env wins, and cannot be changed in Vocator', async () => {
+  const own = await createTestDatabase();
+  onTestFinished(own.drop);
+  const saved = {
+    on: false,
+    source: 'x-forwarded-for',
+    allowed: [{ address: home, name: 'Home' }],
+  };
+  await own.db
+    .updateTable('settings')
+    .set({ value: saved })
+    .where('name', '=', 'addresses')
+    .execute();
+  const env = { IP_LIST: 'on', IP_LIST_ADDRESSES: ' 192.0.2.0/24, 2001:DB8::1, 203.0.113.0/24 ' };
+  const strict = await startVocator({ db: own.db, webDir, env });
+  onTestFinished(strict.stop);
+  const send = await strict.logInAsAdmin();
+  const status = async (address: string) =>
+    (await strict.browser()('/auth/api/session', { headers: from(address) })).status;
+  expect(await status(elsewhere)).toBe(200);
+  expect(await status(home)).toBe(403);
+  expect(await read(send, from(elsewhere))).toMatchObject({
+    ...{ on: true, source: 'x-forwarded-for', listed: true },
+    allowed: [
+      { address: '192.0.2.0/24' },
+      { address: '2001:db8::1' },
+      { address: '203.0.113.0/24' },
+    ],
+    inEnv: { on: true, source: false, allowed: true },
+  });
+  expect(await codeOf(await change({ on: false }, from(elsewhere), send))).toBe('409 set-in-env');
+  expect(await codeOf(await change({ allowed: [] }, from(elsewhere), send))).toBe('409 set-in-env');
+
+  // The header is not in .env, so that one can change. What was saved stays under what is in .env.
+  const both = { ...from(elsewhere), 'X-Real-IP': elsewhere };
+  expect((await change({ source: 'x-real-ip' }, both, send)).status).toBe(200);
+  const row = own.db.selectFrom('settings').select('value').where('name', '=', 'addresses');
+  expect((await row.executeTakeFirstOrThrow()).value).toEqual({ ...saved, source: 'x-real-ip' });
+});
+
+test('Vocator does not start with a mistake in .env', async () => {
+  const mistakes = [
+    [{ IP_LIST: 'yes' }, 'IP_LIST has to be on or off.'],
+    [{ IP_LIST_ADDRESSES: '192.0.2.7, office' }, /^IP_LIST_ADDRESSES has to be IP addresses/],
+    [{ IP_LIST_ADDRESSES: '192.0.2.7, 192.0.2.7' }, /^IP_LIST_ADDRESSES has to be IP addresses/],
+    [{ IP_ADDRESS_HEADER: 'X Real' }, /^IP_ADDRESS_HEADER has to be the name of a header/],
+  ] as const;
+  for (const [env, message] of mistakes) {
+    expect(() => readAddressesEnv(env)).toThrow(message);
+  }
+  expect(readAddressesEnv({ IP_LIST: '', IP_ADDRESS_HEADER: 'CF-Connecting-IP' })).toEqual({
+    source: 'cf-connecting-ip',
+  });
+});
+
+test('the command says when the list is on in .env', async () => {
+  await switchOn();
+  expect(await runWith({ IP_LIST: 'on' }, 'ip-list:disable')).toContain('Take IP_LIST out');
+  await vi.waitFor(async () => expect((await read()).on).toBe(false), 4000);
 });
 
 test('without the database or its settings nobody gets in, on the list or not', async () => {

@@ -16,6 +16,18 @@ const answers: Record<string, unknown> = {
   '/users/roles': [],
   '/users/requests': [],
   '/commands': [],
+  '/server': {
+    ...{ version: '1.2.3', startedAt: '2026-01-05T10:00:00Z' },
+    commands: { all: 4, never: ['email:send'], failed: ['segment:update'] },
+    database: { version: '18.1', size: 1_840_000_000 },
+    applyEnv: 'docker compose up --detach',
+    env: [
+      { name: 'SECRET', secret: true, value: null, page: null },
+      { name: 'PLUGIN_KEY', secret: true, value: null, page: null },
+      { name: 'MAIL_OPENS', secret: false, value: 'totals', page: 'email/defaults' },
+      { name: 'TIME_ZONE', secret: false, value: 'Asia/Tokyo', page: 'general' },
+    ],
+  },
   '/general': {
     ...{ timeZone: { ...general, value: 'UTC' }, country: general, formWebsites: general },
     ...{ allowedHosts: general, unsubscribeEn: general, unsubscribeNl: general, countries: [] },
@@ -81,15 +93,34 @@ test('the old address of one role goes to that role', async () => {
 
 test('an administrator has 11 pages, and the tabs of a page are links', async () => {
   await open('/settings/server');
-  await expect.poll(address).toBe('/settings/server/commands');
+  await expect.element(page.getByText('2 of 4')).toBeVisible();
   await expect.element(menu.getByRole('link', { name: 'Server' })).toBeVisible();
   expect(menu.getByRole('link').elements()).toHaveLength(11);
-  await expect.poll(() => document.title).toBe('Commands | Server | Vocator');
+  await expect.poll(() => document.title).toBe('Status | Server | Vocator');
   await tabs.getByRole('link', { name: 'Network' }).click();
   await expect.poll(address).toBe('/settings/server/network');
   await expect
     .element(menu.getByRole('link', { name: 'Server' }))
     .toHaveAttribute('aria-current', 'page');
+});
+
+test('the Server page says what needs a look, and shows no secret', async () => {
+  await open('/settings/server');
+  await expect.element(page.getByText('segment:update failed. And 1 more.')).toBeVisible();
+  await expect.element(page.getByText('1.8 GB')).toBeVisible();
+  await expect.element(page.getByText('docker compose up --detach')).toBeVisible();
+  const row = (name: string) => page.getByRole('row').filter({ hasText: name });
+  await expect.element(row('SECRET').getByText('Set, but never shown')).toBeVisible();
+  await expect.element(row('PLUGIN_KEY').getByText('Set, but never shown')).toBeVisible();
+  await expect.element(row('MAIL_OPENS').getByText('totals')).toBeVisible();
+  await expect.element(row('TIME_ZONE').getByRole('link', { name: 'General' })).toBeVisible();
+  await row('MAIL_OPENS').getByRole('link', { name: 'Email, Defaults' }).click();
+  await expect.poll(address).toBe('/settings/email/defaults');
+});
+
+test('without being an administrator, Server starts with the commands', async () => {
+  await open('/settings/server', { admin: false, permissions: ['general.view'] });
+  await expect.poll(address).toBe('/settings/server/commands');
 });
 
 test('someone only sees the pages and the tabs that they may open', async () => {

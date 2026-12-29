@@ -125,6 +125,7 @@ import { securityRouter } from './security.ts';
 import { segmentsRouter } from './segments.ts';
 import { createSending } from './sending.ts';
 import { sentEmailsRouter, viewRouter } from './sent-emails.ts';
+import { serverRouter } from './server-status.ts';
 import { createSettings, type Env } from './settings.ts';
 import { sure } from './sure.ts';
 import { templatesRouter, themesRouter } from './themes.ts';
@@ -161,7 +162,7 @@ interface Options {
   /** Whether plugins may change their tables. Without it, one that needs to does not start. */
   updateTables?: boolean;
   /** How people run commands on this server, for the screens. */
-  terminal?: Pick<Terminal, 'start' | 'restart'>;
+  terminal?: Pick<Terminal, 'start' | 'restart' | 'applyEnv'>;
   webDir: string;
   /** After how many days an entry of the activity log is deleted. */
   activityDays: number;
@@ -217,7 +218,7 @@ export async function createApp({
   log,
   pluginsDir,
   updateTables = false,
-  terminal = { start: 'pnpm ', restart: null },
+  terminal = { start: 'pnpm ', restart: null, applyEnv: null },
   webDir,
   activityDays,
   rules = new Map(),
@@ -248,7 +249,7 @@ export async function createApp({
   app.use(securityHeaders(publicUrl, webDir));
 
   // Something new outside these that needs the address of the visitor has to be added here.
-  const addresses = createAddresses(db);
+  const addresses = createAddresses(db, env);
   app.use(['/auth', '/api', '/e', scriptPath], addresses.findVisitor);
   // Before everything under /auth, so there is no way around it.
   app.use('/auth', addresses.keepOut);
@@ -504,6 +505,7 @@ export async function createApp({
   api.use('/roles', adminOnly, auth.confirmChanges, rolesRouter(db, groups));
   api.use('/addresses', adminOnly, auth.confirmChanges, addressesRouter(db, addresses));
   api.use('/commands', commandsRouter(db, allow));
+  api.use('/server', adminOnly, serverRouter(db, env, settings, terminal.applyEnv));
   const domains = createDomainCheck({ db, allow, settings, mail: mailSettings, findTxt });
   // Plugins start later, and add their parts then.
   const dashboard = createDashboard({

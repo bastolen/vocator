@@ -1,12 +1,12 @@
 import { parseArgs } from 'node:util';
 
-import { switchOff } from './addresses.ts';
+import { readAddressesEnv, switchOff } from './addresses.ts';
 import { describe } from './commands.ts';
 import { config } from './config.ts';
 import { openDatabase } from './start.ts';
 
 const help = `${describe('ip-list:disable')}
-People still have to sign in. The list itself stays, so an administrator can correct it and switch it on again.
+With IP_LIST in .env, change it there. People still have to sign in. The list itself stays, so an administrator can correct it and switch it on again.
 
 Options:
   -h, --help  Show this text
@@ -22,8 +22,14 @@ export async function allowAllAddresses(args: string[]) {
   }
   const db = await openDatabase();
   try {
+    const wasOn = await switchOff(db);
+    if (readAddressesEnv(config.env).on) {
+      throw new Error(
+        'The list of IP addresses is on in .env, which always wins. Take IP_LIST out of it or set it to off, and start Vocator again.',
+      );
+    }
     console.log(
-      (await switchOff(db))
+      wasOn
         ? `Every IP address can open Vocator within a few seconds, at ${config.publicUrl}`
         : 'The list of IP addresses was already off, so every address can open Vocator.',
     );

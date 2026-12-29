@@ -90,6 +90,7 @@ export function useSettings() {
         {
           ...{ id: 'server', to: '/settings/server', title: text.serverPage, icon: HardDrivesIcon },
           tabs: mayOpen(
+            admin && { to: '/settings/server', title: text.status },
             may('general.view') && { to: '/settings/server/commands', title: text.commands },
             (admin || may('general.view')) && {
               to: '/settings/server/network',
