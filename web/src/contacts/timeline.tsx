@@ -4,6 +4,7 @@ import {
   ArrowsOutLineVerticalIcon,
   ArrowsSplitIcon,
   CaretDownIcon,
+  CookieIcon,
   CursorClickIcon,
   DotsThreeIcon,
   EnvelopeOpenIcon,
@@ -13,6 +14,7 @@ import {
   FileArrowUpIcon,
   FlowArrowIcon,
   FunnelSimpleIcon,
+  GlobeIcon,
   ListChecksIcon,
   NoteIcon,
   PaperPlaneTiltIcon,
@@ -356,6 +358,12 @@ function useItem(
     }
     if (kind === 'contact.added') {
       return { title: text.added, icon: UserPlusIcon, ...changed(event) };
+    }
+    if (kind === 'visitor.agreed' || kind === 'visitor.withdrew') {
+      const website = isolate(details.website ?? '');
+      return kind === 'visitor.agreed'
+        ? { title: text.agreed(website), icon: CookieIcon }
+        : { title: text.withdrew(website), icon: ProhibitIcon };
     }
     if (kind === 'note') {
       return {
@@ -716,6 +724,13 @@ function useReason(fields: ContactField[]) {
       return details.automatic
         ? { icon: RobotIcon, title: text.byProgram, detail: stack(...more) }
         : { icon: UserCircleIcon, title: text.byThemselves, detail: stack(...more) };
+    }
+    if (kind === 'visitor.agreed' || kind === 'visitor.withdrew') {
+      return { icon: UserCircleIcon, title: text.byThemselves, detail: stack(...more) };
+    }
+    if (kind === 'contact.added' && details.website) {
+      const title = text.byVisiting(isolate(details.website));
+      return { icon: GlobeIcon, title, detail: stack(...more) };
     }
     if (details.email && kind.startsWith('contact.')) {
       const name = isolate(details.email.name);

@@ -98,6 +98,14 @@ never happens twice.`,
       return true;
     },
   },
+  'visit:clean-up': {
+    more: `How long visits and anonymous visitors stay is under Settings, Website tracking. A visitor who sent a
+form stays. The views per page stay too, because nothing in them is about a person.`,
+    async work({ openApp, signal, log }) {
+      await (await openApp()).cleanUpVisits(signal, log);
+      return true;
+    },
+  },
   'bounce:read': {
     more: `Vocator then stops sending to addresses that do not work. It only looks at emails that came in since the
 last time, and never changes or deletes anything in the mailbox.`,

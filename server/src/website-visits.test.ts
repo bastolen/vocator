@@ -1,0 +1,212 @@
+import { sql } from 'kysely';
+import { afterAll, beforeEach, expect, onTestFinished, test } from 'vitest';
+
+import { runBackground } from './background-commands.ts';
+import { sure } from './sure.ts';
+import { createTestDatabase, startVocator } from './testing.ts';
+import { mostNewVisitors } from './tracking.ts';
+
+const { db, drop } = await createTestDatabase();
+afterAll(drop);
+
+beforeEach(async () => {
+  await db.deleteFrom('contacts').execute();
+  await db.deleteFrom('websitePages').execute();
+});
+
+const website = 'https://www.example.com';
+const browser =
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/143.0.0.0';
+const newCode = () => crypto.randomUUID().replaceAll('-', '');
+
+const start = async (env = {}) => {
+  const vocator = await startVocator({
+    db,
+    env: { TRACKING: 'on', TRACKING_WEBSITES: 'example.com', ...env },
+  });
+  onTestFinished(vocator.stop);
+  const post = (body: object, headers = {}) =>
+    fetch(`${vocator.publicUrl}/vo.js`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+      headers: { 'User-Agent': browser, Origin: website, ...headers },
+    });
+  const view = (visitor: string, address = '/', more = {}, headers = {}) =>
+    post({ type: 'view', address, title: 'A page', visitor, agreed: true, ...more }, headers);
+  const cleanUp = async () => {
+    const log: string[] = [];
+    const write = (line: string) => void log.push(line);
+    await runBackground('visit:clean-up', {
+      ...{ db, signal: new AbortController().signal, activityDays: 31 },
+      log: { log: write, error: write },
+      openApp: async () => vocator.app,
+    });
+    return log;
+  };
+  return { ...vocator, post, view, cleanUp };
+};
+const visits = async () => {
+  const rows = await db
+    .selectFrom('websiteVisits')
+    .innerJoin('websiteVisitPages', 'visitId', 'websiteVisits.id')
+    .select(['contactId', 'visitId', 'website', 'address'])
+    .orderBy('at')
+    .execute();
+  return rows;
+};
+const kinds = async () =>
+  (await db.selectFrom('contactEvents').select('kind').orderBy('id').execute()).map(
+    ({ kind }) => kind,
+  );
+const countViews = async () => {
+  const rows = await db.selectFrom('websitePageViews').select('views').execute();
+  return rows.reduce((sum, { views }) => sum + views, 0);
+};
+
+test('someone who agreed becomes an anonymous visitor with visits', async () => {
+  const { view, logInAsAdmin } = await start();
+  const code = newCode();
+  expect((await view(code, '/a')).status).toBe(204);
+  await view(code, '/b', { counted: true });
+  const [first, second] = await visits();
+  expect(second?.visitId).toBe(first?.visitId);
+  expect([first?.website, first?.address, second?.address]).toEqual(['example.com', '/a', '/b']);
+  // The second one counted before.
+  expect(await countViews()).toBe(1);
+
+  const contact = await db.selectFrom('contacts').selectAll().executeTakeFirstOrThrow();
+  expect(contact).toMatchObject({ known: false, email: null });
+  expect(contact.activeAt).not.toBeNull();
+  const saved = await db.selectFrom('websiteBrowsers').selectAll().executeTakeFirstOrThrow();
+  expect(saved.agreedOn).toBe('example.com');
+  expect(JSON.stringify(saved)).not.toContain(code);
+  expect(await kinds()).toEqual(['contact.added', 'visitor.agreed']);
+  const admin = await logInAsAdmin();
+  const { events } = await (await admin(`/auth/api/contacts/${contact.id}/events`)).json();
+  expect(events[0].details).toMatchObject({ website: 'example.com' });
+
+  // After half an hour, the next page is a new visit.
+  await sql`update website_visits set last_view_at = now() - interval '31 minutes'`.execute(db);
+  await view(code, '/c');
+  expect(new Set((await visits()).map(({ visitId }) => visitId)).size).toBe(2);
+});
+
+test('two pages at the same moment are one new visitor', async () => {
+  const { view } = await start();
+  const code = newCode();
+  await Promise.all(['/a', '/b', '/c'].map((address) => view(code, address)));
+  expect(new Set((await visits()).map(({ contactId }) => contactId)).size).toBe(1);
+  expect(await visits()).toHaveLength(3);
+});
+
+test('without permission it only counts, and a browser can refuse', async () => {
+  const { view } = await start();
+  await view(newCode(), '/a', { agreed: false });
+  expect([await countViews(), (await visits()).length]).toEqual([1, 0]);
+
+  const everyone = await start({ TRACKING_MODE: 'follow' });
+  await everyone.view(newCode(), '/b', { agreed: false }, { 'Sec-GPC': '1' });
+  await everyone.view(newCode(), '/b', { agreed: false }, { DNT: '1' });
+  expect((await visits()).length).toBe(0);
+  await everyone.view(newCode(), '/b', { agreed: false });
+  expect((await visits()).length).toBe(1);
+  expect(await kinds()).toEqual(['contact.added']);
+});
+
+test('after withdrawing, the same number is not recognized any more', async () => {
+  const { view, post } = await start();
+  const code = newCode();
+  await view(code);
+  const elsewhere = { Origin: 'https://gone.example' };
+  expect((await post({ type: 'withdraw', visitor: code }, elsewhere)).status).toBe(204);
+  // Not known, or not any more, and the answer does not tell.
+  expect((await post({ type: 'withdraw', visitor: code })).status).toBe(204);
+  expect(await kinds()).toEqual(['contact.added', 'visitor.agreed', 'visitor.withdrew']);
+  const saved = await db.selectFrom('websiteBrowsers').selectAll().executeTakeFirstOrThrow();
+  expect(saved.withdrawnAt).not.toBeNull();
+  // A page that was still on its way counts, without who it was.
+  await view(code);
+  expect(await visits()).toHaveLength(1);
+  expect(await countViews()).toBe(2);
+});
+
+test('ignores what is over the limit of a visitor, and too many new visitors', async () => {
+  const { view } = await start({ TRACKING_PER_VISITOR: '10' });
+  const code = newCode();
+  for (let count = 0; count < 12; count += 1) {
+    await view(code);
+  }
+  // A new minute can begin in between, and then two more count.
+  expect([10, 12]).toContain((await visits()).length);
+  const from = { 'X-Forwarded-For': '198.51.100.77' };
+  await Promise.all(
+    Array.from({ length: mostNewVisitors + 5 }, () => view(newCode(), '/new', {}, from)),
+  );
+  const added = (await visits()).filter(({ address }) => address === '/new');
+  expect([mostNewVisitors, mostNewVisitors + 5]).toContain(added.length);
+});
+
+test('sets the cookie from the server only under the same domain', async () => {
+  const { view, publicUrl } = await start();
+  const other = await view(newCode(), '/', { domain: 'example.com' });
+  expect(other.headers.get('Set-Cookie')).toBeNull();
+  expect(publicUrl).toContain('127.0.0.1');
+});
+
+test('merging contacts takes the visits and the browsers along', async () => {
+  const { view, logInAsAdmin } = await start();
+  await view(newCode());
+  const { id: visitor } = await db
+    .updateTable('contacts')
+    .set({ externalId: 'n-1' })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  await db.insertInto('contacts').values({ email: 'nina@example.org' }).execute();
+  const contacts = await db.selectFrom('contacts').select(['id', 'changedAt']).execute();
+  const admin = await logInAsAdmin();
+  const response = await admin('/auth/api/contacts/merge', { json: { contacts } });
+  expect(response.status, await response.clone().text()).toBe(200);
+  const { id } = await response.json();
+  const browsers = await db.selectFrom('websiteBrowsers').select('contactId').execute();
+  expect(browsers).toEqual([{ contactId: id }]);
+  expect((await visits()).map(({ contactId }) => contactId)).toEqual([id]);
+  expect(contacts.map((contact) => contact.id)).toContain(visitor);
+});
+
+test('visit:clean-up deletes what is too old, and leaves the rest', async () => {
+  const { view, cleanUp } = await start({
+    TRACKING_VISIT_DAYS: '100',
+    TRACKING_VISITOR_DAYS: '10',
+  });
+  const codes = [newCode(), newCode(), newCode()];
+  for (const code of codes) {
+    await view(code);
+  }
+  const [old, known, fresh] = (await visits()).map(({ contactId }) => contactId);
+  await db
+    .updateTable('contacts')
+    .set({ email: 'nina@example.com' })
+    .where('id', '=', sure(known))
+    .execute();
+  const age = (days: number, id = '') =>
+    Promise.all(
+      (['website_visits', 'website_browsers'] as const).map((table) =>
+        sql`update ${sql.table(table)} set last_view_at = now() - ${days}::int * interval '1 day'
+          where contact_id = ${id}`.execute(db),
+      ),
+    );
+  await age(11, old);
+  await age(101, known);
+  // Someone made this one by hand, or the developer tools did.
+  const { id: other } = await db
+    .insertInto('contacts')
+    .defaultValues()
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  expect(await cleanUp()).toEqual(['Deleted 1 anonymous visitors, 1 visits, 1 browsers.']);
+  const left = (await db.selectFrom('contacts').select('id').execute()).map(({ id }) => id);
+  expect(left.sort()).toEqual([known, fresh, other].sort());
+  expect((await visits()).map(({ contactId }) => contactId)).toEqual([fresh]);
+  expect(await countViews()).toBe(3);
+  expect(await cleanUp()).toEqual(['There was nothing to delete.']);
+});

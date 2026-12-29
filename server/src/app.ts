@@ -138,6 +138,7 @@ import { unsubscribeRouter } from './unsubscribe-page.ts';
 import { setContactable } from './unsubscribing.ts';
 import { usersRouter } from './users.ts';
 import { trustProxy } from './visitor.ts';
+import { cleanUpVisits } from './website-visits.ts';
 
 interface Options {
   db: Kysely<Database>;
@@ -485,7 +486,10 @@ export async function createApp({
   // Plugins start later, and add their parts then.
   const dashboard = createDashboard({
     ...{ db, allow, timeZone: zone },
-    ...{ parts: coreParts(activityDays, installed), attention: coreAttention(domains) },
+    ...{
+      parts: coreParts(activityDays, installed),
+      attention: coreAttention(domains, tracking.read),
+    },
   });
   api.use('/dashboard', dashboard.router);
   // Plugins start later, and add their requests then.
@@ -994,6 +998,9 @@ export async function createApp({
     mailboxes,
     /** Tries again what failed after people sent a form, for the command `form:entry:retry`. */
     retryEntries: entries.retryAll,
+    /** Deletes old visits and anonymous visitors, for the command `visit:clean-up`. */
+    cleanUpVisits: async (signal: AbortSignal, log: Pick<Console, 'log'>) =>
+      cleanUpVisits(db, await tracking.read(), signal, log),
     /** Emails about apps that stop soon, for the command `api:app:notify`. */
     tellAboutApps: (signal?: AbortSignal) =>
       tellAboutApps(db, { mail, publicUrl, timeZone: zone }, signal),

@@ -37,6 +37,7 @@ const help = `Usage:
   vocator api:app:notify
   vocator form:entry:retry
   vocator form:entry:clean-up
+  vocator visit:clean-up
   vocator bounce:read
   vocator domain:check
   vocator cleanup:run

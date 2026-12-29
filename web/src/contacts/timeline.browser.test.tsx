@@ -353,3 +353,15 @@ test('a run says which rule ended it early, unless that gives something away', a
   await button(/Show steps/).click();
   await vi.waitFor(() => expect(plain()).toContain('You cannot see which rule'));
 });
+
+test('says on which website someone agreed to being followed, and withdrew it', async () => {
+  const details = { website: 'example.com' };
+  open([
+    event({ kind: 'visitor.withdrew', details }),
+    event({ kind: 'visitor.agreed', details }),
+    event({ kind: 'contact.added', details }),
+  ]);
+  await expect.element(page.getByText(/^Agreed to being followed on/)).toBeVisible();
+  await expect.element(page.getByText(/^Does not want to be followed any more on/)).toBeVisible();
+  await expect.element(page.getByText(/^Visited/)).toBeVisible();
+});

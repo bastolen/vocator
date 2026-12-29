@@ -2,6 +2,10 @@
 // The function `vo` for websites.
 const own = document.currentScript;
 const before = window.vo;
+const modes = ['off', 'count', 'follow'];
+const year = 365 * 24 * 60 * 60;
+/** The domain with everything below it, such as `example.com` on `shop.example.com`. */
+let domain;
 // The script can be on a page twice, for example in the page itself and in a tag manager.
 if (!before?.isVocator) {
   start(before?.q ?? []);
@@ -9,23 +13,46 @@ if (!before?.isVocator) {
 
 /** Does what the page already asked for, and then sends the view of the page itself. */
 function start(asked) {
-  let { mode } = settings;
+  /** What the website said, for a browser that keeps no cookies. */
+  let said;
   /** What someone opened while nothing may be counted. It goes out as soon as that is allowed. */
   const waiting = [];
+  /** The last view that says nothing about who it was. It joins the visit when someone agrees. */
+  let anonymous;
   /** The server already counted this view, because it made the page. */
   let isCounted = own ? 'counted' in own.dataset : false;
   let lastPath = location.pathname;
 
+  /** The website can have said something in another tab too, so this looks each time. */
+  const answer = () => {
+    const saved = readCookie(settings.cookies.choice);
+    return modes.includes(saved) ? saved : said;
+  };
+  const modeNow = () => {
+    // A browser that says no is not followed, unless the person said yes to the website itself.
+    const first = settings.mode === 'follow' && refuses() ? 'count' : settings.mode;
+    return answer() ?? first;
+  };
+
   const actions = {
-    /** `follow` only counts for now. */
     mode(wanted) {
-      if (!['off', 'count', 'follow'].includes(wanted)) {
-        warn(`There is no mode "${wanted}". Use "count" or "off".`);
+      if (!modes.includes(wanted)) {
+        warn(`There is no mode "${wanted}". Use "follow", "count" or "off".`);
         return;
       }
-      mode = wanted;
-      if (mode !== 'off') {
-        waiting.splice(0).forEach(send);
+      said = wanted;
+      writeCookie(settings.cookies.choice, wanted);
+      if (wanted === 'follow') {
+        const again = anonymous;
+        anonymous = undefined;
+        if (again) {
+          deliver(again);
+        }
+      } else {
+        stopFollowing();
+      }
+      if (wanted !== 'off') {
+        waiting.splice(0).forEach(deliver);
       }
     },
     view({ address, title } = {}) {
@@ -57,10 +84,12 @@ function start(asked) {
   for (const call of asked) {
     vo(...call);
   }
+  if (modeNow() !== 'follow') {
+    // From when Vocator still followed everyone.
+    removeCookie(settings.cookies.visitor);
+  }
   whenShown(() => {
-    if (!isCounted) {
-      add({ address: lastPath, automatic: true });
-    }
+    add({ address: lastPath, automatic: true, ...(isCounted && { counted: true }) });
     isCounted = false;
   });
 
@@ -88,12 +117,81 @@ function start(asked) {
   function add(view) {
     whenShown(() => {
       const full = { title: document.title, ...withoutEmpty(view) };
-      if (mode === 'off') {
+      if (modeNow() === 'off') {
         waiting.push(full);
       } else {
-        send(full);
+        deliver(full);
       }
     });
+  }
+
+  /** Only says which browser it is when that is allowed. */
+  function deliver(view) {
+    const visitor = modeNow() === 'follow' ? findVisitor() : undefined;
+    anonymous = visitor ? undefined : { ...view, counted: true };
+    if (visitor) {
+      const agreed = answer() === 'follow';
+      send({ type: 'view', ...view, title: String(view.title), visitor, agreed, domain });
+    } else if (!view.counted) {
+      send({ type: 'view', ...view, title: String(view.title) });
+    }
+  }
+}
+
+/** The number of this browser, or a new one. Nothing when the browser does not keep it. */
+function findVisitor() {
+  const { visitor } = settings.cookies;
+  const found = readCookie(visitor);
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  const code = /^[\da-f]{32}$/.test(found)
+    ? found
+    : [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+  // Again each time, so it stays for a year after the last page.
+  writeCookie(visitor, code);
+  return readCookie(visitor) === code ? code : undefined;
+}
+
+function stopFollowing() {
+  const visitor = readCookie(settings.cookies.visitor);
+  if (visitor) {
+    removeCookie(settings.cookies.visitor);
+    send({ type: 'withdraw', visitor });
+  }
+}
+
+function refuses() {
+  return navigator.globalPrivacyControl === true || navigator.doNotTrack === '1';
+}
+
+/** A browser refuses a cookie for a whole ending such as `.co.uk`, so the first that it keeps is right. */
+function findDomain() {
+  const names = location.hostname.split('.');
+  const isNumber = /^[\d.]+$|:/.test(location.hostname);
+  for (let count = 2; count <= names.length && !isNumber; count += 1) {
+    const name = names.slice(-count).join('.');
+    document.cookie = `vocator_test=1; path=/; samesite=lax; domain=${name}`;
+    const isKept = readCookie('vocator_test') === '1';
+    document.cookie = `vocator_test=; path=/; max-age=0; domain=${name}`;
+    if (isKept) {
+      return name;
+    }
+  }
+  return '';
+}
+
+function readCookie(name) {
+  const found = document.cookie.split('; ').find((cookie) => cookie.startsWith(`${name}=`));
+  return found?.slice(name.length + 1);
+}
+function writeCookie(name, value, seconds = year) {
+  domain ??= findDomain();
+  const place = domain && `; domain=${domain}`;
+  const secure = location.protocol === 'https:' ? '; secure' : '';
+  document.cookie = `${name}=${value}; path=/; max-age=${seconds}; samesite=lax${place}${secure}`;
+}
+function removeCookie(name) {
+  if (readCookie(name) !== undefined) {
+    writeCookie(name, '', 0);
   }
 }
 
@@ -120,11 +218,11 @@ function whenShown(work) {
 }
 
 /** Also works when someone already leaves the page. When it fails, the website goes on without it. */
-async function send(view) {
+async function send(message) {
   try {
     const response = await fetch(settings.address, {
       method: 'POST',
-      body: JSON.stringify({ type: 'view', ...view, title: String(view.title) }),
+      body: JSON.stringify(message),
       keepalive: true,
       // Vocator does not count colleagues who are signed in.
       credentials: 'include',

@@ -384,7 +384,9 @@ const en = {
       sentence: (who, _, { to }) =>
         to === 'off'
           ? `${who} let website tracking wait until a website allows it`
-          : `${who} let website tracking count from the start`,
+          : to === 'follow'
+            ? `${who} let website tracking follow everyone without asking`
+            : `${who} let website tracking count from the start`,
     },
     'tracking.ignored': {
       label: 'Left out IP addresses changed',
@@ -394,6 +396,21 @@ const en = {
       label: 'Limit of website tracking changed',
       sentence: (who, _, { from, to }) =>
         `${who} changed the most views per minute from one IP address from ${from} to ${to}`,
+    },
+    'tracking.per-visitor': {
+      label: 'Limit per visitor changed',
+      sentence: (who, _, { from, to }) =>
+        `${who} changed the most views per minute of one visitor from ${from} to ${to}`,
+    },
+    'tracking.visit-days': {
+      label: 'How long visits stay changed',
+      sentence: (who, _, { from, to }) =>
+        `${who} changed how many days visits stay from ${from} to ${to}`,
+    },
+    'tracking.visitor-days': {
+      label: 'How long anonymous visitors stay changed',
+      sentence: (who, _, { from, to }) =>
+        `${who} changed after how many days anonymous visitors go from ${from} to ${to}`,
     },
     'general.unsubscribe-line': {
       label: 'Line to unsubscribe changed',
@@ -1180,7 +1197,9 @@ const nl: typeof en = {
       sentence: (who, _, { to }) =>
         to === 'off'
           ? `${who} laat websitetracking wachten tot een website het toestaat`
-          : `${who} laat websitetracking meteen tellen`,
+          : to === 'follow'
+            ? `${who} laat websitetracking iedereen volgen zonder het te vragen`
+            : `${who} laat websitetracking meteen tellen`,
     },
     'tracking.ignored': {
       label: 'Overgeslagen IP-adressen gewijzigd',
@@ -1190,6 +1209,21 @@ const nl: typeof en = {
       label: 'Limiet van websitetracking gewijzigd',
       sentence: (who, _, { from, to }) =>
         `${who} heeft het maximale aantal weergaven per minuut vanaf één IP-adres gewijzigd van ${from} naar ${to}`,
+    },
+    'tracking.per-visitor': {
+      label: 'Limiet per bezoeker gewijzigd',
+      sentence: (who, _, { from, to }) =>
+        `${who} heeft het maximale aantal weergaven per minuut van één bezoeker gewijzigd van ${from} naar ${to}`,
+    },
+    'tracking.visit-days': {
+      label: 'Bewaartijd van bezoeken gewijzigd',
+      sentence: (who, _, { from, to }) =>
+        `${who} heeft het aantal dagen dat bezoeken blijven gewijzigd van ${from} naar ${to}`,
+    },
+    'tracking.visitor-days': {
+      label: 'Bewaartijd van anonieme bezoekers gewijzigd',
+      sentence: (who, _, { from, to }) =>
+        `${who} heeft gewijzigd na hoeveel dagen anonieme bezoekers weggaan, van ${from} naar ${to}`,
     },
     'general.unsubscribe-line': {
       label: 'Regel om uit te schrijven gewijzigd',

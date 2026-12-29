@@ -251,6 +251,10 @@ const consequences: Partial<Record<CommandName, { text: string; nl: string }>> =
     text: 'Old entries and suspected spam of forms are not deleted.',
     nl: 'Oude inzendingen en vermoedelijke spam van formulieren worden niet verwijderd.',
   },
+  'visit:clean-up': {
+    text: 'Old visits and anonymous visitors of websites are not deleted.',
+    nl: 'Oude bezoeken en anonieme bezoekers van websites worden niet verwijderd.',
+  },
   'bounce:read': {
     text: 'Vocator does not hear which emails came back.',
     nl: 'Vocator hoort niet welke e-mails terugkwamen.',
@@ -266,7 +270,10 @@ const consequences: Partial<Record<CommandName, { text: string; nl: string }>> =
 };
 
 /** Commands that failed, and the ones that never ran while there is work for them. */
-async function brokenCommands({ db }: LoadTools): Promise<AttentionRow[]> {
+async function brokenCommands(
+  { db }: LoadTools,
+  keep: { visitDays: number; visitorDays: number },
+): Promise<AttentionRow[]> {
   const { rows } = await sql<{ command: CommandName }>`
     select command from (values
       ('email:send', exists (
@@ -312,6 +319,14 @@ async function brokenCommands({ db }: LoadTools): Promise<AttentionRow[]> {
         where spam is null and form_entries.created_at < now() - interval '1 day' * keep_days
       ) or exists (
         select from form_entries where spam is not null and created_at < now() - interval '30 days'
+      )),
+      ('visit:clean-up', exists (
+        select from website_browsers
+        where last_view_at < now() - interval '1 day' * ${keep.visitDays}::int
+      ) or exists (
+        select from website_browsers join contacts on contacts.id = contact_id
+        where not known and last_view_at < now() - interval '1 day' * ${keep.visitorDays}::int
+          and not exists (select from form_entries where contact_id = contacts.id)
       ))
     ) work(command, waits) where waits`.execute(db);
   const waiting = rows.map(({ command }) => command);
@@ -593,12 +608,21 @@ async function wrongDomain(domains: Pick<DomainCheck, 'wrong'>): Promise<Attenti
 }
 
 /** What is under "Needs attention". */
-export const coreAttention = (domains: Pick<DomainCheck, 'wrong'>): Source<AttentionRow[]>[] => [
+export const coreAttention = (
+  domains: Pick<DomainCheck, 'wrong'>,
+  /** How many days visits stay. */
+  keep: () => Promise<{ visitDays: number; visitorDays: number }>,
+): Source<AttentionRow[]>[] => [
   {
     ...{ id: 'attention/domain', version: '1', permission: 'mail.view' },
     load: () => wrongDomain(domains),
   },
-  { id: 'attention/commands', version: '1', permission: 'general.view', load: brokenCommands },
+  {
+    id: 'attention/commands',
+    version: '1',
+    permission: 'general.view',
+    load: async (tools) => brokenCommands(tools, await keep()),
+  },
   {
     ...{ id: 'attention/imports', version: '1', permission: 'contacts.edit', reach: false },
     load: failedImports,

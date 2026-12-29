@@ -533,3 +533,25 @@ test('the graph also knows on which days a broadcast went out', async () => {
   const { data } = await count(admin, 'sends');
   expect(data).toEqual({ days: [{ day: expect.stringMatching(/^\d{4}-\d\d-\d\d$/), emails: 1 }] });
 });
+
+test('warns when old visitors of websites stay, because visit:clean-up never ran', async () => {
+  const rows = async () => JSON.stringify((await count(admin, 'attention')).data.rows);
+  const { id: contactId } = await db
+    .insertInto('contacts')
+    .defaultValues()
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  const browser = { contactId, codeHash: Buffer.from('one'), website: 'example.com' };
+  await db
+    .insertInto('websiteBrowsers')
+    .values({ ...browser, lastViewAt: ago(89) })
+    .execute();
+  expect(await rows()).not.toContain('visit:clean-up');
+  await db
+    .updateTable('websiteBrowsers')
+    .set({ lastViewAt: ago(91) })
+    .execute();
+  // The answer is kept for a while.
+  await db.deleteFrom('dashboardResults').execute();
+  expect(await rows()).toContain('visit:clean-up');
+});

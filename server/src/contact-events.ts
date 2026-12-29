@@ -81,6 +81,8 @@ export interface ContactChanges {
   joined?: { id?: string; name: string };
   /** What started the campaign, in the words of a plugin. */
   began?: { title: string; titles: Record<string, string> };
+  /** The website that someone visited, in `contact.added` and in what they said there. */
+  website?: string;
   /** Why it did not go out, such as `recipient`. */
   problem?: string;
   /** Why something of a plugin held the email back. */
@@ -107,6 +109,7 @@ interface NewEvent {
     | 'campaign.started'
     | `email.${'sent' | 'waiting' | 'failed' | 'held' | 'unclear' | 'opened' | 'clicked'}`
     | `email.${'bounced' | 'spam'}`
+    | `visitor.${'agreed' | 'withdrew'}`
     | 'note'
     | `${string}:${string}`;
   /** The colleague who did it. */

@@ -44,9 +44,14 @@ const envNames = {
   mode: 'TRACKING_MODE',
   ignored: 'TRACKING_IGNORED_ADDRESSES',
   perAddress: 'TRACKING_PER_ADDRESS',
+  perVisitor: 'TRACKING_PER_VISITOR',
+  visitDays: 'TRACKING_VISIT_DAYS',
+  visitorDays: 'TRACKING_VISITOR_DAYS',
 } as const;
 type Key = keyof typeof envNames;
 const keys = Object.keys(envNames) as Key[];
+const numbers = ['perAddress', 'perVisitor', 'visitDays', 'visitorDays'] as const;
+type NumberKey = (typeof numbers)[number];
 
 const periods = ['7', '30', '90'] as const;
 
@@ -87,6 +92,7 @@ export function TrackingPage() {
                   <Code stacked label={text.copyCode}>
                     {codeFor(data.script)}
                   </Code>
+                  <p className="text-small text-text-muted">{text.sameDomain}</p>
                 </Section>
                 <Seen seen={data.seen} />
               </Stack>
@@ -151,7 +157,9 @@ function Settings({ data, reload }: { data: TrackingData; reload: () => void }) 
       name: text.ignored,
       value: data.ignored?.value ? list(data.ignored.value) : text.noIgnored,
     },
-    perAddress: { name: text.perAddress, value: number(Number(data.perAddress.value)) },
+    ...(Object.fromEntries(
+      numbers.map((key) => [key, { name: text[key], value: number(Number(data[key].value)) }]),
+    ) as Record<NumberKey, { name: string; value: string }>),
   };
   const fixed = shown.filter(isFixed);
   return (
@@ -183,11 +191,14 @@ function SettingsForm({ data, reload }: { data: TrackingData; reload: () => void
   const [ownViews, setOwnViews] = useState(() => listIn(data.ownViews.value));
   const [mode, setMode] = useState(data.mode.value);
   const [ignored, setIgnored] = useState(() => listIn(data.ignored?.value ?? ''));
-  const [perAddress, setPerAddress] = useState(data.perAddress.value);
+  const [counts, setCounts] = useState(
+    () =>
+      Object.fromEntries(numbers.map((key) => [key, data[key].value])) as Record<NumberKey, string>,
+  );
   const [errors, setErrors] = useState<{
     websites?: Record<number, string>;
     ignored?: Record<number, string>;
-    perAddress?: string;
+    numbers?: Partial<Record<NumberKey, string>>;
   }>({});
   const { busy, run, problem, clear } = useTask();
 
@@ -199,7 +210,10 @@ function SettingsForm({ data, reload }: { data: TrackingData; reload: () => void
     ownViews: ownViews.filter((name) => data.websites.inEnv || names.includes(name)).join(', '),
     mode,
     ignored: filled(ignored).join(', '),
-    perAddress: perAddress.trim(),
+    ...(Object.fromEntries(numbers.map((key) => [key, counts[key].trim()])) as Record<
+      NumberKey,
+      string
+    >),
   };
   const changed = keys.filter(
     (key) => data[key] && !data[key].inEnv && now[key] !== data[key].value,
@@ -215,18 +229,22 @@ function SettingsForm({ data, reload }: { data: TrackingData; reload: () => void
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
-    const { least, most } = limits.perAddress;
-    const isRight =
-      /^\d{1,7}$/.test(now.perAddress) &&
-      Number(now.perAddress) >= least &&
-      Number(now.perAddress) <= most;
+    const isRight = (key: NumberKey) =>
+      /^\d{1,7}$/.test(now[key]) &&
+      Number(now[key]) >= limits[key].least &&
+      Number(now[key]) <= limits[key].most;
     const wrong = {
       websites: errorsIn(websites, (row) => Boolean(readWebsite(row)), common.notWebsite),
       ignored: errorsIn(ignored, isRange, common.errors['bad-address'] ?? ''),
-      ...(!isRight && { perAddress: text.badPerAddress(number(least), number(most)) }),
+      numbers: Object.fromEntries(
+        numbers.flatMap((key) => {
+          const { least, most } = limits[key];
+          return isRight(key) ? [] : [[key, text.badNumber(number(least), number(most))]];
+        }),
+      ),
     };
     setErrors(wrong);
-    if (wrong.perAddress || [wrong.websites, wrong.ignored].some((rows) => Object.keys(rows)[0])) {
+    if (Object.values(wrong).some((all) => Object.keys(all).length)) {
       return;
     }
     const json = Object.fromEntries(
@@ -291,6 +309,11 @@ function SettingsForm({ data, reload }: { data: TrackingData; reload: () => void
           onChange={change(setMode)}
         />
       )}
+      {mode === 'follow' && (
+        <Notice stacked tone="wait" title={text.followWarning}>
+          {text.followWarningText}
+        </Notice>
+      )}
       {data.ignored && !data.ignored.inEnv && (
         <RowsField
           label={text.ignored}
@@ -303,20 +326,23 @@ function SettingsForm({ data, reload }: { data: TrackingData; reload: () => void
           onChange={change(setIgnored)}
         />
       )}
-      {!data.perAddress.inEnv && (
-        <Field
-          name="perAddress"
-          label={text.perAddress}
-          hint={text.perAddressHint}
-          error={errors.perAddress}
-          inputMode="numeric"
-          autoComplete="off"
-          dir="ltr"
-          maxLength={7}
-          value={perAddress}
-          onChange={({ target }) => change(setPerAddress)(target.value)}
-        />
-      )}
+      {numbers
+        .filter((key) => !data[key].inEnv)
+        .map((key) => (
+          <Field
+            key={key}
+            name={key}
+            label={text[key]}
+            hint={key === 'visitDays' ? undefined : text[`${key}Hint`]}
+            error={errors.numbers?.[key]}
+            inputMode="numeric"
+            autoComplete="off"
+            dir="ltr"
+            maxLength={7}
+            value={counts[key]}
+            onChange={({ target }) => change(setCounts)({ ...counts, [key]: target.value })}
+          />
+        ))}
       <div>
         <Button busy={busy} disabled={!changed.length}>
           {common.save}
