@@ -29,6 +29,8 @@ COPY --from=build /app/web/dist web/dist
 COPY --from=build /app/emails/package.json emails/
 COPY --from=build /app/emails/dist emails/dist
 COPY server server
+# For vocator --version.
+COPY package.json ./
 # There is no pnpm in here, but `pnpm admin:create` does the same as `vocator admin:create`.
 RUN ln -s /app/server/src/cli.ts /usr/local/bin/vocator \
   && ln -s /app/server/src/cli.ts /usr/local/bin/pnpm \

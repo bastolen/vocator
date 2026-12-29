@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { readFileSync } from 'node:fs';
+
 import { allowAllAddresses } from './allow-all-addresses.ts';
 import { backgroundCommand, isBackground } from './background-commands.ts';
 import { isCommand, type CommandName } from './commands.ts';
@@ -46,7 +48,11 @@ const help = `Usage:
   vocator plugin:add <npm package, .tgz file, folder or URL>
   vocator plugin:remove <package name>
 
-Add --help to a command to read more about it.`;
+Add --help to a command to read more about it, and use vocator --version to see which version this is.`;
+
+/** Release Please raises it in the package.json of the whole repository. */
+const readVersion = (): string =>
+  JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version;
 
 /** Runs the command that someone typed, or shows the help. */
 async function run([command, ...args]: string[]) {
@@ -56,6 +62,9 @@ async function run([command, ...args]: string[]) {
   }
   if (command === '--help' || command === '-h') {
     return console.log(help);
+  }
+  if (command === '--version' || command === '-v') {
+    return console.log(readVersion());
   }
   if (!isCommand(command) || (command.startsWith('plugin:') && wantsHelp)) {
     if (wantsHelp) {

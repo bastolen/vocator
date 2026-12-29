@@ -64,6 +64,7 @@ curl --fail --silent --show-error "$address/api/health" > /dev/null
 [[ "$(curl --fail --silent --show-error --location --header 'Accept: text/html' "$address/")" == *'<div id="root"'* ]] || fail 'The app does not open.'
 
 step 'Run commands, as vocator and as pnpm'
+[[ "$(in_app vocator --version)" == "$(node -p 'require("./package.json").version')" ]] || fail 'It does not know its version.'
 [[ "$(in_app vocator admin:create --email ada@example.com --name Ada --link)" == *"$address/"* ]] || fail 'admin:create gives no link.'
 in_app pnpm segment:update
 

@@ -38,7 +38,7 @@ several of them on one server do not get in each other's way.
 | [`vocator cleanup:run`](#clean-up)                                  | Deletes what is too old                                                                   | On a schedule                                                      |
 | [`vocator plugin:add`, `plugin:list` and `plugin:remove`](#plugins) | Installs, shows and removes plugins                                                       | When you want another plugin                                       |
 
-`--help` after a command explains it. **Settings → Commands** in Vocator shows the same commands, when each one ran last
+`--help` after a command explains it, and `vocator --version` says which version you have. **Settings → Commands** in Vocator shows the same commands, when each one ran last
 and how long that took. To work on Vocator itself, there are
 [other commands](../develop/start.md#all-commands).
 

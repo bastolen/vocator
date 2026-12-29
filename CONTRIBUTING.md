@@ -55,3 +55,31 @@ A Git hook checks that commit messages have this form:
 Common types: `feat` (new feature), `fix` (bug fix), `docs`, `style`, `refactor`, `test`, `chore`,
 `ci`. Add `!` after the type (such as `feat!:`) for a breaking change. Pull request titles have the
 same form, and CI checks them, because a pull request lands on `main` as one commit with its title.
+
+## Releases
+
+Release Please keeps a pull request open with the next version and the changelog, made from the commit messages on
+`main`. Merging it publishes the release, and then `.github/workflows/release.yml`:
+
+1. builds the Docker image for Intel/AMD and ARM from the commit of the release
+2. publishes it as `bastolen/vocator` on Docker Hub, with a copy at `ghcr.io/bastolen/vocator`, with the version as its
+   tag and as `latest`
+3. moves the `production` branch to the release
+
+When a step fails, choose **Re-run failed jobs**. An image comes with a list of what is inside, and with proof that
+GitHub made it from this repository:
+
+```bash
+gh attestation verify oci://docker.io/bastolen/vocator:<version> --repo bastolen/vocator
+docker buildx imagetools inspect bastolen/vocator:<version> --format '{{ json .SBOM }}'
+```
+
+An administrator of the repository sets this up once:
+
+- **The GitHub app for Release Please**, with write access to contents, issues and pull requests. Its client ID is the
+  variable `RELEASE_APP_CLIENT_ID`, and its private key the secret `RELEASE_APP_PRIVATE_KEY`.
+- **Docker Hub**: the public repository `bastolen/vocator` and an access token that can read and write. Your name there is
+  the variable `DOCKERHUB_USERNAME`, and the token the secret `DOCKERHUB_TOKEN`.
+- **The rules of `production`**: import `.github/rulesets/production.json` under **Settings → Rules → Rulesets**, and add
+  the GitHub app to its bypass list. Then only a release or an administrator can move that branch.
+- **The package on GitHub**: make it public after the first release.
