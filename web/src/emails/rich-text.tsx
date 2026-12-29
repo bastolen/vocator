@@ -11,6 +11,8 @@ import { cx, TypedChoices, useWords } from '@vocator/ui-kit';
 import { openTag, readTags, tagAt, type MergeFieldName } from '@vocator/ui-kit/merge-tags';
 
 import { deepest, type Item, type Part } from '../../../server/src/email-content.ts';
+import { sure } from '../sure.ts';
+import { useNewest } from '../use-newest.ts';
 import type { Piece } from './blocks.ts';
 import { useEditorWords } from './in-page.ts';
 import { cssColor, isColor } from './look.ts';
@@ -361,8 +363,7 @@ export function useTextEditor({
     ...{ fields, unknownTag, written, onLines, onPieces },
     ...{ onStart, onLeave, onSplit, onEmpty, onPaste },
   };
-  const now = useRef(latest);
-  now.current = latest;
+  const now = useNewest(latest);
   /** What the editor shows, to notice a change from outside, such as Undo. */
   const shown = useRef(JSON.stringify(written));
   const attributes = {
@@ -413,7 +414,7 @@ export function useTextEditor({
     const { doc, selection } = editor.state;
     const partsOf = (from: number, to: number) => {
       const [piece] = fromDoc(doc.cut(from, to).toJSON(), fields);
-      return piece && 'lines' in piece ? piece.lines[0]!.text : [];
+      return piece && 'lines' in piece ? sure(piece.lines[0]).text : [];
     };
     const before = partsOf(0, selection.from);
     const after = partsOf(selection.to, doc.content.size);
@@ -460,9 +461,10 @@ export function useTextEditor({
     const end = editor.state.doc.content.size - 1;
     editor.commands.setTextSelection({ from: Math.min(from, end), to: Math.min(to, end) });
   }, [wanted, kind, editor]);
+  const props = useNewest({ attributes, handlePaste, handleKeyDown });
   useEffect(() => {
-    editor.setOptions({ editorProps: { attributes, handlePaste, handleKeyDown } });
-  }, [label, editor]);
+    editor.setOptions({ editorProps: props.current });
+  }, [label, editor, props]);
   return editor;
 }
 

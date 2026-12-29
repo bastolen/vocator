@@ -6,6 +6,7 @@ import { findOrAddGroup } from '../contact-field-groups.ts';
 import { atTheEnd, readFields } from '../contact-fields.ts';
 import { suggestName, type FieldType, type FieldValue } from '../field-types.ts';
 import { readValue } from '../field-values.ts';
+import { sure } from '../sure.ts';
 import { maybe, pick, random } from './tool.ts';
 
 interface Field {
@@ -176,7 +177,7 @@ function makeCourse(createdAt: Date) {
 }
 
 function makePreferences({ phone }: Person, course: string | null) {
-  const main = course ? courses[course]! : pick(interests);
+  const main = course ? sure(courses[course]) : pick(interests);
   return {
     interests: interests.filter((interest) => interest === main || Math.random() < 0.25),
     reach_by: maybe(0.8, () => pick(phone ? ['Email', 'Phone', 'Text message'] : ['Email'])),

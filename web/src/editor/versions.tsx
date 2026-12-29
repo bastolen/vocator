@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 
 import { api } from '@vocator/plugin-kit/screen';
+import type { Unchecked } from '@vocator/plugin-kit/screen';
 import { Button, Dialog, Segmented, toast, useWords } from '@vocator/ui-kit';
 
 import type { Draft } from '../emails/draft.ts';
@@ -54,7 +55,7 @@ export function Discard({
   onDone,
 }: {
   text: Record<'discard' | 'discardTitle' | 'discardText' | 'discarded', string>;
-  draft: Draft<any, any>;
+  draft: Draft<Unchecked, Unchecked>;
   onClose: () => void;
   onDone: () => void;
 }) {

@@ -6,7 +6,6 @@ import type { Database, PluginContext, User } from '@vocator/plugin-kit/server';
 
 import { record } from './activity.ts';
 import { Email } from './auth.ts';
-import { isInBroadcast } from './broadcasts.ts';
 import { refuseWhileLive } from './campaign-uses.ts';
 import { openCovers } from './email-blocks/old-cover.ts';
 import {
@@ -39,11 +38,13 @@ import { hideAnswers, readEntryValues } from './entry-values.ts';
 import { fail } from './errors.ts';
 import { dropHtml, findHtml, finish, keepHtml, listHtml, lockHtml } from './finished-html.ts';
 import { previewHeaders } from './headers.ts';
+import { isInBroadcast } from './in-broadcast.ts';
 import type { Mail } from './mail.ts';
 import { exampleCode, linksFor, readKnown, readSample } from './merge-sources.ts';
 import { hidden, hideSensitive, readPerson, visibleContact } from './merge-values.ts';
 import { withSources } from './old-fields.ts';
-import { findPatternProblems, readContent, withPatterns } from './patterns.ts';
+import { readContent, withPatterns } from './pattern-blocks.ts';
+import { findPatternProblems } from './patterns.ts';
 import { notAllowed } from './permissions.ts';
 import { findGone, keepPictures, picturesOf } from './pictures.ts';
 import type { Maker } from './plugin-blocks.ts';

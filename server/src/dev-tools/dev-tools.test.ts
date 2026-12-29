@@ -10,6 +10,8 @@ import { sql } from 'kysely';
 import { afterAll, beforeAll, expect, onTestFinished, test, vi } from 'vitest';
 
 import { createApp } from '../app.ts';
+import { sure } from '../sure.ts';
+import type { Json } from '../testing-json.ts';
 import { createTestDatabase, freePort, startVocator, testSecret } from '../testing.ts';
 import { createDevTools } from './index.ts';
 
@@ -81,7 +83,8 @@ const count = async (
   table: 'contacts' | 'emails' | 'patterns' | 'forms' | 'pages' | 'campaigns' | 'users',
 ) =>
   Number(
-    (await sql<{ n: string }>`select count(*) n from ${sql.table(table)}`.execute(db)).rows[0]!.n,
+    sure((await sql<{ n: string }>`select count(*) n from ${sql.table(table)}`.execute(db)).rows[0])
+      .n,
   );
 
 async function signIn(name: string) {
@@ -89,7 +92,7 @@ async function signIn(name: string) {
   const user = users.find((one: { name: string }) => one.name === name).id;
   const { status, cookie } = await send('/dev-tools/sign-in', { json: { user } });
   expect(status).toBe(200);
-  return { cookie: cookie.split(';')[0]! };
+  return { cookie: sure(cookie.split(';')[0]) };
 }
 
 test('one click signs in as the administrator, without a password or a second step', async () => {
@@ -155,9 +158,9 @@ test('every tool adds what someone asks for, and leaves the rest alone', async (
   expect(entries).toHaveLength(307);
   // As in Vocator itself, what looks like spam belongs to nobody.
   expect(entries.filter(({ spam, contactId }) => spam && contactId)).toEqual([]);
-  expect(await db.selectFrom('contacts').selectAll().where('id', '=', mine!.id).execute()).toEqual([
-    mine,
-  ]);
+  expect(
+    await db.selectFrom('contacts').selectAll().where('id', '=', sure(mine).id).execute(),
+  ).toEqual([mine]);
 
   // Vocator can read all of it.
   const { rows } = await sql<{ known: boolean; days: number; wrong: number }>`
@@ -179,7 +182,7 @@ test('every tool adds what someone asks for, and leaves the rest alone', async (
   expect(shared.rows.length).toBe(11);
   expect(shared.rows.every(({ people }) => people === 2)).toBe(true);
   const [email] = await db.selectFrom('emails').select('id').limit(1).execute();
-  expect((await send(`/auth/api/emails/${email!.id}/preview`, { headers })).status).toBe(200);
+  expect((await send(`/auth/api/emails/${sure(email).id}/preview`, { headers })).status).toBe(200);
   expect((await send('/auth/api/patterns', { headers })).json).toHaveLength(307);
 });
 
@@ -224,8 +227,8 @@ test('the example fields have values that fit together, and leave the rest alone
   expect(second.fields.map(({ title }) => title)).toContain('Class');
   expect(second.groups.map(({ title }) => title)).toEqual(['', 'Courses', 'Preferences', 'Money']);
 
-  expect(first.contacts.find((contact) => contact.id === mine!.id)).toEqual(mine);
-  const filled = first.contacts.find(({ email }) => email?.includes(id))!;
+  expect(first.contacts.find((contact) => contact.id === sure(mine).id)).toEqual(mine);
+  const filled = sure(first.contacts.find(({ email }) => email?.includes(id)));
   expect(filled.fields).toMatchObject({ city: 'Gouda', interests: expect.any(Array) });
   const [event] = await db
     .selectFrom('contactEvents')
@@ -235,7 +238,10 @@ test('the example fields have values that fit together, and leave the rest alone
   expect(event).toMatchObject({ kind: 'contact.changed', details: { plugin: 'Example data' } });
 
   // A course never ends before it starts.
-  const people = first.contacts.map(({ fields, createdAt }) => ({ ...(fields as any), createdAt }));
+  const people = first.contacts.map(({ fields, createdAt }) => ({
+    ...(fields as Json),
+    createdAt,
+  }));
   const students = people.filter(({ course }) => course);
   expect(students.length).toBeGreaterThan(100);
   for (const { createdAt, trial_lesson, course_start, course_end, course_rating } of students) {
@@ -346,7 +352,7 @@ test('nothing that `vocator` starts loads it', () => {
     }
     found.add(file);
     for (const [, path] of readFileSync(file, 'utf8').matchAll(/['"](\.{1,2}\/[^'"]+\.ts)['"]/g)) {
-      follow(join(dirname(file), path!));
+      follow(join(dirname(file), sure(path)));
     }
   };
   follow(join(root, 'server/src/cli.ts'));

@@ -5,6 +5,7 @@ import { dirname, join, resolve } from 'node:path';
 import { afterAll, beforeEach, expect, onTestFinished, test, vi } from 'vitest';
 
 import { ownLook } from './email-style.ts';
+import type { Json } from './testing-json.ts';
 import { createTestDatabase, startVocator } from './testing.ts';
 import { writeZip } from './zip.ts';
 
@@ -150,7 +151,7 @@ test('a newer version replaces the theme, and the same one leaves it alone', asy
   const { themes, problem } = await start();
   expect(await problem()).toBeNull();
   const after = await themes();
-  expect(after.map(({ theme }: any) => theme.name)).toEqual(['Harbor', 'Old']);
+  expect(after.map(({ theme }: Json) => theme.name)).toEqual(['Harbor', 'Old']);
   expect(after[0].id).toBe(before.id);
   expect(after[0].theme.colors[0].value).toBe('#d9532c');
 });

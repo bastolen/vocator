@@ -5,6 +5,7 @@ import { connect, migrate } from '../database.ts';
 import { Content, type Cover } from '../email-content.ts';
 import { ownLook, resolve, type Group } from '../email-style.ts';
 import { migrations } from '../migrations/index.ts';
+import { sure } from '../sure.ts';
 import { createTestDatabase } from '../testing.ts';
 import { openCover } from './old-cover.ts';
 
@@ -42,9 +43,9 @@ test('the style of an old cover goes to where it still means the same', () => {
   const cover = openCover({ ...old, style }) as unknown as Cover;
   expect(cover.style).toEqual({ fontSize: 20, height: 400, padding: { top: 40, end: 0 } });
   const [heading, text, button] = cover.blocks;
-  expect(heading!.style).toEqual({ padding: { end: 5 } });
-  expect(text!.style).toEqual({ bold: true, padding: { end: 5, top: 6 } });
-  expect(button!.style).toEqual({ padding: { end: 5, top: 6 } });
+  expect(sure(heading).style).toEqual({ padding: { end: 5 } });
+  expect(sure(text).style).toEqual({ bold: true, padding: { end: 5, top: 6 } });
+  expect(sure(button).style).toEqual({ padding: { end: 5, top: 6 } });
 });
 
 test('blocks in a cover take its colours, and a button has them the other way around', () => {

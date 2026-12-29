@@ -7,6 +7,7 @@ import { fieldsOf, type Answers } from '../../form-answers.ts';
 import { shownQuestions } from '../../form-conditions.ts';
 import { questionsIn, type Question } from '../../form-content.ts';
 import { networkOf } from '../../form-visits.ts';
+import { sure } from '../../sure.ts';
 import { pick, random, since, unique, type Tool } from '../tool.ts';
 
 const messages = [
@@ -88,7 +89,7 @@ export default {
       const contact = isSpam || !contacts.length ? undefined : pick(contacts);
       const [answers, labels]: [Answers, Record<string, string | string[]>] = [{}, {}];
       const consents: Database['formEntries']['consents'] = {};
-      const { blocks } = form.published!;
+      const { blocks } = sure(form.published);
       const given = new Map(
         questionsIn(blocks).map((question) => [question.name, answerTo(question, contact)]),
       );
@@ -104,7 +105,7 @@ export default {
         answers[question.name] = value;
         if ('options' in question) {
           const labelOf = (value: string) =>
-            question.options.find((option) => option.value === value)!.label;
+            sure(question.options.find((option) => option.value === value)).label;
           labels[question.name] = Array.isArray(value)
             ? value.map(labelOf)
             : labelOf(String(value));
@@ -114,11 +115,11 @@ export default {
         }
       }
       const id = crypto.randomUUID();
-      const createdAt = since(form.publishedAt!);
+      const createdAt = since(sure(form.publishedAt));
       const address = `198.51.100.${random(250)}`;
       made.push({
         ...{ id, formId: form.id, contactId: contact?.id ?? null, createdAt },
-        ...{ answers, labels, consents, fields: fieldsOf(form.published!) },
+        ...{ answers, labels, consents, fields: fieldsOf(sure(form.published)) },
         ...{ spam: isSpam ? [pick(['trap', 'fast', 'many', 'puzzle'])] : null, problem: null },
         ...{ address, network: networkOf(address), visit: unique() },
         ...{

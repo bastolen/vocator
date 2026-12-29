@@ -2,6 +2,7 @@ import { useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 
 
 import { cx } from './base.tsx';
 import { useLanguage, useText } from './language.tsx';
+import { sure } from './sure.ts';
 
 export interface BarsProps {
   /** Says what the chart shows, in one sentence. Read aloud instead of the picture. */
@@ -33,6 +34,7 @@ export function Bars({ label, bars, limit, highlight = bars.length - 1, height =
       >
         {bars.map((bar, index) => (
           <rect
+            // eslint-disable-next-line react/no-array-index-key -- The same one can be there twice, and it has no state.
             key={index}
             x={index * step + step * 0.18}
             width={step * 0.64}
@@ -68,6 +70,7 @@ export function Bars({ label, bars, limit, highlight = bars.length - 1, height =
         <table className="mt-1 w-full max-w-xs text-start">
           <tbody>
             {bars.map((bar, index) => (
+              // eslint-disable-next-line react/no-array-index-key -- The same one can be there twice, and it has no state.
               <tr key={index} className="border-t border-line">
                 <th scope="row" className="py-1 font-normal">
                   {bar.label}
@@ -123,7 +126,7 @@ export interface LineMark {
 function roundNumbers(most: number) {
   const rough = Math.max(1, most / 4);
   const ten = 10 ** Math.floor(Math.log10(rough));
-  const step = ten * [1, 2, 5, 10].find((size) => size * ten >= rough)!;
+  const step = ten * sure([1, 2, 5, 10].find((size) => size * ten >= rough));
   const count = Math.max(1, Math.ceil(most / step));
   return Array.from({ length: count + 1 }, (_, index) => index * step);
 }
@@ -161,7 +164,7 @@ function Sample({ look }: { look: Look }) {
 
 /** How a line of `Line` looks: 0 for the first one. */
 export function LineSample({ line }: { line: number }) {
-  return <Sample look={looks[line]!} />;
+  return <Sample look={sure(looks[line])} />;
 }
 
 /** How a number changes, with up to two other numbers that explain why. */
@@ -184,7 +187,7 @@ export function Line({
   }
   const x = (index: number) => (last ? (100 * index) / last : 100);
   const marks = roundNumbers(Math.max(...lines.flatMap(({ values }) => values)));
-  const high = marks.at(-1)!;
+  const high = sure(marks.at(-1));
   const y = (value: number) => 100 - (100 * value) / high;
   const shown = here ?? last;
   const marksAt = (period: number) =>
@@ -246,7 +249,7 @@ export function Line({
           <div className="col-start-2 flex flex-wrap gap-x-5 pb-3">
             {lines.map(({ title }, index) => (
               <span key={title} className="flex items-center gap-2 text-text">
-                <Sample look={looks[index]!} />
+                <Sample look={sure(looks[index])} />
                 {title}
               </span>
             ))}
@@ -282,6 +285,7 @@ export function Line({
           ))}
           {moments.map(({ at }, index) => (
             <span
+              // eslint-disable-next-line react/no-array-index-key -- The same one can be there twice, and it has no state.
               key={index}
               className="absolute inset-y-0 border-s border-dashed border-control-border"
               style={{ insetInlineStart: `${x(at)}%` }}
@@ -302,12 +306,13 @@ export function Line({
           >
             {area && last > 0 && (
               <path
-                d={`${pathOf(lines[0]!.values)}L100 100L0 100Z`}
+                d={`${pathOf(sure(lines[0]).values)}L100 100L0 100Z`}
                 className="fill-link/8 forced-colors:hidden"
               />
             )}
             {lines.map(({ values }, index) => (
-              <Stroke key={index} look={looks[index]!} path={pathOf(values)} />
+              // eslint-disable-next-line react/no-array-index-key -- The same one can be there twice, and it has no state.
+              <Stroke key={index} look={sure(looks[index])} path={pathOf(values)} />
             ))}
           </svg>
           {lines.map(({ values }, index) => {
@@ -317,10 +322,11 @@ export function Line({
             }
             return (
               <span
+                // eslint-disable-next-line react/no-array-index-key -- The same one can be there twice, and it has no state.
                 key={index}
                 className={cx(
                   'absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-surface rtl:translate-x-1/2',
-                  looks[index]!.dot,
+                  sure(looks[index]).dot,
                 )}
                 style={{ insetInlineStart: `${x(shown)}%`, top: `${y(values[shown] ?? 0)}%` }}
               />
@@ -338,7 +344,7 @@ export function Line({
               <span className="block pb-1 text-text-muted">{periods[here]}</span>
               {lines.map(({ title, values }, index) => (
                 <span key={title} className="flex items-center gap-2">
-                  <Sample look={looks[index]!} />
+                  <Sample look={sure(looks[index])} />
                   <span className="grow pe-3">{title}</span>
                   <b className="font-semibold tabular-nums">{number(values[here] ?? 0)}</b>
                 </span>
@@ -375,6 +381,7 @@ export function Line({
               {/* The newest first. */}
               {periods
                 .map((period, at) => (
+                  // eslint-disable-next-line react/no-array-index-key -- The same one can be there twice, and it has no state.
                   <tr key={at} className="border-t border-line">
                     <th scope="row" className="py-1 text-start font-normal">
                       {period}
@@ -422,12 +429,13 @@ function LineMarks({
     <div aria-hidden className="@container relative col-start-2 h-11">
       {marks.map(({ at, title, detail }, index) => (
         <span
+          // eslint-disable-next-line react/no-array-index-key -- The same one can be there twice, and it has no state.
           key={index}
           className={cx(
             'absolute bottom-1 max-w-[39cqw] @min-[600px]:max-w-[21cqw]',
             isAtEnd(at, count) && 'text-end',
-            small!.includes(at) ? 'block' : 'hidden',
-            large!.includes(at) ? '@min-[600px]:block' : '@min-[600px]:hidden',
+            sure(small).includes(at) ? 'block' : 'hidden',
+            sure(large).includes(at) ? '@min-[600px]:block' : '@min-[600px]:hidden',
           )}
           style={
             isAtEnd(at, count)
@@ -582,7 +590,7 @@ export function peoplePerDot(people: number[]) {
     return 1;
   }
   const ten = 10 ** Math.floor(Math.log10(most));
-  return ten * [1, 2, 5, 10].find((size) => size * ten >= most)!;
+  return ten * sure([1, 2, 5, 10].find((size) => size * ten >= most));
 }
 
 /**
@@ -628,7 +636,7 @@ export function DailyDots({
     <figure aria-label={label} className="@container m-0">
       <div className={cx('relative', marks.length > 0 && 'pt-14')}>
         {marks.map(({ day, title, detail }) => {
-          const above = (100 * Math.ceil(dotsOf(days[day]!.people) / dotsPerRow)) / dotRows;
+          const above = (100 * Math.ceil(dotsOf(sure(days[day]).people) / dotsPerRow)) / dotRows;
           return (
             <div
               key={day}
@@ -645,9 +653,9 @@ export function DailyDots({
                 className={cx(
                   'absolute top-0 w-max text-small text-text-muted',
                   isAtEnd(day, count) ? 'end-2.5 text-end' : 'start-2.5',
-                  small!.includes(day) ? 'block' : 'hidden',
-                  middle!.includes(day) ? '@min-[600px]:block' : '@min-[600px]:hidden',
-                  large!.includes(day) ? '@min-[900px]:block' : '@min-[900px]:hidden',
+                  sure(small).includes(day) ? 'block' : 'hidden',
+                  sure(middle).includes(day) ? '@min-[600px]:block' : '@min-[600px]:hidden',
+                  sure(large).includes(day) ? '@min-[900px]:block' : '@min-[900px]:hidden',
                 )}
               >
                 <span className="block font-semibold text-text">{title}</span>
@@ -662,6 +670,7 @@ export function DailyDots({
           className="block h-auto w-full overflow-visible rtl:-scale-x-100"
         >
           {days.map(({ label, people }, day) => (
+            // eslint-disable-next-line react/no-array-index-key -- The same one can be there twice, and it has no state.
             <g key={day}>
               <title>{`${label}: ${number(people)}`}</title>
               {/* Also gives the empty space of the day the title. */}
@@ -699,7 +708,7 @@ export function DailyDots({
               className="absolute top-1.5"
               style={{ insetInlineStart: `${(100 * day) / count}%` }}
             >
-              {days[day]!.label}
+              {sure(days[day]).label}
             </span>
           ))}
         <span className="absolute end-0 top-1.5 font-semibold text-text">{days[last]?.label}</span>
@@ -722,6 +731,7 @@ export function DailyDots({
               {/* The newest first. */}
               {days
                 .map(({ label, people }, day) => (
+                  // eslint-disable-next-line react/no-array-index-key -- The same one can be there twice, and it has no state.
                   <tr key={day} className="border-t border-line">
                     <th scope="row" className="py-1 text-start font-normal">
                       {label}
@@ -777,7 +787,7 @@ export function Trend({
         className="stroke-link"
       />
       {values.length > 0 && (
-        <circle cx={x(values.length - 1)} cy={y(values.at(-1)!)} r="4" className="fill-link" />
+        <circle cx={x(values.length - 1)} cy={y(sure(values.at(-1)))} r="4" className="fill-link" />
       )}
     </svg>
   );

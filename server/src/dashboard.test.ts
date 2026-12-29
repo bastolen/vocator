@@ -9,6 +9,7 @@ import type { DashboardEntry, DashboardSegment, NewContacts } from './dashboard-
 import { createDashboard, forgetResults, type LoadTools, type Source } from './dashboard.ts';
 import { formAfter, formTexts } from './form-content.ts';
 import { createAllow, createUser } from './permissions.ts';
+import { sure } from './sure.ts';
 import { createTestDatabase, startVocator, type Send } from './testing.ts';
 
 const { db, drop } = await createTestDatabase();
@@ -226,7 +227,7 @@ test('live campaigns show how many people are in them, without suspected spam', 
       insert into campaign_versions (campaign_id, number, content)
       select id, 1, '{"format":1,"start":{"type":"form"},"steps":[]}' from campaign
       returning campaign_id as id`.execute(db);
-    const { id } = rows[0]!;
+    const { id } = sure(rows[0]);
     if (isLive) {
       await sql`update campaigns set live_version = (
         select id from campaign_versions where campaign_id = ${id}
@@ -266,7 +267,7 @@ test('segments show the largest ones, and how many people they had each day', as
     .execute();
   const { data }: { data: DashboardSegment[] } = await count(admin, 'segments');
   expect(data.map(({ people }) => people)).toEqual([60, 50, 40, 30, 20]);
-  const points = data[0]!.points.map(({ people }) => people);
+  const points = sure(data[0]).points.map(({ people }) => people);
   expect(points).toHaveLength(31);
   expect(points[0]).toBeNull();
   expect(points.at(-5)).toBe(45);
@@ -312,7 +313,7 @@ test('needs attention has what failed first, and only what someone may open', as
   const pair = [(await addContact()).id, (await addContact()).id].toSorted();
   await db
     .insertInto('possibleDuplicates')
-    .values({ contactId: pair[0]!, otherId: pair[1]!, reasons: ['email'] })
+    .values({ contactId: sure(pair[0]), otherId: sure(pair[1]), reasons: ['email'] })
     .execute();
   await db.updateTable('duplicateRules').set({ checked: true }).execute();
 
@@ -320,7 +321,7 @@ test('needs attention has what failed first, and only what someone may open', as
     (await count(send, 'attention')).data.rows.map(({ level, text, values }: AttentionRow) => [
       level,
       text.replace(/\{(\w+)\}/g, (_, key) => {
-        const value = values![key] as string | { code: string };
+        const value = sure(values)[key] as string | { code: string };
         return typeof value === 'object' ? value.code : String(value);
       }),
     ]);
@@ -407,7 +408,15 @@ test('a count that takes too long or fails keeps the last numbers', async () => 
   onTestFinished(() => log.mockRestore());
   let load = async (_: LoadTools): Promise<unknown> => 'first';
   let tries = 0;
-  const ask = await startPart({ load: (tools) => (tries++, load(tools)) }, 200);
+  const ask = await startPart(
+    {
+      load(tools) {
+        tries++;
+        return load(tools);
+      },
+    },
+    200,
+  );
   expect(await ask()).toMatchObject({ data: 'first', failed: false });
 
   await makeOlder(6);

@@ -4,6 +4,8 @@ import type { Kysely } from 'kysely';
 
 import type { Database } from '@vocator/plugin-kit/server';
 
+import { sure } from './sure.ts';
+
 const letters = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
 const pattern = /^voc_[0-9A-Za-z]{40}$/;
 const random = () => Array.from({ length: 40 }, () => letters[randomInt(letters.length)]).join('');
@@ -40,7 +42,7 @@ export const endTokens = (db: Kysely<Database>, appId: string, userId?: string) 
     .set({ expiresAt: new Date(), refreshId: null })
     .where('clientId', '=', appId)
     .where('expiresAt', '>', new Date())
-    .$if(Boolean(userId), (query) => query.where('userId', '=', userId!))
+    .$if(Boolean(userId), (query) => query.where('userId', '=', sure(userId)))
     .execute();
 
 export async function giveKey(transaction: Kysely<Database>, appId: string, hours = 0) {
@@ -59,7 +61,7 @@ export async function giveKey(transaction: Kysely<Database>, appId: string, hour
   const key = makeKey();
   await transaction
     .insertInto('appKeys')
-    .values({ hash: hashKey(key)!, appId, short: shorten(key) })
+    .values({ hash: sure(hashKey(key)), appId, short: shorten(key) })
     .execute();
   return key;
 }

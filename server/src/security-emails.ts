@@ -1,6 +1,7 @@
 import { emails, type SecurityEvent } from '@vocator/emails';
 
 import type { Mail } from './mail.ts';
+import { sure } from './sure.ts';
 
 interface Options {
   publicUrl: string;
@@ -26,7 +27,7 @@ export function createNotify({ publicUrl, mail }: Options) {
         return;
       }
       const email = await emails(language).security({ name: to.name, event, address, link });
-      await mail!.send({ to: to.email, ...email });
+      await sure(mail).send({ to: to.email, ...email });
     }
     return tell().catch((error) => console.error('Could not send a security email.', error));
   };

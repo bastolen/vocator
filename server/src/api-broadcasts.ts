@@ -7,6 +7,7 @@ import { refuse } from './api-errors.ts';
 import { apiRequest, Page, pageOf, readCursor, type ApiTools } from './api-request.ts';
 import type { Broadcast, Broadcasts } from './broadcasts.ts';
 import { byApp, type By } from './by.ts';
+import { sure } from './sure.ts';
 
 const Time = z.iso.datetime();
 const Id = z.object({ id: z.uuid().describe('The ID of the broadcast.') });
@@ -80,7 +81,7 @@ export const broadcastRequests = (tools: ApiTools): Record<string, ApiRequest> =
   const { broadcasts } = tools;
 
   async function readOne(db: Kysely<Database>, app: ApiApp, id: string) {
-    const [found] = await broadcasts!.read(app, { id }, db);
+    const [found] = await sure(broadcasts).read(app, { id }, db);
     if (!found) {
       throw refuse('no-broadcast');
     }
@@ -101,7 +102,7 @@ export const broadcastRequests = (tools: ApiTools): Record<string, ApiRequest> =
       ...{ method: 'POST', path: `/broadcasts/{id}/${way}`, permission: 'emails.broadcast' },
       ...{ title, description, status: 200, params: Id, answer: Shown, example: { answer } },
       async run({ app, db, address, params: { id } }) {
-        await apply(broadcasts!, db, byApp(app, address), id);
+        await apply(sure(broadcasts), db, byApp(app, address), id);
         return readOne(db, app, id);
       },
     });
@@ -117,7 +118,7 @@ export const broadcastRequests = (tools: ApiTools): Record<string, ApiRequest> =
       async run({ app, db, query: { after, emailId } }) {
         const before = readCursor(after, z.tuple([z.iso.datetime(), z.uuid()]));
         const which = { email: emailId, before, most: tools.pageSize + 1 };
-        const rows = await broadcasts!.read(app, which, db);
+        const rows = await sure(broadcasts).read(app, which, db);
         return tools.page(
           rows,
           '/broadcasts',
@@ -160,7 +161,7 @@ export const broadcastRequests = (tools: ApiTools): Record<string, ApiRequest> =
           .where('id', '=', app.id)
           .executeTakeFirstOrThrow();
         const wanted = { ...body, id, email: emailId, without, again, way: 'background' as const };
-        await broadcasts!.start(db, byApp(app, address), wanted, { name: app.name, language });
+        await sure(broadcasts).start(db, byApp(app, address), wanted, { name: app.name, language });
         return readOne(db, app, id);
       },
     }),
@@ -184,7 +185,8 @@ export const broadcastRequests = (tools: ApiTools): Record<string, ApiRequest> =
           'Goes on with a broadcast that is paused, to the people who did not get it yet. When Vocator paused it because of bounces or spam reports, a user has to look at it first.',
         answer: started,
       },
-      ({ resume }, db, by, id) => resume(db, by, id, { way: 'background', name: by.app!.name }),
+      ({ resume }, db, by, id) =>
+        resume(db, by, id, { way: 'background', name: sure(by.app).name }),
     ),
 
     'broadcasts.stop': change(

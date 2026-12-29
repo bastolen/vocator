@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 
+import { breaks, goodLink, only, px, writeBorder, writeCss } from './email-attributes.ts';
 import { typed } from './email-blocks/preformatted.ts';
 import { iconPath, sizesOf } from './email-blocks/social-icon.ts';
 import {
@@ -20,20 +21,7 @@ import {
   type Section,
 } from './email-content.ts';
 import { scopeCss, type Home } from './email-css.ts';
-import {
-  breaks,
-  byLink,
-  escape,
-  goodLink,
-  only,
-  px,
-  write,
-  writeBorder,
-  writeCss,
-  type Look,
-  type Pieces,
-  type Put,
-} from './email-render.ts';
+import { byLink, escape, write, type Look, type Pieces, type Put } from './email-render.ts';
 import {
   backgroundIn,
   colourOf,
@@ -51,6 +39,7 @@ import { formScript, formsPath } from './page-forms.ts';
 import { drawPageBlock, pluginPath } from './page-plugins.ts';
 import { playPath } from './picture-limits.ts';
 import { nameOf, type PluginBlocks } from './plugin-blocks.ts';
+import { sure } from './sure.ts';
 
 /**
  * Makes the HTML of a landing page. Emails go through MJML, because email programs only understand
@@ -60,10 +49,7 @@ import { nameOf, type PluginBlocks } from './plugin-blocks.ts';
  * those styles by their hash, and nothing else that would ever end up in a page.
  */
 
-export interface PagePictures extends Map<
-  string,
-  { path: string; width: number; height: number }
-> {}
+export type PagePictures = Map<string, { path: string; width: number; height: number }>;
 
 export interface MadePage {
   /** With places for what someone only knows during a visit, see `fillPage`. */
@@ -334,7 +320,7 @@ function drawLeaf(block: Leaf, groups: Group[], tools: Tools): string {
         ...only({ 'background-color': final.containerBackground }),
       });
     case 'line': {
-      const { width: thick, style, color } = border!;
+      const { width: thick, style, color } = sure(border);
       const { width } = final;
       const margins = { start: '0 auto', center: 'auto', end: 'auto 0' }[final.align];
       const rule = sheet.use({
@@ -398,7 +384,9 @@ function drawLeaf(block: Leaf, groups: Group[], tools: Tools): string {
       const { background, height } = final;
       const { picture, overlay = standardOverlay } = block;
       const behind = pictures.get(picture ?? '');
-      const [red, green, blue] = [1, 3, 5].map((at) => parseInt(background!.slice(at, at + 2), 16));
+      const [red, green, blue] = [1, 3, 5].map((at) =>
+        parseInt(sure(background).slice(at, at + 2), 16),
+      );
       const over = `rgba(${red},${green},${blue},${overlay / 100})`;
       const { style, align } = block;
       const html = drawAll(block.blocks, [...groups, { kind: 'cover', style, align }], tools);
@@ -490,7 +478,7 @@ function drawLeaf(block: Leaf, groups: Group[], tools: Tools): string {
         const link = goodLink(one);
         const name = escape(one.name.trim());
         const icon = sheet.use({ width: px(size), height: px(size) });
-        const inner = `<img src="${iconPath(one.network, final.background!)}" alt="${block.named ? '' : name}" width="${size}" height="${size}"${classed(icon)}>${
+        const inner = `<img src="${iconPath(one.network, sure(final.background))}" alt="${block.named ? '' : name}" width="${size}" height="${size}"${classed(icon)}>${
           block.named ? `<span>${name}</span>` : ''
         }`;
         const row = classed(
@@ -574,7 +562,7 @@ function drawLeaf(block: Leaf, groups: Group[], tools: Tools): string {
     }
     case 'plugin': {
       const known = tools.own?.plugins.findPage(block);
-      if (!known || tools.own!.leftOut.has(block.id)) {
+      if (!known || sure(tools.own).leftOut.has(block.id)) {
         return '';
       }
       const rightToLeft = directionOf(page.language) === 'rtl';
@@ -719,7 +707,7 @@ export function renderPage(
   const cut = (made: string): Pieces =>
     made
       .split(new RegExp(`${mark}:(\\d+);`))
-      .map((piece, index) => (index % 2 ? places[Number(piece)]! : piece))
+      .map((piece, index) => (index % 2 ? sure(places[Number(piece)]) : piece))
       .filter((piece) => piece !== '');
   const address = (link: string) => {
     const filled = link.replace(fieldInText, (_, field: string, fallback = '') =>
@@ -782,7 +770,7 @@ ${[
   // One for every plugin, however many blocks it has. It waits until the page is there.
   ...new Set(
     [...used].flatMap((name) => {
-      const { script, plugin } = own!.plugins.findPage(name)!;
+      const { script, plugin } = sure(sure(own).plugins.findPage(name));
       return script ? `<script type="module" src="${pluginPath(plugin)}index.js"></script>` : [];
     }),
   ),

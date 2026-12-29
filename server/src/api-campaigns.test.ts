@@ -2,6 +2,8 @@ import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 
 import type { CampaignStart, CampaignStep } from './campaign-content.ts';
 import { valuesIn } from './campaign-events.ts';
+import { sure } from './sure.ts';
+import type { Json } from './testing-json.ts';
 import {
   createTestDatabase,
   makeTestApp,
@@ -16,7 +18,6 @@ let admin: Send;
 const mails: { text?: string; html?: string; to: string }[] = [];
 let shop: TestApp;
 let reader: TestApp;
-type Json = Record<string, any>;
 const path = '/auth/api/campaigns';
 
 beforeAll(async () => {
@@ -102,7 +103,7 @@ test('an app starts a campaign for a contact, with its data', async () => {
   expect(first).toMatchObject({ status: 'started' });
   const [run] = await runs();
   expect(run).toMatchObject({ id: first.run, contactId: first.contact });
-  expect(run!.context.given).toMatchObject({
+  expect(sure(run).context.given).toMatchObject({
     values: { 'order.number': 7001, 'order.day': '2027-03-04' },
     types: { 'order.number': 'number', 'order.day': 'date' },
   });

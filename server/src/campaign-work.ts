@@ -3,7 +3,7 @@ import { randomInt } from 'node:crypto';
 import { sql, type Kysely } from 'kysely';
 
 import { emails } from '@vocator/emails';
-import type { Database } from '@vocator/plugin-kit/server';
+import type { Database, Unchecked } from '@vocator/plugin-kit/server';
 
 import {
   createContactSteps,
@@ -39,6 +39,7 @@ import {
 import type { RuleGroup, Subject } from './rules.ts';
 import type { Vault } from './secrets.ts';
 import type { Sending, SendProblem } from './sending.ts';
+import { sure } from './sure.ts';
 
 interface Options extends ChangeTools {
   sending: Sending;
@@ -50,7 +51,7 @@ interface Options extends ChangeTools {
 }
 
 /** What a step does when it is the turn of someone. */
-export type StepRun = (settings: any, run: RunTools) => Promise<StepResult | void>;
+export type StepRun = (settings: Unchecked, run: RunTools) => Promise<StepResult | void>;
 
 /** These say something about this one person, so the campaign goes on without the email. */
 const ofPerson: SendProblem[] = ['no-address', 'recipient'];
@@ -115,7 +116,7 @@ export function createStepRuns({
 
     async random({ paths }: RandomSettings) {
       let left = randomInt(paths.reduce((sum, { percent }) => sum + percent, 0));
-      return { path: paths.find(({ percent }) => (left -= percent) < 0)!.id };
+      return { path: sure(paths.find(({ percent }) => (left -= percent) < 0)).id };
     },
 
     async leave({ other, campaign }: OtherSettings, run) {
@@ -143,7 +144,7 @@ export function createStepRuns({
       }
       return {
         change: (db, contactId) =>
-          run.startNext(db, contactId, other ? campaign! : run.campaign.id),
+          run.startNext(db, contactId, other ? sure(campaign) : run.campaign.id),
       };
     },
 
@@ -166,7 +167,7 @@ export function createStepRuns({
         if (!(await mail.canSend())) {
           throw new CannotGoOn('There is no mail server.');
         }
-        const { id, form } = context.entry!;
+        const { id, form } = sure(context.entry);
         const email = await emails(language).spamMessage({
           ...{ name: user?.name, form: form.name, campaign: campaign.name },
           message: await writeNote(db, '', text, context, tools),
@@ -174,7 +175,7 @@ export function createStepRuns({
             ? `${publicUrl}/auth/forms/${form.id}/entries/${id}`
             : undefined,
         });
-        await mail.send({ to: user?.email ?? settings.address!, ...email });
+        await mail.send({ to: user?.email ?? sure(settings.address), ...email });
         return { details: { told: 'sent' } };
       }
       const contact = await db
@@ -200,7 +201,7 @@ export function createStepRuns({
         // Someone at another address cannot open the contact.
         link: user && `${publicUrl}/auth/contacts/${contactId}`,
       });
-      await mail.send({ to: user?.email ?? settings.address!, ...email });
+      await mail.send({ to: user?.email ?? sure(settings.address), ...email });
       return { details: { told: 'sent' } };
     },
   };
@@ -243,7 +244,10 @@ const startSubjectsOf = ({ entry, given }: Context): Subject[] =>
     ),
     ...Object.entries(given?.types ?? {}).map(
       ([name, type]) =>
-        [`${given!.start === 'event' ? 'event' : 'start'}:${name}`, kindOfGiven(type)] as const,
+        [
+          `${sure(given).start === 'event' ? 'event' : 'start'}:${name}`,
+          kindOfGiven(type),
+        ] as const,
     ),
   ].flatMap(([on, kind]) =>
     kind
@@ -274,7 +278,7 @@ async function fits(
       const { rows } = await sql<{
         fits: boolean;
       }>`select coalesce(${condition}, false) as fits`.execute(db);
-      return rows[0]!.fits;
+      return sure(rows[0]).fits;
     }
     const found = await db
       .selectFrom('contacts')

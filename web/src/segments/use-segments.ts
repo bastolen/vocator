@@ -5,6 +5,7 @@ import { useLanguage } from '@vocator/ui-kit';
 
 import type { RuleGroup, Subject } from '../../../server/src/rules.ts';
 import { useTranslated } from '../fields/use-fields.ts';
+import { sure } from '../sure.ts';
 
 /** A segment in the list. */
 export interface SegmentRow {
@@ -73,5 +74,5 @@ export function useAboutRules(path = '/segments/about') {
     [data, language],
   );
   const subjects = useTranslated(named);
-  return { ...answer, data: data && { ...data, subjects: subjects! } };
+  return { ...answer, data: data && { ...data, subjects: sure(subjects) } };
 }

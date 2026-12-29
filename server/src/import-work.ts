@@ -27,6 +27,7 @@ import type { PluginRules } from './rule-query.ts';
 import { decide, readDetails, saveContact, type Decision } from './save-contact.ts';
 import { findForAll, saveContacts, type Person } from './save-contacts.ts';
 import { addToSegment, segmentToFill } from './segment-import.ts';
+import { sure } from './sure.ts';
 import { setContactable } from './unsubscribing.ts';
 
 /** How long a file waits for someone, and how long the list of skipped rows stays. */
@@ -101,10 +102,10 @@ export async function beginRound(
 ) {
   let from = first;
   if (one.importedPosition !== null) {
-    from = { position: Number(one.importedPosition), row: one.importedRow! };
+    from = { position: Number(one.importedPosition), row: sure(one.importedRow) };
   } else if (settings.titles) {
     const [titles] = await readNext(db, one, first, 1);
-    from = titles!.next;
+    from = sure(titles).next;
   }
   return {
     ...{ done: 0, position: from.position, row: from.row, round: randomUUID(), failures: 0 },
@@ -140,7 +141,9 @@ export function createImportWork(
         return;
       }
       const since = Date.now();
-      while (await importSome(db, { ...tools, since }, id)) {}
+      while (await importSome(db, { ...tools, since }, id)) {
+        // The condition does the work.
+      }
     },
     /** Does everything that waits, until `signal`. Gives whether nothing went wrong. */
     async run(signal: AbortSignal, log: Pick<Console, 'log' | 'error'>) {
@@ -166,7 +169,7 @@ export function createImportWork(
         if (!one || one.status === 'checking' || one.status === 'running') {
           continue;
         }
-        const { added, updated, skipped } = (one.result ?? one.checked)!;
+        const { added, updated, skipped } = sure(one.result ?? one.checked);
         const counts = `${added} new, ${updated} updated, ${skipped} skipped`;
         if (one.problem) {
           good = false;
@@ -197,7 +200,9 @@ async function checkAllChanged(db: Kysely<Database>, ways: PluginWays) {
       await lockDuplicates(transaction);
       return checkChanged(transaction, ways);
     });
-  while (await check()) {}
+  while (await check()) {
+    // The condition does the work.
+  }
 }
 
 /**
@@ -213,7 +218,7 @@ export async function importSome(db: Kysely<Database>, tools: Tools, only?: stri
         .selectFrom('contactImports')
         .selectAll()
         .where('status', 'in', ['checking', 'running'])
-        .$if(only !== undefined, (query) => query.where('id', '=', only!))
+        .$if(only !== undefined, (query) => query.where('id', '=', sure(only)))
         // The one that waited longest, so a small import does not wait for a large one.
         .orderBy('workedAt')
         .limit(1)
@@ -295,7 +300,9 @@ async function doPart(db: Kysely<Database>, one: SavedImport, tools: Tools) {
   if (isReal) {
     await lockDuplicates(db);
     await lockFields(db);
-    while (await checkChanged(db, tools.ways)) {}
+    while (await checkChanged(db, tools.ways)) {
+      // The condition does the work.
+    }
     // What others changed just before is not because of this import.
     await sql`
       update possible_duplicates set found_at = found_at - interval '1 microsecond'
@@ -308,8 +315,8 @@ async function doPart(db: Kysely<Database>, one: SavedImport, tools: Tools) {
     if (!user?.may('contacts.edit')) {
       throw notAllowed();
     }
-    checkColumns(settings!, fields, user);
-    const { segmentId } = settings!;
+    checkColumns(sure(settings), fields, user);
+    const { segmentId } = sure(settings);
     if (segmentId) {
       segment = await segmentToFill(db, user, tools.rules, segmentId, isReal);
     }
@@ -319,22 +326,23 @@ async function doPart(db: Kysely<Database>, one: SavedImport, tools: Tools) {
     return;
   }
 
+  const choices = sure(settings);
   const from = { position: Number(one.position), row: one.row };
   const rows = await readNext(db, one, from, rowsAtOnce);
   const given = {
-    ...{ ...tools, known, from: { user: user!, id, name } },
-    only: settings!.mode === 'both' ? undefined : settings!.mode,
+    ...{ ...tools, known, from: { user: sure(user), id, name } },
+    only: choices.mode === 'both' ? undefined : choices.mode,
   };
   const repeats =
-    !isReal || settings!.columns.includes(idColumn)
-      ? await findRepeats(db, one.round!, rows, settings!)
+    !isReal || choices.columns.includes(idColumn)
+      ? await findRepeats(db, sure(one.round), rows, choices)
       : new Set<number>();
   const outcomes = new Map<number, Outcome>();
   const people: Row[] = [];
   const stopping = new Map<number, Stop[]>();
   for (const { number, cells } of rows) {
-    const { vocatorId: contactId, ...details } = detailsOf(cells, settings!, fields);
-    const wanted = stopsOf(cells, settings!);
+    const { vocatorId: contactId, ...details } = detailsOf(cells, choices, fields);
+    const wanted = stopsOf(cells, choices);
     if ('unclear' in wanted) {
       outcomes.set(number, { status: 'refused', problem: 'import-since', field: wanted.unclear });
       continue;
@@ -352,9 +360,9 @@ async function doPart(db: Kysely<Database>, one: SavedImport, tools: Tools) {
     ? await saveRows(db, people, given)
     : await lookAt(db, people, given, repeats);
   for (const [index, { number }] of people.entries()) {
-    outcomes.set(number, found[index]!);
+    outcomes.set(number, sure(found[index]));
   }
-  await stopThem(db, outcomes, stopping, isReal && { userId: user!.id, import: { id, name } });
+  await stopThem(db, outcomes, stopping, isReal && { userId: sure(user).id, import: { id, name } });
 
   const counts = structuredClone((isReal ? one.result : one.checked) ?? nothing);
   const skipped: Skipped[] = [];
@@ -370,7 +378,7 @@ async function doPart(db: Kysely<Database>, one: SavedImport, tools: Tools) {
       isSame,
       contactId,
       duplicates,
-    } = outcomes.get(number)!;
+    } = sure(outcomes.get(number));
     if (about) {
       rowOf.set(about, number);
     }
@@ -389,17 +397,17 @@ async function doPart(db: Kysely<Database>, one: SavedImport, tools: Tools) {
       (one) => one.problem === problem && one.field === (field ?? null),
     );
     if (!reason) {
-      reason = { problem: problem!, field: field ?? null, count: 0, rows: [] };
+      reason = { problem: sure(problem), field: field ?? null, count: 0, rows: [] };
       counts.reasons.push(reason);
     }
     if (++reason.count <= 5) {
       reason.rows.push(number);
     }
     const cellOf = (name: string) =>
-      readCell(cells[settings!.columns.indexOf(name)]).slice(0, 200).toWellFormed();
+      readCell(cells[choices.columns.indexOf(name)]).slice(0, 200).toWellFormed();
     const name = [cellOf('firstName'), cellOf('lastName')].filter(Boolean).join(' ');
     skipped.push({
-      ...{ number, problem: problem!, field: field ?? null },
+      ...{ number, problem: sure(problem), field: field ?? null },
       // Enough to know who it is about.
       who: name || cellOf('email') || cellOf('externalId') || cellOf(idColumn),
       value: field ? cellOf(columnOf(field)) : null,
@@ -408,13 +416,15 @@ async function doPart(db: Kysely<Database>, one: SavedImport, tools: Tools) {
   }
 
   if (isReal) {
-    while (await checkChanged(db, tools.ways, rowsAtOnce)) {}
+    while (await checkChanged(db, tools.ways, rowsAtOnce)) {
+      // The condition does the work.
+    }
     counts.duplicates += await keepDuplicates(db, id, rowOf);
     await keepSkipped(db, id, skipped);
     if (segment) {
       const joined = await addToSegment(db, [...imported], {
-        ...{ segment, plugins: tools.rules, userId: user!.id, import: { id, name } },
-        since: one.startedAt!,
+        ...{ segment, plugins: tools.rules, userId: sure(user).id, import: { id, name } },
+        since: sure(one.startedAt),
       });
       counts.joined = (counts.joined ?? 0) + joined;
     }
@@ -648,7 +658,7 @@ async function stopThem(
   real: false | { userId: string; import: { id: string; name: string } },
 ) {
   for (const [number, wanted] of stopping) {
-    const outcome = outcomes.get(number)!;
+    const outcome = sure(outcomes.get(number));
     if (outcome.status === 'refused' || !outcome.id) {
       continue;
     }
@@ -692,7 +702,7 @@ async function findRepeats(
   const first = new Map<string, number>();
   const repeats = new Set<number>();
   for (const [index, { number, cells }] of rows.entries()) {
-    const [id, externalId] = [ids[index]!, cellOf(cells, 'externalId')];
+    const [id, externalId] = [sure(ids[index]), cellOf(cells, 'externalId')];
     const email = cellOf(cells, 'email').toLowerCase();
     const person = id
       ? `id ${now.get(id) ?? id}`
@@ -763,7 +773,13 @@ export async function tellAboutImports(
         continue;
       }
       const link = `${publicUrl}/auth/contacts/import/${id}`;
-      const about = { name: user.name, file, isDone: status === 'done', counts: result!, link };
+      const about = {
+        name: user.name,
+        file,
+        isDone: status === 'done',
+        counts: sure(result),
+        link,
+      };
       await mail.send({ to: user.email, ...(await emails(language).importEnd(about)) });
     } catch (error) {
       console.error('Could not send an email about an import.', error);

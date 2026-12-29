@@ -1,5 +1,6 @@
 import type { Block, Section } from '../email-content.ts';
 import type { Node } from '../email-render.ts';
+import { sure } from '../sure.ts';
 
 export interface Row {
   children: Node[];
@@ -31,7 +32,7 @@ export function boxGroups(
       const box = { padding: '0', ...look(group) };
       made.push({ tagName: 'mj-wrapper', attributes: box, children: [] });
     }
-    made.at(-1)!.children.push({
+    sure(made.at(-1)).children.push({
       tagName: 'mj-section',
       attributes: { direction, padding: '0', ...attributes },
       children,

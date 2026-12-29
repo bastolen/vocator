@@ -33,6 +33,7 @@ import { createUser, notAllowed } from './permissions.ts';
 import { claimCode, findSteps, isStrong, type Step } from './second-step.ts';
 import { createVault, readSecrets } from './secrets.ts';
 import { createNotify } from './security-emails.ts';
+import { sure } from './sure.ts';
 import { addressHeader } from './visitor.ts';
 
 const hour = 60 * 60;
@@ -106,7 +107,7 @@ export function createAuth({ db, publicUrl, secret, mail, cookiePrefix = 'vocato
       .where('id', '=', userId)
       .executeTakeFirst();
     if (to) {
-      void notify({ to, language, address: entry!.address }, { kind: 'passwordChanged' });
+      void notify({ to, language, address: sure(entry).address }, { kind: 'passwordChanged' });
     }
   }
 
@@ -191,7 +192,7 @@ export function createAuth({ db, publicUrl, secret, mail, cookiePrefix = 'vocato
           );
 
           async function sendPasswordLink() {
-            if (!(await mail!.canSend())) {
+            if (!(await sure(mail).canSend())) {
               return;
             }
             if (!(await mayEmail(db, user.id, 'password'))) {
@@ -205,7 +206,7 @@ export function createAuth({ db, publicUrl, secret, mail, cookiePrefix = 'vocato
             const make = emails(request?.headers.get('accept-language'));
             const link = passwordUrl(token);
             const email = await make.newPassword({ name: user.name, link, hours: 1 });
-            await mail!.send({ to: user.email, ...email });
+            await sure(mail).send({ to: user.email, ...email });
           }
         }),
     },
@@ -343,7 +344,7 @@ export function createAuth({ db, publicUrl, secret, mail, cookiePrefix = 'vocato
       void notify({ to: { name, email }, language, address }, { kind: 'codeUsed' });
       return;
     }
-    if (!isAPIError(returned) || !codePaths[context.path!]) {
+    if (!isAPIError(returned) || !codePaths[context.path ?? '']) {
       return;
     }
     if (!wrongCode.includes(returned.body?.code ?? '')) {
@@ -446,7 +447,7 @@ export function createAuth({ db, publicUrl, secret, mail, cookiePrefix = 'vocato
     if (!user && !settingUp) {
       throw fail(401, 'Log in first.', 'log-in');
     }
-    request.user = (user ?? settingUp)!;
+    request.user = sure(user ?? settingUp);
     Object.assign(response.locals, { sessionId, settingUp: Boolean(settingUp) });
     next();
   };
@@ -519,8 +520,8 @@ export function createAuth({ db, publicUrl, secret, mail, cookiePrefix = 'vocato
       return { user: null };
     }
     const { lastSeenAt, mode, twoFactorEnabled, ...user } = row;
-    const step = session!.session.secondStep;
-    const about = { mode, sessionId: session!.session.id };
+    const step = sure(session).session.secondStep;
+    const about = { mode, sessionId: sure(session).session.id };
     if (row.admin ? !step || step === 'email' : twoFactorEnabled && !step) {
       const missing = row.admin && (step || !twoFactorEnabled);
       if (!missing || isStrong(await findSteps(db, row.id))) {

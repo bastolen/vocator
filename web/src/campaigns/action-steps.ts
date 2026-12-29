@@ -12,7 +12,7 @@ import {
   UserMinusIcon,
 } from '@phosphor-icons/react';
 
-import type { CampaignStepScreen } from '@vocator/plugin-kit/screen';
+import type { CampaignStepScreen, Unchecked } from '@vocator/plugin-kit/screen';
 import type { TextPart } from '@vocator/ui-kit';
 
 import type {
@@ -28,6 +28,7 @@ import type {
   TagsSettings,
 } from '../../../server/src/campaign-content.ts';
 import { actionWords as formWords } from '../forms/action-words.ts';
+import { sure } from '../sure.ts';
 import {
   ChangeFields,
   ColleagueFields,
@@ -46,7 +47,7 @@ import { SystemFields } from './system-fields.tsx';
 
 type Screen<Settings> = Omit<CampaignStepScreen<Settings>, 'title' | 'Settings'> & {
   title?: (settings: Settings, tools: OwnTools) => string | undefined;
-  Settings: (props: any) => React.ReactNode;
+  Settings: (props: Unchecked) => React.ReactNode;
 };
 
 const isolate = (name: string) => `\u2068${name}\u2069`;
@@ -56,12 +57,13 @@ const nameIn = (list: { id: string; name: string }[], id?: string) =>
   list.find((one) => one.id === id)?.name;
 /** The first words of a text, with the names of what is filled in. */
 const startOf = (parts: TextPart[], titleOf = (field: string) => field) =>
-  parts
-    .map((part) => (part.type === 'text' ? part.text : `[${titleOf(part.field)}]`))
-    .join('')
-    .trim()
-    .split('\n')[0]!
-    .slice(0, 80);
+  sure(
+    parts
+      .map((part) => (part.type === 'text' ? part.text : `[${titleOf(part.field)}]`))
+      .join('')
+      .trim()
+      .split('\n')[0],
+  ).slice(0, 80);
 
 const fields: Screen<FieldsSettings> = {
   icon: PencilSimpleIcon,
@@ -192,7 +194,7 @@ export const actionSteps = (language: string) =>
     ['note', note, 'contacts.edit'],
     ['start', start],
     ['delete', deletes],
-  ] as const satisfies [keyof typeof actionWords.en.kinds, Screen<any>, string?][];
+  ] as const satisfies [keyof typeof actionWords.en.kinds, Screen<Unchecked>, string?][];
 
 export const isAction = (type: string) => type === 'leave' || type in actionWords.en.kinds;
 

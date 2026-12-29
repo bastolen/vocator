@@ -6,6 +6,7 @@ import { estimate } from './broadcast-people.ts';
 import type { Content } from './email-content.ts';
 import type { Failure, SendMail } from './mail.ts';
 import { findUser } from './permissions.ts';
+import { sure } from './sure.ts';
 import { createTestDatabase, startVocator, type Send } from './testing.ts';
 
 const { db, drop } = await createTestDatabase();
@@ -144,7 +145,7 @@ const kinds = async () =>
   (await db.selectFrom('activity').select('kind').orderBy('at').execute())
     .map(({ kind }) => kind)
     .filter((kind) => kind.startsWith('broadcast.'));
-const addresses = (contacts: string[]) => contacts.map((id) => addressOf.get(id)!).toSorted();
+const addresses = (contacts: string[]) => contacts.map((id) => sure(addressOf.get(id))).toSorted();
 
 test('everyone in the segments gets it once, and a second run sends nothing', async () => {
   const [one, both, other] = (await persons(3)) as [string, string, string];
@@ -223,7 +224,7 @@ test('an estimate says that it is one', async () => {
     .select('id')
     .where('email', '=', 'admin@example.com')
     .executeTakeFirstOrThrow();
-  const user = (await findUser(db, id))!;
+  const user = sure(await findUser(db, id));
   const audience = { emailId: await makeEmail(), kind: 'service' as const, segments, without: [] };
   const all = { ...audience, again: false };
   // With so few contacts, it looks at all of them.
@@ -530,7 +531,7 @@ test('a full service gets the rest later', async () => {
 
 test('one bad address stops nobody else', async () => {
   const members = await persons(3);
-  const bad = addressOf.get(members[1]!);
+  const bad = addressOf.get(sure(members[1]));
   failure = (to) => (to === bad ? ({ problem: 'address' } as Partial<Failure>) : undefined);
   const made = await start(await makeEmail(), [await segment('Bad', members)]);
   await run();

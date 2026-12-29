@@ -12,6 +12,7 @@ import { Button, Notice, useWords } from '@vocator/ui-kit';
 import { BackupCodes, useNewApp } from '../add-step.tsx';
 import { readDevice } from '../device.ts';
 import { addPasskey, canUsePasskeys } from '../passkeys.ts';
+import { sure } from '../sure.ts';
 import { useLogOut } from '../use-log-out.ts';
 import { useTask } from '../use-task.ts';
 import { words } from '../words.ts';
@@ -66,7 +67,9 @@ export function SetUpStep({ onDone }: { onDone: () => void }) {
   return (
     <LoginLayout icon={ShieldCheckIcon} title={text.protectAccount} intro={text.protectAccountText}>
       <div className={loginForm}>
-        {(problem ?? newApp.problem) && <Notice tone="bad" title={(problem ?? newApp.problem)!} />}
+        {(problem ?? newApp.problem) && (
+          <Notice tone="bad" title={sure(problem ?? newApp.problem)} />
+        )}
         {canUsePasskeys() && (
           <Choice text={text.passkeyText}>
             <Button

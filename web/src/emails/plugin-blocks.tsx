@@ -10,11 +10,14 @@ import {
   type ReactNode,
 } from 'react';
 
-import { useUser, type EmailBlockScreen } from '@vocator/plugin-kit/screen';
+import { useUser } from '@vocator/plugin-kit/screen';
+import type { Unchecked, EmailBlockScreen } from '@vocator/plugin-kit/screen';
 import { useLanguage, useWords, type Icon } from '@vocator/ui-kit';
 
 import type { Block, PluginBlock } from '../../../server/src/email-content.ts';
 import type { Plugin } from '../app.tsx';
+import { sure } from '../sure.ts';
+import { useNewest } from '../use-newest.ts';
 import { kindOf, type PluginKind } from './blocks.ts';
 import { useInPage, usePageBlocks } from './in-page.ts';
 import { emailWords } from './words.ts';
@@ -26,10 +29,10 @@ interface KnownBlock extends Omit<PluginKind, 'settings'> {
   on: ('email' | 'page')[];
   /** Whether this person can add it. */
   mayAdd: boolean;
-  screen?: EmailBlockScreen<any>;
+  screen?: EmailBlockScreen<Unchecked>;
 }
 
-type Screens = Record<string, EmailBlockScreen<any>>;
+type Screens = Record<string, EmailBlockScreen<Unchecked>>;
 interface Known {
   blocks: KnownBlock[];
   load: () => void;
@@ -48,8 +51,7 @@ export function PluginBlocksProvider({
   const { may } = useUser();
   const [screens, setScreens] = useState<Record<string, Screens | 'failed'>>({});
   const started = useRef(new Set<string>());
-  const now = useRef(plugins);
-  now.current = plugins;
+  const now = useNewest(plugins);
 
   const load = useCallback(() => {
     for (const { id, blocks, error, screen } of now.current) {
@@ -62,7 +64,7 @@ export function PluginBlocksProvider({
         () => setScreens((all) => ({ ...all, [id]: 'failed' })),
       );
     }
-  }, []);
+  }, [now]);
 
   const known = useMemo(
     () => ({
@@ -87,7 +89,7 @@ export function PluginBlocksProvider({
   return (
     <PluginBlocksContext value={known}>
       {styles.map(({ id, style }) => (
-        <link key={id} rel="stylesheet" href={style!} precedence="default" />
+        <link key={id} rel="stylesheet" href={sure(style)} precedence="default" />
       ))}
       {children}
     </PluginBlocksContext>

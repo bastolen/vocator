@@ -8,6 +8,7 @@ import { refuse, type FieldError } from './api-errors.ts';
 import { apiRequest, type ApiTools } from './api-request.ts';
 import { currentId, noContact } from './contacts.ts';
 import { noEmail } from './emails.ts';
+import { sure } from './sure.ts';
 
 const Time = z.iso.datetime();
 const when = (what: string) => Time.nullable().describe(what);
@@ -108,7 +109,7 @@ export const sentEmailRequests = ({ mail, sending }: ApiTools): Record<string, A
       if (!(await mail?.canSend())) {
         throw refuse('cannot-email');
       }
-      const { id, status } = await sending!.add(db, {
+      const { id, status } = await sure(sending).add(db, {
         ...{ contactId: contact.id, emailId },
         source: {
           type: 'app',
@@ -121,7 +122,7 @@ export const sentEmailRequests = ({ mail, sending }: ApiTools): Record<string, A
         ),
       });
       if (status === 'waiting') {
-        afterwards(async () => sending!.soon(id));
+        afterwards(async () => sure(sending).soon(id));
       }
       return readSent(db, app, id);
     },

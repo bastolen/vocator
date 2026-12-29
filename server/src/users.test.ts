@@ -12,6 +12,7 @@ import type { Database } from '@vocator/plugin-kit/server';
 import { createAuth } from './auth.ts';
 import { migrate } from './database.ts';
 import { createUser } from './permissions.ts';
+import { sure } from './sure.ts';
 import {
   createTestDatabase,
   password,
@@ -92,7 +93,7 @@ test('every password link of someone works, until one is used', async () => {
   const { rows } = await sql<{
     all: string;
   }>`select string_agg(identifier, ' ') as all from user_links`.execute(db);
-  expect(rows[0]!.all ?? '').not.toContain('reset-password:');
+  expect(sure(rows[0]).all ?? '').not.toContain('reset-password:');
 });
 
 test('an invitation says who it is for and from, and they can correct their name', async () => {
@@ -145,25 +146,25 @@ test('someone who forgot their password gets a link, and unknown addresses get t
   const before = mails.length;
   expect(await ask('forgot@example.com')).toEqual(await ask('nobody@example.com'));
   await vi.waitFor(() => expect(mails.slice(before)).toHaveLength(1));
-  await vocator.logIn('forgot@example.com', mails.at(-1)!.text.match(/http\S+/)![0]);
+  await vocator.logIn('forgot@example.com', sure(sure(mails.at(-1)).text.match(/http\S+/))[0]);
 });
 
 test('emails are in the language of the browser that asks for them', async () => {
   const roleId = adminRole;
   const json = { email: 'bram@example.com', roleId };
   await admin('/auth/api/users', { json, headers: { 'Accept-Language': 'nl' } });
-  expect(mails.at(-1)!.subject).toBe('Admin nodigt je uit voor Vocator');
+  expect(sure(mails.at(-1)).subject).toBe('Admin nodigt je uit voor Vocator');
   const ask = { json: { email: json.email }, headers: { 'Accept-Language': 'nl-BE,nl;q=0.9' } };
   await vocator.browser()('/auth/api/auth/request-password-reset', ask);
   await vi.waitFor(() =>
-    expect(mails.at(-1)!.subject).toBe('Kies een nieuw wachtwoord voor Vocator'),
+    expect(sure(mails.at(-1)).subject).toBe('Kies een nieuw wachtwoord voor Vocator'),
   );
   await admin('/auth/api/users', {
     json: { ...json, email: 'lena@example.com' },
     headers: { 'Accept-Language': 'de' },
   });
-  expect(mails.at(-1)!.subject).toBe('Admin invited you to Vocator');
-  expect(mails.at(-1)!.text).toContain('invited you to Vocator.');
+  expect(sure(mails.at(-1)).subject).toBe('Admin invited you to Vocator');
+  expect(sure(mails.at(-1)).text).toContain('invited you to Vocator.');
 });
 
 test('switching a user off logs them out and keeps them out', async () => {
@@ -316,8 +317,8 @@ test('guessing the password of one account from many addresses is slowed down', 
     select extract(epoch from next_at - now())::int as wait from login_attempts where email = 'target@example.com'`.execute(
     db,
   );
-  expect(rows[0]!.wait).toBeGreaterThan(50);
-  expect(rows[0]!.wait).toBeLessThanOrEqual(60);
+  expect(sure(rows[0]).wait).toBeGreaterThan(50);
+  expect(sure(rows[0]).wait).toBeLessThanOrEqual(60);
 
   // A new password link helps at once, and the right password starts the count again.
   const { link: newLink } = await (await admin(`/auth/api/users/${id}/link`, { json: {} })).json();
@@ -381,7 +382,7 @@ test('passwords are kept as Argon2id, and older ones are converted at the next l
     const { rows } = await sql<{
       password: string;
     }>`select password from user_logins where user_id = ${id}`.execute(db);
-    return rows[0]!.password;
+    return sure(rows[0]).password;
   };
   expect(await stored()).toMatch(/^\$argon2id\$v=19\$m=65536,t=3,p=1\$/);
 
@@ -407,7 +408,7 @@ test('browsers get strict rules, and keep no copy of personal answers', async ()
     rmSync(webDir, { recursive: true });
   });
   const page = await withPage.visitor('/', { headers: { Accept: 'text/html' } });
-  const policy = page.headers.get('Content-Security-Policy')!;
+  const policy = sure(page.headers.get('Content-Security-Policy'));
   expect(policy).toContain("frame-ancestors 'none'");
   expect(policy).toMatch(/script-src 'self' 'sha256-[^']+';/);
   expect(page.headers.get('X-Content-Type-Options')).toBe('nosniff');
@@ -461,16 +462,16 @@ test('a permission covers your own items, those of your role, or all', async () 
       db
         .insertInto('users')
         .values([
-          { name: 'me', email: 'me@example.com', roleId: red!.id },
-          { name: 'colleague', email: 'colleague@example.com', roleId: red!.id },
-          { name: 'other', email: 'other@example.com', roleId: blue!.id },
+          { name: 'me', email: 'me@example.com', roleId: sure(red).id },
+          { name: 'colleague', email: 'colleague@example.com', roleId: sure(red).id },
+          { name: 'other', email: 'other@example.com', roleId: sure(blue).id },
         ])
         .returning(['id', 'name', 'email', 'roleId'])
         .execute(),
     );
   // Pretend that everyone owns one item: their own row.
   const reached = async (permissions: Database['roles']['permissions']) => {
-    const user = createUser({ ...people[0]!, role: 'Red', admin: false, permissions });
+    const user = createUser({ ...sure(people[0]), role: 'Red', admin: false, permissions });
     const rows = await db
       .selectFrom('users')
       .select('name')

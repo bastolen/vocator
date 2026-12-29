@@ -8,6 +8,7 @@ import type { Content } from './email-content.ts';
 import { formAfter, formTexts, type FormBlock } from './form-content.ts';
 import { createVisits } from './form-visits.ts';
 import type { Failure } from './mail.ts';
+import type { Json } from './testing-json.ts';
 import { createTestDatabase, startVocator, testSecret, type Send } from './testing.ts';
 
 const { db, drop } = await createTestDatabase();
@@ -204,7 +205,7 @@ test('the results say what the runs did, where they are and what the email did',
   expect(found.left).toEqual([{ reason: 'end', step: 'split', runs: 1 }]);
 
   const here = await listed(id, 'step=wait');
-  expect(here.people.map(({ contact }: any) => contact.name)).toEqual(['bo@example.com']);
+  expect(here.people.map(({ contact }: Json) => contact.name)).toEqual(['bo@example.com']);
   expect(here.people[0].dueAt > here.people[0].since).toBe(true);
   expect((await listed(id)).people).toHaveLength(2);
   expect((await listed(id, 'now=true')).people).toHaveLength(1);
@@ -217,7 +218,7 @@ test('the results say what the runs did, where they are and what the email did',
     .executeTakeFirstOrThrow();
   const [way] = await answer(admin(`${path}/${id}/people/${contact}`));
   expect(way).toMatchObject({ version: 1, reason: 'end', step: null });
-  expect(way.steps.map(({ step, path }: any) => [step.id, path])).toEqual([
+  expect(way.steps.map(({ step, path }: Json) => [step.id, path])).toEqual([
     ['email', undefined],
     ['split', 'click'],
   ]);

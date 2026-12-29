@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api, useUser } from '@vocator/plugin-kit/screen';
 import { Button, Glyph, Loading, Notice, TextLink, useLanguage, useWords } from '@vocator/ui-kit';
 
+import { sure } from '../sure.ts';
 import { useLogOut } from '../use-log-out.ts';
 import { useTask } from '../use-task.ts';
 import { words } from '../words.ts';
@@ -67,7 +68,7 @@ export function ConnectPage({ go = leave }: { go?: (url: string) => void }) {
 
   const answer = (allow: boolean) =>
     run(async () => {
-      const json = { query: question!.query, allow };
+      const json = { query: sure(question).query, allow };
       goBack((await api<{ url: string }>('/connect/answer', { json })).url);
     });
 

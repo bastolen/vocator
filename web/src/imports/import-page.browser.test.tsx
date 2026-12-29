@@ -7,6 +7,8 @@ import { UserContext, type CurrentUser } from '@vocator/plugin-kit/screen';
 import { LanguageProvider } from '@vocator/ui-kit';
 
 import '../style.css';
+import type { Json } from '../../../server/src/testing-json.ts';
+import { sure } from '../sure.ts';
 import { ImportPage } from './import-page.tsx';
 
 const user = { may: () => true } as unknown as CurrentUser;
@@ -69,7 +71,7 @@ async function open(first: object, ...answers: object[]) {
   const sent: { url: string; body?: unknown }[] = [];
   vi.spyOn(window, 'fetch').mockImplementation(async (url, options) => {
     if (String(url).endsWith('/about')) {
-      const added = { id: 'b', title: 'Added', fields: fields.map((field: any) => field.name) };
+      const added = { id: 'b', title: 'Added', fields: fields.map((field: Json) => field.name) };
       return Response.json({ ...about, fields, groups: [...groups, added] });
     }
     if (String(url).includes('/skipped')) {
@@ -87,7 +89,7 @@ async function open(first: object, ...answers: object[]) {
       return Response.json({ id: 'n' }, { status: 201 });
     }
     if (String(url).endsWith('/contact-fields')) {
-      const { name, title } = JSON.parse(options!.body as string);
+      const { name, title } = JSON.parse(sure(options).body as string);
       fields = [{ name, title, type: 'text', groupId: 'b', sensitive: false }];
       return new Response(null, { status: 204 });
     }
@@ -252,7 +254,7 @@ test('makes a segment for everyone in the file, and says how many joined it', as
   await page.getByRole('button', { name: 'Make segment' }).click();
   await expect.element(choice).toHaveTextContent('Course');
   await page.getByRole('button', { name: 'Check', exact: true }).click();
-  expect(sent[0]!.body).toMatchObject({ segmentId: 'n' });
+  expect(sure(sent[0]).body).toMatchObject({ segmentId: 'n' });
   // Nobody changes, and they can still join it.
   await page.getByRole('button', { name: 'Import 2 contacts' }).click();
   await expect.element(page.getByText('Added to segment')).toBeVisible();

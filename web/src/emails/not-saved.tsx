@@ -1,9 +1,11 @@
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { useNavigate } from 'react-router';
 
 import { useApi, useUser } from '@vocator/plugin-kit/screen';
+import type { Unchecked } from '@vocator/plugin-kit/screen';
 import { Button, Notice, toast, useLanguage, useWords } from '@vocator/ui-kit';
 
+import { useNewest } from '../use-newest.ts';
 import { useExplain, useTask } from '../use-task.ts';
 import { inOrder, isColumns, isBox } from './blocks.ts';
 import type { Block, Draft, Problem } from './draft.ts';
@@ -12,22 +14,23 @@ import { useNameOfKind } from './plugin-blocks.tsx';
 import { emailWords } from './words.ts';
 
 /** Says what could not be saved when someone goes to another page. It is kept until they come back. */
-export function useLeave(draft: Draft<any, any>) {
+export function useLeave(draft: Draft<Unchecked, Unchecked>) {
   const text = useWords(emailWords);
   const navigate = useNavigate();
-  const left = useRef(() => {});
-  left.current = () =>
-    void draft.flush().then((saved) => {
-      if (saved) {
-        return;
-      }
-      toast({
-        kind: 'failed',
-        title: text.leftUnsaved(draft.get().name),
-        action: { label: text.goBack, onClick: () => navigate(draft.path) },
-      });
-    });
-  useEffect(() => () => left.current(), []);
+  const left = useNewest(
+    () =>
+      void draft.flush().then((saved) => {
+        if (saved) {
+          return;
+        }
+        toast({
+          kind: 'failed',
+          title: text.leftUnsaved(draft.get().name),
+          action: { label: text.goBack, onClick: () => navigate(draft.path) },
+        });
+      }),
+  );
+  useEffect(() => () => left.current(), [left]);
 }
 
 /** Says what is wrong with one of these blocks. */
@@ -54,7 +57,7 @@ export function useSay(blocks: Block[]) {
 }
 
 interface Props {
-  draft: Draft<any, any>;
+  draft: Draft<Unchecked, Unchecked>;
   reload: () => void;
   /** For what is not the draft of an email. */
   own?: { notSaved: string; otherChange: string };
@@ -66,10 +69,18 @@ export function NotSaved({ draft, reload, own }: Props) {
   const explain = useExplain();
   const { status, error } = draft.get();
   if (status === 'offline') {
-    return <Notice tone="wait" title={text.notSaved} children={text.noConnection} />;
+    return (
+      <Notice tone="wait" title={text.notSaved}>
+        {text.noConnection}
+      </Notice>
+    );
   }
   if (status === 'refused') {
-    return <Notice tone="bad" title={text.notSaved} children={explain(error)} />;
+    return (
+      <Notice tone="bad" title={text.notSaved}>
+        {explain(error)}
+      </Notice>
+    );
   }
   return status === 'conflict' && <Conflict {...{ draft, reload, own }} />;
 }

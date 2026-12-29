@@ -1,6 +1,7 @@
 import { Accordion, Checkbox, Stack } from '@vocator/ui-kit';
 
 import preview from '../.storybook/preview.tsx';
+import { sure } from '../src/components/sure.ts';
 
 /**
  * Parts of a screen under each other, which you open one by one.
@@ -37,9 +38,9 @@ export const Examples = meta.story(function Example() {
 /** With a part open. */
 export const Open = Examples.extend({
   play: async ({ canvasElement, userEvent }) => {
-    const part = canvasElement.querySelector('summary')!;
+    const part = sure(canvasElement.querySelector('summary'));
     await userEvent.click(part);
-    if (!part.parentElement!.hasAttribute('open')) {
+    if (!sure(part.parentElement).hasAttribute('open')) {
       throw new Error('It did not open.');
     }
   },

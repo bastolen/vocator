@@ -2,6 +2,8 @@ import { sql } from 'kysely';
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 
 import { contactWasActive } from './contacts.ts';
+import { sure } from './sure.ts';
+import type { Json } from './testing-json.ts';
 import { createTestDatabase, startVocator, type Send } from './testing.ts';
 
 const { db, drop } = await createTestDatabase();
@@ -38,7 +40,7 @@ async function made(json: object, send = admin): Promise<string> {
 
 async function search(json: object = {}, send = admin) {
   const { contacts, total } = await (await send(`${address}/search`, { json })).json();
-  return { total, who: contacts.map((contact: any) => contact.firstName ?? contact.email) };
+  return { total, who: contacts.map((contact: Json) => contact.firstName ?? contact.email) };
 }
 
 async function refusal(response: Response) {
@@ -182,8 +184,8 @@ test('who did something last is first, and then who was added last', async () =>
   for (const firstName of ['Anna', 'Bram', 'Cor', 'Dina']) {
     ids[firstName] = await made({ firstName, externalId: firstName });
   }
-  await contactWasActive(db, ids.Bram!, ago(5));
-  await contactWasActive(db, ids.Anna!, ago(50));
+  await contactWasActive(db, sure(ids.Bram), ago(5));
+  await contactWasActive(db, sure(ids.Anna), ago(50));
   expect((await search()).who).toEqual(['Bram', 'Anna', 'Dina', 'Cor']);
   expect((await search({ down: false })).who).toEqual(['Cor', 'Dina', 'Anna', 'Bram']);
 

@@ -5,6 +5,7 @@ import type { Database } from '@vocator/plugin-kit/server';
 
 import { fail } from './errors.ts';
 import type { Vault } from './secrets.ts';
+import { sure } from './sure.ts';
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
@@ -49,7 +50,7 @@ interface Saved<S> {
   broken?: true;
 }
 
-/** The text of a secret setting in the database. `useNewestSecret` finds them by this. */
+/** The text of a secret setting in the database. `encryptAgain` finds them by this. */
 export interface Encrypted {
   encrypted: string;
 }
@@ -78,7 +79,7 @@ export function createSettings(db: Kysely<Database>, vault: Vault, env: Env) {
       try {
         const texts: Record<string, string> = {};
         for (const key of Object.keys(settings)) {
-          const text = stored[key]!;
+          const text = sure(stored[key]);
           texts[key] = typeof text === 'string' ? text : await vault.decrypt(text.encrypted);
         }
         return { version, values: check(settings, texts as Texts<S>) };
@@ -97,7 +98,9 @@ export function createSettings(db: Kysely<Database>, vault: Vault, env: Env) {
         check(settings, texts);
         const value: Record<string, string | Encrypted> = {};
         for (const [key, { secret }] of Object.entries(settings)) {
-          value[key] = secret ? { encrypted: await vault.encrypt(texts[key]!) } : texts[key]!;
+          value[key] = secret
+            ? { encrypted: await vault.encrypt(sure(texts[key])) }
+            : sure(texts[key]);
         }
         const { rows } = await sql`
           insert into settings as earlier (name, value) values (${name}, ${JSON.stringify(value)}::jsonb)
@@ -123,7 +126,10 @@ export const inEnv = () =>
 function readEnv<S extends Record<string, Setting>>(settings: S, env: Env) {
   // Docker Compose passes on what is not in .env as an empty text.
   const names = namesOf(settings);
-  const texts = Object.entries(settings).map(([key, { env: name }]) => [key, env[name!]?.trim()]);
+  const texts = Object.entries(settings).map(([key, { env: name }]) => [
+    key,
+    name && env[name]?.trim(),
+  ]);
   const missing = names.filter((name) => !env[name]?.trim());
   if (missing.length === names.length) {
     return;
@@ -146,7 +152,7 @@ export function check<S extends Record<string, Setting>>(settings: S, texts: Tex
   const values = Object.entries(settings).map(([key, { env, rule }]) => {
     const { data, error } = rule.safeParse(texts[key]);
     if (error) {
-      throw new Error(`${env ?? key} ${error.issues[0]!.message}`);
+      throw new Error(`${env ?? key} ${sure(error.issues[0]).message}`);
     }
     return [key, data];
   });

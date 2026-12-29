@@ -6,6 +6,7 @@ import type { ApiApp, ApiRequest, Database } from '@vocator/plugin-kit/server';
 import { fieldToApi } from './api-request.ts';
 import { apiRequest, Page, pageOf, readCursor, type ApiTools } from './api-request.ts';
 import { linesOf, noImport } from './imports.ts';
+import { sure } from './sure.ts';
 
 const Time = z.iso.datetime();
 const Import = z.object({
@@ -59,7 +60,7 @@ export const importRequests = (tools: ApiTools): Record<string, ApiRequest> => (
     async run({ app, db, query: { after } }) {
       const [from] = readCursor(after, z.tuple([z.uuid()])) ?? [];
       const rows = await readImports(db, app)
-        .$if(from !== undefined, (query) => query.where('id', '<', from!))
+        .$if(from !== undefined, (query) => query.where('id', '<', sure(from)))
         .orderBy('id', 'desc')
         .limit(tools.pageSize + 1)
         .execute();

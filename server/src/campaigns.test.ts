@@ -5,6 +5,7 @@ import type { Permissions } from '@vocator/plugin-kit/server';
 import type { CampaignContent, CampaignStep } from './campaign-content.ts';
 import { formAfter, formTexts, type FormBlock } from './form-content.ts';
 import type { Rule } from './rules.ts';
+import { sure } from './sure.ts';
 import { createTestDatabase, startVocator, type Send } from './testing.ts';
 
 const { db, drop } = await createTestDatabase();
@@ -204,7 +205,7 @@ test('a finished campaign has nothing missing, until another form lacks an answe
     }),
   ];
   expect(await answer(save(id, steps, { type: 'form', form }))).toEqual({ problems: [] });
-  const other = await addForm('Other', { blocks: [questions[0]!] });
+  const other = await addForm('Other', { blocks: [sure(questions[0])] });
   const { problems } = await answer(save(id, steps, { type: 'form', form: other }));
   expect(problems).toMatchObject([{ at: 'b', problem: 'own' }]);
   await db.deleteFrom('forms').where('id', '=', other).execute();
@@ -252,7 +253,7 @@ test('a campaign keeps its paths, also when they join, and counts every step', a
       { steps: [divide('r', 50, 50)] },
     ),
   ];
-  steps[1]!.paths![1]!.steps[0] = {
+  sure(sure(sure(steps[1]).paths)[1]).steps[0] = {
     ...divide('r', 50, 50),
     paths: [
       { id: 'p0', steps: [step('c', 'wait', day)], to: 'b' },

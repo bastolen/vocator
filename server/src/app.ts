@@ -22,6 +22,7 @@ import type {
   MailProvider,
   MergeValues,
   SpamCheck,
+  Unchecked,
 } from '@vocator/plugin-kit/server';
 
 import { activityRouter } from './activity-routes.ts';
@@ -113,12 +114,13 @@ import { createRedirects, isPage } from './redirects.ts';
 import { rolesRouter } from './roles.ts';
 import type { PluginRules } from './rule-query.ts';
 import { saveContact } from './save-contact.ts';
-import { createVault, useNewestSecret } from './secrets.ts';
+import { createVault, encryptAgain } from './secrets.ts';
 import { securityRouter } from './security.ts';
 import { segmentsRouter } from './segments.ts';
 import { createSending } from './sending.ts';
 import { sentEmailsRouter, viewRouter } from './sent-emails.ts';
 import { createSettings, type Env } from './settings.ts';
+import { sure } from './sure.ts';
 import { templatesRouter, themesRouter } from './themes.ts';
 import { openTimeZone } from './time-zone.ts';
 import { timelineRouter } from './timeline.ts';
@@ -218,7 +220,7 @@ export async function createApp({
   const { groups: unsubscribeLines, lineFor } = openUnsubscribeLines(settings, country);
   const mail = createMail(mailSettings, sendMail, sender);
   const auth = createAuth({ db, publicUrl, secret, mail, cookiePrefix });
-  await useNewestSecret(db, vault);
+  await encryptAgain(db, vault);
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', trustProxy);
@@ -583,12 +585,12 @@ export async function createApp({
         const router = express.Router();
         let provider: MailProvider | undefined;
         let mover: ContactsMerged | undefined;
-        const own = new Map<string, EmailBlock<any>>();
-        const onPages = new Map<string, PageBlock<any>>();
+        const own = new Map<string, EmailBlock<Unchecked>>();
+        const onPages = new Map<string, PageBlock<Unchecked>>();
         const patterns = new Map<string, ReadyPattern>();
-        const asked = new Map<string, FormQuestion<any>>();
+        const asked = new Map<string, FormQuestion<Unchecked>>();
         const guards = new Map<string, SpamCheck>();
-        const ownSteps = new Map<string, CampaignStep<any>>();
+        const ownSteps = new Map<string, CampaignStep<Unchecked>>();
         await start({
           router,
           db,
@@ -824,7 +826,7 @@ export async function createApp({
           }
         }
         for (const { key, base } of ownQuestions) {
-          questions.add(id, key, { ...asked.get(key)!, base });
+          questions.add(id, key, { ...sure(asked.get(key)), base });
         }
         for (const [key, step] of ownSteps) {
           steps.add(`${id}:${key}`, step);
@@ -862,29 +864,34 @@ export async function createApp({
       bounceTells.forEach(bounces.whenBounced);
       for (const rule of ownRules) {
         const subject = { ...rule, sensitive: false, plugin: { title, titles } };
-        rules.set(rule.on, { subject, value: values.get(rule.on)! });
+        rules.set(rule.on, { subject, value: sure(values.get(rule.on)) });
       }
       for (const { key, permission } of contactActions) {
-        actions.set(`${id}:${key}`, { permission, run: runs.get(key)! });
+        actions.set(`${id}:${key}`, { permission, run: sure(runs.get(key)) });
       }
       for (const { key, permission, needsContact, fields } of ownFormActions) {
-        formActions.add(id, key, { permission, needsContact, fields, run: formRuns.get(key)! });
+        formActions.add(id, key, {
+          permission,
+          needsContact,
+          fields,
+          run: sure(formRuns.get(key)),
+        });
       }
       for (const { key, permission } of exportFormats) {
-        formats.set(`${id}:${key}`, { permission, format: writers.get(key)! });
+        formats.set(`${id}:${key}`, { permission, format: sure(writers.get(key)) });
       }
       for (const { key, base } of ownTypes) {
         fieldTypes.set(`${id}:${key}`, { base, check: checks.get(key) });
       }
       for (const { key, title, permission } of ownSources) {
-        importSources.set(`${id}:${key}`, { ...readers.get(key)!, title, permission });
+        importSources.set(`${id}:${key}`, { ...sure(readers.get(key)), title, permission });
       }
       for (const start of campaignStarts) {
         const added = toPluginStart({ id, title, titles }, start);
         starts.set(added.id, added);
       }
       for (const { key, types } of comparisons) {
-        ways.set(`${id}:${key}`, { ...pluginWay(`${id}:${key}`, ownWays.get(key)!), types });
+        ways.set(`${id}:${key}`, { ...pluginWay(`${id}:${key}`, sure(ownWays.get(key))), types });
       }
     }
     const files = `/auth/plugin-files/${id}`;

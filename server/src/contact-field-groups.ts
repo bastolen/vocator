@@ -7,6 +7,7 @@ import type { Database, PluginContext } from '@vocator/plugin-kit/server';
 import { byPerson, recordBy, type By } from './by.ts';
 import { Words } from './email-content.ts';
 import { fail } from './errors.ts';
+import { sure } from './sure.ts';
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
@@ -138,7 +139,7 @@ export async function arrangeFields(
     .where('deletedAt', 'is', null)
     .execute();
   for (const { id, title, fields } of await readGroups(db)) {
-    const old = before.find((group) => group.id === id)!.fields;
+    const old = sure(before.find((group) => group.id === id)).fields;
     for (const name of fields.filter((name) => !old.includes(name))) {
       const field = titles.find((field) => field.name === name);
       const subject = { id: field?.id, name: field?.title ?? name };
@@ -167,7 +168,7 @@ export async function findGroup(db: Kysely<Database>, id?: string) {
   const group = await db
     .selectFrom('contactFieldGroups')
     .select('id')
-    .$if(id !== undefined, (query) => query.where('id', '=', id!))
+    .$if(id !== undefined, (query) => query.where('id', '=', sure(id)))
     .orderBy('position')
     .orderBy('id')
     .limit(1)

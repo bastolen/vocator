@@ -16,6 +16,7 @@ import { noRules, useTitleOf } from '../segments/rule-editor.tsx';
 import { RulesDialog } from '../segments/rules-dialog.tsx';
 import { useSayRules } from '../segments/say-rules.ts';
 import { useAboutRules, type AboutRules } from '../segments/use-segments.ts';
+import { sure } from '../sure.ts';
 import { useCampaign } from './context.ts';
 import { randomNames, splitNames } from './path-names.ts';
 import { campaignWords } from './words.ts';
@@ -86,7 +87,7 @@ function useCampaignRules(answers: EntrySubject[], isSpam?: boolean): AboutRules
           ...(isSpam ? [] : data.subjects),
         ],
       },
-    [answers, data, isSpam],
+    [answers, data, isSpam, countryName],
   );
 }
 
@@ -113,7 +114,7 @@ export function useSayWho(answers: EntrySubject[], isSpam?: boolean) {
   const about = useCampaignRules(answers, isSpam);
   const titleOf = useTitleOf();
   const say = useSayRules(
-    useMemo(() => (about ? named(about, titleOf) : []), [about, text]),
+    useMemo(() => (about ? named(about, titleOf) : []), [about, titleOf]),
     text.goneRule,
   );
   return { about, say: about && say };
@@ -133,7 +134,7 @@ export function SplitFields({
   const [open, setOpen] = useState<string>();
   const names = splitNames({ paths, elseName }, { language });
   const change = (index: number, part: Partial<SplitSettings['paths'][number]>) =>
-    onChange({ paths: paths.with(index, { ...paths[index]!, ...part }) });
+    onChange({ paths: paths.with(index, { ...sure(paths[index]), ...part }) });
   const wanted = paths.findIndex(({ id }) => id === open);
   return (
     <section aria-label={text.paths} className="flex flex-col gap-3">
@@ -142,7 +143,7 @@ export function SplitFields({
         {paths.map(({ id, name, rules }, index) => (
           <PathCard
             key={id}
-            title={names[index]!}
+            title={sure(names[index])}
             name={name}
             onName={(name) => change(index, { name })}
             onRemove={
@@ -168,7 +169,7 @@ export function SplitFields({
           </PathCard>
         ))}
         <PathCard
-          title={names.at(-1)!}
+          title={sure(names.at(-1))}
           name={elseName}
           onName={(elseName) => onChange({ elseName })}
         >
@@ -191,7 +192,7 @@ export function SplitFields({
         <RulesDialog
           title={text.whoOf(`\u2068${names[wanted]}\u2069`)}
           intro={text.whoText}
-          value={paths[wanted]!.rules}
+          value={sure(paths[wanted]).rules}
           about={about}
           goneText={text.goneRuleText}
           onClose={() => setOpen(undefined)}
@@ -227,7 +228,7 @@ export function RandomFields({
   const { language, number } = useLanguage();
   const names = randomNames({ paths }, { language });
   const change = (index: number, part: Partial<RandomSettings['paths'][number]>) =>
-    onChange({ paths: paths.with(index, { ...paths[index]!, ...part }) });
+    onChange({ paths: paths.with(index, { ...sure(paths[index]), ...part }) });
   /** They stay even when they were. */
   const put = (next: RandomSettings['paths']) =>
     onChange({ paths: isEven(paths) ? evenly(next) : next });
@@ -239,7 +240,7 @@ export function RandomFields({
         {paths.map(({ id, name, percent }, index) => (
           <PathCard
             key={id}
-            title={names[index]!}
+            title={sure(names[index])}
             name={name}
             onName={(name) => change(index, { name })}
             onRemove={paths.length > 2 ? () => put(paths.toSpliced(index, 1)) : undefined}

@@ -24,7 +24,7 @@ export function JoinDialog({
   const [tried, setTried] = useState(false);
   return (
     // Its keys are not for the canvas behind it.
-    <div onKeyDown={(event) => event.stopPropagation()} className="contents">
+    <div role="presentation" onKeyDown={(event) => event.stopPropagation()} className="contents">
       <Dialog
         open
         title={text.goOn}

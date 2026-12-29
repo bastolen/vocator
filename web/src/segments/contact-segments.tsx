@@ -14,6 +14,7 @@ import {
 } from '@vocator/ui-kit';
 
 import { useNameOf } from '../contacts/use-contacts.ts';
+import { sure } from '../sure.ts';
 import { useWhen } from '../when.ts';
 import { useByHand } from './by-hand.tsx';
 import type { SegmentRow, Someone } from './use-segments.ts';
@@ -140,7 +141,7 @@ function SegmentTag({
   const why = useId();
   const { name, joinedAt, included, chosenAt, chosenByApp } = segment;
   const chosenBy = chosenByApp ? text.byApp(chosenByApp) : segment.chosenBy;
-  const moment = when.moment((included === null ? joinedAt : chosenAt)!);
+  const moment = when.moment(sure(included === null ? joinedAt : chosenAt));
   const reason =
     included === null
       ? text.rulesAdded(moment)

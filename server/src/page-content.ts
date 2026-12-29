@@ -13,6 +13,7 @@ import {
 } from './email-content.ts';
 import { EmailStyle, pageWidth } from './email-style.ts';
 import { slugOf } from './slug.ts';
+import { sure } from './sure.ts';
 
 /**
  * What a landing page is made of. Its blocks and its look are the same as those of an email, see
@@ -87,7 +88,9 @@ export function addressProblem(
   if (address.length > mostAddress || !/^[a-z0-9]+(?:[-/][a-z0-9]+)*$/.test(address)) {
     return 'address-letters';
   }
-  return reservedAddresses.includes(address.split('/', 1)[0]!) ? 'address-reserved' : undefined;
+  return reservedAddresses.includes(sure(address.split('/', 1)[0]))
+    ? 'address-reserved'
+    : undefined;
 }
 
 /** An address that fits a name: `Café & bar` becomes `cafe-bar`. */

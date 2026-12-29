@@ -1,5 +1,5 @@
 import { ArrowRightIcon, ChartLineIcon } from '@phosphor-icons/react';
-import { useRef, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
 
 import { useApi, useUser } from '@vocator/plugin-kit/screen';
@@ -28,6 +28,8 @@ import type {
   EmailResults,
 } from '../../../server/src/email-results.ts';
 import { sentWords } from '../contacts/sent-words.ts';
+import { sure } from '../sure.ts';
+import { useSteady } from '../use-steady.ts';
 import type { Email } from './draft.ts';
 import { resultWords } from './results-words.ts';
 import { useTitle } from './send.tsx';
@@ -68,17 +70,6 @@ function useChoices() {
     only: (search.get('only') ?? '') as Only,
     limit: Number(search.get('limit')) || pageSize,
   };
-}
-
-/** Keeps what is there while other numbers load, so the page does not jump. */
-function useSteady<T>(path: string) {
-  const answer = useApi<T>(path);
-  const before = useRef<T>(undefined);
-  if (answer.data) {
-    before.current = answer.data;
-  }
-  const data = answer.data ?? (answer.error ? undefined : before.current);
-  return { ...answer, data, ...(data && { state: 'ready' as const }) };
 }
 
 /** The start of the details, once something was sent. */
@@ -146,7 +137,10 @@ function Numbers({
                     ...started.map((one) => ({
                       value: one.id,
                       label: titleOf(one),
-                      detail: date(one.startedAt!, { dateStyle: 'medium', timeStyle: 'short' }),
+                      detail: date(sure(one.startedAt), {
+                        dateStyle: 'medium',
+                        timeStyle: 'short',
+                      }),
                     })),
                   ]}
                   value={broadcast}
@@ -286,7 +280,7 @@ function Graph({ results, broadcasts }: { results: EmailResults; broadcasts: Bro
   const starts = points.map(({ at }) => Date.parse(at));
   // The newest first, so of two at the same moment the newest one has the words.
   const marks = broadcasts.flatMap((one) => {
-    const at = starts.findLastIndex((start) => start <= Date.parse(one.startedAt!));
+    const at = starts.findLastIndex((start) => start <= Date.parse(one.startedAt ?? ''));
     if (at < 0) {
       return [];
     }

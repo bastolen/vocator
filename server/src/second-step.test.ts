@@ -6,6 +6,7 @@ import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 
 import type { Email } from '@vocator/emails';
 
+import { sure } from './sure.ts';
 import { makePasskey } from './testing-passkey.ts';
 import { codeOf, createTestDatabase, password, startVocator, type Send } from './testing.ts';
 
@@ -194,20 +195,20 @@ test('a backup code works once, and its owner hears about it', async () => {
   const { email, backupCodes, send: first } = await withApp();
   const send = vocator.browser();
   await signIn(email, send);
-  expect((await verify(send, 'backup-code', backupCodes[0]!)).status).toBe(200);
+  expect((await verify(send, 'backup-code', sure(backupCodes[0]))).status).toBe(200);
   expect(await kinds()).toEqual([['login.in', { step: 'backup' }]]);
   await vi.waitFor(() => expect(mails.map(({ subject }) => subject)).toHaveLength(1));
-  expect(mails[0]!.subject).toContain('backup codes');
+  expect(sure(mails[0]).subject).toContain('backup codes');
   expect((await get(send, '/security')).backupCodes).toBe(9);
 
   const again = vocator.browser();
   await signIn(email, again);
-  expect((await verify(again, 'backup-code', backupCodes[0]!)).status).toBe(401);
+  expect((await verify(again, 'backup-code', sure(backupCodes[0]))).status).toBe(401);
   await post(first, '/security/backup-codes');
-  expect((await verify(again, 'backup-code', backupCodes[1]!)).status).toBe(401);
+  expect((await verify(again, 'backup-code', sure(backupCodes[1]))).status).toBe(401);
   const { rows } = await sql<{ all: string }>`
     select string_agg(second_steps::text, ' ') as all from second_steps`.execute(db);
-  expect(rows[0]!.all).not.toContain(backupCodes[2]);
+  expect(sure(rows[0]).all).not.toContain(backupCodes[2]);
 });
 
 test('guessing codes is slowed down, stopped, written down once and told to the owner', async () => {
@@ -220,7 +221,7 @@ test('guessing codes is slowed down, stopped, written down once and told to the 
   await verify(send, 'totp', '000003');
   expect(await kinds()).toEqual([['login.failed', { attempts: 3, signedIn: false }]]);
   await vi.waitFor(() => expect(mails).toHaveLength(1));
-  expect(mails[0]!.subject).toContain('wrong codes');
+  expect(sure(mails[0]).subject).toContain('wrong codes');
 
   // The same limit as for passwords, and the right password does not lift it.
   expect((await verify(send, 'totp', '000004')).status).toBe(401);
@@ -253,7 +254,7 @@ test('guessing codes is slowed down, stopped, written down once and told to the 
   expect(mails).toHaveLength(1);
   const { rows } = await sql<{ all: string }>`
     select string_agg(activity::text, ' ') as all from activity`.execute(db);
-  expect(rows[0]!.all).not.toMatch(/0000\d\d/);
+  expect(sure(rows[0]).all).not.toMatch(/0000\d\d/);
 });
 
 test('a device cannot be trusted, and the rest of the plugins is closed', async () => {
@@ -284,10 +285,12 @@ test('codes by email: on after a code that arrived, and each works once', async 
   await db.deleteFrom('activity').execute();
   await post(send, '/security/email');
   const sent = () =>
-    mails
-      .map(({ text }) => text.match(/\b\d{6}\b/)?.[0])
-      .filter(Boolean)
-      .at(-1)!;
+    sure(
+      mails
+        .map(({ text }) => text.match(/\b\d{6}\b/)?.[0])
+        .filter(Boolean)
+        .at(-1),
+    );
   const wrong = String((Number(sent()) + 1) % 1_000_000).padStart(6, '0');
   expect((await post(send, '/security/email/confirm', { code: wrong })).status).toBe(400);
   const on = await post(send, '/security/email/confirm', { code: sent() });
@@ -305,7 +308,7 @@ test('codes by email: on after a code that arrived, and each works once', async 
   await post(laptop, '/auth/two-factor/send-otp');
   await vi.waitFor(() => expect(mails).toHaveLength(1));
   const code = sent();
-  expect(mails[0]!.subject).toContain(code);
+  expect(sure(mails[0]).subject).toContain(code);
   expect((await verify(laptop, 'otp', code)).status).toBe(200);
   expect(await isIn(laptop)).toBe(true);
 
@@ -324,7 +327,7 @@ test('codes by email are limited, and not for administrators or next to an app',
   await sql`delete from email_limits`.execute(db);
 
   await post(send, '/security/email');
-  const code = mails.at(-1)!.text.match(/\b\d{6}\b/)![0];
+  const code = sure(sure(mails.at(-1)).text.match(/\b\d{6}\b/))[0];
   await post(send, '/security/email/confirm', { code });
 
   // As an administrator, a code by email is only good for setting up something better.
@@ -335,7 +338,7 @@ test('codes by email are limited, and not for administrators or next to an app',
   await forgetMails('codes by email');
   await post(laptop, '/auth/two-factor/send-otp');
   await vi.waitFor(() => expect(mails).toHaveLength(1));
-  await verify(laptop, 'otp', mails[0]!.text.match(/\b\d{6}\b/)![0]);
+  await verify(laptop, 'otp', sure(sure(mails[0]).text.match(/\b\d{6}\b/))[0]);
   expect(await get(laptop, '/session')).toMatchObject({ user: null, settingUp: { email } });
   expect((await laptop('/auth/api/users')).status).toBe(401);
   await addApp(laptop);
@@ -356,7 +359,7 @@ test('a passkey is a sign-in by itself', async () => {
   expect(body.backupCodes).toHaveLength(10);
   expect((await send('/auth/api/users')).status).toBe(200);
   await vi.waitFor(() => expect(mails).toHaveLength(1));
-  expect(mails[0]!.text).toContain('Laptop');
+  expect(sure(mails[0]).text).toContain('Laptop');
 
   const options = '/auth/passkey/generate-authenticate-options';
   const answer = '/auth/passkey/verify-authentication';
@@ -449,7 +452,7 @@ test('without any second step left, a password is enough again', async () => {
   await signIn(email, laptop);
   expect(await isIn(laptop)).toBe(true);
   expect((await get(laptop, '/security')).backupCodes).toBe(null);
-  expect((await verify(vocator.browser(), 'backup-code', backupCodes[0]!)).status).toBe(401);
+  expect((await verify(vocator.browser(), 'backup-code', sure(backupCodes[0]))).status).toBe(401);
 });
 
 test('a new app takes over only after a right code', async () => {
@@ -555,7 +558,7 @@ test('a new password keeps the second step, and a link does not go around it', a
   // New tries for a code are not for sale with a link either.
   const { rows } = await sql<{ attempts: number }>`
     select attempts from login_attempts where email = ${email}`.execute(db);
-  expect(rows[0]!.attempts).toBe(3);
+  expect(sure(rows[0]).attempts).toBe(3);
   expect((await verify(laptop, 'totp', await codeOf(secret))).status).toBe(200);
   expect(await isIn(laptop)).toBe(true);
 });
@@ -574,7 +577,7 @@ test('an administrator resets the second step of someone else', async () => {
   expect(await isIn(send)).toBe(false);
   expect(await kinds()).toEqual([['step.reset', {}]]);
   await vi.waitFor(() => expect(mails).toHaveLength(1));
-  expect(mails[0]!.text).toContain('Admin removed');
+  expect(sure(mails[0]).text).toContain('Admin removed');
   await signIn(email, send);
   expect(await isIn(send)).toBe(true);
 });

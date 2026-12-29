@@ -5,6 +5,7 @@ import type { ApiRequest, Database } from '@vocator/plugin-kit/server';
 
 import { apiRequest, Page, pageOf, readCursor, type ApiTools } from './api-request.ts';
 import { noPage } from './pages.ts';
+import { sure } from './sure.ts';
 
 const Time = z.iso.datetime();
 
@@ -56,7 +57,7 @@ export const pageRequests = (tools: ApiTools): Record<string, ApiRequest> => {
       async run({ db, query: { after, status } }) {
         const from = readCursor(after, z.tuple([z.uuid()]));
         const rows = await readPages(db)
-          .$if(from !== undefined, (query) => query.where('pages.id', '>', from![0]))
+          .$if(from !== undefined, (query) => query.where('pages.id', '>', sure(from)[0]))
           .$if(status !== undefined, (query) =>
             query.where('published', status === 'published' ? 'is not' : 'is', null),
           )

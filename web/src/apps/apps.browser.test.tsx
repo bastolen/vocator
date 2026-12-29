@@ -7,6 +7,8 @@ import { UserContext, type CurrentUser } from '@vocator/plugin-kit/screen';
 import { LanguageProvider } from '@vocator/ui-kit';
 
 import '../style.css';
+import type { Json } from '../../../server/src/testing-json.ts';
+import { sure } from '../sure.ts';
 import { AppPage } from './app-page.tsx';
 import { AppsPage } from './apps-page.tsx';
 import { NewAppPage } from './new-app-page.tsx';
@@ -70,10 +72,10 @@ const address = page.getByLabelText('Address', { exact: true });
 /** Opens a page, and gives what it sent to the server. */
 async function open(
   path: string,
-  { admin = true, width = 1280, roles = [], ...change }: Record<string, any> = {},
+  { admin = true, width = 1280, roles = [], ...change }: Record<string, Json> = {},
 ) {
   await page.viewport(width, 900);
-  const sent: { path: string; method: string; body?: any }[] = [];
+  const sent: { path: string; method: string; body?: Json }[] = [];
   const shown = { ...app, ...change };
   vi.spyOn(window, 'fetch').mockImplementation(async (input, init) => {
     const { pathname, search } = new URL(String(input), location.href);
@@ -152,7 +154,7 @@ test('makes an app, and shows its key once', async () => {
   await expect.element(page.getByRole('checkbox', { name: /Delete/ })).toBeDisabled();
   await page.getByRole('button', { name: 'Make app' }).click();
   await expect.element(page.getByText('voc_secret')).toBeVisible();
-  expect(sent.find(({ method }) => method === 'POST')!.body).toEqual({
+  expect(sure(sent.find(({ method }) => method === 'POST')).body).toEqual({
     ...{ name: 'Webshop', permissions: ['contacts.view'], perMinute: 6000, lastDay: null },
     ...{ addresses: [], roles: [], access: 'key', hasSecret: true, returnAddresses: [] },
   });
@@ -187,7 +189,7 @@ test('someone who is no administrator neither sees nor sends IP addresses', asyn
   await expect.element(page.getByRole('switch')).not.toBeInTheDocument();
   await page.getByRole('button', { name: /^Save/ }).click();
   await vi.waitFor(() => expect(sent.some(({ method }) => method === 'PUT')).toBe(true));
-  expect(sent.find(({ method }) => method === 'PUT')!.body).not.toHaveProperty('addresses');
+  expect(sure(sent.find(({ method }) => method === 'PUT')).body).not.toHaveProperty('addresses');
 });
 
 test('an app that can do more than you is only to look at', async () => {
@@ -265,7 +267,7 @@ test('makes an app with OAuth, which needs an address to go back to', async () =
   // The other app needs both.
   await expect.element(page.getByText('voc_secret')).toBeVisible();
   await expect.element(page.getByRole('button', { name: 'Copy Client ID' })).toBeVisible();
-  expect(sent.find(({ method }) => method === 'POST')!.body).toMatchObject({
+  expect(sure(sent.find(({ method }) => method === 'POST')).body).toMatchObject({
     ...{ access: 'user', hasSecret: true, returnAddresses: ['https://agenda.example.com/back'] },
   });
 });

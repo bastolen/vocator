@@ -3,6 +3,7 @@ import { sql, type Kysely } from 'kysely';
 import type { Bounce, BouncedEmail, Database, MailReport } from '@vocator/plugin-kit/server';
 
 import { addEvent, type ContactChanges } from './contact-events.ts';
+import { sure } from './sure.ts';
 import { setContactable } from './unsubscribing.ts';
 
 /** After so many temporary bounces in a row, over at least so many days, an address is wrong. */
@@ -134,7 +135,7 @@ export async function countReports(
       ))::int as bounced,
       (count(*) filter (where spam_at is not null))::int as spam
     from sent_emails where broadcast_id = ${broadcastId}`.execute(db);
-  return rows[0]!;
+  return sure(rows[0]);
 }
 
 const columns = [
@@ -195,7 +196,7 @@ async function keepsBouncing(db: Kysely<Database>, contactId: string, address: s
         and (status in ('sent', 'unclear') or bounced_at is not null)
       order by ended_at desc limit ${mostTemporary}
     ) last`.execute(db);
-  return rows[0]!.isLong;
+  return sure(rows[0]).isLong;
 }
 
 /** Nothing arrives there, so nothing goes there any more. Only when it is still their address. */

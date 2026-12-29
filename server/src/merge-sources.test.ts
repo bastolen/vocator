@@ -5,6 +5,7 @@ import { connect, migrate } from './database.ts';
 import { newContent, type Block, type Content, type Part } from './email-content.ts';
 import { findHtml, keepHtml } from './finished-html.ts';
 import { migrations } from './migrations/index.ts';
+import { sure } from './sure.ts';
 import { createTestDatabase, startVocator, type Send } from './testing.ts';
 
 const { db, url, drop } = await createTestDatabase();
@@ -223,7 +224,7 @@ test('a version from before still fills in its fields, also after putting it bac
   const { rows } = await sql<{ id: string }>`
     insert into email_versions (email_id, number, content, maker_name, note)
     values (${id}, 2, ${JSON.stringify(was)}, 'Ada', 'Old') returning id`.execute(db);
-  const version = rows[0]!.id;
+  const version = sure(rows[0]).id;
   const address = ['https://a.com/?a=', { field: 'lastName', fallback: '' }];
   const old = {
     html: ['Hi ', { field: 'firstName', fallback: 'you' }, { address, utm: {} }],
@@ -292,8 +293,8 @@ test('the tags of existing emails and patterns get their source once', async () 
     );
     const { rows: versions } = await sql<{ id: string }>`
       insert into email_versions (email_id, number, content, maker_name)
-      values (${rows[0]!.id}, 1, ${was}, 'Ada') returning id`.execute(old);
-    await keepHtml(old, versions[0]!.id, pieces('firstName') as never);
+      values (${sure(rows[0]).id}, 1, ${was}, 'Ada') returning id`.execute(old);
+    await keepHtml(old, sure(versions[0]).id, pieces('firstName') as never);
     await sql`insert into email_templates (name, content) values ('T', ${was})`.execute(old);
     await sql`
       insert into patterns (name, synced, draft, revision, published)
@@ -311,7 +312,7 @@ test('the tags of existing emails and patterns get their source once', async () 
     expect(await read('email_templates', 'content')).toEqual([now]);
     expect(await read('patterns', 'draft')).toEqual([now, now]);
     expect(await read('patterns', 'published')).toEqual([now, null]);
-    expect(await findHtml(old, versions[0]!.id)).toEqual(pieces('firstName'));
+    expect(await findHtml(old, sure(versions[0]).id)).toEqual(pieces('firstName'));
     await expect(sql`update email_versions set note = 'x'`.execute(old)).rejects.toThrow('never');
     await expect(sql`update email_html set html = '[]'`.execute(old)).rejects.toThrow('never');
   } finally {

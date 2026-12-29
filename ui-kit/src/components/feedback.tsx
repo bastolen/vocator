@@ -13,6 +13,8 @@ import { Button } from './actions.tsx';
 import { cx, Glyph, IconTile, type Icon } from './base.tsx';
 import { Avatar } from './labels.tsx';
 import { useLanguage, useText } from './language.tsx';
+import { sure } from './sure.ts';
+import { useNewest } from './use-newest.ts';
 
 export interface NoticeProps {
   tone?: 'info' | 'good' | 'wait' | 'bad';
@@ -143,7 +145,7 @@ export function Loading({
     >
       <span className="sr-only">{text.loading}</span>
       {Array.from({ length: lines }, (_, index) => {
-        const width = `${[92, 78, 85, 60][index % 4]! / (kind === 'text' ? 1 : 2)}%`;
+        const width = `${sure([92, 78, 85, 60][index % 4]) / (kind === 'text' ? 1 : 2)}%`;
         if (kind === 'form') {
           return (
             <span key={index} className="flex flex-col gap-1.5">
@@ -400,8 +402,7 @@ export function Toast({
   const paused = pointed || focused || away;
   const [calm] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
   const left = useRef(0);
-  const close = useRef(onClose);
-  close.current = onClose;
+  const close = useNewest(onClose);
 
   useEffect(() => {
     const look = () => setAway(document.hidden);
@@ -423,7 +424,7 @@ export function Toast({
       clearTimeout(timer);
       left.current -= Date.now() - started;
     };
-  }, [timed, seconds, paused]);
+  }, [timed, seconds, paused, close]);
 
   return (
     <div

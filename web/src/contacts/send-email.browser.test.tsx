@@ -7,6 +7,8 @@ import { UserContext, type CurrentUser } from '@vocator/plugin-kit/screen';
 import { LanguageProvider, Toasts } from '@vocator/ui-kit';
 
 import '../style.css';
+import type { Json } from '../../../server/src/testing-json.ts';
+import { sure } from '../sure.ts';
 import { SendEmail } from './send-email.tsx';
 import type { OneContact } from './use-contacts.ts';
 
@@ -25,7 +27,7 @@ interface Given {
 }
 
 function open({ answers = {}, contact = {}, canEmail = true }: Given = {}) {
-  const sent: { url: string; body: any }[] = [];
+  const sent: { url: string; body: Json }[] = [];
   vi.spyOn(window, 'fetch').mockImplementation(async (input, init) => {
     const url = String(input);
     if (init?.method === 'POST') {
@@ -124,7 +126,7 @@ test('trying again after a lost answer has the same key, so nobody gets it twice
     .element(page.getByText('The mail service takes no more emails for now.'))
     .toBeVisible();
   expect(sent).toHaveLength(2);
-  expect(sent[0]!.body.once).toBe(sent[1]!.body.once);
+  expect(sure(sent[0]).body.once).toBe(sure(sent[1]).body.once);
 });
 
 test('says why it is not possible', async () => {

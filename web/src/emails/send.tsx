@@ -36,6 +36,7 @@ import {
 
 import type { SkipReason } from '../../../server/src/broadcast-people.ts';
 import { sentWords } from '../contacts/sent-words.ts';
+import { sure } from '../sure.ts';
 import { useExplain, useTask } from '../use-task.ts';
 import { WaitsFor } from '../waits-for.tsx';
 import { useWhen } from '../when.ts';
@@ -343,7 +344,7 @@ function Choice({
 }
 
 /** For in the middle of a sentence. */
-const lower = (words: string) => words[0]!.toLowerCase() + words.slice(1);
+const lower = (words: string) => sure(words[0]).toLowerCase() + words.slice(1);
 
 /** How many people get it, and why others do not. */
 function Numbers({
@@ -391,8 +392,8 @@ function Numbers({
                     <dt>{text.reasons[reason]}</dt>
                     <dd className="shrink-0 tabular-nums">
                       {count.isEstimate
-                        ? text.aboutNumber(number(count.skipped[reason]!))
-                        : number(count.skipped[reason]!)}
+                        ? text.aboutNumber(number(sure(count.skipped[reason])))
+                        : number(sure(count.skipped[reason]))}
                     </dd>
                   </div>
                 ))}
@@ -511,6 +512,7 @@ function Current({
   const by = `\u2068${broadcast.userName}\u2069`;
   const isHere = sends === id;
   const moment = (at: string) => date(at, { dateStyle: 'long', timeStyle: 'short' });
+  // eslint-disable-next-line react-hooks/purity -- Something else draws this again as time goes by.
   const isDue = Date.parse(startAt) <= Date.now();
   const done = (total ?? 0) - (count.waiting ?? 0) - (count.sending ?? 0);
   const why = broadcast.problem;
@@ -522,7 +524,9 @@ function Current({
       const part = number(sent && count / sent, { style: 'percent', maximumFractionDigits: 1 });
       return text.tooMany[why](number(count), number(sent), part);
     }
-    return text.whyPaused[why!] ?? sent.problems[why as keyof typeof sent.problems];
+    return why
+      ? (text.whyPaused[why] ?? sent.problems[why as keyof typeof sent.problems])
+      : undefined;
   }
   const goOnIn = async (way: 'browser' | 'background') =>
     follow(await api<Broadcast>(`/broadcasts/${id}/continue`, { json: { way } }));

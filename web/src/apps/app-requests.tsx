@@ -18,6 +18,7 @@ import {
   type Column,
 } from '@vocator/ui-kit';
 
+import { sure } from '../sure.ts';
 import { useWide } from '../use-phone.ts';
 import { useTask } from '../use-task.ts';
 import { useAppWords, type Access } from './apps.ts';
@@ -114,7 +115,7 @@ function Requests({ path, newest }: { path: string; newest: Answer }) {
 
   const showOlder = () =>
     run(async () => {
-      const next = await api<Answer>(`${path}&before=${requests.at(-1)!.id}`);
+      const next = await api<Answer>(`${path}&before=${sure(requests.at(-1)).id}`);
       flushSync(() =>
         setOlder({ ...next, requests: [...(older?.requests ?? []), ...next.requests] }),
       );

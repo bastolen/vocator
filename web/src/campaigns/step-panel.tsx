@@ -32,6 +32,7 @@ import {
 } from '../../../server/src/campaign-content.ts';
 import type { CampaignChoices } from '../../../server/src/campaigns.ts';
 import type { RuleGroup } from '../../../server/src/rules.ts';
+import { sure } from '../sure.ts';
 import { usePhone } from '../use-phone.ts';
 import { words } from '../words.ts';
 import { CampaignContext, useCampaign } from './context.ts';
@@ -292,7 +293,7 @@ export function StepPanel({
   const { tools } = campaign;
   const kind = useStepKinds().find(step);
   const Settings = kind?.screen?.Settings;
-  const pluginName = step.pluginName || step.type.split(':')[0]!;
+  const pluginName = step.pluginName || sure(step.type.split(':')[0]);
   return (
     <Panel
       {...panel}

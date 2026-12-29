@@ -2,6 +2,7 @@ import { escape, fieldsIn, type Pieces } from './email-render.ts';
 import type { Finished } from './finished-html.ts';
 import { unsubscribeLink } from './merge-sources.ts';
 import type { Settings } from './settings.ts';
+import { sure } from './sure.ts';
 import { LineText, withLink, type Line, type LineLanguage } from './unsubscribe-text.ts';
 import type { EmailKind } from './unsubscribing.ts';
 
@@ -43,7 +44,7 @@ const hasLink = ({ html }: Pick<Finished, 'html'>) => fieldsIn(html).includes(un
 
 /** Adds a short line with a link to unsubscribe at the bottom. */
 export function withLine<Made extends Finished>(finished: Made, { language, text }: Line): Made {
-  const [, before = '', link = '', after = ''] = withLink.exec(text)!;
+  const [, before = '', link = '', after = ''] = sure(withLink.exec(text));
   const place = { field: unsubscribeLink, fallback: '' };
   const line: Pieces = [
     // With its own colours, because the background of the email can be any colour.

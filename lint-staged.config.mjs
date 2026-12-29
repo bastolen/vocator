@@ -13,8 +13,7 @@
  */
 const config = {
   /** Prettier runs inside ESLint and Stylelint. */
-  '*.{js,jsx,mjs,cjs,ts,tsx,mts,cts,astro}':
-    'eslint --fix --max-warnings=0 --no-warn-ignored --pass-on-unpruned-suppressions',
+  '*.{js,jsx,mjs,cjs,ts,tsx,mts,cts,astro}': 'eslint --fix --max-warnings=0 --no-warn-ignored',
   '*.css': 'stylelint --fix --allow-empty-input --max-warnings=0',
   '*.{json,jsonc,json5,md,mdx,yml,yaml,html}': 'prettier --write --ignore-unknown',
 };

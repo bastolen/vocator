@@ -1,5 +1,6 @@
+import { goodLink, px, writeCss } from '../email-attributes.ts';
 import type { Gallery } from '../email-content.ts';
-import { goodLink, px, writeCss, type Node, type PutLink, type Tools } from '../email-render.ts';
+import type { Node, PutLink, Tools } from '../email-render.ts';
 import { resolve, resolveEmail, type Final, type Group } from '../email-style.ts';
 import { heightOf, nothing, plainImage } from './image.ts';
 

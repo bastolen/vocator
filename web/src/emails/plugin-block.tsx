@@ -6,7 +6,7 @@ import { useWords } from '@vocator/ui-kit';
 import type { PluginBlock as Block } from '../../../server/src/email-content.ts';
 import { backgroundIn, resolveEmail, type Final } from '../../../server/src/email-style.ts';
 import { ErrorBoundary } from '../error-boundary.tsx';
-import { finalOf, Frame, type Tools } from './block.tsx';
+import { finalOf, Frame, type Tools } from './block-parts.tsx';
 import { boxCss, classesOf, groupsOf, textCss } from './look.ts';
 import { usePluginBlocks } from './plugin-blocks.tsx';
 import { emailWords } from './words.ts';
@@ -72,6 +72,7 @@ export function PluginBlock({
       }
     >
       <div
+        role="presentation"
         className={classesOf('plugin', block.id, block.style)}
         style={{ ...boxCss(final), ...textCss(final) }}
         // Someone who clicks on a link here wants to select the block.

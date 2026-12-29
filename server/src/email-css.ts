@@ -3,6 +3,8 @@ import generate from 'css-tree/generator';
 import parse from 'css-tree/parser';
 import walk from 'css-tree/walker';
 
+import { sure } from './sure.ts';
+
 /**
  * Checks the CSS of a theme, an email or a block, and keeps it inside. The editor uses this in the
  * browser too. What comes out is written again from what was understood, never copied, so a program
@@ -91,7 +93,7 @@ const textOf = (nodes: CssNode[]) => nodes.map((node) => generate(node)).join(''
 
 /** Only letters, numbers and a few signs stay as they are, so a text never ends too early. */
 const quote = (text: string) =>
-  `'${text.replace(/[^\p{L}\p{N} _.,-]/gu, (character) => `\\${character.codePointAt(0)!.toString(16)} `)}'`;
+  `'${text.replace(/[^\p{L}\p{N} _.,-]/gu, (character) => `\\${sure(character.codePointAt(0)).toString(16)} `)}'`;
 
 /** Refuses what can load something from elsewhere, and what this CSS cannot have. */
 function checkNode(node: CssNode) {
@@ -251,8 +253,8 @@ export function scopeCss(css: string, className: string, options: ScopeOptions =
 
   /** The parser closes what is still open at the end, but then something was probably forgotten. */
   function checkEnd({ block, loc }: Rule | Atrule) {
-    if (css[block!.loc!.end.offset - 1] !== '}') {
-      throw new Mistake('code', '} is missing', undefined, loc!.start.line);
+    if (css[sure(sure(block).loc).end.offset - 1] !== '}') {
+      throw new Mistake('code', '} is missing', undefined, sure(loc).start.line);
     }
   }
 
@@ -289,7 +291,7 @@ export function scopeCss(css: string, className: string, options: ScopeOptions =
       if (!parts.length) {
         return;
       }
-      most = Math.max(most, `${inElements}${selector}`.match(/[.[]|:+/g)!.length);
+      most = Math.max(most, sure(`${inElements}${selector}`.match(/[.[]|:+/g)).length);
       const block = `{ ${parts
         .map(({ name, text }) => {
           const [, number, unit] = text.match(/^([\d.]+)(em|%)$/i) ?? [];

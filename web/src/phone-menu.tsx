@@ -61,6 +61,7 @@ function MenuScreens({ categories }: { categories: MenuCategory[] }) {
       </NavLink>
       <Screens items={[security]} />
       {categories.map((category, index) => (
+        // eslint-disable-next-line react/no-array-index-key -- A row has nothing of its own that stays the same while someone types.
         <section key={index}>
           <h3 className={isOneScreen(category) ? 'sr-only' : 'text-lg font-semibold'}>
             <bdi>{category.title}</bdi>

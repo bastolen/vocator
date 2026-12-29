@@ -3,6 +3,7 @@ import { afterAll, beforeAll, expect, test } from 'vitest';
 import type { Permissions } from '@vocator/plugin-kit/server';
 
 import { covers, withNeeded } from './permissions.ts';
+import { sure } from './sure.ts';
 import { createTestDatabase, startVocator, type Send } from './testing.ts';
 
 let database: Awaited<ReturnType<typeof createTestDatabase>>;
@@ -76,7 +77,7 @@ test('each permission opens its own part and nothing else', async () => {
         await expectRefused(ask(someone));
       }
     }
-    expect((await allowed[permission]!(someone)).ok).toBe(true);
+    expect((await sure(allowed[permission])(someone)).ok).toBe(true);
     await expectRefused(someone('/auth/api/roles'), 'not-allowed');
     await expectRefused(someone('/auth/api/roles', { json: { name: 'Mine', permissions: {} } }));
   }

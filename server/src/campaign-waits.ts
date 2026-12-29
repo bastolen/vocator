@@ -23,6 +23,7 @@ import {
   type PluginRules,
 } from './rule-query.ts';
 import type { RuleGroup } from './rules.ts';
+import { sure } from './sure.ts';
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
@@ -45,7 +46,7 @@ interface Options {
 }
 
 /** So long after a click it is clear that no program did it, see email-clicks.ts. */
-const sure = sql`interval '10 seconds'`;
+const margin = sql`interval '10 seconds'`;
 
 /**
  * What the steps "Split on an email" and "Wait until" look at. Every condition is about `run` and
@@ -55,7 +56,7 @@ const sure = sql`interval '10 seconds'`;
 function didIt({ did, link }: Did): Condition {
   const clicked = (which = sql``) => sql<boolean>`exists (
     select from email_clicks where sent_id = sent.id and not automatic
-      and at < clock_timestamp() - ${sure} ${which})`;
+      and at < clock_timestamp() - ${margin} ${which})`;
   switch (did) {
     case 'clicked':
       return clicked();
@@ -168,7 +169,7 @@ export function createWaits({ rules, timeZone }: Options) {
           step,
           sql`exists (
           select from email_clicks where sent_id = sent.id and not automatic
-            and at >= clock_timestamp() - ${sure})`,
+            and at >= clock_timestamp() - ${margin})`,
         ),
       );
       return isFresh ? { later: new Date(Date.now() + 10_000) } : { path: elsePath };
@@ -194,7 +195,7 @@ export function createWaits({ rules, timeZone }: Options) {
         select greatest(started_at, (select max(at) from campaign_run_steps where run_id = run.id)) as at
         from campaign_runs run where id = ${runId}`.execute(db);
       const until = momentOf(limitOf(settings), {
-        ...{ from: rows[0]!.at, timeZone: await timeZone() },
+        ...{ from: sure(rows[0]).at, timeZone: await timeZone() },
       });
       return until > new Date() ? { later: until } : { path: elsePath };
     },

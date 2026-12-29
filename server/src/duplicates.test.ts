@@ -6,6 +6,8 @@ import type { NewContactDetails } from '@vocator/plugin-kit/server';
 import { checkSomeContacts, type PluginWays } from './duplicates.ts';
 import { mostAlike } from './match-kinds.ts';
 import { saveContact } from './save-contact.ts';
+import { sure } from './sure.ts';
+import type { Json } from './testing-json.ts';
 import { createTestDatabase, startVocator, type Send } from './testing.ts';
 
 const { db, drop } = await createTestDatabase();
@@ -64,16 +66,18 @@ const change = (id: string, json: object) =>
   admin(`/auth/api/contacts/${id}`, { method: 'PATCH', json });
 
 async function checkAll(country?: string) {
-  while (await checkSomeContacts(db, ways, country)) {}
+  while (await checkSomeContacts(db, ways, country)) {
+    // The condition does the work.
+  }
 }
 
 async function list(send = admin, json: object = {}) {
   const { pairs, total } = await (await send('/auth/api/duplicates/search', { json })).json();
   return {
     total,
-    pairs: pairs.map(({ contacts, reasons }: any) => [
-      ...contacts.map(({ id }: any) => id).toSorted(),
-      ...reasons.map(({ kind }: any) => kind).toSorted(),
+    pairs: pairs.map(({ contacts, reasons }: Json) => [
+      ...contacts.map(({ id }: Json) => id).toSorted(),
+      ...reasons.map(({ kind }: Json) => kind).toSorted(),
     ]),
   };
 }
@@ -136,7 +140,7 @@ test('all fields of a rule have to be the same, and empty fields only when someo
   const fifth = await made({ email: 'e@example.com', firstName: 'Ada' });
   const id = await rule(exact('first_name', 'birthdate'));
   // The rule is newer than the contacts. There are only a few, so they are compared right away.
-  expect(await pairsOf()).toEqual([pair(ada!, second!, 'rule')]);
+  expect(await pairsOf()).toEqual([pair(sure(ada), sure(second), 'rule')]);
   expect(third).toBeTruthy();
 
   const fields = [
@@ -147,7 +151,7 @@ test('all fields of a rule have to be the same, and empty fields only when someo
   await checkAll();
   const pairs = await pairsOf();
   expect(pairs).toHaveLength(2);
-  expect(pairs).toContainEqual(pair(ada!, second!, 'rule'));
+  expect(pairs).toContainEqual(pair(sure(ada), sure(second), 'rule'));
   expect(pairs).toContainEqual(pair(fourth, fifth, 'rule'));
 
   await admin(`${rules}/${id}`, { method: 'DELETE' });
@@ -321,7 +325,7 @@ test('trying a rule counts who match and changes nothing', async () => {
   expect(
     answer.examples
       .flat()
-      .map(({ id }: any) => id)
+      .map(({ id }: Json) => id)
       .toSorted(),
   ).toEqual([one, other].toSorted());
   expect((await list()).total).toBe(0);
@@ -380,13 +384,13 @@ test('new details change the contact with the same external ID or email address'
   // What is left out stays, and nothing empties a field.
   const second = await save({ email: 'ada@example.com', firstName: 'Ada L.', phone: '' });
   expect(second).toMatchObject({ status: 'updated', id: first.id });
-  expect(await read(first.id!)).toMatchObject({ firstName: 'Ada L.', phone: null });
+  expect(await read(sure(first.id))).toMatchObject({ firstName: 'Ada L.', phone: null });
   // Without an external ID yet, the contact gets this one.
   const third = await save({ email: 'ada@example.com', externalId: '7' });
   expect(third).toMatchObject({ status: 'updated', id: first.id });
   const fourth = await save({ externalId: '7', email: 'new@example.com', addTags: ['VIP'] });
   expect(fourth).toMatchObject({ status: 'updated', id: first.id });
-  expect(await read(first.id!)).toMatchObject({ externalId: '7', email: 'new@example.com' });
+  expect(await read(sure(first.id))).toMatchObject({ externalId: '7', email: 'new@example.com' });
   // Another external ID is another contact, who can share the address.
   const fifth = await save({ externalId: '8', email: 'new@example.com' });
   expect(fifth).toMatchObject({ status: 'added', possibleDuplicates: [] });
@@ -400,7 +404,7 @@ test('the timeline shows what new details changed', async () => {
   const events = await db
     .selectFrom('contactEvents')
     .select(['kind', 'userName', 'details'])
-    .where('contactId', '=', id!)
+    .where('contactId', '=', sure(id))
     .orderBy('id')
     .execute();
   // Saving the same details again is nothing that happened.
@@ -428,7 +432,7 @@ test('the timeline says why it was this contact, or why another one was added', 
       await db
         .selectFrom('contactEvents')
         .select('details')
-        .where('contactId', '=', id!)
+        .where('contactId', '=', sure(id))
         .orderBy('id', 'desc')
         .executeTakeFirstOrThrow()
     ).details;
@@ -451,10 +455,10 @@ test('the timeline says why it was this contact, or why another one was added', 
 test('both timelines say that someone called two contacts different', async () => {
   const one = await save({ externalId: '1', firstName: 'Ada', lastName: 'Bos' });
   const two = await save({ externalId: '2', firstName: 'Eva' });
-  const ids = [one.id!, two.id!].toSorted();
+  const ids = [sure(one.id), sure(two.id)].toSorted();
   await db
     .insertInto('possibleDuplicates')
-    .values({ contactId: ids[0]!, otherId: ids[1]!, reasons: ['received'] })
+    .values({ contactId: sure(ids[0]), otherId: sure(ids[1]), reasons: ['received'] })
     .execute();
   const decide = (different: boolean) =>
     admin('/auth/api/duplicates/different', { method: 'PUT', json: { ids, different } });
@@ -480,14 +484,14 @@ test('when several contacts share an address, one new contact is for whoever has
   const tom = await save({ externalId: '2', email: 'family@example.com' });
   const unclear = await save({ email: 'family@example.com', firstName: 'Lisa' });
   expect(unclear.status).toBe('added');
-  expect(unclear.possibleDuplicates.toSorted()).toEqual([karin.id!, tom.id!].toSorted());
+  expect(unclear.possibleDuplicates.toSorted()).toEqual([sure(karin.id), sure(tom.id)].toSorted());
   const again = await save({ email: 'family@example.com', firstName: 'Liesbeth' });
   expect(again).toMatchObject({ status: 'updated', id: unclear.id });
   // By hand it is still not possible, and an exception does not go along to another address.
   const byHand = await admin('/auth/api/contacts', { json: { email: 'family@example.com' } });
   expect(await outcome(byHand)).toEqual([409, 'contact-email-taken']);
   await made({ email: 'taken@example.com' });
-  expect(await outcome(await change(unclear.id!, { email: 'taken@example.com' }))).toEqual([
+  expect(await outcome(await change(sure(unclear.id), { email: 'taken@example.com' }))).toEqual([
     ...[409, 'contact-email-taken'],
   ]);
 });
@@ -500,10 +504,10 @@ test('the ID of one contact with the email address of another changes nothing', 
     ...{ status: 'refused', problem: 'contact-email-taken', field: 'email' },
     ...{ id: ada.id, possibleDuplicates: [bob.id] },
   });
-  expect(await read(ada.id!)).toMatchObject({ email: 'ada@example.com', firstName: null });
+  expect(await read(sure(ada.id))).toMatchObject({ email: 'ada@example.com', firstName: null });
   // It stays in the list after another change, until someone decides.
-  await change(ada.id!, { firstName: 'Ada' });
-  expect(await pairsOf()).toEqual([pair(ada.id!, bob.id!, 'received')]);
+  await change(sure(ada.id), { firstName: 'Ada' });
+  expect(await pairsOf()).toEqual([pair(sure(ada.id), sure(bob.id), 'received')]);
 });
 
 test('a unique field finds one contact, and does not guess between more', async () => {
@@ -515,7 +519,7 @@ test('a unique field finds one contact, and does not guess between more', async 
   const bob = await made({ email: 'bob@example.com', fields });
   const added = await save({ email: 'new@example.com', fields });
   expect(added.status).toBe('added');
-  expect(added.possibleDuplicates.toSorted()).toEqual([ada.id!, bob].toSorted());
+  expect(added.possibleDuplicates.toSorted()).toEqual([sure(ada.id), bob].toSorted());
   // The address says who is meant now.
   const again = await save({ email: 'new@example.com', fields });
   expect(again).toMatchObject({ status: 'updated', id: added.id });
@@ -534,10 +538,10 @@ test('the first rule that matches decides', async () => {
   await order([show, update]);
   const added = await save(same);
   expect(added).toMatchObject({ status: 'added', possibleDuplicates: [ada.id] });
-  await db.deleteFrom('contacts').where('id', '=', added.id!).execute();
+  await db.deleteFrom('contacts').where('id', '=', sure(added.id)).execute();
   await order([update, show]);
   expect(await save(same)).toMatchObject({ status: 'updated', id: ada.id });
-  expect(await read(ada.id!)).toMatchObject({ email: 'new@example.com' });
+  expect(await read(sure(ada.id))).toMatchObject({ email: 'new@example.com' });
   // Two external IDs are always two contacts.
   await save({ externalId: '1', email: 'new@example.com' });
   const other = await save({ externalId: '2', phone: '12345' });

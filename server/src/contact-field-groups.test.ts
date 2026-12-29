@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 import type { FieldGroup } from './contact-field-groups.ts';
 import { addPluginField } from './contact-fields.ts';
 import { contactFieldGroups } from './migrations/0026-contact-field-groups.ts';
+import { sure } from './sure.ts';
 import { createTestDatabase, startVocator, type Send } from './testing.ts';
 
 const { db, drop } = await createTestDatabase();
@@ -15,7 +16,7 @@ let details: string;
 beforeAll(async () => {
   vocator = await startVocator({ db });
   admin = await vocator.logInAsAdmin();
-  details = (await groups())[0]!.id;
+  details = sure((await groups())[0]).id;
 });
 
 afterAll(async () => {
@@ -87,7 +88,7 @@ test('fields and groups move, also the fields that every contact has', async () 
 test('a field that someone else just added stays where it is', async () => {
   await field('city');
   await saveLayout([{ id: details, fields: ['email'] }]);
-  expect((await groups())[0]!.fields.toSorted()).toEqual([...standard, 'city'].toSorted());
+  expect(sure((await groups())[0]).fields.toSorted()).toEqual([...standard, 'city'].toSorted());
 });
 
 test('the fields of a deleted group go to the first one, also a deleted field', async () => {
@@ -100,7 +101,7 @@ test('the fields of a deleted group go to the first one, also a deleted field', 
   await admin(`${address}/${old}/restore`, { method: 'POST' });
   const [only, ...others] = await shown();
   expect(others).toEqual([]);
-  expect(only!.toSorted()).toEqual(['', ...standard, 'level', 'old'].toSorted());
+  expect(sure(only).toSorted()).toEqual(['', ...standard, 'level', 'old'].toSorted());
 });
 
 test('the last group stays', async () => {
@@ -116,7 +117,7 @@ test('two groups never have the same name', async () => {
     admin(`${address}/groups/${course}`, { method: 'PATCH', json: { title } });
   expect((await rename('COURSE')).status).toBe(200);
   expect((await rename('Lessons')).status).toBe(200);
-  expect((await groups())[1]!.title).toBe('Lessons');
+  expect(sure((await groups())[1]).title).toBe('Lessons');
 });
 
 test('a group that is gone gives a clear answer', async () => {
@@ -185,7 +186,7 @@ test('the headings from before become groups in the same order', async () => {
     ['Course', 'level', 'teacher'],
     ['Billing', 'vat'],
   ]);
-  details = (await groups())[0]!.id;
+  details = sure((await groups())[0]).id;
   const old = await db
     .selectFrom('contactFields')
     .select('groupId')

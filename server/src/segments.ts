@@ -4,7 +4,6 @@ import { z } from 'zod';
 
 import type { Database, PluginContext, User } from '@vocator/plugin-kit/server';
 
-import { isInBroadcast } from './broadcasts.ts';
 import { byPerson, recordBy, type By } from './by.ts';
 import { endLeft, startJoined } from './campaign-segments.ts';
 import { refuseWhileLive } from './campaign-uses.ts';
@@ -12,6 +11,7 @@ import { addEvent, type AppName, type ContactChanges } from './contact-events.ts
 import { lockFields } from './contacts.ts';
 import { Words } from './email-content.ts';
 import { fail, isTaken } from './errors.ts';
+import { isInBroadcast } from './in-broadcast.ts';
 import { notAllowed } from './permissions.ts';
 import { aboutRules, checkUse, findClosed, noSegment, sensitiveSegments } from './rule-access.ts';
 import type { PluginRules } from './rule-query.ts';

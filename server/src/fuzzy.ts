@@ -5,6 +5,7 @@ import parsePhoneNumber, {
 } from 'libphonenumber-js/max';
 
 import type { FuzzyKind } from './match-kinds.ts';
+import { sure } from './sure.ts';
 
 /** Letters that Unicode does not see as another letter with an accent. */
 const letters: Record<string, string> = {
@@ -27,7 +28,7 @@ export function simpleText(text: string) {
     .normalize('NFKD')
     .replace(accents, '')
     .toLowerCase()
-    .replace(others, (letter) => letters[letter]!)
+    .replace(others, (letter) => sure(letters[letter]))
     .normalize('NFC');
   // What is only punctuation, such as "?", would be the same as every other one.
   return plain.replace(punctuation, '') || plain.trim();

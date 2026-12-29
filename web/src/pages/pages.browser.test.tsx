@@ -11,6 +11,7 @@ import type { Block, Content } from '../../../server/src/email-content.ts';
 import { Editor } from '../emails/editor.tsx';
 import { InPageContext } from '../emails/in-page.ts';
 import '../style.css';
+import { sure } from '../sure.ts';
 import { NewPage } from './new-page.tsx';
 import { PagePreview } from './page-preview.tsx';
 
@@ -74,8 +75,8 @@ function Screen({ inPage }: { inPage: boolean }) {
     </InPageContext>
   );
 }
-const canvas = () => document.querySelector<HTMLElement>('[data-canvas]')!;
-const group = () => document.querySelector<HTMLElement>('[data-block="group"]')!;
+const canvas = () => sure(document.querySelector<HTMLElement>('[data-canvas]'));
+const group = () => sure(document.querySelector<HTMLElement>('[data-block="group"]'));
 
 test('a group on a page can have a background as wide as the screen', async () => {
   await open(<Screen inPage />);
@@ -85,9 +86,9 @@ test('a group on a page can have a background as wide as the screen', async () =
   expect(canvas().dir).toBe('rtl');
   group().focus();
   await page.getByRole('switch', { name: 'Full-width background' }).click();
-  const { style } = made.mock.lastCall![0].blocks![0] as { style?: object };
+  const { style } = sure(sure(made.mock.lastCall)[0].blocks)[0] as { style?: object };
   expect(style).toEqual({ background: '#112233', width: 'full' });
-  const box = group().querySelector<HTMLElement>('.v-section')!;
+  const box = sure(group().querySelector<HTMLElement>('.v-section'));
   expect(getComputedStyle(box).borderImageSource).toContain('conic-gradient');
   // A border would be under it.
   expect(page.getByRole('heading', { name: 'Border' }).elements()).toHaveLength(0);
@@ -122,12 +123,14 @@ test('a page has a menu, with links to other pages', async () => {
   await choice.click();
   await page.getByRole('option', { name: /Pottery.*not published yet/ }).click();
   const links = () =>
-    made.mock.lastCall![0].blocks!.flatMap((block) => (block.type === 'menu' ? block.links : []));
+    sure(sure(made.mock.lastCall)[0].blocks).flatMap((block) =>
+      block.type === 'menu' ? block.links : [],
+    );
   expect(links()).toEqual([{ text: 'Courses', link: 'https://example.com/courses/pottery' }]);
   // The home page is on the bare domain.
   await choice.click();
   await page.getByRole('option', { name: /The studio/ }).click();
-  expect(links()[0]!.link).toBe('https://example.com/');
+  expect(sure(links()[0]).link).toBe('https://example.com/');
 });
 
 test('people only see the patterns that fit', async () => {
@@ -185,7 +188,9 @@ test('a page can have a form, and an email cannot', async () => {
   await page.getByRole('button', { name: 'Choose a form' }).first().click();
   await page.getByRole('option', { name: /Newsletter.*not published yet/ }).click();
   const chosen = () =>
-    made.mock.lastCall![0].blocks!.flatMap((block) => (block.type === 'form' ? [block.form] : []));
+    sure(sure(made.mock.lastCall)[0].blocks).flatMap((block) =>
+      block.type === 'form' ? [block.form] : [],
+    );
   expect(chosen()).toEqual(['f2']);
   await expect
     .element(page.getByText(/Newsletter.*is not published yet, so visitors/))

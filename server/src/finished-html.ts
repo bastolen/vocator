@@ -4,7 +4,7 @@ import type { Database } from '@vocator/plugin-kit/server';
 
 import type { Content } from './email-content.ts';
 import { render, type Pieces } from './email-render.ts';
-import { withPatterns } from './patterns.ts';
+import { withPatterns } from './pattern-blocks.ts';
 import { picturesOf } from './pictures.ts';
 import type { Maker } from './plugin-blocks.ts';
 import type { UsedTheme } from './themes.ts';

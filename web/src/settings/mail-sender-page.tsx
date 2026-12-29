@@ -19,6 +19,7 @@ import {
   useWords,
 } from '@vocator/ui-kit';
 
+import { sure } from '../sure.ts';
 import { useTask } from '../use-task.ts';
 import { words } from '../words.ts';
 import { DomainCheck } from './domain-check.tsx';
@@ -75,7 +76,7 @@ export function SenderPage({ reloadSession }: { reloadSession: () => void }) {
           <Menu
             align="end"
             trigger={(open) => (
-              <IconButton {...open} icon={DotsThreeIcon} label={text.more(name!)} />
+              <IconButton {...open} icon={DotsThreeIcon} label={text.more(sure(name))} />
             )}
             items={[
               {
@@ -131,7 +132,7 @@ export function SenderPage({ reloadSession }: { reloadSession: () => void }) {
               {deletes && (
                 <DeleteSender
                   sender={sender}
-                  name={name!}
+                  name={sure(name)}
                   isDefault={[data.defaults.marketing, data.defaults.service].includes(sender.id)}
                   onClose={() => setDeletes(false)}
                 />

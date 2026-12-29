@@ -17,6 +17,7 @@ import { useLanguage, useWords, type Icon } from '@vocator/ui-kit';
 
 import type { Plugin } from './app.tsx';
 import { duplicateWords } from './duplicates/words.ts';
+import { sure } from './sure.ts';
 import { words } from './words.ts';
 
 export interface MenuScreen {
@@ -33,7 +34,7 @@ export interface MenuCategory {
 }
 
 export const isOneScreen = ({ title, items }: MenuCategory) =>
-  items.length === 1 && items[0]!.title === title;
+  items.length === 1 && sure(items[0]).title === title;
 
 /** The categories of the menu, with the screens that this person may open. */
 export function useMenu(plugins: Plugin[]): MenuCategory[] {

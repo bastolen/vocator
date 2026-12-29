@@ -12,7 +12,7 @@ import { fail, isTaken } from './errors.ts';
 import { lookOf, vocatorLook } from './form-style.ts';
 import { guard } from './guards.ts';
 import { previewHeaders } from './headers.ts';
-import { readContent, withPatterns } from './patterns.ts';
+import { readContent, withPatterns } from './pattern-blocks.ts';
 import { notAllowed } from './permissions.ts';
 import { picturesOf } from './pictures.ts';
 import type { Maker } from './plugin-blocks.ts';

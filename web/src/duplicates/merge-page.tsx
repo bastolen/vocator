@@ -30,6 +30,7 @@ import {
 } from '../contacts/use-contacts.ts';
 import { contactWords } from '../contacts/words.ts';
 import { ShownValue } from '../fields/field-value.tsx';
+import { sure } from '../sure.ts';
 import { useTask } from '../use-task.ts';
 import { words } from '../words.ts';
 import { duplicateWords } from './words.ts';
@@ -39,7 +40,7 @@ type Two<Value> = readonly [Value, Value];
 /** Two contacts next to each other, to choose per field what stays. */
 export function MergePage() {
   const { one, other } = useParams();
-  return <LoadedPair key={`${one} ${other}`} ids={[one!, other!]} />;
+  return <LoadedPair key={`${one} ${other}`} ids={[sure(one), sure(other)]} />;
 }
 
 function LoadedPair({ ids }: { ids: Two<string> }) {
@@ -216,7 +217,7 @@ function Merge({
                   <Button
                     kind="quiet"
                     size="small"
-                    aria-label={text.chooseAllOf(names[side]!)}
+                    aria-label={text.chooseAllOf(sure(names[side]))}
                     onClick={() =>
                       setChosen(Object.fromEntries(open.map((line) => [keyOf(line), contact.id])))
                     }

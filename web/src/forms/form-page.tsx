@@ -174,7 +174,7 @@ function EditForm({ form, reload }: Props) {
   /** What was still missing when someone wanted to publish. `round` makes the list come back. */
   const [wanted, setWanted] = useState<{ problems: FormProblem[]; round: number }>();
   const say = useSayForm(content.blocks);
-  const go = useRef<(at: string) => void>(() => {});
+  const go = useRef<(at: string) => void>(null);
   const known = useMemo(
     () => new Map(questionsIn(live?.blocks ?? []).map((question) => [question.id, question])),
     [live],
@@ -255,7 +255,7 @@ function EditForm({ form, reload }: Props) {
           errors={wanted.problems.map((problem) => ({ field: problem.at, text: say(problem) }))}
           onGo={(at) => {
             flushSync(() => show('editor'));
-            go.current(at);
+            go.current?.(at);
           }}
         />
       )}

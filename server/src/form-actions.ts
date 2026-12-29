@@ -11,12 +11,14 @@ import { questionsIn, type FormAction, type FormContent } from './form-content.t
 import { openFields, showAnswers, type ShownAnswer } from './form-entries.ts';
 import type { FormProblem } from './form-problems.ts';
 import type { Mail } from './mail.ts';
-import { createUser, findUser, notAllowed } from './permissions.ts';
+import { isOpen } from './open-actions.ts';
+import { findUser, notAllowed } from './permissions.ts';
 import { sensitiveSegments } from './rule-access.ts';
 import type { PluginRules } from './rule-query.ts';
 import { segmentToFill } from './segment-import.ts';
 import { chooseByHand } from './segments.ts';
 import type { Sending } from './sending.ts';
+import { sure } from './sure.ts';
 
 /**
  * What Vocator does after someone sent a form. Each action of an entry has a row, from the moment that
@@ -41,9 +43,6 @@ declare module '@vocator/plugin-kit/server' {
     };
   }
 }
-
-/** After so many days, nobody expects an email about an entry any more. */
-export const retryDays = 7;
 
 interface About {
   form: { id: string; name: string };
@@ -101,30 +100,32 @@ export function createFormActions({ db, mail, sending, publicUrl, rules, timeZon
     tags: {
       ...{ needsContact: true, quick: true },
       async run(db, { form, entry, contactId }, { add, remove }) {
-        const removedTags = await removeTagsFrom(db, contactId!, remove);
-        const addedTags = await addTagsTo(db, contactId!, add);
+        const removedTags = await removeTagsFrom(db, sure(contactId), remove);
+        const addedTags = await addTagsTo(db, sure(contactId), add);
         if (!addedTags.length && !removedTags.length) {
           return;
         }
         await db
           .updateTable('contacts')
           .set({ changedAt: sql`now()` })
-          .where('id', '=', contactId!)
+          .where('id', '=', sure(contactId))
           .execute();
         const why = { form: { ...form, entry: entry.id } };
-        await addChange(db, contactId!, { addedTags, removedTags }, undefined, why);
+        await addChange(db, sure(contactId), { addedTags, removedTags }, undefined, why);
       },
     },
     segment: {
       ...{ needsContact: true, quick: true },
       async run(db, { form, entry, contactId }, { segment: id, way }) {
         // An update that runs now would otherwise not see it, and turn it back.
-        const segment = await db
-          .selectFrom('segments')
-          .select(['id', 'name'])
-          .where('id', '=', id!)
-          .forUpdate()
-          .executeTakeFirst();
+        const segment =
+          id &&
+          (await db
+            .selectFrom('segments')
+            .select(['id', 'name'])
+            .where('id', '=', id)
+            .forUpdate()
+            .executeTakeFirst());
         if (!segment) {
           throw fail(404, 'This segment does not exist.', 'no-segment');
         }
@@ -132,8 +133,8 @@ export function createFormActions({ db, mail, sending, publicUrl, rules, timeZon
         const chosen = await db
           .selectFrom('segmentChoices')
           .select('included')
-          .where('segmentId', '=', id!)
-          .where('contactId', '=', contactId!)
+          .where('segmentId', '=', id)
+          .where('contactId', '=', sure(contactId))
           .where((where) =>
             where.or([where('chosenBy', 'is not', null), where('chosenApp', 'is not', null)]),
           )
@@ -144,7 +145,7 @@ export function createFormActions({ db, mail, sending, publicUrl, rules, timeZon
         await chooseByHand(
           db,
           { ...segment, sensitive: await sensitiveSegments(db, rules) },
-          contactId!,
+          sure(contactId),
           way,
           { form: { ...form, entry: entry.id } },
         );
@@ -197,7 +198,12 @@ export function createFormActions({ db, mail, sending, publicUrl, rules, timeZon
           throw fail(400, 'The entry has no email address.', 'no-address');
         }
         const { status } = await sending.send({
-          ...{ contactId: contactId!, emailId, address, once: `entry:${entry.id}:${actionId}` },
+          ...{
+            contactId: sure(contactId),
+            emailId,
+            address,
+            once: `entry:${entry.id}:${actionId}`,
+          },
           source: { type: 'form', ...form, entry: entry.id },
         });
         // One that waits is for `email:send`, which goes on trying.
@@ -224,7 +230,7 @@ export function createFormActions({ db, mail, sending, publicUrl, rules, timeZon
           const shown = await answersFor(db, entry.id);
           await plugin.run(db, {
             ...{ form, entry, contactId, settings: action.settings },
-            answers: Object.fromEntries(shown.map(({ name, value }) => [name, value!])),
+            answers: Object.fromEntries(shown.map(({ name, value }) => [name, sure(value)])),
           });
           if (!contactId) {
             return;
@@ -365,7 +371,7 @@ export function createFormActions({ db, mail, sending, publicUrl, rules, timeZon
           continue;
         }
         if (action.type === 'segment') {
-          await segmentToFill(db, user, rules, action.segment!);
+          await segmentToFill(db, user, rules, action.segment);
         }
         const permission = action.type === 'person' ? 'emails.send' : pluginOf(action)?.permission;
         if (permission && !user.may(permission)) {
@@ -447,10 +453,6 @@ const pluginDetail = (action: FormAction, problem: string) =>
     ? { detail: action.pluginName || action.plugin }
     : {};
 
-/** What did not happen yet, and what nobody is doing now. */
-export const isOpen = sql<boolean>`(status in ('waiting', 'failed')
-  or (status = 'running' and ran_at < now() - interval '10 minutes'))`;
-
 /** The answers without those for sensitive contact fields. Emails and plugins never get those. */
 async function answersFor(db: Kysely<Database>, entryId: string): Promise<ShownAnswer[]> {
   const entry = await db
@@ -480,20 +482,5 @@ function wordsOf({ value, label, country, type }: ShownAnswer, language: 'en' | 
   if (typeof value === 'number') {
     return value.toLocaleString(language);
   }
-  return plain(label ?? value!);
-}
-
-/** The colleagues that a form can email: who can sign in, and may see entries. */
-export async function possibleColleagues(db: Kysely<Database>) {
-  const users = await db
-    .selectFrom('users')
-    .innerJoin('roles', 'roles.id', 'users.roleId')
-    .select(['users.id', 'users.name', 'users.email', 'users.roleId'])
-    .select(['roles.name as role', 'roles.admin', 'roles.permissions'])
-    .where('users.active', '=', true)
-    .orderBy('users.name')
-    .execute();
-  return users
-    .filter((user) => createUser(user).may('entries.view'))
-    .map(({ id, name }) => ({ id, name }));
+  return plain(label ?? sure(value));
 }

@@ -27,6 +27,7 @@ import {
 
 import { isolate, useSentence } from '../activity-sentence.ts';
 import { activityWords } from '../activity-words.ts';
+import { sure } from '../sure.ts';
 import { useRoleName } from '../use-role-name.ts';
 import { useTask } from '../use-task.ts';
 import { useWhen } from '../when.ts';
@@ -152,7 +153,7 @@ export function ActivityPage() {
             )
           }
         >
-          {(answer) => <Entries key={path} path={path} newest={answer} about={about.data!} />}
+          {(answer) => <Entries key={path} path={path} newest={answer} about={sure(about.data)} />}
         </Content>
       </div>
     </Page>
@@ -196,7 +197,7 @@ function Filters({
           ...about.kinds.map((kind) => ({
             value: kind,
             label: own.kinds[kind]?.label ?? kind,
-            group: own.groups[kind.split('.')[0]!],
+            group: own.groups[sure(kind.split('.')[0])],
           })),
           ...about.plugins.flatMap(({ title, titles, kinds }) =>
             kinds.map(({ kind, label, labels }) => ({
@@ -241,7 +242,7 @@ function Entries({ path, newest, about }: { path: string; newest: Answer; about:
 
   const showOlder = () =>
     run(async () => {
-      const next = await api<Answer>(`${path}&before=${entries.at(-1)!.id}`);
+      const next = await api<Answer>(`${path}&before=${sure(entries.at(-1)).id}`);
       flushSync(() =>
         setOlder({ entries: [...(older?.entries ?? []), ...next.entries], more: next.more }),
       );

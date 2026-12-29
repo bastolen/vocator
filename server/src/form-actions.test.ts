@@ -18,6 +18,8 @@ import {
 } from './form-content.ts';
 import { createVisits } from './form-visits.ts';
 import { addPlugin } from './plugins.ts';
+import { sure } from './sure.ts';
+import type { Json } from './testing-json.ts';
 import { createTestDatabase, startVocator, testSecret, type Send } from './testing.ts';
 
 const { db, drop } = await createTestDatabase();
@@ -130,15 +132,17 @@ const statusesOf = async (entry: string) =>
 const settled = (entry: string, statuses: string[]) =>
   vi.waitFor(async () => expect(await statusesOf(entry)).toEqual(statuses), 5000);
 const contactOf = async (entry: string) =>
-  (
-    await db
-      .selectFrom('formEntries')
-      .select('contactId')
-      .where('id', '=', entry)
-      .executeTakeFirstOrThrow()
-  ).contactId!;
+  sure(
+    (
+      await db
+        .selectFrom('formEntries')
+        .select('contactId')
+        .where('id', '=', entry)
+        .executeTakeFirstOrThrow()
+    ).contactId,
+  );
 const eventsOf = async (contact: string) =>
-  (await json(admin(`/auth/api/contacts/${contact}/events`))).events as any[];
+  (await json(admin(`/auth/api/contacts/${contact}/events`))).events as Json[];
 const adminId = async () =>
   (
     await db
@@ -258,12 +262,12 @@ test('the person gets an email with their answers as plain text, and the timelin
   await settled(entry, ['done']);
   expect(sent).toHaveLength(1);
   const [mail] = sent;
-  expect(mail!.to).toBe('ada@example.com');
-  expect(mail!.subject).toBe(
+  expect(sure(mail).to).toBe('ada@example.com');
+  expect(sure(mail).subject).toBe(
     '<b>Pottery</b> {{contact:phone}} / Beginner / start / ada@example.com /',
   );
-  expect(mail!.html).toContain('&#60;b&#62;Pottery&#60;/b&#62;');
-  expect(mail!.html).not.toContain('<b>Pottery');
+  expect(sure(mail).html).toContain('&#60;b&#62;Pottery&#60;/b&#62;');
+  expect(sure(mail).html).not.toContain('<b>Pottery');
   const [event] = (await eventsOf(await contactOf(entry))).filter(
     ({ kind }) => kind === 'email.sent',
   );
@@ -280,7 +284,7 @@ test('the editor gets the questions of each form, also when two have the same na
   await publish([], [course]);
   const sources = await json(admin('/auth/api/merge-sources'));
   const { fields } = sources.at(-1);
-  expect(fields.map((field: any) => [field.form.name, field.id, field.title])).toEqual([
+  expect(fields.map((field: Json) => [field.form.name, field.id, field.title])).toEqual([
     ['Brochure', 'entry:email', 'Your email'],
     ['Brochure', 'entry:level', 'Your level'],
     ['Brochure', 'entry:level.value', 'Your level'],
@@ -293,7 +297,7 @@ test('what someone did not answer has the words for when it is empty', async () 
   const reply = await publishEmail([['entry:course', 'your course']]);
   const form = await publish([{ id: 'a', type: 'person', email: reply }]);
   await settled(await post(form, { email: 'ada@example.com' }), ['done']);
-  expect(sent[0]!.subject).toBe('your course /');
+  expect(sure(sent[0]).subject).toBe('your course /');
 });
 
 test('one address gets a few emails a day, also with other capitals', async () => {
@@ -341,7 +345,7 @@ test('a colleague sees no sensitive answers in an email or a test, and none with
   const form = await publish([{ id: 'a', type: 'person', email: reply }], [email, course, diet]);
   const entry = await post(form, { email: 'ada@example.com', course: 'Clay', diet: 'No nuts' });
   await settled(entry, ['done']);
-  expect(sent[0]!.subject).toBe('Clay / No nuts /');
+  expect(sure(sent[0]).subject).toBe('Clay / No nuts /');
 
   const contact = await contactOf(entry);
   const { id } = await db.selectFrom('sentEmails').select('id').executeTakeFirstOrThrow();
@@ -364,7 +368,7 @@ test('a colleague sees no sensitive answers in an email or a test, and none with
   expect(sent[0]).toMatchObject({ to: 'me@example.com', subject: '[Test] Clay / •••• /' });
   expect((await outsider(path, { json: { to: 'me@example.com', entry } })).status).toBe(403);
   await json(outsider(path, { json: { to: 'me@example.com' } }));
-  expect(sent[1]!.subject).toBe('[Test] Example / Example /');
+  expect(sure(sent[1]).subject).toBe('[Test] Example / Example /');
   await db.deleteFrom('contactFields').where('name', '=', 'diet').execute();
 });
 
@@ -414,12 +418,12 @@ test('a colleague gets a link, and the answers only when the form says so', asyn
   await settled(entry, ['done', 'done']);
   const [plain, full] = sent;
   expect(plain).toMatchObject({ to: 'admin@example.com', subject: 'New entry of Brochure' });
-  expect(plain!.text).toContain(`/auth/forms/${form}/entries/${entry}`);
-  expect(plain!.text).not.toContain('Pottery');
-  expect(full!.subject).toBe('Nieuwe inzending van Brochure');
-  expect(full!.text).toContain('Which course?');
-  expect(full!.html).toContain('&lt;b&gt;Pottery&lt;/b&gt;');
-  expect(full!.html).not.toContain('<b>Pottery');
+  expect(sure(plain).text).toContain(`/auth/forms/${form}/entries/${entry}`);
+  expect(sure(plain).text).not.toContain('Pottery');
+  expect(sure(full).subject).toBe('Nieuwe inzending van Brochure');
+  expect(sure(full).text).toContain('Which course?');
+  expect(sure(full).html).toContain('&lt;b&gt;Pottery&lt;/b&gt;');
+  expect(sure(full).html).not.toContain('<b>Pottery');
 });
 
 test('answers for sensitive contact fields are never in an email', async () => {
@@ -435,8 +439,8 @@ test('answers for sensitive contact fields are never in an email', async () => {
   const form = await publish([{ id: 'a', ...action }], [email, diet]);
   const entry = await post(form, { email: 'ada@example.com', diet: 'No peanuts' });
   await settled(entry, ['done']);
-  expect(sent[0]!.text).toContain('ada@example.com');
-  expect(sent[0]!.text).not.toContain('peanuts');
+  expect(sure(sent[0]).text).toContain('ada@example.com');
+  expect(sure(sent[0]).text).not.toContain('peanuts');
   await db.deleteFrom('contactFields').where('name', '=', 'diet').execute();
 });
 
@@ -599,7 +603,7 @@ test('counts who saw it and who started, without counting programs', async () =>
   await look({ 'User-Agent': 'Googlebot/2.1' });
   await look({ 'User-Agent': 'Firefox', 'Sec-Purpose': 'prefetch' });
   await look({ 'User-Agent': 'Firefox' }, 'HEAD');
-  const token = page.match(/name="_token" value="([^"]+)"/)![1]!;
+  const token = sure(sure(page.match(/name="_token" value="([^"]+)"/))[1]);
   const start = (_token: string) =>
     fetch(`${path}/started`, { method: 'POST', body: new URLSearchParams({ _token }) });
   for (let time = 0; time < 3; time++) {

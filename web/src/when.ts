@@ -1,5 +1,7 @@
 import { useLanguage } from '@vocator/ui-kit';
 
+import { sure } from './sure.ts';
+
 const minute = 60 * 1000;
 
 /** How many days ago something was, by the calendar. */
@@ -13,7 +15,7 @@ export function useWhen() {
   const { locale, date } = useLanguage();
   const relative = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
   const shorter = new Intl.RelativeTimeFormat(locale, { style: 'short' });
-  const capital = (words: string) => words[0]!.toLocaleUpperCase(locale) + words.slice(1);
+  const capital = (words: string) => sure(words[0]).toLocaleUpperCase(locale) + words.slice(1);
 
   return {
     /** `short` is for a phone: "10 min ago", "Yesterday", "8 January". */

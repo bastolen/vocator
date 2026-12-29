@@ -8,6 +8,7 @@ import { stepsOf, type CampaignStep } from './campaign-content.ts';
 import type { WriteCampaign } from './campaign-live.ts';
 import { titleOf } from './contacts.ts';
 import { fail } from './errors.ts';
+import { sure } from './sure.ts';
 
 /** How many contacts a step shows. For more than this, someone does something with all of them. */
 const mostPeople = 50;
@@ -96,7 +97,7 @@ export function addFailureRoutes(router: Router, { db, allow, write }: Options) 
         people: people.map(
           ({ run, problem, failedAt, contactId, isOpen, entryId, form, ...contact }) => ({
             ...{ run, failedAt },
-            contact: isOpen ? { id: contactId!, name: titleOf(contact) } : null,
+            contact: isOpen ? { id: sure(contactId), name: titleOf(contact) } : null,
             entry: entryId && form ? { id: entryId, form } : null,
             // What went wrong can have a value of the contact in it.
             problem: isOpen || (entryId && user.may('entries.view')) ? problem : null,

@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 
 import { useLanguage } from '@vocator/ui-kit';
 
@@ -6,11 +6,14 @@ import { useLanguage } from '@vocator/ui-kit';
 export function useCountryName() {
   const { locale } = useLanguage();
   const names = useMemo(() => new Intl.DisplayNames(locale, { type: 'region' }), [locale]);
-  return (code: string) => {
-    try {
-      return names.of(code) ?? code;
-    } catch {
-      return code;
-    }
-  };
+  return useCallback(
+    (code: string) => {
+      try {
+        return names.of(code) ?? code;
+      } catch {
+        return code;
+      }
+    },
+    [names],
+  );
 }

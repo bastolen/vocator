@@ -6,18 +6,11 @@ import type { Database, PluginContext } from '@vocator/plugin-kit/server';
 
 import { record, type Kind } from './activity.ts';
 import { refuseWhileLive } from './campaign-uses.ts';
-import { readFields } from './contact-fields.ts';
+import { possibleColleagues } from './colleagues.ts';
 import { Words } from './email-content.ts';
 import { fail } from './errors.ts';
-import { possibleColleagues, type FormActions } from './form-actions.ts';
-import {
-  FormContent,
-  formLeaves,
-  newForm,
-  questionsIn,
-  standardFields,
-  type FormField,
-} from './form-content.ts';
+import type { FormActions } from './form-actions.ts';
+import { FormContent, formLeaves, newForm, questionsIn } from './form-content.ts';
 import type { FormCounts } from './form-counts.ts';
 import { findFormProblems, type FormProblem } from './form-problems.ts';
 import type { PluginQuestions } from './form-questions.ts';
@@ -25,6 +18,7 @@ import type { FormLook } from './form-style.ts';
 import { countries } from './fuzzy.ts';
 import { findFormUses } from './page-forms.ts';
 import { keepFormPictures } from './pictures.ts';
+import { readFormFields } from './read-form-fields.ts';
 import { defaultTheme, formLookOf } from './themes.ts';
 
 declare module '@vocator/plugin-kit/server' {
@@ -437,17 +431,6 @@ async function add(
     .returning('id')
     .executeTakeFirstOrThrow();
   return id;
-}
-
-/** The contact fields that an answer can go to: those of Vocator itself, and then the custom ones. */
-export async function readFormFields(db: Kysely<Database>): Promise<FormField[]> {
-  const fields = await readFields(db);
-  return [
-    ...standardFields,
-    ...fields.map(({ name, title, type, options, sensitive, least, most, maxLength }) => ({
-      ...{ name, title, type, options, sensitive, least, most, maxLength },
-    })),
-  ];
 }
 
 /** Emails and other systems know an answer by its name, so that stays the same after publishing. */

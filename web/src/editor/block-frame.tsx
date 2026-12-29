@@ -29,6 +29,8 @@ import {
 import { altKey } from '../device.ts';
 import { placeBar, type Around } from '../emails/bar-place.ts';
 import { emailWords } from '../emails/words.ts';
+import { sure } from '../sure.ts';
+import { useNewest } from '../use-newest.ts';
 import { words } from '../words.ts';
 import type { step, Step } from './tree.ts';
 
@@ -166,6 +168,7 @@ export function BlockFrame({
   }
 
   return (
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- The keys come from what is inside it.
     <div
       role="group"
       tabIndex={0}
@@ -266,6 +269,7 @@ export function BlockFrame({
         tools.side &&
         createPortal(
           <div
+            role="presentation"
             onPointerDown={(event) => event.stopPropagation()}
             onKeyDown={(event) => {
               // The first Escape closes a list that is open.
@@ -340,15 +344,14 @@ function Toolbar({
   onLeave: () => void;
   children: ReactNode;
 }) {
-  const buttons = () => [...bar.current!.querySelectorAll<HTMLElement>(':scope > button')];
+  const buttons = () => [...sure(bar.current).querySelectorAll<HTMLElement>(':scope > button')];
   useLayoutEffect(() => {
     for (const button of buttons()) {
       button.tabIndex = -1;
     }
   });
 
-  const place = useRef(() => {});
-  place.current = () => {
+  const place = useNewest(() => {
     const { current: element } = bar;
     const block = element?.closest('[data-block]');
     if (!element || !block) {
@@ -358,16 +361,17 @@ function Toolbar({
     const { offsetWidth: width, offsetHeight: height, style } = element;
     const to = placeBar(block.getBoundingClientRect(), { width, height }, room);
     // Someone with the keyboard in the bar keeps it.
+    // eslint-disable-next-line react-hooks/immutability -- The bar goes to its place without another draw.
     style.visibility = to || element.contains(document.activeElement) ? '' : 'hidden';
     style.left = `${to ? to.left - room.middle.left : 0}px`;
     style.top = `${to ? to.top - room.middle.top : 0}px`;
-  };
+  });
   // Every change of the email draws this again.
   useLayoutEffect(() => place.current());
   useEffect(() => {
     const again = () => place.current();
     const sizes = new ResizeObserver(again);
-    for (const element of [bar.current!, bar.current!.closest('[data-canvas]')!]) {
+    for (const element of [sure(bar.current), sure(sure(bar.current).closest('[data-canvas]'))]) {
       sizes.observe(element);
     }
     addEventListener('scroll', again, { capture: true, passive: true });
@@ -377,7 +381,7 @@ function Toolbar({
       removeEventListener('scroll', again, { capture: true });
       removeEventListener('resize', again);
     };
-  }, [bar]);
+  }, [bar, place]);
 
   return (
     <div
@@ -392,7 +396,7 @@ function Toolbar({
         if (index < 0) {
           return;
         }
-        const forward = getComputedStyle(bar.current!).direction === 'rtl' ? -1 : 1;
+        const forward = getComputedStyle(sure(bar.current)).direction === 'rtl' ? -1 : 1;
         const next = {
           ArrowRight: index + forward,
           ArrowLeft: index - forward,

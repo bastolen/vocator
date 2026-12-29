@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 
 import { cx } from '@vocator/ui-kit';
 
+import { sure } from '../sure.ts';
+
 /**
  * A template or a pattern as the server makes it, but small. Like the preview of an email, nothing in
  * it can do anything. It loads when it comes into view. The browser can wait for that too, but it
@@ -27,7 +29,7 @@ export function SmallPreview({
       setSeen(true);
       observer.disconnect();
     });
-    observer.observe(place.current!);
+    observer.observe(sure(place.current));
     return () => observer.disconnect();
   }, []);
   return (

@@ -6,6 +6,8 @@ import sharp from 'sharp';
 import { expect, test } from 'vitest';
 
 import { ownLook, Theme } from './email-style.ts';
+import { sure } from './sure.ts';
+import type { Json } from './testing-json.ts';
 import { prepare, readTheme, ThemeError, type ThemeProblem } from './theme-file.ts';
 import { readZip, writeZip } from './zip.ts';
 
@@ -44,7 +46,7 @@ const packed = (files: Record<string, string | Uint8Array>) =>
   writeZip({ 'theme.json': themeJson, ...files });
 
 /** Changes a theme and says what Vocator thinks of it. */
-const withTheme = (change: (theme: any) => void) => {
+const withTheme = (change: (theme: Json) => void) => {
   const theme = structuredClone(ownLook);
   change(theme);
   return problemsOf(writeZip({ 'theme.json': JSON.stringify(theme) }));
@@ -70,7 +72,7 @@ function patch(
   index = 0,
 ) {
   const copy = Buffer.from(zip);
-  const at = listOf(copy).lines[index]!;
+  const at = sure(listOf(copy).lines[index]);
   change(copy, at, copy.readUInt32LE(at + 42));
   return copy;
 }
@@ -82,7 +84,7 @@ test('the example and the theme of Vocator itself are right', async () => {
   expect(css).toContain('.note');
   expect(templates.map(({ name }) => name)).toEqual(['Newsletter', 'Thank you']);
   // The blocks got ids, also those in columns.
-  const ids = JSON.stringify(templates).match(/"id":"[^"]+"/g)!;
+  const ids = sure(JSON.stringify(templates).match(/"id":"[^"]+"/g));
   expect(new Set(ids).size).toBe(12);
   expect(Theme.parse(ownLook)).toEqual(ownLook);
   expect(await problemsOf(writeZip({ 'theme.json': themeJson }))).toEqual([]);
@@ -124,7 +126,7 @@ test('any changed or missing byte gives an answer, and never a crash', async () 
   const good = writeZip({ 'theme.json': themeJson, 'pictures/a.png': png });
   for (let at = 0; at < good.length; at++) {
     const changed = Buffer.from(good);
-    changed[at]! ^= 0xff;
+    changed[at] = sure(changed[at]) ^ 0xff;
     await problemsOf(changed);
     if (at % 7 === 0) {
       expect(await problemsOf(good.subarray(0, at))).toHaveLength(1);
@@ -274,7 +276,7 @@ test('a mistake in theme.json says which key it is', async () => {
   ]);
   expect(await json(`${'['.repeat(300_000)}${']'.repeat(300_000)}`)).not.toEqual([]);
 
-  const cases: [(theme: any) => void, ThemeProblem][] = [
+  const cases: [(theme: Json) => void, ThemeProblem][] = [
     [(theme) => delete theme.name, { problem: 'missing', at: ['name'] }],
     [(theme) => (theme.name = 5), { problem: 'type', at: ['name'], value: 'string' }],
     [(theme) => (theme.colours = []), { problem: 'unknown-key', at: ['colours'] }],
@@ -304,7 +306,7 @@ test('a mistake in theme.json says which key it is', async () => {
     ],
     [
       (theme) => (theme.style.css = '@import "https://example.com"'),
-      { problem: 'css', at: ['style', 'css'], value: expect.stringContaining('Line 1') as any },
+      { problem: 'css', at: ['style', 'css'], value: expect.stringContaining('Line 1') as Json },
     ],
   ];
   for (const [change, problem] of cases) {

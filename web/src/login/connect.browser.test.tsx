@@ -6,6 +6,7 @@ import { page } from 'vitest/browser';
 import { UserContext, type CurrentUser } from '@vocator/plugin-kit/screen';
 import { LanguageProvider } from '@vocator/ui-kit';
 
+import type { Json } from '../../../server/src/testing-json.ts';
 import { ConnectedApps } from '../settings/connected-apps.tsx';
 import '../style.css';
 import { ConnectPage } from './connect.tsx';
@@ -31,7 +32,7 @@ afterEach(() => stop());
 
 async function open(
   element: React.ReactNode,
-  answer: (path: string, body: any, method: string) => Response,
+  answer: (path: string, body: Json, method: string) => Response,
   width = 1280,
 ) {
   await page.viewport(width, 900);

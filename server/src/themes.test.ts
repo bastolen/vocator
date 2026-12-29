@@ -6,6 +6,7 @@ import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 import { leavesOf, type Content } from './email-content.ts';
 import { ownLook } from './email-style.ts';
 import { previewHeaders } from './headers.ts';
+import { sure } from './sure.ts';
 import { createTestDatabase, startVocator, type Send } from './testing.ts';
 import { mostBytes } from './theme-file.ts';
 import { themeOf } from './themes.ts';
@@ -81,7 +82,7 @@ const idsOf = ({ blocks }: Content) =>
 const withoutIds = (content: Content) =>
   JSON.parse(JSON.stringify(content, (key, value) => (key === 'id' ? undefined : value)));
 const mainOf = ({ theme }: { theme: typeof ownLook }) =>
-  theme.colors.find(({ key }) => key === 'main')!.value;
+  sure(theme.colors.find(({ key }) => key === 'main')).value;
 const exists = async (id: string) =>
   Boolean(await db.selectFrom('themes').select('id').where('id', '=', id).executeTakeFirst());
 /** Without the people who sign in for a test. */
@@ -246,7 +247,7 @@ test('drafts follow a newer theme, and a published version keeps its own', async
     (await send(`${emails}/${email}/preview?version=${version.id}`)).text();
   const published = await readVersion();
   const shown = await preview();
-  expect(mainOf(published.theme!)).toBe('#111111');
+  expect(mainOf(sure(published.theme))).toBe('#111111');
 
   await answer(send(`${themes}/${id}`, zip(zipOf('Meadow', '#222222'), 'PUT')));
   expect(mainOf(await themeOf(db, draft))).toBe('#222222');

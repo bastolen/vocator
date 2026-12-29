@@ -21,6 +21,7 @@ import { fuzzyOf, mostAlike, mostFields, type RuleField } from '../../../server/
 import { useNameOf } from '../contacts/use-contacts.ts';
 import { FormScreen, useKeepTyped } from '../form-screen.tsx';
 import { useComparisons } from '../plugin-parts.tsx';
+import { sure } from '../sure.ts';
 import { useExplain, useTask } from '../use-task.ts';
 import { words } from '../words.ts';
 import type { Comparable, DuplicateRule } from './use-duplicates.ts';
@@ -77,7 +78,7 @@ export function RuleForm({
       rows.filter(({ name }) => !name).map(({ key }) => [`field-${key}`, text.noField]),
     );
     if (!Object.keys(errors).length && isAllEmpty) {
-      errors[`empty-${rows[0]!.key}`] = text.allEmpty;
+      errors[`empty-${sure(rows[0]).key}`] = text.allEmpty;
     }
     if (Object.keys(errors).length) {
       return setWrong((before) => ({ round: (before?.round ?? 0) + 1, errors }));
@@ -100,7 +101,7 @@ export function RuleForm({
     .filter(([field]) => !chosen.some(({ key }) => field === `field-${key}`))
     .map(([field, text]) => ({ field, text }));
   if (problem) {
-    errors.push({ field: `field-${rows[0]!.key}`, text: problem });
+    errors.push({ field: `field-${sure(rows[0]).key}`, text: problem });
   }
   return (
     <FormScreen

@@ -10,6 +10,7 @@ import { createPluginQuestions } from './form-questions.ts';
 import { createVisits } from './form-visits.ts';
 import { formSteps } from './migrations/0044-form-steps.ts';
 import { operatorsOf, type Kind, type Rule, type RuleGroup } from './rules.ts';
+import { sure } from './sure.ts';
 import { createTestDatabase, startVocator, testSecret, type Send } from './testing.ts';
 
 const { db, drop } = await createTestDatabase();
@@ -146,7 +147,7 @@ test('a condition can only be about earlier questions, and never about today', (
   expect(before('kind')).toEqual([]);
   expect(before('level')).toEqual(['kind']);
   expect(before('third')).toEqual(['kind', 'level', 'clay', 'day']);
-  const day = subjectsBefore(blocks, 'third', nobody, []).at(-1)!;
+  const day = sure(subjectsBefore(blocks, 'third', nobody, []).at(-1));
   expect(operatorsOf(day)).toEqual(['on', 'before', 'after', 'between', 'filled', 'empty']);
 });
 
@@ -269,5 +270,5 @@ test('forms from before get the texts for steps, in their own language', async (
       .executeTakeFirstOrThrow();
   expect((await read(dutch)).draft.texts).toEqual({ ...formTexts.nl, submit: 'Go' });
   expect((await read(dutch)).published).toBeNull();
-  expect((await read(english)).published!.texts).toEqual({ ...formTexts.en, submit: 'Go' });
+  expect(sure((await read(english)).published).texts).toEqual({ ...formTexts.en, submit: 'Go' });
 });

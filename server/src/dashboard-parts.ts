@@ -10,10 +10,11 @@ import { titleOf } from './contacts.ts';
 import { mostRows, type LoadTools, type Source } from './dashboard.ts';
 import type { DomainCheck } from './domain-check.ts';
 import { hiddenReasons } from './duplicates-routes.ts';
-import { isOpen, retryDays } from './form-actions.ts';
 import { fewRows } from './import-work.ts';
 import { listImports } from './imports.ts';
+import { isOpen, retryDays } from './open-actions.ts';
 import type { ActivityKind, Plugin } from './plugins.ts';
+import { sure } from './sure.ts';
 import { dayIn, startOfDay } from './time-zone.ts';
 
 /** How many days the graph and the change of a segment go back, with today. */
@@ -84,7 +85,7 @@ function lastDays(timeZone: string) {
 
 async function newContacts({ db, reach, timeZone }: LoadTools): Promise<NewContacts> {
   const all = lastDays(timeZone);
-  const from = startOfDay(timeZone, all[0]!);
+  const from = startOfDay(timeZone, sure(all[0]));
   const day = (column: string) =>
     sql<string>`to_char(${sql.ref(column)} at time zone ${timeZone}, 'YYYY-MM-DD')`;
   const counts = await db
@@ -134,7 +135,7 @@ async function sends({ db, timeZone }: LoadTools): Promise<DashboardSends> {
       sql<string>`to_char(broadcasts.started_at at time zone ${timeZone}, 'YYYY-MM-DD')`.as('day'),
     )
     .select(sql<number>`count(*)::int`.as('emails'))
-    .where('broadcasts.startedAt', '>=', startOfDay(timeZone, all[0]!))
+    .where('broadcasts.startedAt', '>=', startOfDay(timeZone, sure(all[0])))
     .where('sentEmails.status', 'in', ['sent', 'unclear'])
     .groupBy(sql`1`)
     .orderBy(sql`1`)

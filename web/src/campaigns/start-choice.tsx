@@ -15,6 +15,7 @@ import {
 import { eventFieldsOf, eventSubjects } from '../../../server/src/campaign-event-fields.ts';
 import type { CampaignChoices } from '../../../server/src/campaigns.ts';
 import type { EntrySubject } from '../../../server/src/form-conditions.ts';
+import { sure } from '../sure.ts';
 import { eventWords } from './event-words.ts';
 import { campaignWords, type CampaignWords } from './words.ts';
 
@@ -60,7 +61,7 @@ export function useStartLook(start: CampaignStart, choices: CampaignChoices): Lo
     const given = givenOf(start, choices);
     const title = given ? inLanguage(given, language) : text.pluginStart;
     const name = given && inLanguage(given.plugin, language);
-    const choose = start.pluginName ?? start.start.split(':')[0]!;
+    const choose = start.pluginName ?? sure(start.start.split(':')[0]);
     return {
       icon: PuzzlePieceIcon,
       title,
@@ -148,7 +149,7 @@ export function StartWith({ start, onChange, choices, hint, later }: Props) {
       placeholder={later ?? (isSegment ? text.chooseSegment : text.chooseForm)}
       options={options}
       // It can be deleted meanwhile.
-      value={options.some((option) => option.value === value) ? value! : ''}
+      value={options.some((option) => option.value === value) ? sure(value) : ''}
       onChange={(id) =>
         onChange(
           start.type === 'segment'

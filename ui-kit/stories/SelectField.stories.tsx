@@ -4,6 +4,7 @@ import { expect, fn, screen, waitFor } from 'storybook/test';
 import { Button, Columns, Flag, SelectField } from '@vocator/ui-kit';
 
 import preview from '../.storybook/preview.tsx';
+import { sure } from '../src/components/sure.ts';
 
 /**
  * Picks one thing from a short list.
@@ -98,7 +99,7 @@ export const WithTheKeyboard = meta.story({
     const active = (label: string) =>
       waitFor(() =>
         expect(
-          document.getElementById(field.getAttribute('aria-activedescendant')!),
+          document.getElementById(sure(field.getAttribute('aria-activedescendant'))),
         ).toHaveTextContent(label),
       );
     await userEvent.tab();

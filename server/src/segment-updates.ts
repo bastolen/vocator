@@ -6,6 +6,7 @@ import { endLeft, startJoined } from './campaign-segments.ts';
 import { sensitiveSegments } from './rule-access.ts';
 import { readSubjects, toCondition, UnknownRule, type PluginRules } from './rule-query.ts';
 import { movedDetails, segmentsIn } from './segment-uses.ts';
+import { sure } from './sure.ts';
 
 export type Updated = { id: string; name: string } & (
   | { people: number; joined: number; left: number }
@@ -67,7 +68,7 @@ const update = (db: Kysely<Database>, plugins: PluginRules, timeZone: string, id
       select pg_try_advisory_xact_lock(hashtext('segments.update'), hashtext(${id})) as free`.execute(
       transaction,
     );
-    if (!locks[0]!.free) {
+    if (!sure(locks[0]).free) {
       return { problem: 'busy' as const };
     }
     // Someone who is just being added by hand comes first.
@@ -94,7 +95,7 @@ const update = (db: Kysely<Database>, plugins: PluginRules, timeZone: string, id
     const { rows: clock } = await sql<{ at: Date }>`select clock_timestamp() as at`.execute(
       transaction,
     );
-    const { at } = clock[0]!;
+    const { at } = sure(clock[0]);
     const sensitive = await sensitiveSegments(transaction, plugins);
     const details = JSON.stringify(movedDetails(segment, sensitive, 'rules'));
     // One statement, so everything in it looks at the same moment.
@@ -134,7 +135,7 @@ const update = (db: Kysely<Database>, plugins: PluginRules, timeZone: string, id
         (select count(*) from added) as joined, (select count(*) from gone) as "left"
       from wanted`.execute(transaction);
     const [people, withEmail, withPhone, joined, left] = counted.map((name) =>
-      Number(rows[0]![name]),
+      Number(sure(rows[0])[name]),
     ) as [number, number, number, number, number];
     await transaction
       .updateTable('segments')

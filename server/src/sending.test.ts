@@ -5,6 +5,8 @@ import { runBackground } from './background-commands.ts';
 import type { Content } from './email-content.ts';
 import type { Failure, SendMail } from './mail.ts';
 import { readPerson } from './merge-values.ts';
+import { sure } from './sure.ts';
+import type { Json } from './testing-json.ts';
 import { createTestDatabase, startVocator, type Send } from './testing.ts';
 
 const { db, drop } = await createTestDatabase();
@@ -143,9 +145,9 @@ test('one person gets the newest version, with their own details', async () => {
     ...{ to: address, subject: 'Two for Ada', replyTo: 'answers@example.com' },
   });
   // The contact gets the real value, whoever sends it.
-  expect(mail!.html).toContain('You eat no nuts');
-  expect(mail!.html).toContain(`href="${vocator.publicUrl}/v/${code}"`);
-  expect(mail!.text).toContain(`${vocator.publicUrl}/v/${code}`);
+  expect(sure(mail).html).toContain('You eat no nuts');
+  expect(sure(mail).html).toContain(`href="${vocator.publicUrl}/v/${code}"`);
+  expect(sure(mail).text).toContain(`${vocator.publicUrl}/v/${code}`);
 
   const [event, ...more] = await events(contact);
   expect(more).toEqual([]);
@@ -328,8 +330,8 @@ test('someone can read their email in the browser, without logging in', async ()
   expect(policy).toContain("default-src 'none'");
   expect(policy).toMatch(/sandbox (?!.*allow-(scripts|same-origin))/);
   // Without what counts opens: the picture, and the code in links.
-  const html = mails[0]!
-    .html!.replace(/<img [^>]*\.gif[^>]*>/, '')
+  const html = sure(sure(mails[0]).html)
+    .replace(/<img [^>]*\.gif[^>]*>/, '')
     .replace(/\?o(=|&#61;)[\w-]+/g, '');
   expect(await page.text()).toBe(html);
 
@@ -445,7 +447,7 @@ test('marketing always has a way to unsubscribe, and opening the page changes no
   expect(html).toContain('Uitschrijven</a></div>');
   expect(html.indexOf(link)).toBeLessThan(html.indexOf('</body>'));
   expect(text).toContain(link);
-  expect(headers!['List-Unsubscribe']).toMatch(new RegExp(`^<https?://.*${link}>$`));
+  expect(sure(headers)['List-Unsubscribe']).toMatch(new RegExp(`^<https?://.*${link}>$`));
 
   expect((await page(link)).html).toContain('<button');
   expect((await stateOf(contact)).unsubscribedAt).toBe(null);
@@ -464,7 +466,7 @@ test('marketing always has a way to unsubscribe, and opening the page changes no
   expect(await send(contact, email)).toMatchObject({ status: 'sent' });
   expect((await page(`/unsubscribe/${'x'.repeat(32)}`, {})).status).toBe(404);
 
-  const { rows } = await sql<{ kind: string; details: any }>`
+  const { rows } = await sql<{ kind: string; details: Json }>`
     select kind, details from contact_events
     where contact_id = ${contact} and kind like 'contact.%subscribed' order by at`.execute(db);
   expect(rows).toEqual([
@@ -484,8 +486,8 @@ test('service emails reach who unsubscribed, and nothing reaches who is blocked'
     (await admin(`/auth/api/contacts/${contact}/contactable`, { json: { way, reason } })).status;
   expect(await set('unsubscribed')).toBe(200);
   expect(await send(contact, email)).toMatchObject({ status: 'sent' });
-  expect(mails[0]!.html).not.toContain('/unsubscribe/');
-  expect(mails[0]!.headers).toBe(undefined);
+  expect(sure(mails[0]).html).not.toContain('/unsubscribe/');
+  expect(sure(mails[0]).headers).toBe(undefined);
   expect(await set('subscribed')).toBe(400);
   expect(await set('subscribed', 'Asked by phone')).toBe(200);
 

@@ -9,7 +9,8 @@ import {
   standardMenu,
   type Menu as MenuOf,
 } from '../../../server/src/email-content.ts';
-import { finalOf, Frame, type Tools } from './block.tsx';
+import { sure } from '../sure.ts';
+import { finalOf, Frame, type Tools } from './block-parts.tsx';
 import { LinkField } from './link-field.tsx';
 import { boxCss, classesOf, textCss } from './look.ts';
 import { enter } from './media.tsx';
@@ -26,7 +27,7 @@ export function MenuBlock({ block, label, tools }: { block: MenuOf; label: strin
 
   const put = (links: MenuOf['links']) => tools.change({ ...block, links }, '');
   const write = (index: number, change: Partial<MenuOf['links'][number]>) =>
-    tools.change({ ...block, links: links.with(index, { ...links[index]!, ...change }) });
+    tools.change({ ...block, links: links.with(index, { ...sure(links[index]), ...change }) });
   /** After a button that went away or moved. */
   const focus = (index: number, what: string) =>
     requestAnimationFrame(() => {
@@ -43,7 +44,7 @@ export function MenuBlock({ block, label, tools }: { block: MenuOf; label: strin
     setTimeout(() => focus(links.length, 'input'), 50);
   }
   function move(from: number, by: number) {
-    put(links.toSpliced(from, 1).toSpliced(from + by, 0, links[from]!));
+    put(links.toSpliced(from, 1).toSpliced(from + by, 0, sure(links[from])));
     focus(
       from + by,
       by < 0 ? 'button:not(:disabled)' : 'button:nth-of-type(2):not(:disabled), button',
@@ -70,6 +71,7 @@ export function MenuBlock({ block, label, tools }: { block: MenuOf; label: strin
                 const title = `${number(index + 1)}. ${name.trim() || text.menuLink}`;
                 const wrong = hasError ? linkProblem(link.trim()) : undefined;
                 return (
+                  // eslint-disable-next-line react/no-array-index-key -- A row has nothing of its own that stays the same while someone types.
                   <li key={index}>
                     <div role="group" aria-label={title} className="flex flex-col gap-3">
                       <div className="flex items-center">
@@ -159,6 +161,7 @@ export function MenuBlock({ block, label, tools }: { block: MenuOf; label: strin
             style={stacked ? undefined : { justifyContent: final.align }}
           >
             {links.map(({ text: name }, index) => (
+              // eslint-disable-next-line react/no-array-index-key -- A row has nothing of its own that stays the same while someone types.
               <li key={index} style={{ color: final.linkColor }}>
                 {name.trim() || text.menuLink}
               </li>

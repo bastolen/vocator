@@ -18,6 +18,7 @@ import {
   type Question,
 } from '../../../server/src/form-content.ts';
 import '../style.css';
+import { sure } from '../sure.ts';
 import { FormEditor } from './form-editor.tsx';
 import { FormFieldsContext } from './use-form-fields.ts';
 
@@ -106,7 +107,7 @@ async function open(published: ReadonlyMap<string, Question> = new Map(), blocks
   );
 }
 
-const find = (selector: string) => document.querySelector<HTMLElement>(selector)!;
+const find = (selector: string) => sure(document.querySelector<HTMLElement>(selector));
 const ids = () => now.blocks.map(({ id }) => id);
 const nameOf = (id: string) => questionsIn(now.blocks).find((block) => block.id === id)?.name;
 
@@ -235,7 +236,7 @@ test('a group only shows for one answer, also when that option gets another valu
   await open();
   await page.getByRole('button', { name: 'Group', exact: true }).click();
   await vi.waitFor(() => expect(now.blocks.at(-1)).toMatchObject({ type: 'section', blocks: [] }));
-  const group = () => now.blocks.at(-1)!;
+  const group = () => sure(now.blocks.at(-1));
   find(`[data-block="${group().id}"]`).focus();
   await page.getByRole('button', { name: 'Add a condition' }).click();
 

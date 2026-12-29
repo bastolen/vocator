@@ -24,6 +24,7 @@ export function Path({
     <nav aria-label={text.path} className="shrink-0 pt-2 sm:low:pt-1">
       <ol className="flex flex-wrap items-center text-small">
         {steps.map(({ name, step }, index) => (
+          // eslint-disable-next-line react/no-array-index-key -- The same one can be there twice, and it has no state.
           <li key={index} className="flex items-center">
             {index > 0 && (
               <Glyph icon={CaretRightIcon} size={12} mirror className="text-text-muted" />

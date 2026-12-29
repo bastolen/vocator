@@ -23,6 +23,7 @@ import { Tags } from '../contacts/columns.tsx';
 import { useAboutContacts, useNameOf, type AboutContacts } from '../contacts/use-contacts.ts';
 import { contactWords } from '../contacts/words.ts';
 import { ShownValue } from '../fields/field-value.tsx';
+import { useNewest } from '../use-newest.ts';
 import { useQuickTask } from '../use-task.ts';
 import { words } from '../words.ts';
 import {
@@ -54,11 +55,12 @@ export function DuplicatesPage() {
   };
   // The last pair of the last page is gone.
   const last = data && Math.max(1, Math.ceil(data.total / data.pageSize));
+  const goNow = useNewest(goTo);
   useEffect(() => {
     if (current && last && page > last) {
-      goTo(last, true);
+      goNow.current(last, true);
     }
-  }, [current, last, page]);
+  }, [current, last, page, goNow]);
   return (
     <Page
       title={text.possible}

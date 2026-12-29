@@ -13,6 +13,7 @@ import { fail } from './errors.ts';
 import { openFields, showAnswers, type ShownAnswer } from './form-entries.ts';
 import { findClosed } from './rule-access.ts';
 import type { PluginRules } from './rule-query.ts';
+import { sure } from './sure.ts';
 import { runsOf } from './timeline-runs.ts';
 
 /** How long a note can be. The screen has the same number. */
@@ -75,7 +76,7 @@ export function timelineRouter({ db, allow, rules }: Options) {
       .select((row) => row.fn.coalesce('users.name', 'userName').as('userName'))
       .where('contactId', '=', id)
       .where(visible)
-      .$if(only !== undefined, (query) => query.where(choices[only!]))
+      .$if(only !== undefined, (query) => query.where(choices[sure(only)]))
       .orderBy('at', 'desc')
       .orderBy('contactEvents.id', 'desc')
       // One more than fits, to know whether there are older ones.
@@ -145,7 +146,7 @@ export function timelineRouter({ db, allow, rules }: Options) {
       /** What someone filled in, for who may see entries. */
       answers:
         event.kind === 'form.sent'
-          ? entries.get((details as ContactChanges).form!.entry)
+          ? entries.get(sure((details as ContactChanges).form).entry)
           : undefined,
       /** The name of the other contact, for who may see it. */
       other: others.get((details as ContactChanges).otherId ?? '') ?? null,

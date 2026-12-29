@@ -18,6 +18,7 @@ import {
 import { headingOf, type FormContent } from '../../../server/src/form-content.ts';
 import { ownHtmlOf } from '../../../server/src/form-html.ts';
 import { PartFrame, usePluginParts } from '../plugin-parts.tsx';
+import { sure } from '../sure.ts';
 import { usePhone } from '../use-phone.ts';
 import { useTask } from '../use-task.ts';
 import { entryWords } from './entry-words.ts';
@@ -125,7 +126,7 @@ function Ways({ form, reload }: { form: Ready; reload: () => void }) {
     })),
   ];
   const [chosen, setChosen] = useState('script');
-  const way = ways.find(({ id }) => id === chosen) ?? ways[0]!;
+  const way = ways.find(({ id }) => id === chosen) ?? sure(ways[0]);
   return (
     <Stack>
       <Tabs label={text.placeWays} value={way.id} onChange={setChosen} tabs={ways}>

@@ -7,6 +7,7 @@ import { Tiles, type TileGroup } from '../editor/tiles.tsx';
 import { matches } from '../emails/find.ts';
 import type { Dragged } from '../emails/use-drag.ts';
 import { emailWords } from '../emails/words.ts';
+import { sure } from '../sure.ts';
 import { kindGroups, type FormAdded } from './blocks.ts';
 import { formIcons } from './form-block.tsx';
 import { usePluginQuestions } from './plugin-questions.tsx';
@@ -22,7 +23,7 @@ export function useKindGroups(): TileGroup<FormAdded>[] {
       kinds: kinds.map((type) => ({ type, name: text.kinds[type], icon: formIcons[type] })),
     })),
     ...[...Map.groupBy(kinds, ({ plugin }) => plugin)].map(([id, kinds]) => ({
-      ...{ id: `plugin ${id}`, title: kinds[0]!.pluginName },
+      ...{ id: `plugin ${id}`, title: sure(kinds[0]).pluginName },
       kinds: kinds.map((type) => ({ type, name: type.kind, icon: iconOf(type) })),
     })),
   ];

@@ -30,6 +30,7 @@ import {
   type ContactField,
 } from './contact-fields.ts';
 import { FieldName, FieldType } from './field-types.ts';
+import { sure } from './sure.ts';
 
 const Id = z.object({ id: z.uuid().describe('The ID of the contact field.') });
 const GroupId = z.object({ id: z.uuid().describe('The ID of the group.') });
@@ -224,13 +225,13 @@ export const fieldRequests = (tools: ApiTools): Record<string, ApiRequest> => ({
     async run({ db, query: { after } }) {
       const [place, id] = readCursor(after, z.tuple([z.int(), z.uuid()])) ?? [];
       const places = await db.selectFrom('contactFieldGroups').select(['id', 'position']).execute();
-      const placeOf = (id: string) => places.find((group) => group.id === id)!.position;
+      const placeOf = (id: string) => sure(places.find((group) => group.id === id)).position;
       const rows = (await readGroups(db))
         .map((group) => ({ ...group, place: placeOf(group.id) }))
         .filter((group) =>
           place === undefined
             ? true
-            : group.place > place || (group.place === place && group.id > id!),
+            : group.place > place || (group.place === place && group.id > sure(id)),
         );
       return tools.page(rows, '/contact-field-groups', {}, ({ place, id }) => [place, id], toGroup);
     },
@@ -259,7 +260,7 @@ export const fieldRequests = (tools: ApiTools): Record<string, ApiRequest> => ({
     example: { body: { title: 'Courses' }, answer: example.group },
     async run({ app, db, address, params: { id }, body: { title } }) {
       await renameGroup(db, id, title, byApp(app, address));
-      return toGroup((await readGroups(db)).find((group) => group.id === id)!);
+      return toGroup(sure((await readGroups(db)).find((group) => group.id === id)));
     },
   }),
 

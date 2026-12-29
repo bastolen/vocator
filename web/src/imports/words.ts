@@ -1,5 +1,7 @@
 import { plural } from '@vocator/ui-kit';
 
+import { sure } from '../sure.ts';
+
 const people =
   (language: 'en' | 'nl', one: string, other: string) => (count: number, shown: string) =>
     plural(language, count, { one, other: other.replace('#', shown) });
@@ -178,7 +180,7 @@ const en = {
     'import-failed': 'Something went wrong with this row',
   } as Record<string, string>,
   aboutField: (field: string, reason: string) =>
-    `${field}: ${reason[0]!.toLowerCase()}${reason.slice(1)}`,
+    `${field}: ${sure(reason[0]).toLowerCase()}${reason.slice(1)}`,
 
   /** Above the list of contacts. */
   filter: 'Import',
@@ -358,7 +360,7 @@ const nl: typeof en = {
     'external-id-shared': 'Meerdere contacten hebben dit externe ID, dus voeg ze eerst samen',
     'import-failed': 'Er ging iets mis met deze rij',
   },
-  aboutField: (field, reason) => `${field}: ${reason[0]!.toLowerCase()}${reason.slice(1)}`,
+  aboutField: (field, reason) => `${field}: ${sure(reason[0]).toLowerCase()}${reason.slice(1)}`,
 
   filter: 'Import',
   filterAdded: (name) => `${name}, nieuw`,

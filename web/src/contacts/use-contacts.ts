@@ -7,6 +7,7 @@ import { useWords } from '@vocator/ui-kit';
 import type { FieldGroup } from '../../../server/src/contact-field-groups.ts';
 import type { RuleGroup } from '../../../server/src/rules.ts';
 import { useTranslated, type ContactField } from '../fields/use-fields.ts';
+import { sure } from '../sure.ts';
 import { contactWords } from './words.ts';
 
 /** What the page of one contact gets. */
@@ -45,7 +46,7 @@ export interface AboutContacts {
 export function useAboutContacts() {
   const { data, ...answer } = useApi<AboutContacts>('/contacts/about');
   const fields = useTranslated(data?.fields);
-  return { ...answer, data: data && { ...data, fields: fields! } };
+  return { ...answer, data: data && { ...data, fields: sure(fields) } };
 }
 
 export interface Search {

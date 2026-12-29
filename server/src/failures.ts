@@ -3,6 +3,7 @@ import { sql, type Kysely } from 'kysely';
 import type { Database } from '@vocator/plugin-kit/server';
 
 import { record } from './activity.ts';
+import { sure } from './sure.ts';
 
 const period = 15 * 60 * 1000;
 
@@ -35,7 +36,7 @@ export async function countFailure(
     const now = Date.now();
     let isNew = false;
     let { tries = [], entryId } = rows[0].failures;
-    if (entryId && tries[0]!.at < now - period) {
+    if (entryId && sure(tries[0]).at < now - period) {
       tries = [];
       entryId = undefined;
     }

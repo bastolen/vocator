@@ -5,6 +5,7 @@ import { join } from 'node:path';
 
 import { afterAll, beforeEach, expect, test } from 'vitest';
 
+import { sure } from './sure.ts';
 import { createTestDatabase, password, skipSecondStep, startVocator } from './testing.ts';
 
 const { db, url, drop } = await createTestDatabase();
@@ -153,7 +154,7 @@ test('admin:create takes its answers as options, and never waits for one in a sc
     new Promise<string>((resolve) => {
       const command = ['server/src/cli.ts', 'admin:create', ...args];
       const env = { ...process.env, DATABASE_URL: url, SECRET: 'x'.repeat(32), SMTP_URL: '' };
-      execFile('node', command, { env }, (_, out, error) => resolve(out + error)).stdin!.end();
+      sure(execFile('node', command, { env }, (_, out, error) => resolve(out + error)).stdin).end();
     });
   const refused = await Promise.all([
     run(),

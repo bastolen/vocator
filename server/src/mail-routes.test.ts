@@ -2,6 +2,8 @@ import { sql } from 'kysely';
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 
 import type { Env } from './settings.ts';
+import { sure } from './sure.ts';
+import type { Json } from './testing-json.ts';
 import { startMailServer } from './testing-mail-server.ts';
 import { startProvider } from './testing-provider.ts';
 import { createTestDatabase, startVocator, testSecret, type Send } from './testing.ts';
@@ -54,7 +56,7 @@ interface Service {
   kind: string;
   inEnv: boolean;
   version: number;
-  saved?: any;
+  saved?: Json;
 }
 /** `server` is what the page shows of the mail server. */
 async function read(send = admin) {
@@ -264,7 +266,7 @@ test('two administrators cannot overwrite each other', async () => {
   accept();
   const answers = await Promise.all(both);
   expect(answers.map(({ status }) => status).sort()).toEqual([200, 409]);
-  const winner = answers[0]!.status === 200 ? 'One' : 'Two';
+  const winner = sure(answers[0]).status === 200 ? 'One' : 'Two';
   const now = await read();
   expect(now.services).toMatchObject([{ version: 2, name: winner }]);
 
@@ -568,7 +570,7 @@ test('Amazon SES in .env goes before a mail server that was saved', async () => 
     json: { email: 'admin@example.com' },
   });
   await vi.waitFor(() => expect(amazon.got).toHaveLength(1));
-  expect(amazon.got[0]!.body.FromEmailAddress).toBe('env@example.com');
+  expect(sure(amazon.got[0]).body.FromEmailAddress).toBe('env@example.com');
   expect(server.got).toEqual([]);
   next.stop();
   await signIn();

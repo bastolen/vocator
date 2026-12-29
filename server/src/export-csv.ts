@@ -1,5 +1,7 @@
 import type { ExportFormat, ExportValue } from '@vocator/plugin-kit/server';
 
+import { sure } from './sure.ts';
+
 /** How the file says some things, in the language of who downloads it. */
 export interface CsvWords {
   yes: string;
@@ -21,7 +23,7 @@ export const csv = ({ yes, no }: CsvWords, timeZone: string): ExportFormat =>
           if (typeof value === 'boolean') {
             return value ? yes : no;
           }
-          if (value !== null && columns[index]!.type === 'date-time') {
+          if (value !== null && sure(columns[index]).type === 'date-time') {
             return timeIn(timeZone, value);
           }
           return textOf(value);

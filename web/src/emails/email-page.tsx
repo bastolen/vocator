@@ -240,6 +240,7 @@ function EditEmail({ email, reload, canEmail }: Props) {
   const [aim, setAim] = useState<string>();
   useEffect(() => {
     if (aim && goTo(aim)) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- The field is only there after the draw before this.
       setAim(undefined);
     }
   }, [aim, tab]);

@@ -23,6 +23,7 @@ import { flushSync } from 'react-dom';
 import { cx, Glyph, IconTile, type Icon } from './base.tsx';
 import { Avatar, Key } from './labels.tsx';
 import { readsRightToLeft, useText } from './language.tsx';
+import { sure } from './sure.ts';
 
 /** Put these on the button that opens something. */
 export interface TriggerProps {
@@ -162,7 +163,8 @@ export interface MenuRow<T extends string = string> {
   label: string;
   options: { value: T; label: string; icon: Icon }[];
   value: T;
-  onChange: (value: T) => void;
+  /** A method, so that rows with other kinds of values fit in one menu. */
+  onChange(value: T): void;
 }
 
 /** Items that belong together, with a heading above them. */
@@ -173,7 +175,7 @@ export interface MenuGroup {
 
 export interface MenuProps {
   // Every row has its own kind of value, which only matters to that row.
-  items: (MenuItem | MenuRow<any> | MenuGroup)[];
+  items: (MenuItem | MenuRow | MenuGroup)[];
   align?: 'start' | 'end';
   /** Something above the items, such as whose menu this is. */
   header?: ReactNode;
@@ -199,7 +201,7 @@ export function Menu({ items: all, align, header, trigger }: MenuProps) {
 
   /** Opens a part, or goes back to the item that opened it. */
   function show(next: number[]) {
-    const element = panel.current!;
+    const element = sure(panel.current);
     const isBack = next.length < path.length;
     // So the menu does not jump away from the pointer.
     element.style.minWidth = `${element.offsetWidth}px`;
@@ -209,7 +211,7 @@ export function Menu({ items: all, align, header, trigger }: MenuProps) {
     element.scrollTop = 0;
     keepInView(element);
     const goal = isBack
-      ? element.querySelectorAll<HTMLElement>('[data-part]')[path.at(-1)!]
+      ? element.querySelectorAll<HTMLElement>('[data-part]')[sure(path.at(-1))]
       : menuItems(element)[1];
     goal?.focus();
   }
@@ -280,8 +282,10 @@ export function Menu({ items: all, align, header, trigger }: MenuProps) {
         )}
         {items.map((item, index) =>
           item !== 'divider' && 'options' in item ? (
+            // eslint-disable-next-line react/no-array-index-key -- Its place is what makes it this one.
             <Row key={index} {...item} />
           ) : item !== 'divider' && 'group' in item ? (
+            // eslint-disable-next-line react/no-array-index-key -- Its place is what makes it this one.
             <div key={index} role="group" aria-label={item.group}>
               <p aria-hidden className="px-3 pt-2 pb-1 text-small text-text-muted">
                 {item.group}
@@ -666,6 +670,7 @@ export function FindAnything({ open, onClose, query, onQuery, groups }: FindAnyt
   }
 
   return (
+    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- A click next to the window closes it, and so does Escape.
     <dialog
       ref={dialog}
       data-surface="white"
@@ -681,6 +686,7 @@ export function FindAnything({ open, onClose, query, onQuery, groups }: FindAnyt
       <div className="flex h-[60px] items-center gap-3 border-b border-line px-5">
         <Glyph icon={MagnifyingGlassIcon} size={20} className="text-link" />
         <input
+          // eslint-disable-next-line jsx-a11y/no-autofocus -- Someone opens this window to search.
           autoFocus
           role="combobox"
           aria-expanded
@@ -716,6 +722,7 @@ export function FindAnything({ open, onClose, query, onQuery, groups }: FindAnyt
                 {group.items.map((item) => {
                   const on = item === items[current];
                   return (
+                    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/interactive-supports-focus -- The focus stays in the field, which has the keys and says what is active.
                     <div
                       key={item.id}
                       id={`${id}-${item.id}`}

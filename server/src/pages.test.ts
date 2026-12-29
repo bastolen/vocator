@@ -10,6 +10,7 @@ import { fillHtml } from './email-render.ts';
 import { ownLook, resolvePage } from './email-style.ts';
 import { addressFrom, addressProblem, type PageContent } from './page-content.ts';
 import { renderPage } from './page-render.ts';
+import { sure } from './sure.ts';
 import { createTestDatabase, startVocator, type Send } from './testing.ts';
 
 const { db, drop } = await createTestDatabase();
@@ -146,9 +147,9 @@ test('the security policy allows no scripts, and only the styles of the page', a
   });
   const found = await visit('/safe');
   const body = await found.text();
-  const styles = body.match(/<style>([^]*?)<\/style>/)![1]!;
+  const styles = sure(sure(body.match(/<style>([^]*?)<\/style>/))[1]);
   const hash = createHash('sha256').update(styles).digest('base64');
-  expect(found.headers.get('content-security-policy')!.split('; ')).toEqual([
+  expect(sure(found.headers.get('content-security-policy')).split('; ')).toEqual([
     "default-src 'none'",
     "img-src 'self'",
     `style-src 'sha256-${hash}'`,
@@ -408,8 +409,8 @@ test('a cover has any blocks on it, in the colours of the cover', () => {
     },
   ]);
   expect(made).toMatch(/class="v-cover [^>]*><div><div class="v-columns/);
-  const name = made.match(/<a href="https:\/\/example\.com\/" class="(v-s\d+)"/)![1]!;
-  const css = made.match(new RegExp(`\\.${name}\\{([^}]*)`))![1];
+  const name = sure(sure(made.match(/<a href="https:\/\/example\.com\/" class="(v-s\d+)"/))[1]);
+  const css = sure(made.match(new RegExp(`\\.${name}\\{([^}]*)`)))[1];
   expect(css).toContain('color:#112233');
   expect(css).toContain('background-color:#ffffff');
 });
@@ -417,8 +418,8 @@ test('a cover has any blocks on it, in the colours of the cover', () => {
 test('a table has its border around the cells, and not around itself', () => {
   const rows = [[[{ type: 'text' as const, text: 'Clay' }]]];
   const made = html([{ id: 'table', type: 'table', rows }]);
-  const name = made.match(/class="v-table (v-s\d+)"/)![1]!;
-  expect(made.match(new RegExp(`\\.${name}\\{([^}]*)`))![1]).not.toContain('border');
+  const name = sure(sure(made.match(/class="v-table (v-s\d+)"/))[1]);
+  expect(sure(made.match(new RegExp(`\\.${name}\\{([^}]*)`)))[1]).not.toContain('border');
   expect(made.match(/border:1px solid/g)).toHaveLength(1);
 });
 
@@ -474,7 +475,7 @@ test('two people who choose a home page at the same time leave only one', async 
   expect(all.map(({ status }) => status)).toEqual([200, 200, 200]);
   const homes = await db.selectFrom('pages').select('id').where('isHome', '=', true).execute();
   expect(homes).toHaveLength(1);
-  await answer(send(`${path}/${homes[0]!.id}/home`, put({ isHome: false })));
+  await answer(send(`${path}/${sure(homes[0]).id}/home`, put({ isHome: false })));
 });
 
 test('a visitor hears that there is no page, in their language and without a script', async () => {
@@ -534,7 +535,7 @@ test('a menu is a list of links, which folds on a phone without a script', () =>
   expect(folded).toContain('<nav aria-label="Meer">');
   expect(folded).toMatch(/<details[^>]*><summary[^>]*>Meer<\/summary><ul/);
   // Only one of the two lists shows, so a screen reader does not say it twice.
-  const shown = /<ul role="list" class="(v-s\d+)"/.exec(folded)![1];
+  const shown = sure(/<ul role="list" class="(v-s\d+)"/.exec(folded))[1];
   expect(folded).toContain(`@media (max-width:599.98px){.${shown}{display:none;}}`);
   expect(html([menu({ links: [] })])).not.toContain('<nav');
 });

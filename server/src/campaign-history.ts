@@ -8,9 +8,10 @@ import {
   type CampaignContent,
   type CampaignStep,
 } from './campaign-content.ts';
+import type { EndReason } from './campaign-ends.ts';
 import type { EventName } from './campaign-event-fields.ts';
 import { allSteps } from './campaign-paths.ts';
-import type { Context, EndReason, StepDetails } from './campaign-runs.ts';
+import type { Context, StepDetails } from './campaign-runs.ts';
 import { rulesOf } from './campaign-waits.ts';
 import { maySeeSensitive, readFields } from './contact-fields.ts';
 import { findClosed } from './rule-access.ts';

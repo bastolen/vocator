@@ -6,6 +6,7 @@ import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 
 import { networks, type Content } from './email-content.ts';
 import { pictureLimits } from './picture-limits.ts';
+import { sure } from './sure.ts';
 import { createTestDatabase, startVocator, type Send } from './testing.ts';
 
 const { db, drop } = await createTestDatabase();
@@ -312,7 +313,7 @@ test('where a photo was taken is gone, and it is the right way up', async () => 
   expect(before).toMatchObject({ orientation: 6, width: 60, height: 40 });
   // The mark of a list with a place in it.
   const place = [Buffer.from([0x25, 0x88]), Buffer.from([0x88, 0x25])];
-  expect(place.some((mark) => before.exif!.includes(mark))).toBe(true);
+  expect(place.some((mark) => sure(before.exif).includes(mark))).toBe(true);
   expect(turned.includes(secret)).toBe(true);
 
   // Something hidden behind the picture goes too.
@@ -370,7 +371,7 @@ test('everyone can load a picture, with fixed headers and without cookies', asyn
   expect((await send(picture.path)).headers.getSetCookie()).toEqual([]);
   // Without the second one, fetch asks for a new copy.
   const again = {
-    headers: { 'If-None-Match': response.headers.get('etag')!, 'Cache-Control': 'max-age=0' },
+    headers: { 'If-None-Match': sure(response.headers.get('etag')), 'Cache-Control': 'max-age=0' },
   };
   expect((await fetch(vocator.publicUrl + picture.path, again)).status).toBe(304);
   const head = await fetch(vocator.publicUrl + picture.path, { method: 'HEAD' });
@@ -504,13 +505,18 @@ const withBlocks = (...[image, gallery, cover, video]: Picture[]): Content => {
   return {
     ...{ format: 3, subject: words, preview: [] },
     blocks: [
-      { id: 'i', type: 'image', picture: image!.id, alt: '' },
-      { id: 'g', type: 'gallery', perRow: 2, pictures: [{ picture: gallery!.id, alt: 'A cup' }] },
+      { id: 'i', type: 'image', picture: sure(image).id, alt: '' },
       {
-        ...{ id: 'c', type: 'cover', picture: cover!.id },
+        id: 'g',
+        type: 'gallery',
+        perRow: 2,
+        pictures: [{ picture: sure(gallery).id, alt: 'A cup' }],
+      },
+      {
+        ...{ id: 'c', type: 'cover', picture: sure(cover).id },
         blocks: [{ id: 'h', type: 'heading', text: words }],
       },
-      { id: 'v', type: 'video', picture: video!.id, alt: 'Watch the video', link },
+      { id: 'v', type: 'video', picture: sure(video).id, alt: 'Watch the video', link },
     ],
   };
 };
@@ -538,12 +544,12 @@ test('every block with a picture counts as a use, in drafts, versions and templa
   expect((await send(`/auth/api/emails/${id}`, remove)).status).toBe(200);
 
   // Only the template has them now, and that does not keep them.
-  expect(await uses(pictures[0]!)).toEqual({
+  expect(await uses(sure(pictures[0]))).toEqual({
     ...{ versions: [], drafts: [] },
     ...{ templates, patterns: [], forms: [], pages: [] },
   });
-  expect((await send(`${path}/${pictures[1]!.id}`, remove)).status).toBe(200);
-  const json = { name: 'From the template', template: templates[0]!.id };
+  expect((await send(`${path}/${sure(pictures[1]).id}`, remove)).status).toBe(200);
+  const json = { name: 'From the template', template: sure(templates[0]).id };
   const made = await (await send('/auth/api/emails', { json })).json();
   const { problems } = await (await send(`/auth/api/emails/${made.id}`)).json();
   expect(problems).toEqual([{ at: expect.not.stringMatching(/^g$/), problem: 'gone', place: 1 }]);
@@ -593,7 +599,7 @@ test('a picture with a play button, as long as the picture is there', async () =
   expect(one.equals(other)).toBe(true);
   const { data, info } = await sharp(one).raw().toBuffer({ resolveWithObject: true });
   expect(info).toMatchObject({ width: 1200, height: 600 });
-  const at = (x: number, y: number) => data[(y * info.width + x) * info.channels]!;
+  const at = (x: number, y: number) => sure(data[(y * info.width + x) * info.channels]);
   // White in the triangle, dark next to it, and the picture itself further away.
   expect(at(600, 300)).toBeGreaterThan(240);
   expect(at(600 - 70, 300)).toBeLessThan(80);

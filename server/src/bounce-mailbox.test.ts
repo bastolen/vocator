@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 
 import { runBackground } from './background-commands.ts';
+import { sure } from './sure.ts';
 import { bounceMessage, startImapServer } from './testing-imap-server.ts';
 import { startMailServer } from './testing-mail-server.ts';
 import { createTestDatabase, startVocator, type Send } from './testing.ts';
@@ -139,7 +140,7 @@ test('reads what came back once, and changes nothing in the mailbox', async () =
   expect(await read()).toMatchObject({ problem: null, heardAt: expect.any(String) });
   // It did not even ask for the email of a person, and only opened the mailbox to read.
   const bodies = imap.got.filter((line) => line.includes('BODY.PEEK[]'));
-  expect(bodies.map((line) => line.match(/^UID FETCH (\d+)/)![1])).toEqual(['2', '3', '4']);
+  expect(bodies.map((line) => sure(line.match(/^UID FETCH (\d+)/))[1])).toEqual(['2', '3', '4']);
   expect(imap.got.join('\n')).not.toMatch(/SELECT|STORE|EXPUNGE|MOVE|COPY|BODY\[/);
 
   imap.got.length = 0;

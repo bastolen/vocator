@@ -28,6 +28,8 @@ import {
 } from '../fields/groups.ts';
 import { fieldWords } from '../fields/words.ts';
 import { FormScreen, useKeepTyped } from '../form-screen.tsx';
+import { sure } from '../sure.ts';
+import { useNewest } from '../use-newest.ts';
 import { useTask } from '../use-task.ts';
 import { words } from '../words.ts';
 import { hasName, useAboutContacts, useNameOf } from './use-contacts.ts';
@@ -80,7 +82,7 @@ export function ContactForm({
   const { busy, run, error, problem, clear } = useTask();
   const different = names.filter((name) => values[name] !== (contact?.[name] ?? ''));
   const valueOf = (name: string) =>
-    name in filled ? filled[name]! : (contact?.fields[name] ?? null);
+    name in filled ? sure(filled[name]) : (contact?.fields[name] ?? null);
   const changed = Object.keys(filled).filter(
     (name) => JSON.stringify(filled[name]) !== JSON.stringify(contact?.fields[name] ?? null),
   );
@@ -146,7 +148,7 @@ export function ContactForm({
       return;
     }
     typed.saved();
-    onSaved(id!, values);
+    onSaved(sure(id), values);
   }
 
   const taken = { 'contact-email-taken': 'email', 'external-id-taken': 'externalId' }[
@@ -170,12 +172,14 @@ export function ContactForm({
     errors.push({ field: taken ?? 'email', text: problem });
   }
   const first = groups.find(({ id }) => errors.some(({ field }) => groupOf(field) === id))?.id;
+  const groupToOpen = useNewest(first);
   // After every attempt to save, and not while someone goes through the tabs.
   useEffect(() => {
-    if (first) {
-      setOpen(first);
+    if (groupToOpen.current) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- Only an attempt to save opens it, and after that someone can choose another tab.
+      setOpen(groupToOpen.current);
     }
-  }, [wrong, problem]);
+  }, [wrong, problem, groupToOpen]);
 
   const standard = (name: StandardName) => {
     const { key } = standardFields[name];
@@ -268,14 +272,14 @@ export function ContactForm({
             <Tabs
               more
               label={text.details}
-              value={group!.id}
+              value={sure(group).id}
               onChange={setOpen}
               tabs={groups.map(({ id, ...group }) => ({
                 ...{ id, title: groupTitle(group) },
                 errors: errors.filter(({ field }) => groupOf(field) === id).length,
               }))}
             >
-              <div className="flex flex-col gap-5">{inGroup(group!.fields)}</div>
+              <div className="flex flex-col gap-5">{inGroup(sure(group).fields)}</div>
             </Tabs>
           ) : (
             <div className="flex flex-col gap-5">{inGroup(group?.fields ?? [])}</div>
@@ -285,9 +289,9 @@ export function ContactForm({
       <div role="alert" ref={(box) => void (isWarned && box?.scrollIntoView({ block: 'center' }))}>
         {isWarned && (
           <SimilarNotice
-            similar={similar!}
+            similar={sure(similar)}
             unique={custom
-              .filter(({ name }) => similar!.used.includes(name))
+              .filter(({ name }) => sure(similar).used.includes(name))
               .map(({ title }) => title)}
           />
         )}

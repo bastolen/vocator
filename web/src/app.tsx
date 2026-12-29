@@ -90,6 +90,7 @@ import { SecurityPage } from './settings/security-page.tsx';
 import { SettingsMenu } from './settings/settings-menu.tsx';
 import { ThemesPage } from './settings/themes-page.tsx';
 import { UsersPage } from './settings/users-page.tsx';
+import { sure } from './sure.ts';
 import { useLogOut } from './use-log-out.ts';
 import { isOneScreen, useMenu } from './use-menu.ts';
 import { usePhone } from './use-phone.ts';
@@ -199,7 +200,9 @@ function Workspace({
             </Link>
           }
           // A category with only the screen it is called after needs no submenu.
-          items={menu.map((category) => (isOneScreen(category) ? category.items[0]! : category))}
+          items={menu.map((category) =>
+            isOneScreen(category) ? sure(category.items[0]) : category,
+          )}
         >
           <IconButton to="/settings" icon={GearSixIcon} label={text.settings} />
           <AccountMenu />

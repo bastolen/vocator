@@ -7,6 +7,8 @@ import { UserContext, type CurrentUser } from '@vocator/plugin-kit/screen';
 import { LanguageProvider } from '@vocator/ui-kit';
 
 import '../style.css';
+import type { Json } from '../../../server/src/testing-json.ts';
+import { sure } from '../sure.ts';
 import { ContactsPage } from './contacts-page.tsx';
 
 const field = { type: 'text', sensitive: false, options: [], pluginType: null };
@@ -31,9 +33,9 @@ async function open({
   file = () => new Response('the file'),
 } = {}) {
   await page.viewport(1280, 800);
-  const asked: Record<string, any>[] = [];
+  const asked: Record<string, Json>[] = [];
   const saved: string[] = [];
-  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: any) {
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: Json) {
     saved.push(this.download);
   });
   vi.spyOn(window, 'fetch').mockImplementation(async (url, options) => {
@@ -76,7 +78,7 @@ async function open({
 }
 
 const button = (name: string) => page.getByRole('button', { name, exact: true });
-const idsOf = ({ columns }: Record<string, any>) => columns.map(({ id }: { id: string }) => id);
+const idsOf = ({ columns }: Record<string, Json>) => columns.map(({ id }: { id: string }) => id);
 
 test('downloads the list as it is, with the columns of the list', async () => {
   const { asked, saved } = await open();
@@ -88,7 +90,7 @@ test('downloads the list as it is, with the columns of the list', async () => {
     .toEqual([expect.stringMatching(/^Contacts \d{4}-\d\d-\d\d\.csv$/)]);
   expect(asked[0]).toMatchObject({ order: { sort: 'name', down: false }, yes: 'Yes', no: 'No' });
   // A sensitive one only goes along when someone chooses it.
-  expect(idsOf(asked[0]!)).toEqual(['vocatorId', 'firstName', 'lastName', 'email', 'phone']);
+  expect(idsOf(sure(asked[0]))).toEqual(['vocatorId', 'firstName', 'lastName', 'email', 'phone']);
   await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
 });
 
@@ -99,7 +101,7 @@ test('gives the values of options a column of their own', async () => {
   await page.getByRole('radio', { name: /^Both/ }).click();
   await button('Download 120 contacts').click();
   await expect.poll(() => asked.length).toBe(1);
-  expect(asked[0]!.columns.slice(-3)).toEqual([
+  expect(sure(asked[0]).columns.slice(-3)).toEqual([
     { id: 'field:country', title: 'Country' },
     { id: 'field:country', title: 'Country (value)', value: true },
     { id: 'field:diet', title: 'Diet' },
@@ -117,7 +119,7 @@ test('exports only who is ticked, and needs a column', async () => {
   await button('Choose all columns').click();
   await button('Download 1 contact').click();
   await expect.poll(() => asked.length).toBe(1);
-  expect(asked[0]!.target).toEqual({ ids: ['Anna'] });
+  expect(sure(asked[0]).target).toEqual({ ids: ['Anna'] });
 });
 
 test('saves nothing when the download breaks off', async () => {

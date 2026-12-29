@@ -1,4 +1,5 @@
 import { findOption, type FieldRules } from './field-types.ts';
+import { sure } from './sure.ts';
 
 /** How the dates in a file are written: 2026-12-31, 31-12-2026 or 12/31/2026. */
 export const dateOrders = ['year', 'day', 'month'] as const;
@@ -34,7 +35,7 @@ export function readForField({ type, options = [] }: FieldRules, text: string, d
           .map((one) => one.trim())
           .filter(Boolean),
       );
-      return lists.find((list) => list.every((one) => findOption(options, one))) ?? lists[0]!;
+      return lists.find((list) => list.every((one) => findOption(options, one))) ?? sure(lists[0]);
     }
     case 'date':
       return readDate(text, dates);
@@ -71,7 +72,7 @@ function readDate(text: string, order: DateOrder) {
   const other = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(date);
   const two = (part: string) => part.padStart(2, '0');
   if (other) {
-    return `${other[1]}-${two(other[2]!)}-${two(other[3]!)}`;
+    return `${other[1]}-${two(sure(other[2]))}-${two(sure(other[3]))}`;
   }
   if (!written || order === 'year') {
     return text;

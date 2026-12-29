@@ -7,19 +7,26 @@ import { UserContext, type CurrentUser } from '@vocator/plugin-kit/screen';
 import { LanguageProvider } from '@vocator/ui-kit';
 
 import '../style.css';
+import { sure } from '../sure.ts';
 import { ContactSegments } from './contact-segments.tsx';
 
 const contact = { id: 'anna', firstName: 'Anna', lastName: null, email: null, externalId: '1' };
 const at = new Date().toISOString();
 const its = Array.from({ length: 30 }, (_, n) => ({
-  ...{ id: `s${n}`, name: `Segment ${n}`, joinedAt: at },
-  ...{ included: null, chosenAt: null, chosenBy: null as string | null },
+  ...{ id: `s${n}`, name: `Segment ${n}`, joinedAt: at as string | null },
+  ...{ included: null as boolean | null, chosenAt: null, chosenBy: null as string | null },
   chosenByApp: null as string | null,
 }));
-its.push({ ...its[0]!, id: 'gone', name: 'Pottery', joinedAt: null!, included: false as never });
-Object.assign(its.at(-1)!, { chosenAt: at, chosenBy: 'Lotte' });
-its.push({ ...its[0]!, id: 'app', name: 'Open day', included: true as never });
-Object.assign(its.at(-1)!, { chosenAt: at, chosenByApp: 'Website' });
+its.push({
+  ...sure(its[0]),
+  id: 'gone',
+  name: 'Pottery',
+  joinedAt: null,
+  included: false,
+});
+Object.assign(sure(its.at(-1)), { chosenAt: at, chosenBy: 'Lotte' });
+its.push({ ...sure(its[0]), id: 'app', name: 'Open day', included: true });
+Object.assign(sure(its.at(-1)), { chosenAt: at, chosenByApp: 'Website' });
 let sent: unknown[];
 let stop = () => {};
 afterEach(() => stop());

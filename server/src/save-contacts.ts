@@ -24,6 +24,7 @@ import {
   type Ready,
   type Tools,
 } from './save-contact.ts';
+import { sure } from './sure.ts';
 
 /** The details of one of many people. */
 export interface Person {
@@ -44,7 +45,7 @@ interface Entry {
 type Index = Map<string, Set<string>>;
 
 const add = (index: Index, key: string, id: string) =>
-  void (index.get(key) ?? index.set(key, new Set()).get(key)!).add(id);
+  void (index.get(key) ?? sure(index.set(key, new Set()).get(key))).add(id);
 
 /** Without a plugin, everyone with the same key is the same, so more of them say nothing. */
 const mostOf = (rule: SavedRule) =>
@@ -244,7 +245,7 @@ export async function findForAll(
   };
   return {
     finder,
-    tagsOf: (id: string) => entries.get(id)!.tags,
+    tagsOf: (id: string) => sure(entries.get(id)).tags,
     /** Remembers how a contact is now, for the people after this one. */
     keep(contact: Known) {
       const entry = entries.get(contact.id);
@@ -316,7 +317,7 @@ export async function saveContacts(
     decisions.push(decision);
     if (decision.status === 'refused') {
       for (const otherId of decision.others ?? []) {
-        received.push({ contactId: decision.id!, otherId, reason: 'received' });
+        received.push({ contactId: sure(decision.id), otherId, reason: 'received' });
       }
       continue;
     }
@@ -325,7 +326,7 @@ export async function saveContacts(
     }
     const { details, values, match } = decision;
     if (decision.status === 'added') {
-      const { id } = ids[place]!;
+      const { id } = sure(ids[place]);
       const sharesEmail = (await othersWithEmail(finder, details, false)).length > 0;
       const contact = { ...details, id, sharesEmail };
       keep(contact);
@@ -410,7 +411,7 @@ export async function saveContacts(
   // Those that are new do not have their ID in the decision yet.
   return decisions.map((decision, place) =>
     decision.status === 'added'
-      ? { ...decision, details: { ...decision.details, id: ids[place]!.id } }
+      ? { ...decision, details: { ...decision.details, id: sure(ids[place]).id } }
       : decision,
   );
 }

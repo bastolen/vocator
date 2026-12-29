@@ -1,15 +1,23 @@
 import { once } from 'node:events';
-import { createServer, type IncomingHttpHeaders } from 'node:http';
+import {
+  createServer,
+  type IncomingHttpHeaders,
+  type IncomingMessage,
+  type ServerResponse,
+} from 'node:http';
 import type { AddressInfo } from 'node:net';
 
 import { onTestFinished, vi } from 'vitest';
+
+import { sure } from './sure.ts';
+import type { Json } from './testing-json.ts';
 
 interface Request {
   url: string;
   headers: IncomingHttpHeaders;
   /** As it was sent, and as JSON. */
   text: string;
-  body: any;
+  body: Json;
 }
 
 interface Answer {
@@ -26,7 +34,7 @@ export async function startProvider(
   answers: Answer | 'silent' | ((request: Request) => Answer) = {},
 ) {
   const got: Request[] = [];
-  const server = createServer(async (request, response) => {
+  async function reply(request: IncomingMessage, response: ServerResponse) {
     let text = '';
     for await (const part of request) {
       text += part;
@@ -41,10 +49,14 @@ export async function startProvider(
     if (answers === 'silent') {
       return;
     }
-    const answer = typeof answers === 'function' ? answers(got.at(-1)!) : answers;
+    const answer = typeof answers === 'function' ? answers(sure(got.at(-1))) : answers;
     response.writeHead(answer.status ?? 200, answer.headers);
     response.end(JSON.stringify(answer.body ?? { MessageId: '1' }));
-  }).listen(0, '127.0.0.1');
+  }
+  const server = createServer((request, response) => void reply(request, response)).listen(
+    0,
+    '127.0.0.1',
+  );
   await once(server, 'listening');
   const { port } = server.address() as AddressInfo;
 

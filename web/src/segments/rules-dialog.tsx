@@ -30,7 +30,7 @@ interface Props {
 export function RulesDialog(props: Props) {
   return createPortal(
     // Its keys are not for what is behind it.
-    <div onKeyDown={(event) => event.stopPropagation()} className="contents">
+    <div role="presentation" onKeyDown={(event) => event.stopPropagation()} className="contents">
       <Rules {...props} />
     </div>,
     document.body,

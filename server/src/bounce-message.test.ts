@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 
 import { readBounce } from './bounce-message.ts';
+import { sure } from './sure.ts';
 import { bounceMessage } from './testing-imap-server.ts';
 
 const id = '6f1c1f0e-5b0a-4c57-9d3e-0a4f6f1f0a01';
@@ -47,10 +48,10 @@ test('only looks at reports that an email failed', () => {
 
 test('reads parts with an encoding, and one that is cut off', () => {
   const whole = bounceMessage({ id });
-  const [, status] = whole.match(/message\/delivery-status\n\n([^]*?)\n\n--/)!;
+  const [, status] = sure(whole.match(/message\/delivery-status\n\n([^]*?)\n\n--/));
   const encoded = whole.replace(
     `message/delivery-status\n\n${status}`,
-    `message/delivery-status\nContent-Transfer-Encoding: base64\n\n${Buffer.from(status!).toString('base64')}`,
+    `message/delivery-status\nContent-Transfer-Encoding: base64\n\n${Buffer.from(sure(status)).toString('base64')}`,
   );
   expect(encoded).not.toBe(whole);
   expect(read(encoded)?.bounce.reason).toBe('no-mailbox');

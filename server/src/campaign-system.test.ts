@@ -1,4 +1,4 @@
-import { createServer, type IncomingMessage } from 'node:http';
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
 import { sql } from 'kysely';
@@ -6,7 +6,9 @@ import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 
 import type { CampaignStep, SystemSettings } from './campaign-content.ts';
 import { writeAddress, writeJson } from './campaign-system.ts';
-import { createVault, useNewestSecret } from './secrets.ts';
+import { createVault, encryptAgain } from './secrets.ts';
+import { sure } from './sure.ts';
+import type { Json } from './testing-json.ts';
 import {
   createTestDatabase,
   makeTestApp,
@@ -16,7 +18,6 @@ import {
   type TestApp,
 } from './testing.ts';
 
-type Json = Record<string, any>;
 type Text = SystemSettings['content'];
 
 const { db, drop } = await createTestDatabase();
@@ -33,14 +34,15 @@ const got: {
   content: string;
 }[] = [];
 let status = 200;
-const server = createServer(async (request, response) => {
+async function take(request: IncomingMessage, response: ServerResponse) {
   let content = '';
   for await (const part of request) {
     content += part;
   }
   got.push({ method: request.method, url: request.url, headers: request.headers, content });
   response.writeHead(status).end();
-});
+}
+const server = createServer((request, response) => void take(request, response));
 let own: string;
 
 beforeAll(async () => {
@@ -174,7 +176,7 @@ test('sends the data of the start and the contact, with a number for each step',
   const { id: runId, reason } = await oneRun();
   expect(reason).toBe('end');
   expect(got).toMatchObject([{ method: 'POST', url: '/orders/A%201' }]);
-  const { headers, content } = got[0]!;
+  const { headers, content } = sure(got[0]);
   expect(JSON.parse(content)).toEqual({
     ...{ email: 'eva@example.com', total: 49.95, day: '2027-03-04' },
   });
@@ -200,8 +202,8 @@ test('a GET has no content, and another kind of content gets its own header', as
     ['GET', ''],
     ['POST', '<a/>'],
   ]);
-  expect(got[0]!.headers).not.toHaveProperty('content-type');
-  expect(got[1]!.headers['content-type']).toBe('text/xml');
+  expect(sure(got[0]).headers).not.toHaveProperty('content-type');
+  expect(sure(got[1]).headers['content-type']).toBe('text/xml');
 });
 
 test('tries again when the system has a problem, with the same number', async () => {
@@ -236,7 +238,7 @@ test('a secret value is stored encrypted, comes back nowhere, and only goes to i
   const id = await live([tell({ headers })]);
   await start(id);
   await run();
-  expect(got[0]!.headers.authorization).toBe('Bearer very-secret');
+  expect(sure(got[0]).headers.authorization).toBe('Bearer very-secret');
   expect(JSON.stringify(await answer(admin(`${path}/${id}`)))).not.toContain('very-secret');
   const [stored] = await db.selectFrom('campaignSecrets').selectAll().execute();
   expect(JSON.stringify(stored)).not.toContain('very-secret');
@@ -246,9 +248,9 @@ test('a secret value is stored encrypted, comes back nowhere, and only goes to i
 
   // With a new SECRET, it works without the old one after a restart.
   const vault = createVault(`2:${'n'.repeat(32)},1:${testSecret}`);
-  await useNewestSecret(db, vault);
+  await encryptAgain(db, vault);
   const [renewed] = await db.selectFrom('campaignSecrets').select('value').execute();
-  expect(await createVault(`2:${'n'.repeat(32)}`).decrypt(renewed!.value)).toBe(
+  expect(await createVault(`2:${'n'.repeat(32)}`).decrypt(sure(renewed).value)).toBe(
     'Bearer very-secret',
   );
 });

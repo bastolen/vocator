@@ -13,6 +13,7 @@ import { eventFields, givenWith, learn, valuesIn } from './campaign-events.ts';
 import { statusOf } from './campaign-live.ts';
 import { readResults } from './campaign-results.ts';
 import { currentId } from './contacts.ts';
+import { sure } from './sure.ts';
 
 const Id = z.object({ id: z.uuid().describe('The ID of the campaign.') });
 const OneContact = Id.extend({ contact: z.uuid().describe('The ID of the contact.') });
@@ -106,7 +107,7 @@ export const campaignRequests = (tools: ApiTools): Record<string, ApiRequest> =>
     async run({ db, query: { after } }) {
       const [from] = readCursor(after, z.tuple([z.uuid()])) ?? [];
       const rows = await campaigns(db)
-        .$if(from !== undefined, (query) => query.where('campaigns.id', '>', from!))
+        .$if(from !== undefined, (query) => query.where('campaigns.id', '>', sure(from)))
         .orderBy('campaigns.id')
         .limit(tools.pageSize + 1)
         .execute();
@@ -159,7 +160,7 @@ export const campaignRequests = (tools: ApiTools): Record<string, ApiRequest> =>
         .selectFrom('campaignVersions')
         .select(['number', 'content'])
         .where('campaignId', '=', id)
-        .$if(version !== undefined, (query) => query.where('number', '=', version!))
+        .$if(version !== undefined, (query) => query.where('number', '=', sure(version)))
         // One that is planned for later has no results yet.
         .where('liveAt', '<=', new Date())
         .orderBy('number', 'desc')
@@ -233,7 +234,7 @@ export const campaignRequests = (tools: ApiTools): Record<string, ApiRequest> =>
       }
       const given =
         start.type === 'event' ? givenWith(await eventFields(db, id, start), values) : undefined;
-      const { result, run } = await tools.campaigns!.startWithApp(db, id, {
+      const { result, run } = await sure(tools.campaigns).startWithApp(db, id, {
         ...{ contactId: saved.id, given, app: { id: app.id, name: app.name } },
         userId: app.user?.id,
       });

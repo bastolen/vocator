@@ -11,6 +11,7 @@ import type { PageBlockInfo } from './page-plugins.ts';
 import { corePermissions, usualTitles, type PluginPermissions } from './permissions.ts';
 import { kindOf } from './rule-query.ts';
 import type { Subject } from './rules.ts';
+import { sure } from './sure.ts';
 
 /** Where the screens of a plugin are in the menu. */
 export interface PluginMenu {
@@ -400,6 +401,15 @@ function installedPackages(pluginsDir: string): string[] {
   return existsSync(manifest) ? Object.keys(readJson(manifest).dependencies ?? {}) : [];
 }
 
+/** One of the kinds of activity in the package.json of a plugin. */
+interface ActivityOfPlugin {
+  key: string;
+  label?: string;
+  labels?: Record<string, string>;
+  sentence?: string;
+  sentences?: Record<string, string>;
+}
+
 /**
  * Reads one installed package. Nothing if it is no plugin, and with `problem` if it cannot work.
  */
@@ -467,7 +477,7 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
     description,
     ...(problem ? { problem, categories: [], permissions: [] } : readPermissions(vocator)),
     activity: (vocator.activity ?? []).map(
-      ({ key, label = key, labels = {}, sentence, sentences = {} }: Record<string, any>) => ({
+      ({ key, label = key, labels = {}, sentence, sentences = {} }: ActivityOfPlugin) => ({
         kind: `${vocator.id}:${key}`,
         label,
         labels,
@@ -716,7 +726,7 @@ function readPermissions({ id, categories = [], permissions = [] }: Manifest) {
       const own = categories.some((known) => known.id === category);
       return {
         ...{ key: `${id}.${key}`, description, descriptions, owned, ...(api && { api }) },
-        ...(title ? { title, titles } : usualTitles[lastPart(key)]!),
+        ...(title ? { title, titles } : sure(usualTitles[lastPart(key)])),
         needs: view !== key && keys.includes(view) ? `${id}.${view}` : undefined,
         category: own ? `${id}.${category}` : (category ?? id),
       };

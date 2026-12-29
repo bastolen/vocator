@@ -5,6 +5,8 @@ import { runBackground } from './background-commands.ts';
 import { connect } from './database.ts';
 import { forgetOldImports, importSome } from './import-work.ts';
 import { updateAll } from './segment-updates.ts';
+import { sure } from './sure.ts';
+import type { Json } from './testing-json.ts';
 import { createTestDatabase, startVocator, type Send } from './testing.ts';
 
 const { db, url, drop } = await createTestDatabase();
@@ -111,7 +113,7 @@ async function imported(text: string, json: object, send = admin) {
 
 const everyone = () => db.selectFrom('contacts').selectAll().orderBy('id').execute();
 const eventsOf = async (id: string) =>
-  (await (await admin(`${contacts}/${id}/events`)).json()).events as any[];
+  (await (await admin(`${contacts}/${id}/events`)).json()).events as Json[];
 const make = async (json: object) => (await (await admin(contacts, { json })).json()).id as string;
 
 test('adds new people and updates the ones that are there', async () => {
@@ -138,7 +140,7 @@ test('adds new people and updates the ones that are there', async () => {
       fields: { city: ['Utrecht', 'Ede'] },
     },
   });
-  expect(await eventsOf(joris!.id)).toMatchObject([
+  expect(await eventsOf(sure(joris).id)).toMatchObject([
     { kind: 'contact.added', userName: null, details: { import: from } },
   ]);
   const log = await db.selectFrom('activity').selectAll().execute();
@@ -330,7 +332,7 @@ test('the same file again changes nothing', async () => {
   const before = await everyone();
   expect(await imported(file, json)).toMatchObject({ added: 0, updated: 0, same: 2 });
   expect(await everyone()).toEqual(before);
-  expect(await eventsOf(before[0]!.id)).toHaveLength(1);
+  expect(await eventsOf(sure(before[0]).id)).toHaveLength(1);
 });
 
 test('a file that Vocator exported changes nothing', async () => {
@@ -403,7 +405,7 @@ test('skips rows that do not fit, and says why', async () => {
     ],
   });
   // The value of an option counts before the label of another one.
-  expect((await everyone())[0]!.fields).toEqual({ level: 'a' });
+  expect(sure((await everyone())[0]).fields).toEqual({ level: 'a' });
   const { rows: skipped } = await (await admin(`${imports}/${result.id}/skipped`)).json();
   expect(skipped).toMatchObject([
     { number: 3, who: 'Wrong', value: 'wrong' },
@@ -452,7 +454,7 @@ test('a shared email address adds a possible duplicate, and blocks nothing', asy
 
 test('shows which possible duplicates it caused, and what happened with them', async () => {
   const find = async (id: string, send = admin) =>
-    (await (await send(`${imports}/${id}/duplicates`)).json()).pairs as any[];
+    (await (await send(`${imports}/${id}/duplicates`)).json()).pairs as Json[];
   const fields = [{ name: 'phone', match: 'exact' }];
   const rule = { fields, action: 'show' };
   expect((await admin('/auth/api/duplicates/rules', { json: rule })).status).toBe(201);
@@ -621,7 +623,7 @@ test('keeps to the role of who imports', async () => {
   expect(result).toMatchObject({
     ...{ added: 1, updated: 0, skipped: 1, reasons: [{ problem: 'import-not-yours' }] },
   });
-  expect((await everyone()).find(({ id }) => id === theirs)!.firstName).toBeNull();
+  expect(sure((await everyone()).find(({ id }) => id === theirs)).firstName).toBeNull();
   // They still see who they added.
   const { total } = await (await own(`${contacts}/search`, { json: {} })).json();
   expect(total).toBe(1);
@@ -644,7 +646,7 @@ test('everyone who may import sees what an import did', async () => {
   expect(list).toMatchObject([{ id, userName: 'Admin', status: 'done' }]);
   expect(await read(id, own)).toMatchObject({ result: { added: 1, skipped: 2 } });
   const skipped = async (send: Send) =>
-    (await (await send(`${imports}/${id}/skipped`)).json()).rows.map((row: any) => [
+    (await (await send(`${imports}/${id}/skipped`)).json()).rows.map((row: Json) => [
       ...[row.number, row.who, row.value],
     ]);
   expect(await skipped(admin)).toEqual([
@@ -665,7 +667,7 @@ test('everyone who may import sees what an import did', async () => {
   // The timeline only leads to the import for who may open it, and as long as it is there.
   const [contact] = await everyone();
   const from = async (send: Send) => {
-    const { events } = await (await send(`${contacts}/${contact!.id}/events`)).json();
+    const { events } = await (await send(`${contacts}/${sure(contact).id}/events`)).json();
     return events[0].details.import;
   };
   expect(await from(other)).toEqual({ id, name: 'students.csv' });
@@ -760,8 +762,8 @@ test('tells who started a large import once that it is done', async () => {
   expect((await work()).log).toEqual(['students.csv: 700 new, 0 updated, 1 skipped']);
   await work();
   expect(sendMail).toHaveBeenCalledOnce();
-  expect(sendMail.mock.calls[0]![0].subject).toContain('students.csv');
-  expect(sendMail.mock.calls[0]![0].text).toContain(`/auth/contacts/import/${id}`);
+  expect(sure(sendMail.mock.calls[0])[0].subject).toContain('students.csv');
+  expect(sure(sendMail.mock.calls[0])[0].text).toContain(`/auth/contacts/import/${id}`);
   expect(await news()).toMatchObject({ imports: [{ id, status: 'done' }], working: false });
   expect((await news()).imports).toEqual([]);
 
@@ -876,6 +878,7 @@ test('everyone who is not skipped joins the segment, except who was taken out by
 
   // The rules do not take them out again, and a second time nobody joins.
   for await (const _ of updateAll(db, new Map(), 'UTC')) {
+    // Only until it is done.
   }
   expect(await membersOf(segmentId)).toEqual(joined);
   const again = await uploaded(file);
@@ -958,8 +961,8 @@ test('an import unsubscribes and blocks people, and never undoes that', async ()
     blockedAt: null,
   });
   expect(found.get('none@example.com')).toMatchObject({ unsubscribedAt: null, blockedAt: null });
-  expect(found.get('reason@example.com')!.unsubscribedAt).toBeInstanceOf(Date);
-  expect(found.get('stop@example.com')!.blockedAt).toBeInstanceOf(Date);
+  expect(sure(found.get('reason@example.com')).unsubscribedAt).toBeInstanceOf(Date);
+  expect(sure(found.get('stop@example.com')).blockedAt).toBeInstanceOf(Date);
   expect((await eventsOf(known))[0]).toMatchObject({
     ...{ kind: 'contact.unsubscribed', details: { import: { id, name: 'students.csv' } } },
   });
@@ -967,5 +970,5 @@ test('an import unsubscribes and blocks people, and never undoes that', async ()
   const again = 'Email,Unsubscribed\nknown@example.com,no';
   expect(await imported(again, { columns: ['email', 'unsubscribed'] })).toMatchObject({ same: 1 });
   const kept = (await everyone()).find(({ email }) => email === 'known@example.com');
-  expect(kept!.unsubscribedAt).toBeInstanceOf(Date);
+  expect(sure(kept).unsubscribedAt).toBeInstanceOf(Date);
 });

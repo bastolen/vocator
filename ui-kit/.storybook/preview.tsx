@@ -20,6 +20,7 @@ export interface Look {
 
 declare global {
   /** Set by the tests. */
+  // eslint-disable-next-line vars-on-top -- Only `var` adds something to `globalThis`.
   var testLook: Partial<Look> | undefined;
 }
 

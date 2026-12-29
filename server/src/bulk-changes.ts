@@ -158,7 +158,9 @@ export function createBulkChanges(options: Options) {
       return { id, total };
     });
     if (total <= batch) {
-      while (await work(id)) {}
+      while (await work(id)) {
+        // The condition does the work.
+      }
       await checkFew();
     }
     return statusOf(db, user.id, id);

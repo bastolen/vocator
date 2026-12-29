@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import type { CampaignContent, CampaignStart, CampaignStep } from './campaign-content.ts';
 import type { Rule } from './rules.ts';
 import { updateAll } from './segment-updates.ts';
+import { sure } from './sure.ts';
 import { createTestDatabase, startVocator, type Send } from './testing.ts';
 
 const { db, drop } = await createTestDatabase();
@@ -256,7 +257,7 @@ test('someone can add a contact by hand, and hears why nothing started', async (
   expect(await started(contact)).toMatchObject([
     { userName: expect.any(String), details: { campaign: { id } } },
   ]);
-  expect((await started(contact))[0]!.details).not.toHaveProperty('joined');
+  expect(sure((await started(contact))[0]).details).not.toHaveProperty('joined');
   await goLive(id, await save(id, { once: true, segment: await addSegment('Other') }));
   expect(await add(id, contact)).toBe('busy');
   await db
@@ -282,7 +283,7 @@ test('someone can add a contact by hand, and hears why nothing started', async (
 test('someone can add many contacts at once', async () => {
   const id = await start(await addSegment('Newsletter'), { once: true });
   const ids = [await addContact(), await addContact(), await addContact()];
-  await add(id, ids[0]!);
+  await add(id, sure(ids[0]));
   const json = { target: { ids }, change: { kind: 'campaign', campaign: id } };
   expect(await answer(admin('/auth/api/contacts/bulk', { json }))).toMatchObject({
     ...{ total: 3, changed: 2, ended: true, problem: null },
@@ -302,7 +303,7 @@ test('a step can wait for the day that someone joined, and others see what is mi
   await choose(segment, await addContact(), 'in');
   await run();
   const { dueAt } = await db.selectFrom('campaignRuns').select('dueAt').executeTakeFirstOrThrow();
-  const days = (dueAt!.getTime() - Date.now()) / 86_400_000;
+  const days = (sure(dueAt).getTime() - Date.now()) / 86_400_000;
   expect(days).toBeGreaterThan(0.9);
   expect(days).toBeLessThan(2.5);
 
@@ -352,10 +353,10 @@ test('the timeline does not give away that someone is in a sensitive segment', a
   await run();
   const permissions = { 'contacts.view': 'all', 'campaigns.view': 'all', 'segments.view': 'all' };
   const colleague = await vocator.logInWithRole(permissions as never);
-  expect((await started(contact))[0]!.details).toHaveProperty('joined');
-  expect((await started(contact, colleague))[0]!.details).not.toHaveProperty('joined');
+  expect(sure((await started(contact))[0]).details).toHaveProperty('joined');
+  expect(sure((await started(contact, colleague))[0]).details).not.toHaveProperty('joined');
   // Also when nobody can look up its rules any more.
   await act(id, 'stop', { endRuns: true });
   await answer(admin(`/auth/api/segments/${segment}`, { method: 'DELETE' }));
-  expect((await started(contact, colleague))[0]!.details).not.toHaveProperty('joined');
+  expect(sure((await started(contact, colleague))[0]).details).not.toHaveProperty('joined');
 });

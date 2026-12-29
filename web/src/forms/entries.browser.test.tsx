@@ -8,6 +8,8 @@ import { LanguageProvider } from '@vocator/ui-kit';
 
 import { formAfter, formTexts } from '../../../server/src/form-content.ts';
 import '../style.css';
+import type { Json } from '../../../server/src/testing-json.ts';
+import { sure } from '../sure.ts';
 import { EntriesPage } from './entries-page.tsx';
 import { EntryPage } from './entry-page.tsx';
 import { PlaceButton } from './place-dialog.tsx';
@@ -63,7 +65,7 @@ function Place() {
   return null;
 }
 
-const asked = vi.fn<(method: string, path: string, body?: any) => void>();
+const asked = vi.fn<(method: string, path: string, body?: Json) => void>();
 const last = () => asked.mock.calls.findLast(([, path]) => path.endsWith('/search'))?.[2];
 
 async function open(
@@ -105,7 +107,7 @@ async function open(
   };
 }
 const button = (name: string | RegExp) => page.getByRole('button', { name });
-const plain = () => document.body.textContent!.replace(/[\u2068\u2069]/g, '');
+const plain = () => sure(document.body.textContent).replace(/[\u2068\u2069]/g, '');
 
 test('what someone looks for is in the address, and goes to the server', async () => {
   await open('/forms/f/entries');
@@ -285,7 +287,7 @@ test('the file has what is in the list, with the columns that someone chose', as
   await userEvent.click(button('Export'));
   await userEvent.click(button('Download 1 entry'));
   await vi.waitFor(() => expect(click).toHaveBeenCalled());
-  const [, path, body] = asked.mock.calls.find(([, path]) => path.endsWith('/export'))!;
+  const [, path, body] = sure(asked.mock.calls.find(([, path]) => path.endsWith('/export')));
   expect(path).toContain('/forms/f/entries/export');
   expect(body).toMatchObject({ failed: true, spam: false, down: true });
   expect(body).not.toHaveProperty('page');

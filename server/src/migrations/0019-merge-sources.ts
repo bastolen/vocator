@@ -1,6 +1,7 @@
 import { sql, type Kysely } from 'kysely';
 
 import { withSources } from '../old-fields.ts';
+import { sure } from '../sure.ts';
 
 /**
  * A merge tag starts with its source: `{{firstName}}` becomes `{{contact:first_name}}`. Published
@@ -22,7 +23,8 @@ async function convert(db: Kysely<unknown>, table: string, columns: string[]) {
       const { rows } = await sql<{ json: string | null }>`
         select ${sql.ref(column)}::text as json from ${sql.table(table)}
         where id = ${id}`.execute(db);
-      const before = rows[0]!.json && JSON.stringify(JSON.parse(rows[0]!.json));
+      const { json } = sure(rows[0]);
+      const before = json && JSON.stringify(JSON.parse(json));
       const after = before && JSON.stringify(withSources(JSON.parse(before)));
       if (!after || after === before) {
         continue;

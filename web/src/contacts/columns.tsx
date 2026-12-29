@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState, type ComponentType } from 'react';
 
-import type { Contact } from '@vocator/plugin-kit/screen';
+import type { Contact, Unchecked } from '@vocator/plugin-kit/screen';
 import { Tag, useLanguage, useWords } from '@vocator/ui-kit';
 
 import { ShownValue } from '../fields/field-value.tsx';
 import type { ContactField } from '../fields/use-fields.ts';
 import { usePluginParts, type AddedPart } from '../plugin-parts.tsx';
+import { sure } from '../sure.ts';
+import { useNewest } from '../use-newest.ts';
 import { useWhen } from '../when.ts';
 import { words } from '../words.ts';
 import { contactWords } from './words.ts';
@@ -17,7 +19,7 @@ export interface ContactColumn {
   /** Whether people see it before they choose. */
   atFirst?: boolean;
   load?: (ids: string[]) => Promise<Record<string, unknown>>;
-  Cell?: ComponentType<{ contact: Contact; value: any }>;
+  Cell?: ComponentType<{ contact: Contact; value: Unchecked }>;
   /** The plugin that adds it. */
   part?: AddedPart<'contacts.column'>;
 }
@@ -120,19 +122,20 @@ export function useColumnValues(columns: ContactColumn[], contacts: Contact[]) {
   const [values, setValues] = useState<Record<string, Record<string, unknown> | 'failed'>>({});
   const loading = columns.filter(({ load }) => load);
   const wanted = loading.map(({ id }) => id).join();
+  const now = useNewest(loading);
   useEffect(() => {
     let current = true;
     const ids = contacts.map(({ id }) => id);
-    for (const { id, load } of loading) {
+    for (const { id, load } of now.current) {
       // Also when it throws before it gives a promise.
       void Promise.resolve()
-        .then(() => (ids.length ? load!(ids) : {}))
+        .then(() => (ids.length ? sure(load)(ids) : {}))
         .catch(() => 'failed' as const)
         .then((found) => current && setValues((all) => ({ ...all, [id]: found })));
     }
     return () => {
       current = false;
     };
-  }, [wanted, contacts]);
+  }, [wanted, contacts, now]);
   return values;
 }

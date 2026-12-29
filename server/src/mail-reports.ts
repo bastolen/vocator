@@ -10,6 +10,7 @@ import type { Database, MailReport } from '@vocator/plugin-kit/server';
 import type { Bounces } from './bounces.ts';
 import type { MailSettings } from './mail.ts';
 import type { Settings } from './settings.ts';
+import { sure } from './sure.ts';
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
@@ -141,7 +142,7 @@ const findKnown = async (db: Kysely<Database>, all: { serviceId: string }[]) =>
           all.map(({ serviceId }) => serviceId),
         )
         .execute()
-    ).map(({ serviceId }) => serviceId!),
+    ).map(({ serviceId }) => sure(serviceId)),
   );
 
 /** Saves when a service told something, or when someone turned its reports on. */

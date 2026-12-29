@@ -1,12 +1,13 @@
-import type { FormQuestion, FormTools } from '@vocator/plugin-kit/server';
+import type { FormQuestion, FormTools, Unchecked } from '@vocator/plugin-kit/server';
 
 import type { FieldType, FieldValue } from './field-types.ts';
 import { readValue } from './field-values.ts';
 import { formLeaves, type FormBlock, type PluginQuestion } from './form-content.ts';
 import type { FormProblem } from './form-problems.ts';
 import { reasonOf } from './plugin-blocks.ts';
+import { sure } from './sure.ts';
 
-interface Known extends FormQuestion<any> {
+interface Known extends FormQuestion<Unchecked> {
   base: FieldType;
 }
 
@@ -43,11 +44,11 @@ export function createPluginQuestions(): PluginQuestions {
   }
   return {
     draw(block, tools) {
-      const question = find(block)!;
+      const question = sure(find(block));
       return question.draw(question.settings.parse(block.settings), tools);
     },
     read(block, sent) {
-      const { base: type, settings, read } = find(block)!;
+      const { base: type, settings, read } = sure(find(block));
       const given = read ? read(sent, settings.parse(block.settings)) : (sent[0] ?? null);
       // The options are up to the plugin, so any text is one.
       if (type !== 'choice' && type !== 'choices') {

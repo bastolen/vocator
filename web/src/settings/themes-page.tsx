@@ -36,6 +36,7 @@ import {
 import type { Theme } from '../../../server/src/email-style.ts';
 import type { ThemeProblem } from '../../../server/src/theme-file.ts';
 import { DeleteTemplate, savedDetail, type Saved } from '../emails/templates.tsx';
+import { sure } from '../sure.ts';
 import { usePhone } from '../use-phone.ts';
 import { useQuickTask, useTask } from '../use-task.ts';
 import { useWhen } from '../when.ts';
@@ -388,7 +389,7 @@ function FileDialog({
       {isWrong && (
         <Notice tone="bad" stacked title={text.notRight}>
           {text.notRightText}
-          <Problems problems={error!.issues as ThemeProblem[]} />
+          <Problems problems={sure(error).issues as ThemeProblem[]} />
         </Notice>
       )}
     </Dialog>
@@ -400,6 +401,7 @@ function Problems({ problems }: { problems: ThemeProblem[] }) {
   return (
     <ul className="mt-2 flex list-disc flex-col gap-1.5 ps-4">
       {problems.map(({ problem, file, at = [], value = '' }, index) => (
+        // eslint-disable-next-line react/no-array-index-key -- The same one can be there twice, and it has no state.
         <li key={index} className="wrap-anywhere">
           {file && (
             <b className="block font-semibold">

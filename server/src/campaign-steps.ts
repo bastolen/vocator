@@ -8,6 +8,7 @@ import type {
   CampaignStepTools,
   CampaignUse,
   Database,
+  Unchecked,
 } from '@vocator/plugin-kit/server';
 
 import { Email } from './auth.ts';
@@ -49,6 +50,7 @@ import { findUser } from './permissions.ts';
 import { reasonOf } from './plugin-blocks.ts';
 import { allRules, comparedWith, type RuleGroup, type Subject } from './rules.ts';
 import { segmentsIn } from './segment-uses.ts';
+import { sure } from './sure.ts';
 import { dayIn } from './time-zone.ts';
 
 /** What the steps of Vocator get too. */
@@ -68,7 +70,7 @@ interface OwnTools extends CampaignStepTools {
 /** The steps that a campaign can have. Those of Vocator are added in the same way as those of plugins. */
 export interface CampaignSteps {
   /** The type is `email`, or `hello:greet` for a step of a plugin. */
-  add(type: string, step: StepWork<any>): void;
+  add(type: string, step: StepWork<Unchecked>): void;
   /** Everything that is missing or wrong in the steps, from the first to the last. */
   findProblems(
     steps: CampaignStep[],
@@ -84,18 +86,18 @@ export interface CampaignSteps {
 
 /** `runs` is what the steps of Vocator do. */
 export function createCampaignSteps(runs: Record<string, StepRun> = {}): CampaignSteps {
-  const known = new Map<string, StepWork<any>>([
+  const known = new Map<string, StepWork<Unchecked>>([
     ['email', email],
     ['wait', wait],
-    ['split', split as StepWork<any>],
+    ['split', split as StepWork<Unchecked>],
     ['random', random],
-    ['response', response as StepWork<any>],
-    ['until', until as StepWork<any>],
+    ['response', response as StepWork<Unchecked>],
+    ['until', until as StepWork<Unchecked>],
     ['leave', other],
     ['delete', { settings: DeleteSettings }],
     ['start', other],
     ['colleague', colleague],
-    ['system', system as StepWork<any>],
+    ['system', system as StepWork<Unchecked>],
     ...Object.entries(changes),
   ]);
 
@@ -105,7 +107,7 @@ export function createCampaignSteps(runs: Record<string, StepRun> = {}): Campaig
   ): Promise<CampaignProblem[]> {
     const work = known.get(type);
     if (!work) {
-      return [{ at, problem: 'plugin', detail: pluginName || type.split(':')[0]! }];
+      return [{ at, problem: 'plugin', detail: pluginName || sure(type.split(':')[0]) }];
     }
     try {
       const parsed = work.settings.parse(settings);
@@ -470,7 +472,7 @@ function sameProblems(same: Same[] = [], names: string[], fields: CampaignStepTo
 }
 
 /** The steps that change a contact. What they do is in campaign-changes.ts. */
-const changes: Record<string, StepWork<any>> = {
+const changes: Record<string, StepWork<Unchecked>> = {
   fields: {
     settings: FieldsSettings,
     findProblems: changeProblems.fields,

@@ -12,6 +12,7 @@ import { createVisits } from './form-visits.ts';
 import { addPlugin, listPlugins, removePlugin, type PluginMenu } from './plugins.ts';
 import type { PluginRules } from './rule-query.ts';
 import { updateAll } from './segment-updates.ts';
+import { sure } from './sure.ts';
 import { createTestDatabase, startVocator, testSecret } from './testing.ts';
 
 const helloDir = resolve(import.meta.dirname, '../../examples/hello');
@@ -365,7 +366,7 @@ test('a plugin draws and reads a question in a form, and looks for spam', async 
     .orderBy('id')
     .execute();
   expect(entries.map(({ spam }) => spam)).toEqual([null, ['levels:all']]);
-  expect(JSON.stringify(entries[0]!.answers)).toContain('3');
+  expect(JSON.stringify(sure(entries[0]).answers)).toContain('3');
 });
 
 const card = { key: 'card', title: 'Card' };
@@ -506,7 +507,7 @@ test('a plugin chooses where its screens are in the menu', async () => {
       await startApp()
     )('/auth/api/plugins')
   ).json();
-  const menuOf = (id: string) => plugins.find((plugin) => plugin.id === id)!.menu;
+  const menuOf = (id: string) => sure(plugins.find((plugin) => plugin.id === id)).menu;
   expect(menuOf('courses')).toEqual({
     category: menu.category,
     items: [
@@ -655,7 +656,8 @@ test('a plugin adds blocks to landing pages', async () => {
   const named = { json: { name: 'Seats', address: 'seats', language: 'en' } };
   const { id } = await (await send('/auth/api/pages', named)).json();
   const path = `/auth/api/pages/${id}`;
-  let { revision, draft } = await (await send(path)).json();
+  const { draft, ...atFirst } = await (await send(path)).json();
+  let { revision } = atFirst;
   const save = async (...blocks: object[]) => {
     const to = crypto.randomUUID().replaceAll('-', '');
     const json = { content: { ...draft, title: 'Seats', blocks }, from: [revision], to };
@@ -700,7 +702,7 @@ test('a plugin adds blocks to landing pages', async () => {
     '<script type="module" src="/assets/plugins/hello/index.js">',
   ]);
   expect(html.match(/hello-days\{/g)).toHaveLength(1);
-  const policy = page.headers.get('content-security-policy')!;
+  const policy = sure(page.headers.get('content-security-policy'));
   const from = `${new URL(vocator.publicUrl).origin}/assets/plugins`;
   expect(policy).toContain(`script-src ${from}/seats/ ${from}/hello/;`);
   expect(policy).toContain('connect-src https://api.example.com;');
@@ -734,7 +736,7 @@ test('a plugin adds blocks to landing pages', async () => {
   const later = await start();
   const after = await fetch(`${later.vocator.publicUrl}/seats`);
   expect(await after.text()).toContain('class="seats"');
-  const now = after.headers.get('content-security-policy')!;
+  const now = sure(after.headers.get('content-security-policy'));
   expect(now).not.toContain('seats');
   expect(now).not.toContain('example');
   expect(now).toContain('/assets/plugins/hello/');
@@ -1000,7 +1002,7 @@ test('a plugin with a wrong pattern does not start, and says what is wrong', asy
   }
   const send = await startApp();
   const plugins: { id: string; error: string }[] = await (await send('/auth/api/plugins')).json();
-  const errorOf = (id: string) => plugins.find((plugin) => plugin.id === id)!.error;
+  const errorOf = (id: string) => sure(plugins.find((plugin) => plugin.id === id)).error;
   expect(errorOf('wrong-type')).toContain('pattern "one": blocks.0.type');
   expect(errorOf('wrong-block')).toContain('has a block "none" that is not there');
   expect(errorOf('wrong-color')).toContain('no-color');
@@ -1026,7 +1028,7 @@ test('a plugin with a block needs the code for it', async () => {
       await startApp()
     )('/auth/api/plugins')
   ).json();
-  const errorOf = (id: string) => plugins.find((plugin) => plugin.id === id)!.error;
+  const errorOf = (id: string) => sure(plugins.find((plugin) => plugin.id === id)).error;
   expect(errorOf('no-block')).toContain('does not add the block "card"');
   expect(errorOf('other-block')).toContain('"typo" is not under "blocks"');
 });
@@ -1641,14 +1643,14 @@ test('a plugin sends emails, fills in its own fields, and can hold an email back
   ]);
   expect((await read('/plugins/lessons/send', { json: order })).id).toBe(sent.id);
   expect(mails).toHaveLength(1);
-  expect(mails[0]!.subject).toBe('Throwing <clay>');
-  expect(mails[0]!.html).toContain('Throwing &#60;clay&#62;');
+  expect(sure(mails[0]).subject).toBe('Throwing <clay>');
+  expect(sure(mails[0]).html).toContain('Throwing &#60;clay&#62;');
   const first = async (id: string) => (await read(`/contacts/${id}/events?only=emails`)).events[0];
   expect(await first(contactId)).toMatchObject({
     ...{ kind: 'email.sent', details: { plugin: 'Lessons', why: 'Course 12' } },
   });
 
-  const [followed] = mails[0]!.html.match(/http[^"]+\/r\/[^"]+/)!;
+  const [followed] = sure(sure(mails[0]).html.match(/http[^"]+\/r\/[^"]+/));
   const clicked = await fetch(followed.replaceAll('&#61;', '='), {
     ...{ redirect: 'manual', headers: { 'User-Agent': 'Mozilla/5.0 Safari/605' } },
   });

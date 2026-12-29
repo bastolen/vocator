@@ -11,6 +11,7 @@ import { endTokens, hashKey, hashToken, makeToken } from './app-keys.ts';
 import type { Auth } from './auth.ts';
 import { fail } from './errors.ts';
 import type { PermissionGroup } from './permissions.ts';
+import { sure } from './sure.ts';
 import { addressHeader, isSafe } from './visitor.ts';
 
 /** The columns of tokens and permissions that only Better Auth uses are left out. */
@@ -180,7 +181,7 @@ export function connectRouter({ db, auth, allow, groups, publicUrl }: Options) {
       throw explain(url.searchParams.get('error'));
     }
     if (allow && url.searchParams.has('code')) {
-      const id = new URLSearchParams(query).get('client_id')!;
+      const id = sure(new URLSearchParams(query).get('client_id'));
       const app = await db
         .selectFrom('apps')
         .select('name')
@@ -289,7 +290,7 @@ export function tokenRouter({ db, auth, publicUrl }: Pick<Options, 'db' | 'auth'
     }
     const parsed = TokenRequest.safeParse(request.body);
     if (!parsed.success) {
-      return no(parsed.error.issues[0]!.message);
+      return no(sure(parsed.error.issues[0]).message);
     }
     const { client_secret: secret, ...sent } = parsed.data;
     let authorization = request.get('Authorization');

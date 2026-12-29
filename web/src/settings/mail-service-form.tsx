@@ -14,6 +14,7 @@ import {
   useWords,
 } from '@vocator/ui-kit';
 
+import { sure } from '../sure.ts';
 import { words } from '../words.ts';
 import type { Kind, MailData, Security, Server, Service, Titles } from './mail-data.ts';
 import { SenderFields, technical, TestedEnd, useTested } from './mail-parts.tsx';
@@ -58,9 +59,9 @@ export function ServiceForm({
   const own = useWords(mailWords);
   const { language } = useLanguage();
   const { kinds, senders, to } = data;
-  const [kindId, setKindId] = useState(service?.kind ?? kinds[0]!.id);
+  const [kindId, setKindId] = useState(service?.kind ?? sure(kinds[0]).id);
   const [name, setName] = useState(service?.name ?? '');
-  const kind = kinds.find(({ id }) => id === kindId)!;
+  const kind = sure(kinds.find(({ id }) => id === kindId));
   const savedServer = service && !kind.fields ? (service.saved as Server | undefined) : undefined;
   const savedTexts = service && kind.fields ? (service.saved as Titles | undefined) : undefined;
   const [server, setServer] = useState(() => serverOf(savedServer));
@@ -148,7 +149,7 @@ export function ServiceForm({
               fields={kind.fields}
               saved={savedTexts}
               texts={texts}
-              mistake={(key) => (field === key ? text.errors[mistake!] : undefined)}
+              mistake={(key) => (field === key ? text.errors[sure(mistake)] : undefined)}
               onChange={(change) => {
                 setTyped((all) => ({ ...all, [kind.id]: { ...all[kind.id], ...change } }));
                 clear();

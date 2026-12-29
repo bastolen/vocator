@@ -50,6 +50,6 @@ export async function migrate(db: Kysely<Database>, table: string, migrations: M
   });
   const { error } = await migrator.migrateToLatest();
   if (error) {
-    throw error;
+    throw error instanceof Error ? error : new Error('The migrations failed.', { cause: error });
   }
 }

@@ -10,7 +10,7 @@ import {
   WarningIcon,
   XIcon,
 } from '@phosphor-icons/react';
-import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react';
+import { useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 
 import {
@@ -35,6 +35,7 @@ import {
   type WithOptions,
 } from '../../../server/src/form-content.ts';
 import { boxes, countAbove, DragHandle, DragShown, useDrag } from '../drag.tsx';
+import { sure } from '../sure.ts';
 import { words } from '../words.ts';
 import { changeOption, insertOptions, linesOf, removeOption, setOptions } from './blocks.ts';
 import type { FormTools } from './form-block.tsx';
@@ -104,7 +105,7 @@ function useOptions({ block, tools }: Props) {
     if (to < 0 || to >= options.length) {
       return;
     }
-    reorder(options.toSpliced(index, 1).toSpliced(to, 0, options[index]!));
+    reorder(options.toSpliced(index, 1).toSpliced(to, 0, sure(options[index])));
     focus(to);
   }
 
@@ -113,7 +114,7 @@ function useOptions({ block, tools }: Props) {
     if (event.nativeEvent.isComposing || event.metaKey || event.ctrlKey) {
       return;
     }
-    const isEmpty = !options[index]!.label;
+    const isEmpty = !sure(options[index]).label;
     const by = { ArrowUp: -1, ArrowDown: 1 }[event.key];
     if (by && event.altKey) {
       move(index, index + by);
@@ -182,11 +183,9 @@ export function OptionsOnForm({ block, tools, onAll }: Props & { onAll: () => vo
   const isSelected = tools.selected?.id === block.id;
   /** Someone who adds one by one keeps seeing them all. */
   const [all, setAll] = useState(false);
-  useEffect(() => {
-    if (!isSelected) {
-      setAll(false);
-    }
-  }, [isSelected]);
+  if (!isSelected && all) {
+    setAll(false);
+  }
   const isFolded = options.length > most && !all;
   const chosen = [block.default ?? []].flat();
   const isDropdown = block.type === 'dropdown';
@@ -199,6 +198,7 @@ export function OptionsOnForm({ block, tools, onAll }: Props & { onAll: () => vo
   return (
     <div
       ref={list}
+      role="presentation"
       onKeyDown={(event) => {
         if (event.key !== 'Escape') {
           return;
@@ -216,6 +216,7 @@ export function OptionsOnForm({ block, tools, onAll }: Props & { onAll: () => vo
     >
       {(isFolded ? options.slice(0, few) : options).map((option, index) => (
         <div
+          // eslint-disable-next-line react/no-array-index-key -- A row has nothing of its own that stays the same while someone types.
           key={index}
           className={cx(
             box,
@@ -353,7 +354,7 @@ export function OptionsDialog({
   }
   return createPortal(
     // Its keys are not for the form behind it.
-    <div onKeyDown={(event) => event.stopPropagation()} className="contents">
+    <div role="presentation" onKeyDown={(event) => event.stopPropagation()} className="contents">
       <EditOptions {...props} onClose={onClose} />
     </div>,
     document.body,
@@ -402,7 +403,7 @@ function EditOptions({ block, tools, onClose }: Props & { onClose: () => void })
     onSave(order, what) {
       setOrder(undefined);
       if (order.some((index, at) => index !== at)) {
-        all.reorder(order.map((index) => options[index]!));
+        all.reorder(order.map((index) => sure(options[index])));
       }
       setSaid(placeIn(order, what));
       const to = order.indexOf(what);
@@ -459,7 +460,9 @@ function EditOptions({ block, tools, onClose }: Props & { onClose: () => void })
       )}
       <div
         ref={(element) => {
+          // eslint-disable-next-line react-hooks/immutability -- The list and the dragging both need this element.
           list.current = element;
+          // eslint-disable-next-line react-hooks/immutability -- The list and the dragging both need this element.
           drag.list.current = element;
         }}
         role="list"

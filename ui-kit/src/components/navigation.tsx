@@ -14,6 +14,8 @@ import { cx, Glyph, type Icon } from './base.tsx';
 import { Count } from './labels.tsx';
 import { readsRightToLeft, useLanguage, useText } from './language.tsx';
 import { floating, Menu } from './menus.tsx';
+import { sure } from './sure.ts';
+import { useNewest } from './use-newest.ts';
 
 export interface TabsProps<T extends string> {
   label: string;
@@ -64,7 +66,7 @@ export function Tabs<T extends string>({
       return;
     }
     event.preventDefault();
-    const tab = shown.at(next)!;
+    const tab = sure(shown.at(next));
     onChange(tab.id);
     focus(tab.id);
   }
@@ -83,12 +85,13 @@ export function Tabs<T extends string>({
       )}
       {edge ? <span className="truncate">{tab.title}</span> : tab.title}
       {tab.count !== undefined && <Count on={tab.id === value}>{tab.count}</Count>}
-      {Boolean(tab.errors) && <Errors count={tab.errors!} />}
+      {Boolean(tab.errors) && <Errors count={sure(tab.errors)} />}
     </>
   );
   return (
     <div className={edge ? 'flex min-h-0 flex-col' : undefined}>
       <div ref={row} className={cx('flex border-b border-line', more && 'relative')}>
+        {/* eslint-disable-next-line jsx-a11y/interactive-supports-focus -- The tabs inside it have the focus. */}
         <div
           role="tablist"
           aria-label={label}
@@ -200,22 +203,22 @@ function useRoom<Tab extends { id: string }>(tabs: Tab[], value: string, more?: 
   const row = useRef<HTMLDivElement>(null);
   const ruler = useRef<HTMLDivElement>(null);
   const [fits, setFits] = useState<string[]>();
-  const ids = tabs.map(({ id }) => id);
-  const key = JSON.stringify(ids);
+  const key = JSON.stringify(tabs.map(({ id }) => id));
 
   useLayoutEffect(() => {
     if (!more) {
       return;
     }
+    const ids: string[] = JSON.parse(key);
     const measure = () => {
-      const spans = [...ruler.current!.children].map(
+      const spans = [...sure(ruler.current).children].map(
         (child) => child.getBoundingClientRect().width,
       );
-      const gap = parseFloat(getComputedStyle(ruler.current!).columnGap) || 0;
-      const button = spans.pop()!;
-      const width = row.current!.clientWidth;
+      const gap = parseFloat(getComputedStyle(sure(ruler.current)).columnGap) || 0;
+      const button = sure(spans.pop());
+      const width = sure(row.current).clientWidth;
       const ofAll = (some: string[]) =>
-        some.reduce((total, id) => total + spans[ids.indexOf(id)]! + gap, 0);
+        some.reduce((total, id) => total + sure(spans[ids.indexOf(id)]) + gap, 0);
       let next = ids;
       if (ofAll(ids) - gap > width) {
         const others = ids.filter((id) => id !== value);
@@ -232,8 +235,8 @@ function useRoom<Tab extends { id: string }>(tabs: Tab[], value: string, more?: 
     measure();
     // Another font or language makes the names wider too.
     const watcher = new ResizeObserver(measure);
-    watcher.observe(row.current!);
-    watcher.observe(ruler.current!);
+    watcher.observe(sure(row.current));
+    watcher.observe(sure(ruler.current));
     return () => watcher.disconnect();
   }, [key, value, more]);
 
@@ -367,6 +370,7 @@ export function TopMenu({ logo, items, children }: TopMenuProps) {
           {items.map((item, index) =>
             'items' in item ? (
               <Submenu
+                // eslint-disable-next-line react/no-array-index-key -- Its place is what makes it this one.
                 key={index}
                 {...item}
                 open={open === index}
@@ -408,8 +412,7 @@ function Submenu({
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   /** Whether the focus only comes back to the button, which does not open it. */
   const comesBack = useRef(false);
-  const now = useRef(onOpen);
-  now.current = onOpen;
+  const now = useNewest(onOpen);
 
   function set(isOpen: boolean) {
     clearTimeout(timer.current);
@@ -422,7 +425,7 @@ function Submenu({
   }
   function goBack() {
     comesBack.current = true;
-    button.current!.focus();
+    sure(button.current).focus();
     comesBack.current = false;
   }
 
@@ -431,7 +434,7 @@ function Submenu({
     if (!open) {
       return;
     }
-    const box = panel.current!;
+    const box = sure(panel.current);
     box.style.translate = '';
     const { left, right } = box.getBoundingClientRect();
     const by =
@@ -449,13 +452,13 @@ function Submenu({
         return;
       }
       const at = document.activeElement;
-      if (at !== button.current && whole.current!.contains(at)) {
+      if (at !== button.current && sure(whole.current).contains(at)) {
         goBack();
       }
       close();
     }
     function tapped(event: PointerEvent) {
-      if (!whole.current!.contains(event.target as Node)) {
+      if (!sure(whole.current).contains(event.target as Node)) {
         close();
       }
     }
@@ -465,7 +468,7 @@ function Submenu({
       document.removeEventListener('keydown', pressed);
       document.removeEventListener('pointerdown', tapped);
     };
-  }, [open]);
+  }, [open, now]);
 
   function move(event: KeyboardEvent<HTMLElement>) {
     const by = { ArrowDown: 1, ArrowUp: -1 }[event.key];
@@ -476,12 +479,13 @@ function Submenu({
     if (!open) {
       return set(true);
     }
-    const stops = [button.current!, ...panel.current!.querySelectorAll('a')];
+    const stops = [sure(button.current), ...sure(panel.current).querySelectorAll('a')];
     const at = stops.indexOf(document.activeElement as HTMLAnchorElement);
-    stops[(at + by + stops.length) % stops.length]!.focus();
+    sure(stops[(at + by + stops.length) % stops.length]).focus();
   }
 
   return (
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- A mouse also opens it, and the button does the same.
     <li
       ref={whole}
       className="relative"
@@ -491,14 +495,14 @@ function Submenu({
           return;
         }
         // Someone who uses the keyboard does not lose it because the mouse moved.
-        if (whole.current!.querySelector(':focus-visible')) {
+        if (sure(whole.current).querySelector(':focus-visible')) {
           clearTimeout(timer.current);
         } else {
           soon(false);
         }
       }}
       onBlur={({ relatedTarget }) => {
-        if (relatedTarget && !whole.current!.contains(relatedTarget)) {
+        if (relatedTarget && !sure(whole.current).contains(relatedTarget)) {
           set(false);
         }
       }}

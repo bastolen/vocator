@@ -10,11 +10,14 @@ import {
   type ReactNode,
 } from 'react';
 
-import { useUser, type FormQuestionScreen } from '@vocator/plugin-kit/screen';
+import { useUser } from '@vocator/plugin-kit/screen';
+import type { Unchecked, FormQuestionScreen } from '@vocator/plugin-kit/screen';
 import { useLanguage, useWords, type Icon } from '@vocator/ui-kit';
 
 import type { FormBlock, PluginQuestion } from '../../../server/src/form-content.ts';
 import type { Plugin } from '../app.tsx';
+import { sure } from '../sure.ts';
+import { useNewest } from '../use-newest.ts';
 import type { PluginKind } from './blocks.ts';
 import { formWords } from './words.ts';
 
@@ -24,10 +27,10 @@ interface Known extends Omit<PluginKind, 'settings'> {
   icon: Icon;
   /** Whether this person can add it. */
   mayAdd: boolean;
-  screen?: FormQuestionScreen<any>;
+  screen?: FormQuestionScreen<Unchecked>;
 }
 
-type Screens = Record<string, FormQuestionScreen<any>>;
+type Screens = Record<string, FormQuestionScreen<Unchecked>>;
 const PluginQuestionsContext = createContext<{ questions: Known[]; load: () => void }>({
   questions: [],
   load: () => {},
@@ -45,8 +48,7 @@ export function PluginQuestionsProvider({
   const { may } = useUser();
   const [screens, setScreens] = useState<Record<string, Screens | 'failed'>>({});
   const started = useRef(new Set<string>());
-  const now = useRef(plugins);
-  now.current = plugins;
+  const now = useNewest(plugins);
 
   const load = useCallback(() => {
     for (const { id, questions, error, screen } of now.current) {
@@ -59,7 +61,7 @@ export function PluginQuestionsProvider({
         () => setScreens((all) => ({ ...all, [id]: 'failed' })),
       );
     }
-  }, []);
+  }, [now]);
 
   const known = useMemo(
     () => ({
@@ -85,7 +87,7 @@ export function PluginQuestionsProvider({
   return (
     <PluginQuestionsContext value={known}>
       {styles.map(({ id, style }) => (
-        <link key={id} rel="stylesheet" href={style!} precedence="default" />
+        <link key={id} rel="stylesheet" href={sure(style)} precedence="default" />
       ))}
       {children}
     </PluginQuestionsContext>

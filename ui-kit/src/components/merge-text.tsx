@@ -10,13 +10,15 @@ import {
 
 import { Button, IconButton } from './actions.tsx';
 import { cx } from './base.tsx';
-import { box, edge, FieldFrame, type FieldProps } from './fields.tsx';
+import { box, edge, FieldFrame, type FieldProps } from './field-frame.tsx';
 import { useText } from './language.tsx';
 import { Menu, type MenuGroup, type MenuItem } from './menus.tsx';
 import { clearPaint, paintTags } from './merge-paint.ts';
 import { openTag, rangeOf, readTags, readText, tagAt, tagOf } from './merge-tags.ts';
 import type { MergeFieldName } from './merge-tags.ts';
+import { sure } from './sure.ts';
 import { TypedChoices } from './typed-choices.tsx';
+import { useNewest } from './use-newest.ts';
 
 /** A piece of text, or a place that is filled in for each person. */
 export type TextPart =
@@ -83,22 +85,23 @@ export function MergeTextField({
     }
     shown.current = value;
     caret.current = undefined;
-    editor.current!.textContent = value
+    sure(editor.current).textContent = value
       .map((part) => (part.type === 'text' ? part.text : tagOf(part.field, part.fallback)))
       .join('');
     paint();
   });
-  useEffect(paint, [known]);
+  const repaint = useNewest(paint);
+  useEffect(() => repaint.current(), [known, repaint]);
   useEffect(() => {
-    const element = editor.current!;
+    const element = sure(editor.current);
     return () => clearPaint(element);
   }, []);
 
   /** Colors the tags without a change in the text, so the cursor stays where it is. */
   function paint() {
-    const read = readText(editor.current!);
+    const read = readText(sure(editor.current));
     paintTags(
-      editor.current!,
+      sure(editor.current),
       readTags(read.text, fields).map(({ start, end, isKnown }) => ({
         range: rangeOf(read, start, end),
         isKnown,
@@ -118,7 +121,7 @@ export function MergeTextField({
   }, []);
 
   function changed() {
-    const { text } = readText(editor.current!);
+    const { text } = readText(sure(editor.current));
     // An empty editor still has one line break.
     const written = text === '\n' ? '' : text;
     const value = partsOf(multiline ? written : written.replace(/\n/g, ' '), fields);
@@ -129,7 +132,7 @@ export function MergeTextField({
 
   /** Puts a tag where someone typed {{, or else where they were last, and goes to its fallback. */
   function add(field: string, typed?: Range, given?: string) {
-    const element = editor.current!;
+    const element = sure(editor.current);
     const same = value.find((part) => part.type === 'field' && part.field === field);
     const fallback = given || (same?.type === 'field' ? same.fallback : '');
     const write = () => {
@@ -298,7 +301,7 @@ export function fieldItems(
 }
 
 const select = (range: Range) => {
-  const selection = getSelection()!;
+  const selection = sure(getSelection());
   selection.removeAllRanges();
   selection.addRange(range);
 };

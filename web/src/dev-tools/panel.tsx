@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } fr
 
 import { Button, IconButton, Notice } from '@vocator/ui-kit';
 
+import { sure } from '../sure.ts';
 import { add, addExamples, loadAbout, signIn, type About } from './api.ts';
 import { pageAfterSignIn } from './next-page.ts';
 
@@ -79,6 +80,7 @@ export function DevTools({ about: first }: { about: About }) {
         <span className="sr-only">Developer tools</span>
       </button>
       {open && (
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Escape closes it
         <div
           ref={panel}
           id={id}
@@ -185,7 +187,7 @@ function SignIn({ about: { user: current, users } }: { about: About }) {
               await addExamples();
               const { users } = await loadAbout();
               // The first one is the administrator.
-              await signIn(users[0]!.id);
+              await signIn(sure(users[0]).id);
               openAgain();
             })
           }

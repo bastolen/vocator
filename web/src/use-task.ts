@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { ApiError } from '@vocator/plugin-kit/screen';
 import { toast, useWords } from '@vocator/ui-kit';
 
+import { sure } from './sure.ts';
 import { words } from './words.ts';
 
 /** Says in the user's language what went wrong. */
@@ -10,7 +11,7 @@ export function useExplain() {
   const text = useWords(words);
   return (error: unknown) => {
     if (!(error instanceof ApiError)) {
-      return text.errors.offline!;
+      return sure(text.errors.offline);
     }
     if (error.code === 'too-many') {
       return text.tooMany(error.wait ?? 60);
@@ -76,7 +77,7 @@ export function useWait(error: ApiError | undefined) {
   const [left, setLeft] = useState(0);
   useEffect(() => {
     if (!error?.wait) {
-      return setLeft(0);
+      return;
     }
     const until = Date.now() + error.wait * 1000;
     const count = () => setLeft(Math.max(0, Math.ceil((until - Date.now()) / 1000)));
@@ -84,5 +85,5 @@ export function useWait(error: ApiError | undefined) {
     const timer = setInterval(count, 250);
     return () => clearInterval(timer);
   }, [error]);
-  return left;
+  return error?.wait ? left : 0;
 }

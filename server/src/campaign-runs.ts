@@ -15,6 +15,7 @@ import {
   type CampaignStep,
   type WaitSettings,
 } from './campaign-content.ts';
+import type { EndReason } from './campaign-ends.ts';
 import { createExits } from './campaign-exits.ts';
 import { waysOf, type Way } from './campaign-paths.ts';
 import {
@@ -33,6 +34,7 @@ import type { FieldType, FieldValue } from './field-types.ts';
 import type { Mail } from './mail.ts';
 import type { PluginRules } from './rule-query.ts';
 import type { Kind } from './rules.ts';
+import { sure } from './sure.ts';
 import { TimeZone } from './time-zone.ts';
 
 /** What came with the start of a run. It is a copy, so it never changes. */
@@ -63,22 +65,6 @@ const day = 24 * 60 * 60_000;
 
 /** What came of the step that starts a campaign. */
 export type StartResult = HandResult | 'not-live' | 'circle';
-
-/**
- * Why a run ended: at the end of a path, at a step, or because someone stopped it. `failed` is for one
- * that someone ended because a step did not work.
- */
-export type EndReason =
-  | 'end'
-  | 'leave'
-  | 'exit'
-  | 'not-spam'
-  | 'left-segment'
-  | 'stopped'
-  | 'new-version'
-  | 'failed'
-  /** An app ended it through the API. */
-  | 'app';
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
@@ -296,7 +282,11 @@ export function createCampaignRuns({
 
   /** The same for suspected spam. It starts only the campaigns that have a route for it. */
   async function startWithSpam(db: Kysely<Database>, form: string, context: Context) {
-    const start = { entryId: context.entry!.id, context, once: `spam:${context.entry!.id}` };
+    const start = {
+      entryId: sure(context.entry).id,
+      context,
+      once: `spam:${sure(context.entry).id}`,
+    };
     const campaigns = await liveNow(db)
       .where(sql<SqlBool>`content #>> '{start,form}' = ${form} and content ? 'spam'`)
       .orderBy('campaigns.id')
@@ -489,7 +479,7 @@ export function createCampaignRuns({
         if (entryId) {
           await startSpam(transaction, campaign, { entryId, ...start });
         } else {
-          await startOne(transaction, campaign, { contactId: contactId!, ...start });
+          await startOne(transaction, campaign, { contactId: sure(contactId), ...start });
         }
       });
     }
@@ -519,7 +509,7 @@ export function createCampaignRuns({
         .$if(!onlyOnce, (query) =>
           query
             .where('endedAt', 'is', null)
-            .$if(!!from, (query) => query.where('id', '!=', from!.run)),
+            .$if(!!from, (query) => query.where('id', '!=', sure(from).run)),
         )
         .orderBy('endedAt', (order) => order.desc().nullsFirst())
         .limit(1)
@@ -573,7 +563,7 @@ export function createCampaignRuns({
     const now = Date.now();
     const { chain = [], ...own } = run.context;
     const last = [...chain, new Date(now).toISOString()].slice(-longestChain - 1);
-    if (last.length > longestChain && now - Date.parse(last[0]!) < day) {
+    if (last.length > longestChain && now - Date.parse(sure(last[0])) < day) {
       return { details: { started: 'circle' } };
     }
     const campaign = await liveNow(db).where('campaigns.id', '=', campaignId).executeTakeFirst();
@@ -624,7 +614,7 @@ export function createCampaignRuns({
       if (run.skip) {
         // Nobody chose a path, so it is the last one, which is for everyone else.
         const path = way.paths && Object.keys(way.paths).at(-1);
-        const next = path === undefined ? way.next : way.paths![path];
+        const next = path === undefined ? way.next : sure(way.paths)[path];
         await go(run, { path, details: { skipped: true } }, next, ways, content);
         return 'done';
       }
@@ -657,7 +647,7 @@ export function createCampaignRuns({
       if (way.paths && !(result.path !== undefined && Object.hasOwn(way.paths, result.path))) {
         throw new CannotGoOn('The step did not choose one of its paths.');
       }
-      const next = way.paths ? way.paths[result.path!] : way.next;
+      const next = way.paths ? way.paths[sure(result.path)] : way.next;
       await go(run, result, result.leave ? undefined : next, ways, content);
       return 'done';
     } catch (error) {
@@ -707,7 +697,7 @@ export function createCampaignRuns({
     content: CampaignContent,
   ) {
     await db.transaction().execute(async (transaction) => {
-      const following = next === undefined ? undefined : ways.get(next)!.step;
+      const following = next === undefined ? undefined : sure(ways.get(next)).step;
       let changed: Changed | void = undefined;
       if (change) {
         const known = await transaction
@@ -767,7 +757,7 @@ export function createCampaignRuns({
   async function failed(run: Run, error: unknown) {
     const tries = run.tries + 1;
     const since = run.failingSince ?? new Date();
-    const next = new Date(Date.now() + pauses[Math.min(tries, pauses.length) - 1]! * 60_000);
+    const next = new Date(Date.now() + sure(pauses[Math.min(tries, pauses.length) - 1]) * 60_000);
     const isOver = error instanceof CannotGoOn || next.getTime() > since.getTime() + longest;
     const problem = (error instanceof Error ? error.message : String(error)).slice(0, 500);
     if (!(error instanceof CannotGoOn)) {
@@ -909,21 +899,6 @@ export const valuesOf = ({ entry, segment, given }: Context) => ({
   ...prefixed('entry', entry?.answers ?? {}),
   ...(segment && { 'segment:name': segment.name, 'segment:joined': segment.joined }),
 });
-
-/** Ends the runs of a campaign that are not done, or only those of other versions than this one. */
-export const endRuns = (
-  db: Kysely<Database>,
-  campaignId: string,
-  reason: EndReason,
-  except?: string,
-) =>
-  db
-    .updateTable('campaignRuns')
-    .set({ endedAt: sql`clock_timestamp()`, reason, dueAt: null })
-    .where('campaignId', '=', campaignId)
-    .where('endedAt', 'is', null)
-    .$if(except !== undefined, (query) => query.where('versionId', '!=', except!))
-    .execute();
 
 const timeOf = ({ type, when, settings }: CampaignStep) =>
   type === 'wait' ? (settings as WaitSettings) : when;

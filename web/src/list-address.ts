@@ -3,6 +3,7 @@ import { useLocation, useNavigate, type Location } from 'react-router';
 
 import { Rules, type RuleGroup } from '../../server/src/rules.ts';
 import { Covered } from './over.ts';
+import { useNewest } from './use-newest.ts';
 
 /** What is not in the address is as usual. `undefined` takes something out of it. */
 export type Changes = Record<string, string | undefined>;
@@ -94,34 +95,36 @@ export function useListAddress() {
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   /** The address that this made itself, so a letter that someone typed since then stays. */
   const made = useRef<string>(undefined);
-  const now = useRef({ place, typed });
-  now.current = { place, typed };
+  const now = useNewest({ place, typed, words, type });
 
   useEffect(() => {
     last.set(place.pathname, place.search + place.hash);
   }, [place]);
   // Someone went back or forward, or opened another link.
   useEffect(() => {
+    const { place, typed, words } = now.current;
     const own = made.current === place.search + place.hash;
     made.current = undefined;
     if (own) {
       return;
     }
     clearTimeout(timer.current);
-    if (words !== now.current.typed.trim()) {
+    if (words !== typed.trim()) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- The address changes outside React.
       setTyped(words);
     }
-  }, [place.key]);
+  }, [place.key, now]);
   useEffect(() => () => clearTimeout(timer.current), []);
   // A search that just started would close a dialog that has an address of its own. It waits.
   const covered = useContext(Covered);
   useEffect(() => {
+    const { typed, words, type } = now.current;
     if (covered) {
       clearTimeout(timer.current);
-    } else if (now.current.typed.trim() !== words) {
-      type(now.current.typed);
+    } else if (typed.trim() !== words) {
+      type(typed);
     }
-  }, [covered]);
+  }, [covered, now]);
 
   function go(changes: Changes, words: string, replace: boolean, filter?: RuleGroup) {
     clearTimeout(timer.current);

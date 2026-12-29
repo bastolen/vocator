@@ -9,6 +9,7 @@ import type {
   MailReports,
   MailSetting,
   ProviderProblem,
+  Unchecked,
 } from '@vocator/plugin-kit/server';
 
 import { openMailboxSettings } from './bounce-mailbox.ts';
@@ -23,6 +24,7 @@ import {
   type Values,
 } from './settings.ts';
 import { smtp } from './smtp.ts';
+import { sure } from './sure.ts';
 import type { EmailKind } from './unsubscribing.ts';
 
 declare module '@vocator/plugin-kit/server' {
@@ -92,7 +94,7 @@ export interface MailSender extends Sender {
 export type MailProblem = ProviderProblem | 'unreachable' | 'timeout' | 'tls' | 'login' | 'address';
 
 /** A way to send emails, such as an SMTP server. */
-export interface MailService<S extends Record<string, Setting> = any> {
+export interface MailService<S extends Record<string, Setting> = Unchecked> {
   /** For example `smtp`. That of a plugin starts with `plugin.`, so it is never one of Vocator. */
   id: string;
   title: string;
@@ -137,7 +139,7 @@ const Sender = z
     if (inBrackets || alone) {
       const quoted = name?.match(/^"(.*)"$/)?.[1];
       const plain = quoted === undefined ? (name ?? '') : quoted.replace(/\\(.)/g, '$1');
-      return { name: plain, address: (inBrackets ?? alone)! };
+      return { name: plain, address: sure(inBrackets ?? alone) };
     }
     context.addIssue({
       code: 'custom',
@@ -185,7 +187,7 @@ export interface Account {
   version: number;
   /** Nothing when it belongs to a plugin that is not there now. */
   service?: MailService;
-  values?: Values<any>;
+  values?: Values<Unchecked>;
   /** Its secret is not in SECRET any more. */
   broken: boolean;
 }
@@ -421,7 +423,7 @@ export function createMail(
       };
       try {
         if (!found) {
-          return nameIn(await otherwise!(mail));
+          return nameIn(await sure(otherwise)(mail));
         }
         const { service, values, from, returnTo } = found;
         return nameIn(await service.send(values, { from, returnTo, ...mail }));

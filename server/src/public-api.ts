@@ -12,6 +12,7 @@ import type {
 } from '@vocator/plugin-kit/server';
 
 import { rangesCover } from './addresses.ts';
+import { type KnownRequest, requestDays, changes, permissionsOf, statusOf } from './api-calls.ts';
 import { describeApi } from './api-document.ts';
 import { refuse, sendProblem, type FieldError } from './api-errors.ts';
 import { apiTools } from './api-request.ts';
@@ -21,6 +22,7 @@ import { appAlone, appFor, type PersonOfApp } from './app-rights.ts';
 import { readFields } from './contact-fields.ts';
 import { hasReached } from './guards.ts';
 import type { PermissionGroup } from './permissions.ts';
+import { sure } from './sure.ts';
 import { isSafe, trustProxy } from './visitor.ts';
 
 declare module '@vocator/plugin-kit/server' {
@@ -75,15 +77,6 @@ declare module '@vocator/plugin-kit/server' {
       createdAt: Generated<Date>;
     };
   }
-}
-
-/** A request with the name of who added it. */
-export interface KnownRequest extends ApiRequest {
-  /** Such as `app.read`, or `hello:greetings.list` for one of a plugin. */
-  key: string;
-  /** The whole path, after `/api/v1`. */
-  path: string;
-  plugin?: { title: string };
 }
 
 /** From one address, before it has to wait. A key cannot be guessed, but trying costs work. */
@@ -264,7 +257,7 @@ export function createPublicApi({ db, groups, publicUrl, ...parts }: Options) {
         if (earlier.request !== mine.request || earlier.content !== mine.content) {
           throw refuse('idempotency-key-used');
         }
-        return { status: earlier.status!, answer: earlier.answer, again: true };
+        return { status: sure(earlier.status), answer: earlier.answer, again: true };
       }
       const result = await run(transaction);
       await transaction
@@ -394,8 +387,8 @@ async function letIn(
       when 'key' then apps.id = app_id
       when 'system' then apps.id = token.client_id
       else apps.id = token.client_id and person.id is not null end`.execute(db);
-  const { wait, id, expired, unseen, permissions, perMinute, addresses, name } = rows[0]!;
-  const { tokenKnown, tokenEnded, user: person } = rows[0]!;
+  const { wait, id, expired, unseen, permissions, perMinute, addresses, name } = sure(rows[0]);
+  const { tokenKnown, tokenEnded, user: person } = sure(rows[0]);
   if (wait) {
     throw refuse('too-many-wrong-keys', { wait });
   }
@@ -467,7 +460,7 @@ async function count(db: Kysely<Database>, appId: string) {
     returning requests,
       greatest(1, ceil(extract(epoch from minute + interval '1 minute' - clock_timestamp())))::int
         as left`.execute(db);
-  return rows[0]!;
+  return sure(rows[0]);
 }
 
 async function countWrongKey(db: Kysely<Database>, address: string) {
@@ -519,21 +512,6 @@ export async function forgetRequests(db: Kysely<Database>) {
     }
   }
 }
-
-/** For so many days, people can see what an app asked for. */
-export const requestDays = 7;
-
-/** Whether it can change something, so it needs a transaction and can have an Idempotency-Key. */
-export const changes = ({ method, onlyReads }: ApiRequest) => method !== 'GET' && !onlyReads;
-
-/** All the permissions that an app needs for it. */
-export const permissionsOf = ({ permission }: Pick<ApiRequest, 'permission'>) =>
-  permission === null ? [] : [permission].flat();
-
-export const statusOf = (request: ApiRequest) =>
-  request.answer
-    ? (request.status ?? (request.method === 'POST' && changes(request) ? 201 : 200))
-    : 204;
 
 /** Two paths with the same one are the same address, whatever the names between { and } are. */
 function shape(path: string) {
@@ -595,17 +573,26 @@ const toFieldError = ({ path = [], message }: Issue): FieldError => ({
 });
 
 /** Mistakes that Express and Zod find themselves. */
-function explain(error: any) {
-  if (error?.name === 'ZodError') {
-    return refuse('check-input', { errors: error.issues.map(toFieldError) });
+function explain(error: unknown) {
+  const {
+    name,
+    type,
+    issues = [],
+  } = (error ?? {}) as {
+    name?: string;
+    type?: string;
+    issues?: Issue[];
+  };
+  if (name === 'ZodError') {
+    return refuse('check-input', { errors: issues.map(toFieldError) });
   }
-  if (error?.type === 'entity.too.large') {
+  if (type === 'entity.too.large') {
     return refuse('too-large');
   }
-  if (error?.type === 'entity.parse.failed') {
+  if (type === 'entity.parse.failed') {
     return refuse('bad-json');
   }
-  if (error?.type === 'charset.unsupported' || error?.type === 'encoding.unsupported') {
+  if (type === 'charset.unsupported' || type === 'encoding.unsupported') {
     return refuse('not-json');
   }
   // An address such as /%ff.

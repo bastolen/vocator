@@ -9,6 +9,7 @@ import { LanguageProvider, Page } from '@vocator/ui-kit';
 
 import { textOf, type Block, type Content, type Leaf } from '../../../server/src/email-content.ts';
 import '../style.css';
+import { sure } from '../sure.ts';
 import { inOrder } from './blocks.ts';
 import { Editor } from './editor.tsx';
 
@@ -80,16 +81,19 @@ const where = () => {
   const { activeElement: at } = document;
   const id = at?.closest<HTMLElement>('[data-block]')?.dataset.block;
   return (
-    id && (at!.matches('.tiptap') ? `${id} text` : at!.matches('[data-block]') ? id : `${id} …`)
+    id &&
+    (sure(at).matches('.tiptap') ? `${id} text` : sure(at).matches('[data-block]') ? id : `${id} …`)
   );
 };
-const go = (id: string) => document.querySelector<HTMLElement>(`[data-block="${id}"]`)!.focus();
+const go = (id: string) =>
+  sure(document.querySelector<HTMLElement>(`[data-block="${id}"]`)).focus();
 const press = (keys: string) => userEvent.keyboard(keys);
 
 const parts = () => blocks.flatMap((block) => textOf(block as Leaf));
 const mod = /Mac/.test(navigator.userAgent) ? 'Meta' : 'Control';
-const button = (name: string) =>
-  document.querySelector<HTMLElement>(`[data-block="a"] [role=toolbar] [aria-label="${name}"]`)!;
+const findButton = (name: string) =>
+  document.querySelector<HTMLElement>(`[data-block="a"] [role=toolbar] [aria-label="${name}"]`);
+const button = (name: string) => sure(findButton(name));
 const drawn = (selector: string) =>
   document.querySelector<HTMLElement>(`[data-block="a"] .tiptap ${selector}`);
 const word = '{Shift>}{ArrowLeft}{ArrowLeft}{ArrowLeft}{/Shift}';
@@ -114,21 +118,21 @@ test('words get a color of the theme, or their own, and lose it again', async ()
   await press(`{Enter}${word}`);
   await userEvent.click(button('Text color'));
   const panel = page.getByRole('dialog', { name: 'Text color' });
-  const choice = document.querySelector<HTMLInputElement>(
-    '[role=dialog]:popover-open [type=radio]',
-  )!;
-  await userEvent.click(choice.closest('label')!);
+  const choice = sure(
+    document.querySelector<HTMLInputElement>('[role=dialog]:popover-open [type=radio]'),
+  );
+  await userEvent.click(sure(choice.closest('label')));
   await vi.waitFor(() =>
     expect(parts()[1]).toMatchObject({ text: 'two', color: expect.any(String) }),
   );
   const { color } = parts()[1] as { color: string };
   expect(color).not.toMatch(/^#/);
   // It is drawn in the color that the theme gives to that name.
-  const canvas = document.querySelector('[data-canvas]')!;
+  const canvas = sure(document.querySelector('[data-canvas]'));
   const value = getComputedStyle(canvas).getPropertyValue(`--v-color-${color}`);
   const same = document.body.appendChild(document.createElement('i'));
   same.style.color = value;
-  expect(getComputedStyle(drawn('[data-color]')!).color).toBe(getComputedStyle(same).color);
+  expect(getComputedStyle(sure(drawn('[data-color]'))).color).toBe(getComputedStyle(same).color);
   same.remove();
 
   await userEvent.fill(panel.getByRole('textbox', { name: 'Hex code' }), '#fefefe');
@@ -159,15 +163,19 @@ test('Cmd+K or Ctrl+K adds a link and changes it', async () => {
   go('a');
   const key = `{${mod}>}k{/${mod}}`;
   await press(`{Enter}${word}${key}`);
-  await vi.waitFor(() => expect(document.activeElement!.closest('[role=dialog]')).toBeTruthy());
-  expect(document.activeElement!.matches('[contenteditable]')).toBe(true);
+  await vi.waitFor(() =>
+    expect(sure(document.activeElement).closest('[role=dialog]')).toBeTruthy(),
+  );
+  expect(sure(document.activeElement).matches('[contenteditable]')).toBe(true);
   await press('example.com{Enter}');
   await vi.waitFor(() =>
     expect(parts()[1]).toEqual({ type: 'text', text: 'two', link: 'https://example.com' }),
   );
   await vi.waitFor(() => expect(where()).toBe('a text'));
   await press(key);
-  await vi.waitFor(() => expect(getSelection()!.toString().trim()).toBe('https://example.com'));
+  await vi.waitFor(() =>
+    expect(sure(getSelection()).toString().trim()).toBe('https://example.com'),
+  );
   await press('{Escape}');
   expect(where()).toBe('a text');
 });
@@ -177,5 +185,5 @@ test('a heading keeps no formatting of its own', async () => {
   go('a');
   await press(`{Enter}{${mod}>}a{/${mod}}{${mod}>}u{/${mod}}!`);
   await vi.waitFor(() => expect(parts()).toEqual([{ type: 'text', text: '!' }]));
-  expect(button('Text color')).toBeNull();
+  expect(findButton('Text color')).toBeNull();
 });

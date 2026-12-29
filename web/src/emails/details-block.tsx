@@ -4,7 +4,8 @@ import { useRef } from 'react';
 import { Switch } from '@vocator/ui-kit';
 
 import type { Details } from '../../../server/src/email-content.ts';
-import { finalOf, Frame, type Tools } from './block.tsx';
+import { useNewest } from '../use-newest.ts';
+import { finalOf, Frame, type Tools } from './block-parts.tsx';
 import { useEditorWords } from './in-page.ts';
 import { boxCss, classesOf, textCss } from './look.ts';
 import { typeAtEnd } from './rich-text.tsx';
@@ -25,8 +26,7 @@ export function DetailsBlock({
   const inside = useRef<HTMLDivElement>(null);
   const { onActive, buttons } = useTextButtons(block, tools);
   // Tiptap can call this after a change from elsewhere, so it needs the newest block.
-  const now = useRef(block);
-  now.current = block;
+  const now = useNewest(block);
   const final = finalOf(block, tools);
   const go = (index: number) =>
     typeAtEnd(inside.current?.querySelectorAll<HTMLElement>('[role=textbox]')[index]);
@@ -57,6 +57,7 @@ export function DetailsBlock({
         style={{ ...boxCss(final), ...textCss(final) }}
       >
         <div
+          role="presentation"
           className="flex gap-1.5"
           onKeyDown={(event) => {
             if (event.key !== 'Enter' || event.nativeEvent.isComposing) {

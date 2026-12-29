@@ -4,6 +4,8 @@ import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import type { Email } from '@vocator/emails';
 import type { Permissions } from '@vocator/plugin-kit/server';
 
+import { sure } from './sure.ts';
+import type { Json } from './testing-json.ts';
 import { createTestDatabase, password, startVocator, type Send } from './testing.ts';
 
 const { db, drop } = await createTestDatabase();
@@ -40,7 +42,7 @@ const newAddress = () => `new-${crypto.randomUUID()}@example.com`;
 const ask = (send: Send, email: string) => send(own, { json: { email } });
 const decide = (send: Send, id: string, choice: 'approve' | 'decline') =>
   send(`${list}/${id}/${choice}`, { method: 'POST' });
-const openRequests = async (send = admin) => (await (await send(list)).json()) as any[];
+const openRequests = async (send = admin) => (await (await send(list)).json()) as Json[];
 const currentRequest = async (send: Send) => (await (await send(own)).json()).request;
 const kinds = async () =>
   (
@@ -129,10 +131,10 @@ test('a request goes to every active administrator, and changes nothing yet', as
   const { send, id, before, after } = await withRequest();
   await vi.waitFor(() => expect(mails).toHaveLength(1));
   const [mail] = mails;
-  expect(mail!.to).toBe('admin@example.com');
+  expect(sure(mail).to).toBe('admin@example.com');
   const link = `${vocator.publicUrl}/auth/settings/users?request=${id}`;
   for (const part of ['Someone', before, after, link]) {
-    expect(mail!.text).toContain(part);
+    expect(sure(mail).text).toContain(part);
   }
 
   expect((await me(send)).email).toBe(before);
@@ -220,9 +222,9 @@ test('declining tells who asked, and changes nothing', async () => {
   expect((await me(send)).email).toBe(before);
   expect(await openRequests()).toEqual([]);
   await vi.waitFor(() => expect(mails).toHaveLength(1));
-  expect(mails[0]!.to).toBe(before);
+  expect(sure(mails[0]).to).toBe(before);
   for (const part of ['Admin declined', after]) {
-    expect(mails[0]!.text).toContain(part);
+    expect(sure(mails[0]).text).toContain(part);
   }
   expect(await kinds()).toEqual(['request.made', 'request.declined']);
 });

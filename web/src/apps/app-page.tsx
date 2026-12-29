@@ -22,6 +22,7 @@ import {
 
 import { useKeepTyped } from '../form-screen.tsx';
 import type { Group } from '../settings/roles-page.tsx';
+import { sure } from '../sure.ts';
 import { useTask } from '../use-task.ts';
 import { useWhen } from '../when.ts';
 import { AppFields, fieldErrors, isSameDraft, misses, toDraft, toJson } from './app-form.tsx';
@@ -64,7 +65,7 @@ export function AppPage() {
     { id: 'requests', title: text.requests },
   ];
   const wanted = values.get('tab');
-  const tab = tabs.some(({ id }) => id === wanted) ? wanted! : 'settings';
+  const tab = tabs.some(({ id }) => id === wanted) ? sure(wanted) : 'settings';
 
   return (
     <Page

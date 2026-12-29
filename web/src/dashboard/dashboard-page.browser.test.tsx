@@ -8,6 +8,7 @@ import { LanguageProvider } from '@vocator/ui-kit';
 
 import '../style.css';
 import type { Columns, DashboardLayout } from '../../../server/src/dashboard-layout.ts';
+import { sure } from '../sure.ts';
 import { DashboardPage } from './dashboard-page.tsx';
 
 const user = { may: () => true } as unknown as CurrentUser;
@@ -47,14 +48,16 @@ async function open(
       return Response.json({ bar, ...layout });
     }
     if (path.startsWith('/layout')) {
-      asked.push(`${options!.method} ${path} ${options!.body ?? ''}`.trim());
+      asked.push(`${sure(options).method} ${path} ${sure(options).body ?? ''}`.trim());
       if (path === '/layout/seen') {
         return new Response(null, { status: 204 });
       }
-      const { columns } = options!.body ? JSON.parse(String(options!.body)) : { columns: inTurns };
+      const { columns } = sure(options).body
+        ? JSON.parse(String(sure(options).body))
+        : { columns: inTurns };
       const known = [...layout.columns.flat(), ...layout.others.map(({ id }) => id)];
       layout = {
-        ...{ columns, arranged: options!.method === 'PUT' },
+        ...{ columns, arranged: sure(options).method === 'PUT' },
         others: known
           .filter((id) => !columns.flat().includes(id))
           .map((id) => ({ id, isNew: false })),
@@ -63,7 +66,7 @@ async function open(
     }
     const [, , id] = path.split('/');
     asked.push(`${id} ${options?.body ?? 'last'}`);
-    const left = answers[id!]!;
+    const left = sure(answers[sure(id)]);
     return Response.json(left.length > 1 ? left.shift() : left[0]);
   });
   const place = document.body.appendChild(document.createElement('div'));
@@ -241,7 +244,7 @@ test('dragging puts a part in the column under the pointer', async () => {
   const asked = await open(three);
   await arrange();
   const handle = page.getByRole('button', { name: 'Move \u2068Recent imports\u2069' }).element();
-  const target = document.querySelector('[data-part=segments]')!.getBoundingClientRect();
+  const target = sure(document.querySelector('[data-part=segments]')).getBoundingClientRect();
   const from = handle.getBoundingClientRect();
   const send = (type: string, clientX: number, clientY: number) =>
     handle.dispatchEvent(
@@ -311,7 +314,7 @@ test('a new part has a label until someone saw it', async () => {
 test('a change that is not saved goes back', async () => {
   await open(three);
   await arrange();
-  const answer = vi.mocked(window.fetch).getMockImplementation()!;
+  const answer = sure(vi.mocked(window.fetch).getMockImplementation());
   vi.mocked(window.fetch).mockImplementation(async (url, options) =>
     options?.method === 'PUT' ? Promise.reject(new TypeError('offline')) : answer(url, options),
   );

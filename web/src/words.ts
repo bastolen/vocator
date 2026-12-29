@@ -1,5 +1,7 @@
 import { plural } from '@vocator/ui-kit';
 
+import { sure } from './sure.ts';
+
 const en = {
   noPage: 'This page does not exist',
   screenFailed: (plugin: string) => `${plugin} could not be shown.`,
@@ -1292,7 +1294,7 @@ const nl: typeof en = {
   requestOpen: 'Je hebt een ander e-mailadres aangevraagd',
   requestedFor: 'Nieuw adres:',
   requestWaits: (day) =>
-    `${day[0]!.toUpperCase()}${day.slice(1)} aangevraagd. Een beheerder moet dit goedkeuren.`,
+    `${sure(day[0]).toUpperCase()}${day.slice(1)} aangevraagd. Een beheerder moet dit goedkeuren.`,
   withdraw: 'Intrekken',
   withdrawRequest: 'Je aanvraag intrekken',
   requestWithdrawn: 'Je aanvraag is ingetrokken',
@@ -1349,7 +1351,7 @@ const nl: typeof en = {
   passkeyAdded: 'Je passkey is toegevoegd',
   removePasskeyText: 'Je kunt er dan niet meer mee inloggen. Verwijder hem ook op je apparaat.',
   noPasskeysHere: 'Deze browser kan op dit adres geen passkeys gebruiken.',
-  addedOn: (day) => `${day[0]!.toUpperCase()}${day.slice(1)} toegevoegd`,
+  addedOn: (day) => `${sure(day[0]).toUpperCase()}${day.slice(1)} toegevoegd`,
   isOn: 'Aan',
   remove: 'Verwijderen',
   removed: 'Verwijderd',
@@ -1358,7 +1360,7 @@ const nl: typeof en = {
   devicesIntro: 'Staat er iets bij dat je niet kent? Log het uit en wijzig je wachtwoord.',
   deviceName: ({ browser, system }) =>
     browser && system ? `${browser} op ${system}` : (browser ?? system ?? 'Onbekend apparaat'),
-  signedInOn: (day) => `${day[0]!.toUpperCase()}${day.slice(1)} ingelogd`,
+  signedInOn: (day) => `${sure(day[0]).toUpperCase()}${day.slice(1)} ingelogd`,
   thisDevice: 'Dit apparaat',
   signOutDevice: (name, since) => `Uitloggen: ${name}, ${since}`,
   deviceSignedOut: 'Dat apparaat is uitgelogd',
@@ -1410,7 +1412,7 @@ const nl: typeof en = {
   canLogIn: 'Kan inloggen',
   switchedOff: 'Uitgeschakeld',
   invited: 'Uitgenodigd',
-  invitedOn: (day) => `${day[0]!.toUpperCase()}${day.slice(1)} uitgenodigd`,
+  invitedOn: (day) => `${sure(day[0]).toUpperCase()}${day.slice(1)} uitgenodigd`,
   switchingOff: 'Als je iemand uitschakelt, is die meteen uitgelogd. Het werk blijft bewaard.',
   changeTheRole: 'Rol wijzigen',
   roleChanged: (name, role) => `${name} heeft nu de rol ${role}`,
@@ -1431,7 +1433,7 @@ const nl: typeof en = {
   emailRequests: 'Aanvragen voor een ander e-mailadres',
   emailRequestsIntro:
     'Na je goedkeuring logt iemand in met het nieuwe adres. Beide adressen krijgen hier een e-mail over.',
-  requestedOn: (day) => `${day[0]!.toUpperCase()}${day.slice(1)} aangevraagd`,
+  requestedOn: (day) => `${sure(day[0]).toUpperCase()}${day.slice(1)} aangevraagd`,
   currentEmail: 'Huidig e-mailadres',
   requestTaken: 'Iemand anders heeft dit e-mailadres al. Je kunt dit daarom alleen afwijzen.',
   approve: 'Goedkeuren',

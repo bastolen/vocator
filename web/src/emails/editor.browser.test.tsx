@@ -9,6 +9,7 @@ import { LanguageProvider, Page } from '@vocator/ui-kit';
 
 import type { Block, Content } from '../../../server/src/email-content.ts';
 import '../style.css';
+import { sure } from '../sure.ts';
 import { Editor } from './editor.tsx';
 
 const words =
@@ -69,7 +70,7 @@ async function open(direction: string) {
 }
 
 const frame = () => new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
-const find = (selector: string) => document.querySelector<HTMLElement>(selector)!;
+const find = (selector: string) => sure(document.querySelector<HTMLElement>(selector));
 
 /** How far the bar is from its block. Less than 0 is on top of the text. */
 function distance() {
@@ -78,7 +79,7 @@ function distance() {
     return;
   }
   const { top, bottom, left, right } = bar.getBoundingClientRect();
-  const block = bar.closest('[data-block]')!.getBoundingClientRect();
+  const block = sure(bar.closest('[data-block]')).getBoundingClientRect();
   expect(left).toBeGreaterThanOrEqual(0);
   expect(right).toBeLessThanOrEqual(innerWidth);
   // Not only the right place, but also nothing that hides it.
@@ -97,9 +98,9 @@ for (const [width, height] of sizes) {
     test(`the bar of a block never covers its text, ${width} x ${height} ${direction}`, async () => {
       await page.viewport(width, height);
       await open(direction);
-      const canvas = find('[data-canvas]').parentElement!;
+      const canvas = sure(find('[data-canvas]').parentElement);
       const fills = width >= 640;
-      const scroller = fills ? canvas : document.scrollingElement!;
+      const scroller = fills ? canvas : sure(document.scrollingElement);
       let shown = 0;
       for (const { id } of blocks) {
         find(`[data-block="${id}"]`).focus();

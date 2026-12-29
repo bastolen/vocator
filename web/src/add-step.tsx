@@ -3,6 +3,7 @@ import { useState, type ComponentProps } from 'react';
 import { api } from '@vocator/plugin-kit/screen';
 import { Code, Field, QrCode, useWords } from '@vocator/ui-kit';
 
+import { sure } from './sure.ts';
 import { useTask } from './use-task.ts';
 import { words } from './words.ts';
 
@@ -51,7 +52,7 @@ export function useNewApp(onAdded: (backupCodes?: string[]) => void) {
       </div>
       <div className="flex flex-col gap-1.5">
         <p className="text-small text-text-muted">{text.noCamera}</p>
-        <Code>{app.secret.match(/.{1,4}/g)!.join(' ')}</Code>
+        <Code>{sure(app.secret.match(/.{1,4}/g)).join(' ')}</Code>
       </div>
       <CodeField label={text.codeOfApp} value={code} onType={setCode} error={problem} />
     </>

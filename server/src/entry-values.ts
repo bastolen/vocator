@@ -3,10 +3,11 @@ import { sql, type Kysely } from 'kysely';
 import type { Database, User } from '@vocator/plugin-kit/server';
 
 import type { Person } from './email-content.ts';
+import { sampleOf } from './field-samples.ts';
 import { FieldName } from './field-types.ts';
 import { answerType, hasOptions, questionsIn, type FormContent } from './form-content.ts';
 import { openFields, showAnswers } from './form-entries.ts';
-import { sampleOf, type MergeField, type MergeSource } from './merge-sources.ts';
+import type { MergeField, MergeSource } from './merge-sources.ts';
 import { hidden, localeOf, writeValue } from './merge-values.ts';
 
 /**

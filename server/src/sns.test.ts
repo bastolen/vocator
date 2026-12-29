@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { afterAll, beforeEach, expect, test, vi } from 'vitest';
 
 import { ses } from './ses.ts';
+import { sure } from './sure.ts';
 
 const folder = mkdtempSync(join(tmpdir(), 'vocator-sns-'));
 const [keyFile, certificateFile] = [join(folder, 'key.pem'), join(folder, 'certificate.pem')];
@@ -55,7 +56,7 @@ function signed(change: Record<string, string> = {}, version = '1') {
 
 const values = { region, keyId: '', secret: '' };
 const read = (message: object) =>
-  ses.reports!.read(values, { headers: {}, body: JSON.stringify(message) });
+  sure(ses.reports).read(values, { headers: {}, body: JSON.stringify(message) });
 const about = (report: object) =>
   read(signed({ Message: JSON.stringify({ mail: { messageId: 'one' }, ...report }) }));
 

@@ -22,6 +22,7 @@ import { notAllowed } from './permissions.ts';
 import { addPlayButton, pictureTypes, remakeInTurn, type PictureType } from './picture-file.ts';
 import { pictureLimits, picturesPerPage } from './picture-limits.ts';
 import { sendSocialIcon } from './social-icons.ts';
+import { sure } from './sure.ts';
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
@@ -314,7 +315,7 @@ export function mediaRouter(db: Kysely<Database>) {
       made.set(id, play);
       play.catch(() => made.delete(id));
       if (made.size > 100) {
-        made.delete(made.keys().next().value!);
+        made.delete(sure(made.keys().next().value));
       }
     }
     const data = await play;
@@ -445,7 +446,7 @@ async function lockPictures(
   html?: unknown,
 ) {
   const find = (pattern: RegExp, value: unknown) =>
-    [...JSON.stringify(value).matchAll(pattern)].map(([, id]) => id!.toLowerCase());
+    [...JSON.stringify(value).matchAll(pattern)].map(([, id]) => sure(id).toLowerCase());
   const chosen = find(chosenPicture, content);
   const written = find(writtenPicture, [content, html ?? '']);
   const ids = [...new Set([...chosen, ...written])];
@@ -502,7 +503,7 @@ function fewAtOnce(): RequestHandler {
     }
     busy.set(user.id, now + 1);
     response.once('close', () => {
-      const left = busy.get(user.id)! - 1;
+      const left = sure(busy.get(user.id)) - 1;
       if (left) {
         busy.set(user.id, left);
       } else {

@@ -1,16 +1,10 @@
 import type { BlockLook, MjmlNode, WriteText } from '@vocator/plugin-kit/server';
 
+import { breaks, only, px, writeSides } from '../email-attributes.ts';
 import { isGoodLink, Parts, type Part, type PluginBlock } from '../email-content.ts';
-import {
-  breaks,
-  only,
-  px,
-  writeSides,
-  type Drawing,
-  type Node,
-  type PutLink,
-} from '../email-render.ts';
+import type { Drawing, Node, PutLink } from '../email-render.ts';
 import type { PluginBlocks } from '../plugin-blocks.ts';
+import { sure } from '../sure.ts';
 
 /** The elements of MJML that can have space around them and something behind them. */
 const boxed = [
@@ -45,7 +39,7 @@ export function drawPlugin(block: PluginBlock, plugins: PluginBlocks, own: Drawi
   });
   const nodes = [made].flat().map((node) => tidy(node, safe));
   const classes = css.add('plugin', block.style, `&{${own.around}${own.chosen}}`, fontSize);
-  const { top, end, bottom, start } = final.padding!;
+  const { top, end, bottom, start } = sure(final.padding);
   return nodes.map((node, index) => {
     const name = [classes['css-class'], node.attributes?.['css-class']].filter(Boolean).join(' ');
     if (!boxed.includes(node.tagName)) {

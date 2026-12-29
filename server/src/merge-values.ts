@@ -6,6 +6,7 @@ import { maySeeSensitive, readFields, type ContactField } from './contact-fields
 import { currentId, noContact } from './contacts.ts';
 import type { Person } from './email-content.ts';
 import type { FieldValue } from './field-types.ts';
+import { sure } from './sure.ts';
 import { within } from './within.ts';
 
 interface Tools {
@@ -52,7 +53,7 @@ export function writeValue(
     options.find((option) => option.value === value)?.label ?? String(value);
   switch (type) {
     case 'yes-no':
-      return (yesNo[to.locale.slice(0, 2)] ?? yesNo.en!)[value ? 0 : 1];
+      return (yesNo[to.locale.slice(0, 2)] ?? sure(yesNo.en))[value ? 0 : 1];
     case 'date':
       // A day is the same everywhere, so no time zone may move it.
       return new Intl.DateTimeFormat(to.locale, { dateStyle: 'long', timeZone: 'UTC' }).format(
@@ -128,7 +129,7 @@ export async function readPerson(
       all[`contact:${field.name}.value`] = String(value);
     }
   }
-  const sources = new Set(used.map((id) => id.split(':')[0]!));
+  const sources = new Set(used.map((id) => sure(id.split(':')[0])));
   for (const source of sources) {
     const read = values.get(source);
     // The others are about a contact.

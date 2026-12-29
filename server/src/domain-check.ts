@@ -13,6 +13,7 @@ import { checkDkim, checkDmarc, checkSpf } from './domain-records.ts';
 import { fail } from './errors.ts';
 import type { Account, MailSettings, SavedSender } from './mail.ts';
 import { changedMeanwhile, inEnv as fromEnv, type Settings } from './settings.ts';
+import { sure } from './sure.ts';
 
 export const domainParts = ['spf', 'dkim', 'dmarc'] as const;
 export type DomainPartName = (typeof domainParts)[number];
@@ -252,7 +253,7 @@ export function createDomainCheck({ db, allow, settings, mail, findTxt }: Option
     }
     const { data: name, error } = DkimName.safeParse(typed);
     if (error) {
-      throw fail(400, `The name ${error.issues[0]!.message}.`, 'bad-dkim-name');
+      throw fail(400, `The name ${sure(error.issues[0]).message}.`, 'bad-dkim-name');
     }
     await db.transaction().execute(async (transaction) => {
       const changed = await transaction
@@ -317,7 +318,7 @@ export function createDomainCheck({ db, allow, settings, mail, findTxt }: Option
         const wrong = row ? wrongIn(row) : [];
         const { domain, senders } = target;
         if (wrong.length) {
-          found.push({ domain, sender: senders[0]!, wrong });
+          found.push({ domain, sender: sure(senders[0]), wrong });
         }
       }
       return found;

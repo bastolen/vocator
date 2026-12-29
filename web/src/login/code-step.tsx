@@ -13,6 +13,7 @@ import { Button, Field, Notice, useWords } from '@vocator/ui-kit';
 import { CodeField } from '../add-step.tsx';
 import { canUsePasskeys, signInWithPasskey } from '../passkeys.ts';
 import { checkLoggedIn } from '../session.tsx';
+import { sure } from '../sure.ts';
 import { useTask, useWait } from '../use-task.ts';
 import { words } from '../words.ts';
 import { loginButton, loginForm, LoginLayout } from './layout.tsx';
@@ -53,7 +54,7 @@ export function CodeStep({
   const ways = (['app', 'passkey', 'email', 'backup'] as const).filter((way) =>
     way === 'passkey' ? passkey : way === 'backup' || steps[way],
   );
-  const [way, setWay] = useState<Way>(ways[0]!);
+  const [way, setWay] = useState<Way>(sure(ways[0]));
   const [code, setCode] = useState('');
   const field = useRef<HTMLInputElement>(null);
   const [sentAgain, setSentAgain] = useState(false);
@@ -99,7 +100,7 @@ export function CodeStep({
     <LoginLayout icon={icons[way]} title={text.oneMoreStep} intro={text.stepIntro[way]}>
       {isOver ? (
         <div className="mt-7 flex flex-col gap-5">
-          <Notice tone="bad" title={problem!} />
+          <Notice tone="bad" title={sure(problem)} />
           <Button size="large" className={loginButton} onClick={onBack}>
             {text.logInAgain}
           </Button>

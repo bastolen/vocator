@@ -16,6 +16,7 @@ import {
 } from './email-content.ts';
 import { ownLook } from './email-style.ts';
 import { migrations } from './migrations/index.ts';
+import { sure } from './sure.ts';
 import { createTestDatabase, startVocator, type Send } from './testing.ts';
 import { writeZip } from './zip.ts';
 
@@ -264,7 +265,7 @@ test('patterns have a category, spelled the same everywhere', async () => {
   ];
   const categories = async () => {
     const list: { id: string; category: string }[] = await answer(send(path));
-    return [one, two, none].map((id) => list.find((row) => row.id === id)!.category);
+    return [one, two, none].map((id) => sure(list.find((row) => row.id === id)).category);
   };
   expect(await categories()).toEqual(['Headers', 'Headers', '']);
 
@@ -545,11 +546,14 @@ test('publishing a synced pattern changes only the pattern in published emails',
   // Exactly the words and the address of the pattern are different.
   const swap = (words: string) =>
     words.replaceAll('Clay for', 'Pottery for').replaceAll('com/stop', 'com/new');
-  expect(now!.html).toBe(swap(first!.html));
-  expect(now!.plain).toBe(swap(first!.plain));
+  expect(sure(now).html).toBe(swap(sure(first).html));
+  expect(sure(now).plain).toBe(swap(sure(first).plain));
   const link = { number: 1, address: ['https://example.com/new'], utm: {} };
-  expect(JSON.parse(now!.html)).toContainEqual(link);
-  expect(JSON.parse(now!.html)).toContainEqual({ field: 'contact:first_name', fallback: 'you' });
+  expect(JSON.parse(sure(now).html)).toContainEqual(link);
+  expect(JSON.parse(sure(now).html)).toContainEqual({
+    field: 'contact:first_name',
+    fallback: 'you',
+  });
   expect(await htmlOf(newest)).toHaveLength(2);
   expect(await Promise.all(quiet.map(htmlOf))).toEqual(before);
   expect((await readEmail(email)).versions).toEqual(versions);
@@ -561,7 +565,11 @@ test('publishing a synced pattern changes only the pattern in published emails',
   // Going back gives the HTML from before, which is stored only once.
   await save(`${path}/${id}`, { format: 3, blocks: footer('Clay') });
   await publishPattern(id);
-  expect((await htmlOf(version)).map(({ id }) => id)).toEqual([first!.id, now!.id, first!.id]);
+  expect((await htmlOf(version)).map(({ id }) => id)).toEqual([
+    sure(first).id,
+    sure(now).id,
+    sure(first).id,
+  ]);
 
   const { revision } = await read(id);
   const again = send(`${path}/${id}/publish`, { json: { revision } });
@@ -618,7 +626,7 @@ test('people who publish at the same time do not get in the way of each other', 
   expect(answers.map(({ status }) => status).toSorted()).toEqual([200, 200, 409]);
   const versions = [...(await Promise.all(made)).map(({ id }) => id)];
   for (const version of versions) {
-    const { html } = (await htmlOf(version)).at(-1)!;
+    const { html } = sure((await htmlOf(version)).at(-1));
     expect(html.match(/New for/g)).toHaveLength(2);
     expect(html).not.toMatch(/(One|Two) for/);
   }

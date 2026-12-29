@@ -8,6 +8,7 @@ import { readFields, type ContactField } from './contact-fields.ts';
 import type { FieldType, FieldValue } from './field-types.ts';
 import { isCountry, simplify } from './fuzzy.ts';
 import { fuzzyOf, mainFields, mostAlike, type FuzzyKind, type RuleField } from './match-kinds.ts';
+import { sure } from './sure.ts';
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
@@ -147,7 +148,7 @@ const mainValue: Record<string, (contact: Comparable) => string | null> = {
 
 /** Nothing when the field is empty. */
 export function valueOf(contact: Comparable, name: string): FieldValue | undefined {
-  const value = isMain(name) ? mainValue[name]!(contact) : contact.fields[name];
+  const value = isMain(name) ? sure(mainValue[name])(contact) : contact.fields[name];
   return (value ?? undefined) as FieldValue | undefined;
 }
 
@@ -280,7 +281,7 @@ export const findByUnique = (db: Kysely<Database>, name: string, value: unknown,
     // The first one uses the index. For a list of choices, it also finds longer lists.
     .where(sql<boolean>`fields @> ${JSON.stringify({ [name]: value })}::jsonb`)
     .where(sql<boolean>`fields -> ${name}::text = ${JSON.stringify(value)}::jsonb`)
-    .$if(notId !== undefined, (query) => query.where('id', '<>', notId!))
+    .$if(notId !== undefined, (query) => query.where('id', '<>', sure(notId)))
     .orderBy('id')
     .limit(mostAlike + 1)
     .execute() as Promise<Comparable[]>;
@@ -305,7 +306,7 @@ export async function findAllByUnique(db: Kysely<Database>, name: string, values
       order by id limit ${mostAlike + 2}
     ) found`.execute(db);
   for (const { place, ...contact } of rows) {
-    having.get(wanted[place - 1]!)!.push(contact);
+    sure(having.get(sure(wanted[place - 1]))).push(contact);
   }
   return having;
 }
@@ -434,7 +435,7 @@ async function matchFixed(db: Kysely<Database>, unique: ContactField[], contacts
       if (value === undefined) {
         continue;
       }
-      const others = having.get(JSON.stringify(value))!.filter(({ id }) => id !== contact.id);
+      const others = sure(having.get(JSON.stringify(value))).filter(({ id }) => id !== contact.id);
       const reason = `unique:${name}`;
       if (others.length > mostAlike) {
         await forgetReason(db, reason, [contact.id, ...others.map(({ id }) => id)]);
@@ -559,16 +560,20 @@ export async function checkFew(db: Kysely<Database>, ways: PluginWays, country?:
       (select count(*) from (select from contacts_to_check limit ${few + 1}) one)::int as changed`.execute(
     db,
   );
-  const { contacts, changed } = rows[0]!;
+  const { contacts, changed } = sure(rows[0]);
   if (contacts <= few) {
-    while (await checkSomeContacts(db, ways, country)) {}
+    while (await checkSomeContacts(db, ways, country)) {
+      // The condition does the work.
+    }
   } else if (changed <= few) {
     const check = () =>
       db.transaction().execute(async (transaction) => {
         await lockDuplicates(transaction);
         return checkChanged(transaction, ways);
       });
-    while (await check()) {}
+    while (await check()) {
+      // The condition does the work.
+    }
   }
 }
 
@@ -597,7 +602,7 @@ export const checkSomeContacts = (db: Kysely<Database>, ways: PluginWays, countr
       .selectFrom('contacts')
       .select('id')
       .where('known', '=', true)
-      .$if(rule.checkedUntil !== null, (query) => query.where('id', '>', rule.checkedUntil!))
+      .$if(rule.checkedUntil !== null, (query) => query.where('id', '>', sure(rule.checkedUntil)))
       .orderBy('id')
       .limit(scannedAtOnce)
       .execute();
@@ -605,7 +610,7 @@ export const checkSomeContacts = (db: Kysely<Database>, ways: PluginWays, countr
     await findDuplicates(transaction, ids, ways, rule.id);
     await transaction
       .updateTable('duplicateRules')
-      .set(ids.length < scannedAtOnce ? { checked: true } : { checkedUntil: ids.at(-1)! })
+      .set(ids.length < scannedAtOnce ? { checked: true } : { checkedUntil: sure(ids.at(-1)) })
       .where('id', '=', rule.id)
       .execute();
     return true;

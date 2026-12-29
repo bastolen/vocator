@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, expect, test, vi } from 'vitest';
 import { z } from 'zod';
 
-import { createVault, useNewestSecret } from './secrets.ts';
+import { createVault, encryptAgain } from './secrets.ts';
 import { createSettings, type Env } from './settings.ts';
 import { createTestDatabase, testSecret } from './testing.ts';
 
@@ -63,19 +63,19 @@ test('a secret is encrypted, and stays readable with a new SECRET', async () => 
 
   const both = `2:${second},1:${testSecret}`;
   expect(await open({}, both).read()).toEqual(saved);
-  await useNewestSecret(db, createVault(both));
+  await encryptAgain(db, createVault(both));
   expect(await open({}, `2:${second}`).read()).toEqual(saved);
 
   // Someone who forgot to keep the old one can still put it back.
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-  await useNewestSecret(db, createVault(`3:${third}`));
+  await encryptAgain(db, createVault(`3:${third}`));
   expect(warn.mock.calls.join()).toContain('"post"');
   expect(await open({}, `3:${third}`).saved()).toEqual({ version: 1, broken: true });
   expect(await open({}, `3:${third},2:${second}`).read()).toEqual(saved);
 
   // A different secret with the same number.
   warn.mockClear();
-  await useNewestSecret(db, createVault(`2:${third}`));
+  await encryptAgain(db, createVault(`2:${third}`));
   expect(warn.mock.calls.join()).toContain('"post"');
   expect(await open({}, `2:${second}`).read()).toEqual(saved);
   warn.mockRestore();

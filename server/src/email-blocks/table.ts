@@ -1,14 +1,8 @@
+import { only, px, writeBorder, writeCss, writeSides } from '../email-attributes.ts';
 import type { Part, Table } from '../email-content.ts';
-import {
-  only,
-  px,
-  writeBorder,
-  writeCss,
-  writeSides,
-  type Drawing,
-  type Node,
-} from '../email-render.ts';
+import type { Drawing, Node } from '../email-render.ts';
 import { mix } from '../email-style.ts';
+import { sure } from '../sure.ts';
 
 const isEmpty = (parts: Part[]) => parts.every((part) => part.type === 'text' && !part.text.trim());
 
@@ -39,7 +33,7 @@ export function drawTable(table: Table, drawing: Drawing): Node {
             : undefined;
       const tag = scope ? 'th' : 'td';
       const look = only({
-        padding: writeSides(final.innerPadding!, rightToLeft),
+        padding: writeSides(sure(final.innerPadding), rightToLeft),
         border: border && writeBorder(border),
         'border-bottom': isHeader && border && writeBorder({ ...border, width: border.width + 1 }),
         'background-color': hasStripe && stripe,
@@ -59,7 +53,7 @@ export function drawTable(table: Table, drawing: Drawing): Node {
   return {
     tagName: 'mj-table',
     attributes: {
-      ...{ 'font-family': family!, 'font-size': size!, color: final.color },
+      ...{ 'font-family': sure(family), 'font-size': sure(size), color: final.color },
       ...{ 'line-height': pixelsHigh, ...box },
       ...css.add(
         'table',
@@ -83,7 +77,9 @@ export function plainTable({ rows, headerRow, caption }: Table, write: (parts: P
   const lines = rows.map((cells) => cells.map((parts) => write(parts).replace(/\s*\n\s*/g, ' ')));
   const drawn = lines.map((cells) => (cells.some(Boolean) ? cells.join(' | ').trim() : ''));
   if (headerRow && drawn[0]) {
-    drawn[0] += `\n${lines[0]!.map(() => '---').join(' | ')}`;
+    drawn[0] += `\n${sure(lines[0])
+      .map(() => '---')
+      .join(' | ')}`;
   }
   return [caption && write(caption), ...drawn].filter(Boolean).join('\n');
 }

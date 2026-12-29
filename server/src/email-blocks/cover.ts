@@ -1,8 +1,10 @@
 import { createRequire } from 'node:module';
 
+import { only, px, writeBorder, writeSides } from '../email-attributes.ts';
 import { standardOverlay, type Cover } from '../email-content.ts';
-import { only, px, writeBorder, writeSides, type Node, type Tools } from '../email-render.ts';
+import type { Node, Tools } from '../email-render.ts';
 import type { Final, Group } from '../email-style.ts';
+import { sure } from '../sure.ts';
 
 /** What this uses of a component of MJML. The package has no types, and is made for `require`. */
 interface Component {
@@ -97,7 +99,9 @@ export function drawCover(
   attributes: Record<string, string>,
 ): Node {
   const found = media.pictures.get(picture ?? '');
-  const [red, green, blue] = [1, 3, 5].map((at) => parseInt(background!.slice(at, at + 2), 16));
+  const [red, green, blue] = [1, 3, 5].map((at) =>
+    parseInt(sure(background).slice(at, at + 2), 16),
+  );
   return {
     tagName: 'mj-cover',
     attributes: {
@@ -108,7 +112,7 @@ export function drawCover(
           'background-url': safe(media.publicUrl + found.path),
           'overlay-color': `rgba(${red},${green},${blue},${overlay / 100})`,
         }),
-        'inner-padding': writeSides(padding!, rightToLeft),
+        'inner-padding': writeSides(sure(padding), rightToLeft),
         height: px(height ?? 0),
         border: border && writeBorder(border),
         'border-radius': borderRadius ? px(borderRadius) : undefined,

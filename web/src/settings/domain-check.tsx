@@ -16,6 +16,7 @@ import {
 } from '@vocator/ui-kit';
 
 import type { DomainPartName } from '../../../server/src/domain-check.ts';
+import { sure } from '../sure.ts';
 import { useTask } from '../use-task.ts';
 import { words } from '../words.ts';
 import { domainWords } from './domain-words.ts';
@@ -143,7 +144,7 @@ function PartOf({
           {records && records.length > 0 && (
             <Records
               records={records}
-              isNew={records.length > 1 || records[0]!.name !== name}
+              isNew={records.length > 1 || sure(records[0]).name !== name}
               isStrict={id === 'dmarc'}
             />
           )}

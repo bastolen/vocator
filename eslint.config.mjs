@@ -4,9 +4,6 @@
  * The Airbnb style guide with its TypeScript and React rules, imports in order, checks on comments
  * and Tailwind classes, and Prettier as an ESLint rule, so `eslint --fix` also formats files.
  *
- * Some rules came after most of the code. What broke them then is counted per file in
- * eslint-suppressions.json: it doesn't fail, but one more in the same file does. When you fix some,
- * run `pnpm lint:prune` to lower the count.
  * @see https://eslint-airbnb-extended.nishargshah.dev
  */
 import js from '@eslint/js';
@@ -173,7 +170,13 @@ const projectConfig = [
     name: 'vocator/tests',
     /** Vitest is a package of the whole repository, not of the server. */
     files: ['**/*.test.{ts,tsx}', 'server/src/testing*.ts'],
-    rules: { 'import-x/no-extraneous-dependencies': 'off' },
+    rules: {
+      'import-x/no-extraneous-dependencies': 'off',
+      /** A test looks at what a component has now. */
+      'react-hooks/globals': 'off',
+      /** The tests check that such an address is refused. */
+      'no-script-url': 'off',
+    },
   },
   {
     name: 'vocator/react',
@@ -189,6 +192,10 @@ const projectConfig = [
       'react/require-default-props': 'off',
       'react/no-unstable-nested-components': ['error', { allowAsProps: true }],
       'react/jsx-no-bind': 'off',
+      /** A label holds its field, sometimes a few elements deep. */
+      'jsx-a11y/label-has-associated-control': ['error', { assert: 'either', depth: 25 }],
+      /** A part that scrolls and a block of an email have a name, and get the focus on purpose. */
+      'jsx-a11y/no-noninteractive-tabindex': ['error', { tags: [], roles: ['region', 'group'] }],
     },
   },
   {

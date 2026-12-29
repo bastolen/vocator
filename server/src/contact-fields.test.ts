@@ -2,6 +2,7 @@ import { sql } from 'kysely';
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 
 import { eraseOldFields } from './contact-fields.ts';
+import { sure } from './sure.ts';
 import { createTestDatabase, startVocator, type Send } from './testing.ts';
 
 const { db, drop } = await createTestDatabase();
@@ -59,7 +60,7 @@ const countries = [
 test('a new Vocator starts with a few fields that people can delete', () => {
   const names = ['city', 'country', 'language', 'birthdate', 'time_zone'];
   expect(atFirst.map(({ name }) => name)).toEqual(names);
-  expect(atFirst[1]!.options).toContainEqual({ label: 'Netherlands', value: 'NL' });
+  expect(sure(atFirst[1]).options).toContainEqual({ label: 'Netherlands', value: 'NL' });
 });
 
 test('a value of a unique field that is already used gives a warning, and can be saved', async () => {

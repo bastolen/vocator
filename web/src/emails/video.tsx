@@ -1,6 +1,6 @@
 import type { Video } from '../../../server/src/email-content.ts';
 import { PictureField } from '../pictures/picture-field.tsx';
-import { finalOf, Frame, type Tools } from './block.tsx';
+import { finalOf, Frame, type Tools } from './block-parts.tsx';
 import { useEditorWords } from './in-page.ts';
 import { LinkField } from './link-field.tsx';
 import { mediaWords } from './media-words.ts';

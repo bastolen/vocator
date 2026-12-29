@@ -5,6 +5,7 @@ import type { Permissions } from '@vocator/plugin-kit/server';
 import type { Block, Leaf } from './email-content.ts';
 import type { PageContent } from './page-content.ts';
 import { isPerson } from './page-views.ts';
+import { sure } from './sure.ts';
 import { createTestDatabase, startVocator, type Send } from './testing.ts';
 
 const { db, drop } = await createTestDatabase();
@@ -88,7 +89,7 @@ test('a page with a form may load that form, and nothing else of Vocator', async
   // For visitors without JavaScript.
   expect(html).toContain(`<noscript><iframe src="/e/forms/${form}" title="Form"`);
   const { origin } = new URL(vocator.publicUrl);
-  const policy = response.headers.get('Content-Security-Policy')!.split('; ');
+  const policy = sure(response.headers.get('Content-Security-Policy')).split('; ');
   expect(policy).toContain(`script-src ${origin}/e/form.js`);
   expect(policy).toContain(`connect-src ${origin}/e/forms/`);
   expect(policy).toContain(`frame-src ${origin}/e/forms/`);
@@ -151,7 +152,7 @@ test('nothing is saved from the preview', async () => {
       method: 'POST',
       headers: { Origin: 'null', 'Vocator-Form': 'script' },
       body: new URLSearchParams([
-        ...hidden.map(([, name, value]) => [name!, value!]),
+        ...hidden.map(([, name, value]) => [sure(name), sure(value)]),
         ...[['email', email]],
       ]),
     });
@@ -167,7 +168,7 @@ test('nothing is saved from the preview', async () => {
   await fetch(`${vocator.publicUrl}/e/forms/${form}/started`, {
     ...{
       method: 'POST',
-      body: new URLSearchParams(hidden.map(([, name, value]) => [name!, value!])),
+      body: new URLSearchParams(hidden.map(([, name, value]) => [sure(name), sure(value)])),
     },
   });
   expect(await answer(send(`/auth/api/forms/${form}/results`))).toMatchObject({
@@ -216,7 +217,7 @@ test('counts people who open a page, and keeps nothing about them', async () => 
   const { pages } = await answer(send('/auth/api/pages'));
   expect(pages.find((page: { id: string }) => page.id === id).views).toBe(2);
   const [row] = await db.selectFrom('pageViews').selectAll().where('pageId', '=', id).execute();
-  expect(Object.keys(row!).sort()).toEqual(['day', 'pageId', 'views']);
+  expect(Object.keys(sure(row)).sort()).toEqual(['day', 'pageId', 'views']);
 
   await answer(send(`/auth/api/pages/${id}`, { method: 'DELETE' }));
   expect(await db.selectFrom('pageViews').where('pageId', '=', id).execute()).toEqual([]);

@@ -4,11 +4,12 @@ import { Loading, Notice, useWords } from '@vocator/ui-kit';
 
 import type { Plugin } from './app.tsx';
 import { ErrorBoundary } from './error-boundary.tsx';
+import { sure } from './sure.ts';
 import { words } from './words.ts';
 
 /** Fetches a plugin's screen from the server and shows it. */
 export function PluginScreen({ plugin }: { plugin: Plugin }) {
-  const [Screen] = useState(() => lazy(() => import(/* @vite-ignore */ plugin.screen!)));
+  const [Screen] = useState(() => lazy(() => import(/* @vite-ignore */ sure(plugin.screen))));
   const text = useWords(words);
   return (
     <ErrorBoundary

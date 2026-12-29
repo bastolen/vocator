@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 import { api } from '@vocator/plugin-kit/screen';
 import { useMode, type Mode } from '@vocator/ui-kit';
 
+import { useNewest } from './use-newest.ts';
 import { useQuickTask } from './use-task.ts';
 
 /**
@@ -13,15 +14,16 @@ export function useSavedMode(inAccount: Mode | null) {
   const { mode, chosen, follow } = useMode();
   const run = useQuickTask();
   const saved = useRef(inAccount);
+  const now = useNewest({ follow, run });
   useEffect(() => {
     if (saved.current === mode) {
       return;
     }
     if (chosen) {
       saved.current = mode;
-      void run(() => api('/account/mode', { method: 'PUT', json: { mode } }));
+      void now.current.run(() => api('/account/mode', { method: 'PUT', json: { mode } }));
     } else if (saved.current) {
-      follow(saved.current);
+      now.current.follow(saved.current);
     }
-  }, [mode, chosen]);
+  }, [mode, chosen, now]);
 }

@@ -1,3 +1,5 @@
+import { sure } from './sure.ts';
+
 interface Command {
   name: string;
   /** Whether people put it on a schedule, and do not only run it by hand. */
@@ -143,4 +145,4 @@ export const isCommand = (name = ''): name is CommandName =>
   commands.some((command) => command.name === name);
 
 export const describe = (name: CommandName) =>
-  commands.find((command) => command.name === name)!.description;
+  sure(commands.find((command) => command.name === name)).description;

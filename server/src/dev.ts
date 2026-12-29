@@ -7,12 +7,12 @@ import { styleText } from 'node:util';
 
 import { Router, type RequestHandler } from 'express';
 
-import { developmentDatabase, inbox } from './development.ts';
 import './development-database.ts';
 import { config } from './config.ts';
 import { connect } from './database.ts';
 import { createDevTools } from './dev-tools/index.ts';
 import { place } from './development-place.ts';
+import { developmentDatabase, inbox } from './development.ts';
 import type { SendMail } from './mail.ts';
 import { check } from './settings.ts';
 import { smtp } from './smtp.ts';
@@ -40,7 +40,7 @@ const log: RequestHandler = (request, response, next) => {
 
 // Not as a setting from .env, so the page about email can be tried too.
 const { SMTP_URL, MAIL_FROM, ...env } = config.env;
-const mailpit = check(smtp.settings, { url: SMTP_URL! });
+const mailpit = check(smtp.settings, { url: SMTP_URL ?? '' });
 const sender = { name: 'Vocator', address: 'vocator@localhost', service: { title: 'Mailpit' } };
 const sendMail: SendMail = async (mail) => {
   await smtp.send(mailpit, { ...mail, from: sender });
@@ -50,7 +50,7 @@ const sendMail: SendMail = async (mail) => {
 const { cookiePrefix, database } = place;
 const db = connect(developmentDatabase);
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
-  process.once(signal, () => db.destroy());
+  process.once(signal, () => void db.destroy());
 }
 const first = Router();
 first.use(log, await createDevTools({ ...config, db, cookiePrefix, database, inbox }));

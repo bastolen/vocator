@@ -15,6 +15,7 @@ import {
 } from '@vocator/ui-kit';
 
 import { systemMethods, type SystemSettings } from '../../../server/src/campaign-content.ts';
+import { sure } from '../sure.ts';
 import { useTask } from '../use-task.ts';
 import { useSources } from './action-fields.tsx';
 import { systemWords } from './system-words.ts';
@@ -31,7 +32,7 @@ export function SystemFields({ settings, onChange }: Props) {
   const sources = useSources();
   const { method, address, headers, format, content } = settings;
   const put = (index: number, change: Partial<Header>) =>
-    onChange({ headers: headers.with(index, { ...headers[index]!, ...change }) });
+    onChange({ headers: headers.with(index, { ...sure(headers[index]), ...change }) });
   return (
     <>
       <SelectField
@@ -73,6 +74,7 @@ export function SystemFields({ settings, onChange }: Props) {
       {headers.length > 0 && (
         <ul aria-label={text.headers} className="flex flex-col gap-3">
           {headers.map((header, index) => (
+            // eslint-disable-next-line react/no-array-index-key -- A row has nothing of its own that stays the same while someone types.
             <li key={index} className="flex flex-col gap-4 rounded-control bg-surface-tint p-4">
               <div className="flex items-end gap-2">
                 <div className="min-w-0 grow">

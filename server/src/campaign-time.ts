@@ -105,5 +105,7 @@ function readDay(value: unknown, timeZone: string) {
     return value.length === 10
       ? Temporal.PlainDate.from(value)
       : toZoned(new Date(value), timeZone).toPlainDate();
-  } catch {}
+  } catch {
+    // It is no date.
+  }
 }

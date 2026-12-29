@@ -1,4 +1,4 @@
-import { useRef, type KeyboardEvent } from 'react';
+import { useInsertionEffect, useRef, useState, type KeyboardEvent } from 'react';
 
 /**
  * The steps that Undo goes back. Typing in one block is one step, until someone waits a moment.
@@ -9,14 +9,23 @@ export function useHistory<Block, Made extends { blocks: Block[] }>(
   onChange: (made: Made) => void,
 ) {
   const steps = useRef({ past: [] as Made[], future: [] as Made[], typing: '', at: 0 });
+  const [can, setCan] = useState({ undo: false, redo: false });
   const now = useRef(value.blocks);
   const all = useRef<Made>(value);
-  now.current = value.blocks;
-  all.current = value;
+  useInsertionEffect(() => {
+    now.current = value.blocks;
+    all.current = value;
+  });
+  /** Says whether there is something to go back to, after the steps changed. */
+  function count() {
+    const { past, future } = steps.current;
+    setCan({ undo: past.length > 0, redo: future.length > 0 });
+  }
   function put(next: Made) {
     now.current = next.blocks;
     all.current = next;
     onChange(next);
+    count();
   }
   function save(change: Partial<Made>, typing: string) {
     const { current } = steps;
@@ -59,12 +68,13 @@ export function useHistory<Block, Made extends { blocks: Block[] }>(
       const last = current.past.at(-1);
       if (last && JSON.stringify(last) === JSON.stringify(all.current)) {
         current.past.pop();
+        count();
       }
     },
     undo: () => go('past', 'future'),
     redo: () => go('future', 'past'),
-    canUndo: steps.current.past.length > 0,
-    canRedo: steps.current.future.length > 0,
+    canUndo: can.undo,
+    canRedo: can.redo,
   };
 }
 

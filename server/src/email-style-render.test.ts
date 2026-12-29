@@ -6,6 +6,7 @@ import { Content, type Block, type Leaf, type Part } from './email-content.ts';
 import { fillHtml, findMistake, mostHeadCss, render, toMjml, type Look } from './email-render.ts';
 import { ownLook, type EmailStyle, type Style } from './email-style.ts';
 import { emails } from './fixtures/emails-without-style.ts';
+import { sure } from './sure.ts';
 
 const words = (text: string, more = {}): Part => ({ type: 'text', text, ...more });
 const link = 'https://example.com';
@@ -45,7 +46,7 @@ const plain = (style: string) => style.replace(/([:;]) +/g, '$1');
 function styleOf(html: string, element: RegExp) {
   const tag = html.match(new RegExp(`<${element.source}`))?.[0];
   expect(tag, `${element}`).toBeDefined();
-  return plain(tag!.match(/style="([^"]*)"/)![1]!);
+  return plain(sure(sure(sure(tag).match(/style="([^"]*)"/))[1]));
 }
 const tags = {
   /** The box around the words of a text or heading. */
@@ -103,7 +104,7 @@ test('a list looks like a text in the same column, but always starts at the star
     ),
   );
   expect(looks[0]).toContain('font-size:20px;line-height:31px;text-align:center;color:#ff0000');
-  expect(looks[1]).toBe(looks[0]!.replace('center', 'left'));
+  expect(looks[1]).toBe(sure(looks[0]).replace('center', 'left'));
   const css = '& { color: #aa0000 } li { margin: 9px } a { color: #0000aa }';
   const html = plain(await htmlOf(email([leaf.list({ css, align: 'end' }), leaf.list()])));
   expect(styleOf(html, tags.text)).toContain('color:#aa0000');
@@ -230,9 +231,14 @@ test('a theme changes everything, except what someone chose exactly', async () =
 test('the CSS of a block is in its elements, and only there', async () => {
   const css = '& { color: #aa0000; background: #00aa00 } a { color: #0000aa }';
   const html = await htmlOf(email([leaf.text({ css }), leaf.text()]));
-  const [one, other] = html.split('<p style').slice(0, 2).concat(html.split('<p style')[2]!);
-  expect(plain(one!)).toContain('color:#aa0000;');
-  expect(html.match(/#aa0000/g)!.length).toBe(html.split('Text ')[0]!.match(/#aa0000/g)!.length);
+  const [one, other] = html
+    .split('<p style')
+    .slice(0, 2)
+    .concat(sure(html.split('<p style')[2]));
+  expect(plain(sure(one))).toContain('color:#aa0000;');
+  expect(sure(html.match(/#aa0000/g)).length).toBe(
+    sure(sure(html.split('Text ')[0]).match(/#aa0000/g)).length,
+  );
   expect(other).toMatch(/<a [^>]*color:\s*#0000aa/);
   expect(html.match(/<a [^>]*color:\s*#0000aa/g)).toHaveLength(1);
   expect(html.match(/<a [^>]*color:\s*inherit/g)).toHaveLength(1);
@@ -252,13 +258,15 @@ test('blocks with the same id never share CSS', async () => {
       row([leaf.text(undefined, 'same')]),
     ]),
   );
-  const links = [...html.matchAll(/<a [^>]*style="([^"]*)"/g)].map(([, style]) => plain(style!));
+  const links = [...html.matchAll(/<a [^>]*style="([^"]*)"/g)].map(([, style]) =>
+    plain(sure(style)),
+  );
   expect(links[0]).toContain('#aa0000');
   expect(links[0]).not.toContain('700');
   expect(links[1]).toContain('700');
   expect(links[1]).not.toContain('#aa0000');
   expect(links[2]).toBe('color:inherit');
-  const [, hover] = html.match(/\.(v-\d+) a:hover \{ color: #00aa00 !important; \}/)!;
+  const [, hover] = sure(html.match(/\.(v-\d+) a:hover \{ color: #00aa00 !important; \}/));
   expect(html.match(new RegExp(`class="${hover} `, 'g'))).toHaveLength(1);
 });
 
@@ -324,7 +332,7 @@ test('CSS that is not allowed never gets into an email, also not from the databa
   const stored = email([leaf.text()], undefined);
   const bad =
     'a { color: #aa0000 } b { background: url(//example.com) } </style><script>x</script>';
-  Object.assign(stored.blocks[0]!, { style: { css: bad } });
+  Object.assign(sure(stored.blocks[0]), { style: { css: bad } });
   stored.style = { css: bad };
   const html = await htmlOf(stored, { ...ownLook, css: bad });
   expect(html).not.toMatch(/#aa0000|url\(|<script/);
@@ -340,7 +348,7 @@ test('a text in CSS cannot leave its attribute', async () => {
     expect(html).toContain('font-family');
     expect(html).not.toMatch(/<img|url\(/);
     // Every tag is whole: nothing is left when the attributes are gone.
-    const tags = html.replace(/<!--[^]*?-->|<style[^]*?<\/style>/g, '').match(/<\w[^>]*>/g)!;
+    const tags = sure(html.replace(/<!--[^]*?-->|<style[^]*?<\/style>/g, '').match(/<\w[^>]*>/g));
     for (const tag of tags) {
       expect(tag).toMatch(/^<\w+(\s+[\w:-]+="[^"]*")*\s*\/?>$/);
     }
@@ -351,11 +359,11 @@ test('braces in a text do not stop CSS from getting into the elements', async ()
   const css = 'a { color: #aa0000 }';
   const block = leaf.text({ css });
   if (block.type === 'text') {
-    block.lines[0]!.text.unshift(words('{{ '));
+    sure(block.lines[0]).text.unshift(words('{{ '));
   }
   const after = leaf.text(undefined, 'z');
   if (after.type === 'text') {
-    after.lines[0]!.text.push(words(' }}'));
+    sure(after.lines[0]).text.push(words(' }}'));
   }
   const html = await htmlOf(email([block, after]));
   expect(html).toMatch(/<a [^>]*color:\s*#aa0000/);
@@ -396,7 +404,7 @@ test('a warning comes before Gmail leaves out the CSS', async () => {
   expect((await render(email(blocks(10)))).warnings).toEqual([]);
   const { warnings } = await render(email(blocks(120)));
   expect(warnings).toEqual([{ problem: 'head-css', size: expect.any(Number), most: mostHeadCss }]);
-  expect(warnings[0]!.size).toBeGreaterThan(mostHeadCss);
+  expect(sure(warnings[0]).size).toBeGreaterThan(mostHeadCss);
 });
 
 test('CSS that would keep the server busy for minutes is refused', () => {

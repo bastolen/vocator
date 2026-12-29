@@ -45,6 +45,7 @@ import { findClosed } from './rule-access.ts';
 import type { PluginRules } from './rule-query.ts';
 import type { RuleGroup } from './rules.ts';
 import { withContext } from './run-values.ts';
+import { sure } from './sure.ts';
 import { needsLine, withLine, type LineFor } from './unsubscribe-line.ts';
 import { refusalFor } from './unsubscribing.ts';
 
@@ -163,7 +164,7 @@ export function addTestRoutes(router: Router, options: Options) {
         if (next === undefined) {
           return draft.stay ? { isAtEnd: true } : { ended: 'end' };
         }
-        const { step } = ways.get(next)!;
+        const { step } = sure(ways.get(next));
         // The time would give the date away.
         if (fieldsOfTime(step).some(isFieldClosed)) {
           return { next: { step: next, at: from, isHidden: true } };
@@ -206,7 +207,7 @@ export function addTestRoutes(router: Router, options: Options) {
               ...{ from: time, timeZone: await timeZone() },
             })
           : time;
-        return { done, ...(await arrive(way.paths ? way.paths[done.path!] : way.next, from)) };
+        return { done, ...(await arrive(way.paths ? way.paths[sure(done.path)] : way.next, from)) };
       }
 
       /** Does one step of a test. Nothing really changes, and some steps ask which path to take. */
@@ -282,7 +283,7 @@ export function addTestRoutes(router: Router, options: Options) {
       }
 
       async function testEmail({ email }: EmailSettings): Promise<TestDone['email']> {
-        const made = await makeEmail(user, contactId, email!, context);
+        const made = await makeEmail(user, contactId, email, context);
         const shown = user.may('emails.view') ? { subject: made.subject, hides: made.hides } : {};
         if (made.problem) {
           return { ...shown, problem: made.problem };
@@ -316,7 +317,7 @@ export function addTestRoutes(router: Router, options: Options) {
         }
         await record(db, {
           ...{ kind: 'email.tested', userId: user.id, address: ip },
-          ...{ subject: { id: email!, name: made.name }, details: { to } },
+          ...{ subject: { id: sure(email), name: made.name }, details: { to } },
         });
         return { ...shown, sentTo: to };
       }
@@ -383,7 +384,7 @@ export function addTestRoutes(router: Router, options: Options) {
       const segment = await db
         .selectFrom('segments')
         .select(['id', 'name'])
-        .where('id', '=', start.segment!)
+        .where('id', '=', sure(start.segment))
         .executeTakeFirstOrThrow();
       // Whether and when someone joined a sensitive segment would say too much.
       const isClosed = (await findClosed(db, user, rules)).has(segment.id);
@@ -409,6 +410,9 @@ export function addTestRoutes(router: Router, options: Options) {
     if (start.type === 'plugin') {
       return { context: {}, start: { isEmpty: true } };
     }
+    if (!start.form) {
+      return { context: {}, start: { isEmpty: true } };
+    }
     const entry = await db
       .selectFrom('formEntries')
       .innerJoin('forms', 'forms.id', 'formId')
@@ -420,7 +424,7 @@ export function addTestRoutes(router: Router, options: Options) {
         'formEntries.createdAt',
       ])
       .select(['forms.id as formId', 'name', 'published'])
-      .where('formId', '=', start.form!)
+      .where('formId', '=', start.form)
       .where('contactId', '=', contactId)
       .orderBy('formEntries.createdAt', 'desc')
       .limit(1)
@@ -437,15 +441,22 @@ export function addTestRoutes(router: Router, options: Options) {
   }
 
   /** The newest version of an email for this contact, without what whoever tests may not see. */
-  async function makeEmail(user: User, contactId: string, emailId: string, context: Context) {
-    const newest = await db
-      .selectFrom('emailVersions')
-      .innerJoin('emails', 'emails.id', 'emailId')
-      .select(['emailVersions.id', 'name', 'content', 'kind'])
-      .where('emailId', '=', emailId)
-      .orderBy('number', 'desc')
-      .limit(1)
-      .executeTakeFirst();
+  async function makeEmail(
+    user: User,
+    contactId: string,
+    emailId: string | undefined,
+    context: Context,
+  ) {
+    const newest =
+      emailId &&
+      (await db
+        .selectFrom('emailVersions')
+        .innerJoin('emails', 'emails.id', 'emailId')
+        .select(['emailVersions.id', 'name', 'content', 'kind'])
+        .where('emailId', '=', emailId)
+        .orderBy('number', 'desc')
+        .limit(1)
+        .executeTakeFirst());
     if (!newest) {
       throw fail(404, 'This email does not exist.', 'no-email');
     }

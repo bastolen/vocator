@@ -4,6 +4,7 @@ import type { Database, EmailPattern } from '@vocator/plugin-kit/server';
 
 import type { Block, PatternContent } from './email-content.ts';
 import { ownLook } from './email-style.ts';
+import { sure } from './sure.ts';
 import {
   prepare,
   readPattern,
@@ -48,7 +49,7 @@ export async function listReady(db: Kysely<Database>, ofPlugins: ReadyPattern[],
     .innerJoin('themes', 'themes.id', 'themeId')
     .select(['themePatterns.id', 'about', 'content', 'themeId', 'theme'])
     .where('deletedAt', 'is', null)
-    .$if(id !== undefined, (query) => query.where('themePatterns.id', '=', id!))
+    .$if(id !== undefined, (query) => query.where('themePatterns.id', '=', sure(id)))
     .execute();
   return [
     ...ofThemes.map(({ id, about, content, themeId, theme }): ReadyPattern => ({

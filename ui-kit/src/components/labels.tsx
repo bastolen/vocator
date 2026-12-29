@@ -11,6 +11,7 @@ import type { ReactNode } from 'react';
 
 import { cx, Glyph, type Icon, type Tone } from './base.tsx';
 import { useLanguage, useText } from './language.tsx';
+import { sure } from './sure.ts';
 
 const avatarColours = ['#f6c9c2', '#f0d9b0', '#c9ddcf', '#dccfe8', '#f3c6d8', '#e3d3c6'];
 
@@ -27,8 +28,8 @@ export function Avatar({
   const words = name.trim().split(/\s+/);
   const letters = [...(words[0] ?? '')]
     .slice(0, 1)
-    .concat(words.length > 1 ? [...words.at(-1)!].slice(0, 1) : []);
-  const hash = [...name].reduce((sum, letter) => (sum * 31 + letter.codePointAt(0)!) >>> 0, 7);
+    .concat(words.length > 1 ? [...sure(words.at(-1))].slice(0, 1) : []);
+  const hash = [...name].reduce((sum, letter) => (sum * 31 + sure(letter.codePointAt(0))) >>> 0, 7);
   return (
     <span
       aria-hidden
@@ -271,6 +272,7 @@ export function Activity({ weeks }: { weeks: number[] }) {
     >
       {weeks.map((week, index) => (
         <circle
+          // eslint-disable-next-line react/no-array-index-key -- The same one can be there twice, and it has no state.
           key={index}
           cx={index * 10.5 + 5.25}
           cy="7"

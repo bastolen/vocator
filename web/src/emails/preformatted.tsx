@@ -3,7 +3,7 @@ import { useRef } from 'react';
 import { useWords } from '@vocator/ui-kit';
 
 import type { Leaf } from '../../../server/src/email-content.ts';
-import { finalOf, Frame, type Tools } from './block.tsx';
+import { finalOf, Frame, type Tools } from './block-parts.tsx';
 import { boxCss, classesOf, textCss } from './look.ts';
 import { typeAtEnd } from './rich-text.tsx';
 import { TextPart, useTextButtons } from './text-part.tsx';

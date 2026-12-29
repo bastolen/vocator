@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 
 import type { CampaignStep } from '../../../server/src/campaign-content.ts';
+import { sure } from '../sure.ts';
 import {
   again,
   insert,
@@ -84,9 +85,11 @@ test('with the keyboard, a step can come at every place', () => {
   const places = (id: string, by: 1 | -1) => {
     const found = [];
     let steps = usual;
-    for (let place; (place = placeBeside(steps, id, by));) {
+    let place = placeBeside(steps, id, by);
+    while (place) {
       steps = moveTo(steps, id, place);
       found.push(say(steps));
+      place = placeBeside(steps, id, by);
     }
     return found;
   };
@@ -96,7 +99,7 @@ test('with the keyboard, a step can come at every place', () => {
   expect(places('d', -1)).toEqual([
     ...['a s(b c d|)', 'a s(b d c|)', 'a s(d b c|)', 'a d s(b c|)', 'd a s(b c|)'],
   ]);
-  expect(say(moveTo(usual, 'c', placeAcross(usual, 'c', 1)!))).toBe('a s(b|d c)');
+  expect(say(moveTo(usual, 'c', sure(placeAcross(usual, 'c', 1))))).toBe('a s(b|d c)');
   expect(placeAcross(usual, 'd', 1)).toBeUndefined();
 });
 
@@ -115,10 +118,10 @@ test('a copy has ids of its own, and its paths join in the copy', () => {
   let made = 0;
   const steps = split('s', ['b', 'c'], ['d', '>c'], ['>elsewhere']);
   const copy = again(steps, () => `new${made++}`);
-  const [one, two, three] = copy.paths!;
-  expect(two!.to).toBe(one!.steps[1]!.id);
-  expect(two!.to).not.toBe('c');
-  expect(three!.to).toBeUndefined();
+  const [one, two, three] = sure(copy.paths);
+  expect(sure(two).to).toBe(sure(sure(one).steps[1]).id);
+  expect(sure(two).to).not.toBe('c');
+  expect(sure(three).to).toBeUndefined();
 });
 
 test('a path that is not in the settings any more goes away with its steps', () => {
@@ -138,8 +141,8 @@ test('a copied split on an email looks at the copy of that email', () => {
     ...split('s', ['x']),
     paths: [{ id: 'p', steps: [{ id: 'mail', type: 'email', settings: {} }, inside] }],
   };
-  const [mail, response] = again(both, () => `new${made++}`).paths![0]!.steps;
-  expect(response!.settings.step).toBe(mail!.id);
+  const [mail, response] = sure(sure(again(both, () => `new${made++}`).paths)[0]).steps;
+  expect(sure(response).settings.step).toBe(sure(mail).id);
   // Alone, it still looks at the first one.
   expect(again(inside, () => 'copy').settings.step).toBe('mail');
 });

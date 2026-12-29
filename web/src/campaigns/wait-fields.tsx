@@ -22,6 +22,7 @@ import {
 } from '../../../server/src/campaign-content.ts';
 import type { FollowedEmail } from '../../../server/src/campaign-responses.ts';
 import { newId } from '../emails/draft.ts';
+import { sure } from '../sure.ts';
 import { useCampaign, type OwnTools } from './context.ts';
 import { eventWords } from './event-words.ts';
 import { PathCard } from './path-fields.tsx';
@@ -62,7 +63,7 @@ function EmailStepField({
       label={text.email}
       placeholder={text.chooseEmail}
       options={options}
-      value={options.some(({ value }) => value === step) ? step! : ''}
+      value={options.some(({ value }) => value === step) ? sure(step) : ''}
       onChange={onChange}
     />
   );
@@ -139,7 +140,7 @@ export function ResponseFields({ settings, onChange, tools: { sent } }: Props<Re
   const { step, paths, elseName } = settings;
   const names = responseNames(settings, language, own.everyoneElse);
   const change = (index: number, part: Partial<ResponseSettings['paths'][number]>) =>
-    onChange({ paths: paths.with(index, { ...paths[index]!, ...part }) });
+    onChange({ paths: paths.with(index, { ...sure(paths[index]), ...part }) });
   return (
     <>
       <EmailStepField {...{ step, sent }} onChange={(step) => onChange({ step })} />
@@ -149,7 +150,7 @@ export function ResponseFields({ settings, onChange, tools: { sent } }: Props<Re
           {paths.map(({ id, name, did, link }, index) => (
             <PathCard
               key={id}
-              title={names[index]!}
+              title={sure(names[index])}
               name={name}
               onName={(name) => change(index, { name })}
               onRemove={
@@ -164,7 +165,7 @@ export function ResponseFields({ settings, onChange, tools: { sent } }: Props<Re
             </PathCard>
           ))}
           <PathCard
-            title={names.at(-1)!}
+            title={sure(names.at(-1))}
             name={elseName}
             onName={(elseName) => onChange({ elseName })}
           >
@@ -207,7 +208,7 @@ export function UntilFields({ settings, onChange, tools }: Props<UntilSettings>)
       ? [
           {
             value: settings.start,
-            label: text.gonePlugin(settings.pluginName ?? settings.start.split(':')[0]!),
+            label: text.gonePlugin(settings.pluginName ?? sure(settings.start.split(':')[0])),
           },
         ]
       : []),
@@ -260,7 +261,7 @@ export function UntilFields({ settings, onChange, tools }: Props<UntilSettings>)
               ...{ value: id, label: name },
               ...(!published && { detail: own.formNotPublished }),
             }))}
-            value={choices.forms.some(({ id }) => id === settings.form) ? settings.form! : ''}
+            value={choices.forms.some(({ id }) => id === settings.form) ? sure(settings.form) : ''}
             // Another form has other questions.
             onChange={(form) => onChange({ form, same: undefined })}
           />
@@ -283,7 +284,9 @@ export function UntilFields({ settings, onChange, tools }: Props<UntilSettings>)
           hint={text.segmentHint}
           placeholder={own.chooseSegment}
           options={named(tools.segments)}
-          value={tools.segments.some(({ id }) => id === settings.segment) ? settings.segment! : ''}
+          value={
+            tools.segments.some(({ id }) => id === settings.segment) ? sure(settings.segment) : ''
+          }
           onChange={(segment) => onChange({ segment })}
         />
       )}
@@ -351,7 +354,7 @@ function SameFields({
     return null;
   }
   const change = (index: number, part: Partial<Same>) =>
-    onChange(same.with(index, { ...same[index]!, ...part }));
+    onChange(same.with(index, { ...sure(same[index]), ...part }));
   return (
     <section aria-label={text.same} className="flex flex-col items-start gap-3">
       <div>
@@ -362,6 +365,7 @@ function SameFields({
         <ol className="flex w-full flex-col gap-3">
           {same.map(({ value, as }, index) => (
             <li
+              // eslint-disable-next-line react/no-array-index-key -- A row has nothing of its own that stays the same while someone types.
               key={index}
               aria-label={text.sameOf(number(index + 1))}
               className="flex flex-col gap-3 rounded-control bg-surface-tint p-3.5 forced-colors:border"

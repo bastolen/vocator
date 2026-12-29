@@ -127,6 +127,7 @@ function Steps({ run, choices }: { run: Run; choices: CampaignChoices }) {
                   <bdi>{shown?.title ?? text.goneStep}</bdi>
                 </span>
                 {lines.filter(Boolean).map((line, index) => (
+                  // eslint-disable-next-line react/no-array-index-key -- The same one can be there twice, and it has no state.
                   <span key={index} className="block text-text-muted">
                     {line}
                   </span>

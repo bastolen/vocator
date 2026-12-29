@@ -7,6 +7,7 @@ import type { ImportCounts, ImportSettings, ImportStatus } from '../../../server
 import { stopWords } from '../contacts/contactable-words.ts';
 import { contactWords } from '../contacts/words.ts';
 import type { ContactField } from '../fields/use-fields.ts';
+import { sure } from '../sure.ts';
 import { words } from '../words.ts';
 import { importWords } from './words.ts';
 
@@ -66,7 +67,7 @@ export function useImportResult() {
       return own.waiting;
     }
     if (status === 'done') {
-      const { added, updated, skipped } = result!;
+      const { added, updated, skipped } = sure(result);
       return text.resultShort(number(added), number(updated), number(skipped));
     }
     const part = total ? done / total : 0;

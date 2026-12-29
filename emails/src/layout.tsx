@@ -107,6 +107,7 @@ export function Layout({
               ))}
               {details.map(({ name, value }, index) => (
                 <Text
+                  // eslint-disable-next-line react/no-array-index-key -- The same one can be there twice, and it has no state.
                   key={index}
                   className="text"
                   style={{ ...paragraph, margin: '0 0 12px', whiteSpace: 'pre-line' }}

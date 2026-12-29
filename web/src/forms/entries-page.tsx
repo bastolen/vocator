@@ -35,6 +35,8 @@ import {
 import type { FieldType, Option } from '../../../server/src/field-types.ts';
 import type { ShownAnswer as Answer } from '../../../server/src/form-entries.ts';
 import { readNames, readPage, useListAddress, writeNames, type Changes } from '../list-address.ts';
+import { sure } from '../sure.ts';
+import { useNewest } from '../use-newest.ts';
 import { usePhone } from '../use-phone.ts';
 import { useWhen } from '../when.ts';
 import { ExportEntries, KeepEntries } from './entry-dialogs.tsx';
@@ -101,7 +103,7 @@ export function EntriesPage() {
     ...{ query: words, spam, failed, down, answers: chosen },
     ...{ ...(from && { from }), ...(to && { to }) },
   };
-  const found = useEntries(id!, { ...search, page });
+  const found = useEntries(sure(id), { ...search, page });
   const { data } = found;
   const isFiltered = Boolean(words.trim()) || count > 0;
 
@@ -129,11 +131,13 @@ export function EntriesPage() {
 
   // A page that is not there any more, such as in an old link.
   const lastPage = data && Math.max(1, Math.ceil(data.total / data.pageSize));
+  const goTo = useNewest(change);
+  const { current: isCurrent } = found;
   useEffect(() => {
-    if (found.current && lastPage && page > lastPage) {
-      change({ page: lastPage > 1 ? String(lastPage) : undefined }, { replace: true });
+    if (isCurrent && lastPage && page > lastPage) {
+      goTo.current({ page: lastPage > 1 ? String(lastPage) : undefined }, { replace: true });
     }
-  }, [found.current, lastPage, page]);
+  }, [isCurrent, lastPage, page, goTo]);
 
   const filter = (changes: Changes) => change({ ...changes, page: undefined });
   function clear() {
@@ -317,7 +321,7 @@ export function EntriesPage() {
       </Tabs>
       {data && dialog === 'export' && (
         <ExportEntries
-          form={id!}
+          form={sure(id)}
           name={data.form.name}
           total={data.total}
           columns={[
@@ -334,7 +338,7 @@ export function EntriesPage() {
       )}
       {data && dialog === 'keep' && (
         <KeepEntries
-          form={id!}
+          form={sure(id)}
           days={data.form.keepDays}
           onClose={() => setDialog(undefined)}
           onDone={() => {
@@ -502,7 +506,11 @@ function useEntries(form: string, search: Search) {
   const [round, setRound] = useState(0);
   useEffect(() => {
     const stop = new AbortController();
-    api<Found>(`/forms/${form}/entries/search`, { json: search, signal: stop.signal }).then(
+    const asked: { form: string; search: Search } = JSON.parse(wanted);
+    api<Found>(`/forms/${asked.form}/entries/search`, {
+      json: asked.search,
+      signal: stop.signal,
+    }).then(
       (data) => !stop.signal.aborted && setAnswer({ data, of: wanted }),
       (failed) => !stop.signal.aborted && setAnswer({ failed }),
     );

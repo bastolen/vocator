@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 
 import { openTag, readTags, searchFields, tagAt, tagOf } from '@vocator/ui-kit/merge-tags';
 
+import { sure } from '../sure.ts';
 import { fromDoc, toDoc } from './text-doc.ts';
 
 const contact = { group: 'Contact' };
@@ -31,7 +32,7 @@ test('a tag has a source, a name and what to use when it is empty', () => {
 });
 
 test('without a source, a tag is the only field with that name', () => {
-  const fieldOf = (tag: string) => readTags(`{{${tag}}}`, fields)[0]!.field;
+  const fieldOf = (tag: string) => sure(readTags(`{{${tag}}}`, fields)[0]).field;
   expect(['first name', 'firstName', 'COUNTRY', 'country.value', 'title'].map(fieldOf)).toEqual([
     'contact:first_name',
     'contact:first_name',
@@ -50,7 +51,7 @@ test('a tag that is not a field is found as well', () => {
     ['{{contact:first_name|there', undefined, '', false],
     ['{{}}', undefined, '', false],
   ]);
-  expect(read(`{{contact:email|${'a'.repeat(201)}}}`)[0]![1]).toBeUndefined();
+  expect(sure(read(`{{contact:email|${'a'.repeat(201)}}}`)[0])[1]).toBeUndefined();
 });
 
 test('a field of a plugin that is gone stays a field', () => {
@@ -134,7 +135,7 @@ test('the questions of forms never change what a short tag means, and are found 
     answer('entry:course', 'Course', 'Brochure'),
     answer('entry:course', 'Which course?', 'Open day'),
   ];
-  const fieldOf = (tag: string) => readTags(`{{${tag}}}`, all)[0]!.field;
+  const fieldOf = (tag: string) => sure(readTags(`{{${tag}}}`, all)[0]).field;
   expect(fieldOf('first name')).toBe('contact:first_name');
   expect(fieldOf('course')).toBe('entry:course');
   expect(fieldOf('entry:first_name')).toBe('entry:first_name');

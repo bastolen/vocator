@@ -8,6 +8,8 @@ import type { CampaignContent, CampaignStep } from './campaign-content.ts';
 import { formAfter, formTexts, type FormBlock } from './form-content.ts';
 import { createVisits } from './form-visits.ts';
 import type { Failure } from './mail.ts';
+import { sure } from './sure.ts';
+import type { Json } from './testing-json.ts';
 import { createTestDatabase, startVocator, testSecret, type Send } from './testing.ts';
 
 const { db, drop } = await createTestDatabase();
@@ -302,7 +304,7 @@ test('tags, the subscription and a segment change, with the campaign as the reas
     .execute();
   expect(choice).toEqual([{ included: false, chosenBy: null }]);
   const reasons = (await eventsOf(contact)).filter(
-    ({ kind, details }: any) => details.campaign && kind !== 'campaign.started',
+    ({ kind, details }: Json) => details.campaign && kind !== 'campaign.started',
   );
   expect(reasons.length).toBeGreaterThanOrEqual(2);
 });
@@ -349,11 +351,11 @@ test('a colleague gets a message, and an owner that is not there is skipped', as
   expect(mails.map(({ subject }) => subject)).toEqual(
     Array(2).fill('Ada in the campaign Brochure follow-up'),
   );
-  expect(mails[0]!.text).toContain('Please call.');
-  expect(mails[0]!.text).toContain(`/auth/contacts/${contact}`);
-  expect(mails[1]!.to).toBe('desk@example.com');
-  expect(mails[1]!.text).not.toContain('/auth/');
-  const { run: shown } = (await eventsOf(contact)).find((event: any) => event.run);
+  expect(sure(mails[0]).text).toContain('Please call.');
+  expect(sure(mails[0]).text).toContain(`/auth/contacts/${contact}`);
+  expect(sure(mails[1]).to).toBe('desk@example.com');
+  expect(sure(mails[1]).text).not.toContain('/auth/');
+  const { run: shown } = (await eventsOf(contact)).find((event: Json) => event.run);
   expect(shown.steps.map(({ told }: { told: string }) => told)).toEqual([
     'sent',
     'no-owner',
@@ -376,9 +378,11 @@ test('a campaign starts another one, which gets the answers of the same form', a
   await run();
   expect(await runs(same.id)).toMatchObject([{ step: 'wait' }]);
   expect(await runs(once.id)).toHaveLength(1);
-  const { run: shown } = (await eventsOf(contact)).find((event: any) => event.run?.campaign === id);
-  expect(shown.steps.map(({ started }: any) => started)).toEqual(['started', 'started', 'busy']);
-  const begun = (await eventsOf(contact)).find((event: any) => event.run?.campaign === same.id);
+  const { run: shown } = (await eventsOf(contact)).find(
+    (event: Json) => event.run?.campaign === id,
+  );
+  expect(shown.steps.map(({ started }: Json) => started)).toEqual(['started', 'started', 'busy']);
+  const begun = (await eventsOf(contact)).find((event: Json) => event.run?.campaign === same.id);
   expect(begun.details.by).toEqual({ id, name: 'Brochure follow-up' });
 });
 
@@ -394,7 +398,7 @@ test('a campaign that starts itself stops after ten times in a day', async () =>
     expect(context.entry?.answers.course).toBe('pottery');
   }
   const ends = await db.selectFrom('campaignRunSteps').select('details').orderBy('at').execute();
-  expect(ends.at(-1)!.details).toEqual({ started: 'circle' });
+  expect(sure(ends.at(-1)).details).toEqual({ started: 'circle' });
 });
 
 test('leaving another campaign ends all runs there, and this one goes on', async () => {

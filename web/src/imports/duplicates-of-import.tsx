@@ -6,6 +6,7 @@ import { useNameOf } from '../contacts/use-contacts.ts';
 import { useReasons, type PossiblePair } from '../duplicates/use-duplicates.ts';
 import { duplicateWords } from '../duplicates/words.ts';
 import type { ContactField } from '../fields/use-fields.ts';
+import { sure } from '../sure.ts';
 import type { OneImport } from './use-imports.ts';
 import { useRows } from './use-rows.ts';
 import { importWords } from './words.ts';
@@ -37,7 +38,7 @@ export function DuplicatesOfImport({ one, fields }: { one: OneImport; fields: Co
       return text.pairStates[state];
     }
     const names = [one, other].map((contact) => `\u2068${nameOf(contact)}\u2069`);
-    const label = [String(number), names[0]!, names[1]!] as const;
+    const label = [String(number), sure(names[0]), sure(names[1])] as const;
     return mayMerge ? (
       <Button
         kind="second"
@@ -59,7 +60,7 @@ export function DuplicatesOfImport({ one, fields }: { one: OneImport; fields: Co
     );
   }
 
-  const isHidden = state === 'ready' && !more && rows!.length < one.result!.duplicates;
+  const isHidden = state === 'ready' && !more && sure(rows).length < sure(one.result).duplicates;
   return (
     <Section title={text.duplicates}>
       <Stack>
@@ -83,6 +84,7 @@ export function DuplicatesOfImport({ one, fields }: { one: OneImport; fields: Co
                       // Merged ones are one contact now.
                       <ul className="flex min-w-52 flex-col gap-2 py-1">
                         {contacts.slice(0, state === 'merged' ? 1 : 2).map((contact, index) => (
+                          // eslint-disable-next-line react/no-array-index-key -- The same one can be there twice, and it has no state.
                           <li key={index} className="wrap-anywhere">
                             {contact ? (
                               <>

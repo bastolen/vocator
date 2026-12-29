@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { ApiRequest } from '@vocator/plugin-kit/server';
 
 import { apiRequest, Page, pageOf, readCursor, type ApiTools } from './api-request.ts';
+import { sure } from './sure.ts';
 
 const Time = z.iso.datetime();
 const Entry = z.object({
@@ -69,11 +70,13 @@ export const activityRequests = (tools: ApiTools): Record<string, ApiRequest> =>
         .select(sql<string>`to_json(at) #>> '{}'`.as('place'))
         .where('at', '>=', sql<Date>`now() - ${tools.activityDays} * interval '1 day'`)
         .$if(user !== undefined, (query) =>
-          query.where((row) => row.or([row('userId', '=', user!), row('subjectId', '=', user!)])),
+          query.where((row) =>
+            row.or([row('userId', '=', sure(user)), row('subjectId', '=', sure(user))]),
+          ),
         )
-        .$if(kind !== undefined, (query) => query.where('kind', '=', kind!))
-        .$if(since !== undefined, (query) => query.where('at', '>=', new Date(since!)))
-        .$if(until !== undefined, (query) => query.where('at', '<', new Date(until!)))
+        .$if(kind !== undefined, (query) => query.where('kind', '=', sure(kind)))
+        .$if(since !== undefined, (query) => query.where('at', '>=', new Date(sure(since))))
+        .$if(until !== undefined, (query) => query.where('at', '<', new Date(sure(until))))
         .$if(at !== undefined, (query) =>
           query.where(sql<boolean>`(at, id) < (${at}::timestamptz, ${id}::uuid)`),
         )

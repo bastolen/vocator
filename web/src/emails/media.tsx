@@ -71,7 +71,13 @@ export function ChoosePicture({
   onChoose: (picture: Picture) => void;
 }) {
   return createPortal(
-    <div onPointerDown={stop} onMouseDown={stop} onKeyDown={stop} onFocus={stop}>
+    <div
+      role="presentation"
+      onPointerDown={stop}
+      onMouseDown={stop}
+      onKeyDown={stop}
+      onFocus={stop}
+    >
       <PictureDialog
         onClose={onClose}
         onChoose={(picture) => {

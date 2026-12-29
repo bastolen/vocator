@@ -1,5 +1,6 @@
 import { sql } from 'kysely';
 
+import { sure } from '../../sure.ts';
 import { findExampleFields, makeValues } from '../fields.ts';
 import { maybe, past, pick, random, since, unique, type Tool } from '../tool.ts';
 
@@ -79,7 +80,7 @@ export default {
       const createdAt = past();
       const phone = maybe(0.6, () => `+31 6 ${digits(8)}`);
       const general = Object.fromEntries(
-        known.map(({ name }) => [name, fields[name]!()]).filter(([, value]) => value !== null),
+        known.map(({ name }) => [name, sure(fields[name])()]).filter(([, value]) => value !== null),
       );
       const more = makeValues(examples, { createdAt, phone, ...general });
       return {

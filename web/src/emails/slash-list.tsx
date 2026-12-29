@@ -3,6 +3,8 @@ import { useEffect, useId, useRef, useState } from 'react';
 
 import { TypedList, useWords, type Option } from '@vocator/ui-kit';
 
+import { sure } from '../sure.ts';
+import { useNewest } from '../use-newest.ts';
 import { matches } from './find.ts';
 import { emailWords } from './words.ts';
 
@@ -74,8 +76,7 @@ export function SlashList({
       onChoose(value, typed.index);
     }
   };
-  const now = useRef({ options, at, typed, choose });
-  now.current = { options, at, typed, choose };
+  const now = useNewest({ options, at, typed, choose });
 
   useEffect(() => {
     function look(wrote: boolean) {
@@ -108,7 +109,7 @@ export function SlashList({
       const act = {
         ArrowDown: () => setActive(at === last ? 0 : at + 1),
         ArrowUp: () => setActive(at ? at - 1 : last),
-        Enter: () => choose(options[at]!.value),
+        Enter: () => choose(sure(options[at]).value),
         Escape() {
           closed.current = true;
           leave();
@@ -132,7 +133,7 @@ export function SlashList({
       editor.off('blur', leave);
       element.removeEventListener('keydown', press, true);
     };
-  }, [editor]);
+  }, [editor, now]);
 
   if (!typed || !options.length) {
     return;

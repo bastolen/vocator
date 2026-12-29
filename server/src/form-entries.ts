@@ -15,7 +15,7 @@ import { fail } from './errors.ts';
 import { send } from './export-contacts.ts';
 import { csv } from './export-csv.ts';
 import type { FieldType, FieldValue, Option } from './field-types.ts';
-import { isOpen, retryDays, type FormActions } from './form-actions.ts';
+import type { FormActions } from './form-actions.ts';
 import {
   detailsFrom,
   fieldsOf,
@@ -36,8 +36,10 @@ import {
 import type { FormCounts } from './form-counts.ts';
 import type { PluginQuestions } from './form-questions.ts';
 import { networkOf, type Visit } from './form-visits.ts';
-import { readFormFields } from './forms.ts';
+import { isOpen, retryDays } from './open-actions.ts';
+import { readFormFields } from './read-form-fields.ts';
 import { saveContact } from './save-contact.ts';
+import { sure } from './sure.ts';
 import { setContactable } from './unsubscribing.ts';
 
 declare module '@vocator/plugin-kit/server' {
@@ -229,9 +231,9 @@ export function createEntryWork({
           ...{ fieldTypes, ways, form, through: app ?? undefined },
         });
         if (saved.status !== 'refused') {
-          await contactWasActive(transaction, saved.id!);
+          await contactWasActive(transaction, sure(saved.id));
           if (consent) {
-            await setContactable(transaction, saved.id!, 'subscribed', {
+            await setContactable(transaction, sure(saved.id), 'subscribed', {
               ...{ reason: consent.text, details: { form, ...(app && { app }) } },
             });
           }
@@ -239,7 +241,7 @@ export function createEntryWork({
           const types = typesOf(published, questions);
           if (!noCampaigns) {
             await startCampaigns(transaction, formId, {
-              ...{ contactId: saved.id!, once: `entry:${id}` },
+              ...{ contactId: sure(saved.id), once: `entry:${id}` },
               context: {
                 entry: { id, form: { id: formId, name }, answers, labels, types, fields: went },
               },
@@ -893,13 +895,13 @@ async function campaignsFor(db: Kysely<Database>, form: string, entry: string) {
       exists (select from campaign_runs where entry_id = ${entry} and ended_at is null)
       or exists (select from campaign_kept_starts where entry_id = ${entry})
     ) as has_run`.execute(db);
-  return rows[0]!;
+  return sure(rows[0]);
 }
 
 /** Only who may see the contact gets the name and the ID. Others know that there is one. */
 const contactOf = (id: string | null, contacts: Map<string, string>) => ({
   hasContact: id !== null,
-  contact: id !== null && contacts.has(id) ? { id, name: contacts.get(id)! } : null,
+  contact: id !== null && contacts.has(id) ? { id, name: sure(contacts.get(id)) } : null,
 });
 
 /** With the name of the form, and without whose entry it was, because this log stays. */

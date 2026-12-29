@@ -1,3 +1,5 @@
+import { sure } from './sure.ts';
+
 /**
  * Fields had no source before: `firstName` is now `contact:first_name`. A published version and its
  * HTML never change, so they can have the old names forever. Vocator changes them while reading.
@@ -9,7 +11,8 @@ const names: Record<string, string> = {
 };
 
 /** What a field is called now. */
-export const nowCalled = (field: string) => (Object.hasOwn(names, field) ? names[field]! : field);
+export const nowCalled = (field: string) =>
+  Object.hasOwn(names, field) ? sure(names[field]) : field;
 
 /** The same content, with what its fields are called now. */
 export const withSources = <Any>(content: Any) => rename(content) as Any;

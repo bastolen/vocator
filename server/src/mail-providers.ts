@@ -2,11 +2,17 @@ import { domainToASCII } from 'node:url';
 
 import { z } from 'zod';
 
-import type { MailProvider, MailSetting, ProviderProblem } from '@vocator/plugin-kit/server';
+import type {
+  MailProvider,
+  MailSetting,
+  ProviderProblem,
+  Unchecked,
+} from '@vocator/plugin-kit/server';
 
 import { fail } from './errors.ts';
 import type { MailService } from './mail.ts';
 import type { Setting } from './settings.ts';
+import { sure } from './sure.ts';
 
 /** Something that a provider said no to, with the reason that people see. */
 export const problem = (problem: ProviderProblem | 'taken', message: string) =>
@@ -16,7 +22,7 @@ export const problem = (problem: ProviderProblem | 'taken', message: string) =>
 const known = ['offline', 'key', 'access', 'sender', 'recipient', 'limit'] as const;
 
 /** Makes a way to send email of a provider with a few settings, such as a key and its secret. */
-export function providerService(id: string, provider: MailProvider<any>): MailService {
+export function providerService(id: string, provider: MailProvider<Unchecked>): MailService {
   const { title, titles, description, descriptions } = provider;
   const own = Object.entries(provider.settings as Record<string, MailSetting>);
   const settings = Object.fromEntries(
@@ -51,7 +57,7 @@ export function providerService(id: string, provider: MailProvider<any>): MailSe
           if (!rule.safeParse(typed[key]).success) {
             throw fail(400, `${key} is not right.`, `check-setting:${key}`);
           }
-          return [key, typed[key]!];
+          return [key, sure(typed[key])];
         }),
       );
     },
@@ -129,7 +135,7 @@ export async function call(
 const notConnected =
   /^(ECONNREFUSED|ENOTFOUND|EAI_AGAIN|EHOSTUNREACH|ENETUNREACH|UND_ERR_CONNECT_TIMEOUT|ERR_TLS_\w+|CERT_\w+|\w+_CERT\w*|UNABLE_TO_\w+)$/;
 
-function readJson(text: string): any {
+function readJson(text: string): Unchecked {
   try {
     return JSON.parse(text) ?? {};
   } catch {

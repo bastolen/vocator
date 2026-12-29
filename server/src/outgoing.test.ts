@@ -1,4 +1,4 @@
-import { createServer, type IncomingMessage } from 'node:http';
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest';
@@ -22,7 +22,7 @@ const got: {
   headers: IncomingMessage['headers'];
   content: string;
 }[] = [];
-const server = createServer(async (request, response) => {
+async function answer(request: IncomingMessage, response: ServerResponse) {
   let content = '';
   for await (const part of request) {
     content += part;
@@ -35,7 +35,8 @@ const server = createServer(async (request, response) => {
   } else {
     response.writeHead(201).end('made');
   }
-});
+}
+const server = createServer((request, response) => void answer(request, response));
 let own: string;
 beforeAll(async () => {
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));

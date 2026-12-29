@@ -1,10 +1,12 @@
 import { useState, useSyncExternalStore } from 'react';
 
 import { api, ApiError } from '@vocator/plugin-kit/screen';
+import type { Unchecked } from '@vocator/plugin-kit/screen';
 
 import type { Block, Content, Part, Person, Problem } from '../../../server/src/email-content.ts';
 import type { OpensWay } from '../../../server/src/email-following.ts';
 import type { EmailKind } from '../../../server/src/unsubscribing.ts';
+import { sure } from '../sure.ts';
 
 export type { Block, Content, Part, Person, Problem };
 
@@ -94,7 +96,7 @@ interface State<C, P> {
 export type Draft<C = Content, P = Problem> = ReturnType<typeof createDraft<C, P>>;
 
 /** Drafts that are open, or that still have something to save after someone left the page. */
-const drafts = new Map<string, Draft<any, any>>();
+const drafts = new Map<string, Draft<Unchecked, Unchecked>>();
 
 // Not `crypto.randomUUID`, because that only works on https.
 export const newId = () =>
@@ -125,7 +127,7 @@ function createDraft<C, P>(email: Doc<C, P>, home: Home<C, P>) {
 
   function saveIn(milliseconds: number) {
     clearTimeout(timer);
-    timer = setTimeout(flush, milliseconds);
+    timer = setTimeout(() => void flush(), milliseconds);
   }
 
   async function send() {
@@ -148,7 +150,7 @@ function createDraft<C, P>(email: Doc<C, P>, home: Home<C, P>) {
       const refused = error instanceof ApiError && error.status < 500;
       if (!refused) {
         // It can have arrived all the same. The first one is what we are sure of.
-        known = [known[0]!, ...known.slice(1).slice(-98), to];
+        known = [sure(known[0]), ...known.slice(1).slice(-98), to];
         saveIn(5000);
       }
       const conflict = refused && error.code === 'draft-changed';

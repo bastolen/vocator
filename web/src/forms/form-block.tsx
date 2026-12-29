@@ -47,11 +47,13 @@ import {
 } from '../../../server/src/form-content.ts';
 import { BlockFrame, type FrameTools, type Way } from '../editor/block-frame.tsx';
 import { closest, find, inOrder, setWidths, step, widthsOf } from '../editor/tree.ts';
-import { Edge, FormatButtons } from '../emails/block.tsx';
+import { FormatButtons } from '../emails/block-parts.tsx';
+import { Edge } from '../emails/block.tsx';
 import { EmailPicture, enter, NoPicture } from '../emails/media.tsx';
 import { EditText, useTextEditor } from '../emails/rich-text.tsx';
 import { emailWords } from '../emails/words.ts';
 import { PictureField } from '../pictures/picture-field.tsx';
+import { sure } from '../sure.ts';
 import { isColumns, isConditional, withTitle } from './blocks.ts';
 import { ConditionLine, ConditionSettings } from './conditions.tsx';
 import { OptionsDialog, OptionsOnForm } from './options.tsx';
@@ -355,7 +357,7 @@ const columnStyle = ({ columns }: FormColumns, index: number) => {
   const gaps = columnGap * (columns.length - 1);
   return {
     '--gap': `${index ? columnGap : 0}px`,
-    '--share': `calc((100% - ${gaps}px) * ${columns[index]!.width / all})`,
+    '--share': `calc((100% - ${gaps}px) * ${sure(columns[index]).width / all})`,
   } as CSSProperties;
 };
 const columnLook = '@container/form min-w-0 sm:ms-(--gap) sm:w-(--share) sm:flex-none';
@@ -369,7 +371,7 @@ function ColumnsBlock({ block, label, tools }: Props<FormColumns>) {
   const parts = { 1: '¼', 2: '½', 3: '¾' } as Record<number, string>;
   const nameOf = (widths: number[]) =>
     new Set(widths).size === 1 ? text.equal : widths.map((width) => parts[width]).join(' ');
-  const choices = layouts[columns.length]!;
+  const choices = sure(layouts[columns.length]);
   const same = (one: number[]) => one.join() === widths.join();
   const isChosen = tools.selected?.id === block.id;
   const chosen = isChosen ? tools.selected?.column : undefined;
@@ -384,7 +386,9 @@ function ColumnsBlock({ block, label, tools }: Props<FormColumns>) {
             label={text.howMany}
             options={[2, 3, 4].map((count) => ({ value: String(count), label: number(count) }))}
             value={String(columns.length)}
-            onChange={(count) => tools.change(setWidths(block, layouts[Number(count)]![0]!), '')}
+            onChange={(count) =>
+              tools.change(setWidths(block, sure(sure(layouts[Number(count)])[0])), '')
+            }
           />
           {choices.length > 1 && (
             <SelectField
@@ -394,7 +398,7 @@ function ColumnsBlock({ block, label, tools }: Props<FormColumns>) {
                 label: nameOf(widths),
               }))}
               value={String(choices.findIndex(same))}
-              onChange={(index) => tools.change(setWidths(block, choices[Number(index)]!), '')}
+              onChange={(index) => tools.change(setWidths(block, sure(choices[Number(index)])), '')}
             />
           )}
         </Stack>
@@ -403,6 +407,7 @@ function ColumnsBlock({ block, label, tools }: Props<FormColumns>) {
       {/* So there is something of the row itself to point at. */}
       <div ref={row} className="flex flex-col py-2 sm:flex-row">
         {columns.map(({ blocks }, index) => (
+          // eslint-disable-next-line react/no-array-index-key -- Its place is what makes it this one.
           <Fragment key={index}>
             <div className={columnLook} style={columnStyle(block, index)}>
               <ol

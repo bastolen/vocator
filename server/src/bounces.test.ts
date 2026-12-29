@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import { countAudience } from './broadcast-people.ts';
 import type { SendMail } from './mail.ts';
 import { findUser } from './permissions.ts';
+import { sure } from './sure.ts';
 import { createTestDatabase, startVocator, type Send } from './testing.ts';
 
 const { db, drop } = await createTestDatabase();
@@ -57,7 +58,7 @@ async function theAdmin() {
     .select('id')
     .where('email', '=', 'admin@example.com')
     .executeTakeFirstOrThrow();
-  return (await findUser(db, id))!;
+  return sure(await findUser(db, id));
 }
 
 let people = 0;
@@ -223,10 +224,10 @@ test('an email has its own number at the service, and can say that it arrived', 
   await admin(`/auth/api/contacts/${ada.id}/emails`, { json: { email: id, once } });
   const [mail] = mails;
   expect(mail).toMatchObject({ To: [{ Email: ada.email }], CustomID: expect.any(String) });
-  await tell(mail!.CustomID!, { event: 'sent', time: Math.floor(Date.now() / 1000) - 5 });
+  await tell(sure(sure(mail).CustomID), { event: 'sent', time: Math.floor(Date.now() / 1000) - 5 });
   const { numbers } = await (await admin(`${emails}/${id}/results`)).json();
   expect(numbers).toMatchObject({ sent: 1, arrived: 1, bounced: 0, spam: 0 });
-  await tell(mail!.CustomID!, wrong);
+  await tell(sure(sure(mail).CustomID), wrong);
   const { people } = await (await admin(`${emails}/${id}/results/people?only=bounced`)).json();
   expect(people).toMatchObject([{ contactId: ada.id, bounceReason: 'no-mailbox', status: 'sent' }]);
 });
@@ -277,7 +278,7 @@ test('a broadcast pauses at 5% bounces, tells who started it, and does so once',
   await tellAbout(25, 25, full);
   expect(await now()).toMatchObject({ status: 'paused', problem: 'bounces' });
   expect(mails).toMatchObject([{ Subject: expect.stringContaining('Spring') }]);
-  expect(mails[0]!.Subject).toContain('gepauzeerd');
+  expect(sure(mails[0]).Subject).toContain('gepauzeerd');
 
   const json = { way: 'background' };
   const answer = await admin(`/auth/api/broadcasts/${id}/continue`, { json });

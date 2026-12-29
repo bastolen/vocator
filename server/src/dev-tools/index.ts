@@ -19,6 +19,7 @@ import type { Database } from '@vocator/plugin-kit/server';
 import { createAuth } from '../auth.ts';
 import { fail } from '../errors.ts';
 import { readSecrets } from '../secrets.ts';
+import { sure } from '../sure.ts';
 import { connectionOf, normalAddress } from '../visitor.ts';
 import { mostAtOnce, type Tool } from './tool.ts';
 
@@ -126,7 +127,7 @@ export async function createDevTools(options: Options) {
         (user_id, token, expires_at, ip_address, user_agent, second_step, confirmed_at)
       values (${user}, ${token}, ${expiresAt}, ${connectionOf(request)},
         ${request.headers['user-agent'] ?? null}, 'app', ${expiresAt})`.execute(db);
-    const signature = await makeSignature(token, readSecrets(secret)[0]!.value);
+    const signature = await makeSignature(token, sure(readSecrets(secret)[0]).value);
     const value = encodeURIComponent(`${token}.${signature}`);
     response
       .append(

@@ -1,6 +1,7 @@
 import { CampaignContent, formOf, segmentOf, type CampaignStep } from '../../campaign-content.ts';
 import { allSteps, waysOf, type Way } from '../../campaign-paths.ts';
 import { addEvent } from '../../contact-events.ts';
+import { sure } from '../../sure.ts';
 import { newRevision, past, pick, since, type Tool } from '../tool.ts';
 import { subjects } from '../words.ts';
 
@@ -112,10 +113,10 @@ export default {
         let step = draft.steps[0]?.id;
         const done: { step: string; path: string | null }[] = [];
         while (step && left--) {
-          const { paths, next }: Way = ways.get(step)!;
+          const { paths, next }: Way = sure(ways.get(step));
           const path = paths ? pick(Object.keys(paths)) : null;
           done.push({ step, path });
-          step = path === null ? next : paths![path];
+          step = path === null ? next : sure(paths)[path];
         }
         const run = await db
           .insertInto('campaignRuns')

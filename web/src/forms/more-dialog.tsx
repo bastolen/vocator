@@ -53,7 +53,11 @@ export function MoreDialog({
       {open &&
         createPortal(
           // Its keys are not for the form behind it.
-          <div onKeyDown={(event) => event.stopPropagation()} className="contents">
+          <div
+            role="presentation"
+            onKeyDown={(event) => event.stopPropagation()}
+            className="contents"
+          >
             <Dialog
               open
               {...{ large, onClose, title, intro }}

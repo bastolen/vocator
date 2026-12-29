@@ -6,6 +6,7 @@ import sharp from 'sharp';
 import { networks } from './email-content.ts';
 import { contrast } from './email-style.ts';
 import { mediaHeaders } from './headers.ts';
+import { sure } from './sure.ts';
 
 /**
  * The icons of social networks in emails, at `/media/icons/<network>-<colour>.png`. They are PNG,
@@ -35,7 +36,7 @@ async function make(network: string, circle: string) {
     .toBuffer({ resolveWithObject: true });
   const [behind, front] = [channels(circle), channels(iconColour(circle))];
   for (let at = 0; at < data.length; at += 4) {
-    const share = data[at]! / 255;
+    const share = sure(data[at]) / 255;
     for (const channel of [0, 1, 2] as const) {
       data[at + channel] = Math.round(behind[channel] + (front[channel] - behind[channel]) * share);
     }
@@ -56,7 +57,7 @@ export const sendSocialIcon: RequestHandler<{ file: string }> = async (request, 
   if (!picture) {
     picture = make(network, `#${colour}`);
     if (made.size >= most) {
-      made.delete(made.keys().next().value!);
+      made.delete(sure(made.keys().next().value));
     }
     made.set(file, picture);
     picture.catch(() => made.delete(file));

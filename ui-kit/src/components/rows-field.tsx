@@ -2,7 +2,8 @@ import { PlusIcon, TrashIcon } from '@phosphor-icons/react';
 import { useRef } from 'react';
 
 import { Button, IconButton } from './actions.tsx';
-import { Field, FieldFrame, type FieldProps } from './fields.tsx';
+import { FieldFrame, type FieldProps } from './field-frame.tsx';
+import { Field } from './fields.tsx';
 import { useLanguage, useText } from './language.tsx';
 
 export interface RowsFieldProps extends Pick<FieldProps, 'label' | 'hint' | 'error'> {
@@ -52,6 +53,7 @@ export function RowsField({
           {rows.length > 0 && (
             <ul className="flex flex-col gap-2">
               {rows.map((row, index) => (
+                // eslint-disable-next-line react/no-array-index-key -- A row has nothing of its own that stays the same while someone types.
                 <li key={index} className="flex items-start gap-2">
                   <div className="min-w-0 grow">
                     <Field

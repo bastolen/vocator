@@ -10,6 +10,7 @@ import { inOrder } from '../editor/tree.ts';
 import { emailWords } from '../emails/words.ts';
 import { RulesDialog } from '../segments/rules-dialog.tsx';
 import { useSayRules } from '../segments/say-rules.ts';
+import { sure } from '../sure.ts';
 import type { Conditional } from './blocks.ts';
 import type { FormTools } from './form-block.tsx';
 import { useNameOfKind, usePluginQuestions } from './plugin-questions.tsx';
@@ -30,13 +31,13 @@ function useSubjects(blocks: FormBlock[], id: string): Subject[] {
       countries
         .map((value) => ({ value, label: countryName(value) }))
         .toSorted((one, other) => one.label.localeCompare(other.label, locale)),
-    [countries, locale],
+    [countries, countryName, locale],
   );
   const all = inOrder(blocks);
   return subjectsBefore(blocks, id, (block) => find(block)?.base, options).map((subject) => {
     const index = all.findIndex(({ id }) => id === subject.on);
     // Nobody wrote its title yet.
-    const title = subject.title.trim() || blockAt(nameOfKind(all[index]!), number(index + 1));
+    const title = subject.title.trim() || blockAt(nameOfKind(sure(all[index])), number(index + 1));
     return { ...subject, title };
   });
 }

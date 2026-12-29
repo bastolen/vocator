@@ -8,6 +8,9 @@ import {
 } from 'react';
 
 import type { BlockLook } from './email.ts';
+import type { Unchecked } from './unchecked.ts';
+
+export type { Unchecked };
 
 export { Link } from 'react-router';
 export type { BlockLook };
@@ -20,7 +23,7 @@ export type { BlockLook };
  */
 export interface EmailBlockScreen<Settings = unknown> {
   /** An icon of Phosphor, for the list of blocks. */
-  icon: ComponentType<any>;
+  icon: ComponentType<Unchecked>;
   /** The settings of a new block. */
   start: Settings;
   /** The block in the email. It only shows how it looks, so without buttons and fields. */
@@ -39,7 +42,7 @@ export interface EmailBlockScreen<Settings = unknown> {
  */
 export interface FormQuestionScreen<Settings = unknown> {
   /** An icon of Phosphor, for the list of questions. */
-  icon: ComponentType<any>;
+  icon: ComponentType<Unchecked>;
   /** The settings of a new question. */
   start: Settings;
   /** The part below the title, as people see it in the builder. Nobody can fill it in there. */
@@ -73,7 +76,7 @@ export interface CampaignStepScreenTools {
  */
 export interface CampaignStepScreen<Settings = unknown> {
   /** An icon of Phosphor. */
-  icon: ComponentType<any>;
+  icon: ComponentType<Unchecked>;
   /** The settings of a new step. */
   start: Settings;
   /** A `tile` is smaller, for a step that does nothing for a person itself. Usually it is a `card`. */
@@ -143,27 +146,27 @@ export interface PartPlaces {
   /** A choice in the menu of a contact. It opens your `Dialog` of the UI kit. */
   'contact.action': {
     /** An icon of Phosphor. */
-    icon?: ComponentType<any>;
+    icon?: ComponentType<Unchecked>;
     Dialog: ComponentType<ContactPartProps & { onClose(): void }>;
   };
   /** A column in the list of contacts. People choose whether they see it. */
   'contacts.column': {
     /** Gets what the column needs for all contacts on the page at once, by their id. */
     load?(ids: string[]): Promise<Record<string, unknown>>;
-    Cell: ComponentType<{ contact: Contact; value: any }>;
+    Cell: ComponentType<{ contact: Contact; value: Unchecked }>;
   };
   /**
    * A part of the dashboard. It gets what `addDashboardPart` in `server.ts` counted. Vocator shows the
    * title, how old it is and the button to count again.
    */
-  'dashboard.part': { Part: ComponentType<{ data: any }> };
+  'dashboard.part': { Part: ComponentType<{ data: Unchecked }> };
   /** A way to place a form on a website: a tab after those of Vocator, for a published form. */
   'form.place': { Part: ComponentType<{ form: PlacedForm }> };
 }
 
 export type Parts = Record<string, PartPlaces[keyof PartPlaces]>;
 
-export interface FieldInputProps<Value = any> {
+export interface FieldInputProps<Value = Unchecked> {
   /** For the `name` of your input, so an error message can bring someone there. */
   name: string;
   label: string;
@@ -183,7 +186,7 @@ export interface FieldInputProps<Value = any> {
  */
 export type FieldTypes = Record<
   string,
-  { Value?: ComponentType<{ value: any }>; Input?: ComponentType<FieldInputProps> }
+  { Value?: ComponentType<{ value: Unchecked }>; Input?: ComponentType<FieldInputProps> }
 >;
 
 export class ApiError extends Error {

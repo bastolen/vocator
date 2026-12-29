@@ -2,9 +2,11 @@ import { CaretDownIcon, WarningIcon } from '@phosphor-icons/react';
 import { useId, useState, type KeyboardEvent, type PointerEvent } from 'react';
 
 import { cx, Glyph } from './base.tsx';
-import { box, edge, Field, FieldFrame, opens, type FieldProps } from './fields.tsx';
+import { box, edge, FieldFrame, opens, type FieldProps } from './field-frame.tsx';
+import { Field } from './fields.tsx';
 import { useLanguage, useText } from './language.tsx';
 import { Floating } from './menus.tsx';
+import { sure } from './sure.ts';
 
 export interface ThemeColor {
   /** What is stored, such as `main`. */
@@ -272,7 +274,7 @@ function Picker({
         onPointerDown={(event) => {
           event.preventDefault();
           event.currentTarget.setPointerCapture(event.pointerId);
-          event.currentTarget.querySelector('input')!.focus();
+          sure(event.currentTarget.querySelector('input')).focus();
           point(event);
         }}
         onPointerMove={(event) =>

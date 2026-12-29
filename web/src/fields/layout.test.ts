@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 
+import { sure } from '../sure.ts';
 import { moveField, moveGroup, stepField, stepGroup } from './layout.ts';
 
 const groups = [
@@ -17,7 +18,7 @@ test('a field moves within its group and to another one', () => {
 test('step by step a field goes through every group, also an empty one', () => {
   const down = [groups];
   for (let step = 0; step < 4; step++) {
-    down.push(stepField(down.at(-1)!, 'city', 1));
+    down.push(stepField(sure(down.at(-1)), 'city', 1));
   }
   expect(down.map((some) => short(some).join(', '))).toEqual([
     'a email city, b, c level',
@@ -26,7 +27,7 @@ test('step by step a field goes through every group, also an empty one', () => {
     'a email, b, c level city',
     'a email, b, c level city',
   ]);
-  expect(short(stepField(down[2]!, 'city', -1))).toEqual(short(down[1]!));
+  expect(short(stepField(sure(down[2]), 'city', -1))).toEqual(short(sure(down[1])));
 });
 
 test('a group moves with its fields, and stops at the edge', () => {

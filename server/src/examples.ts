@@ -8,6 +8,7 @@ import { giveKey } from './app-keys.ts';
 import { addEvent } from './contact-events.ts';
 import { hashPassword } from './passwords.ts';
 import { openDatabase } from './start.ts';
+import { sure } from './sure.ts';
 
 /** Everyone below has it. They only exist while you work on Vocator. */
 const examplePassword = 'ceramics on monday';
@@ -81,8 +82,8 @@ const notes = [
 
 /** Everyone is made up. There are enough of them for a second and a third page. */
 const contacts = Array.from({ length: 128 }, (_, n) => {
-  const first = firstNames[n % firstNames.length]!;
-  const last = lastNames[n % lastNames.length]!;
+  const first = sure(firstNames[n % firstNames.length]);
+  const last = sure(lastNames[n % lastNames.length]);
   return {
     firstName: first as string | null,
     lastName: last as string | null,
@@ -202,7 +203,7 @@ if (await db.selectFrom('users').select('id').limit(1).executeTakeFirst()) {
       .select('id')
       .where((row) => (role === 'Administrator' ? row('admin', '=', true) : row('name', '=', role)))
       .executeTakeFirstOrThrow();
-    const email = `${name.split(' ')[0]!.toLowerCase()}@ateliernoord.example`;
+    const email = `${sure(name.split(' ')[0]).toLowerCase()}@ateliernoord.example`;
     const lastSeenAt = hoursAgo === undefined ? null : new Date(Date.now() - hoursAgo * 3_600_000);
     const user = await db
       .insertInto('users')
@@ -235,7 +236,7 @@ if (await db.selectFrom('users').select('id').limit(1).executeTakeFirst()) {
         ...{ ...contact, fields: JSON.stringify(fields) },
         createdAt: ago(daysAgo),
         activeAt: activeDaysAgo === null ? null : ago(activeDaysAgo),
-        ownerId: owner === undefined ? null : owners[owner]!.id,
+        ownerId: owner === undefined ? null : sure(owners[owner]).id,
       })
       .returning('id')
       .executeTakeFirstOrThrow();
@@ -250,7 +251,7 @@ if (await db.selectFrom('users').select('id').limit(1).executeTakeFirst()) {
       continue;
     }
     // Everyone has a small timeline.
-    const by = owners[owner ?? 0]!;
+    const by = sure(owners[owner ?? 0]);
     const event = { contactId, userId: by.id };
     await addEvent(db, { ...event, kind: 'contact.added', at: ago(daysAgo) });
     if (its.length) {
@@ -264,13 +265,13 @@ if (await db.selectFrom('users').select('id').limit(1).executeTakeFirst()) {
     if (contact.phone) {
       const details = { main: { phone: [null, contact.phone] } };
       await addEvent(db, { ...event, kind: 'contact.changed', at: ago(daysAgo * 0.5), details });
-      const note = notes[daysAgo % notes.length]!;
+      const note = sure(notes[daysAgo % notes.length]);
       await addEvent(db, { ...event, kind: 'note', at: ago(daysAgo * 0.3), note });
     }
   }
   for (const { name, may, by, usedHoursAgo, endsInDays, ...app } of apps) {
     const { roles = [], access = 'key', users = [], requests = 0 } = app;
-    const maker = owners[by]!;
+    const maker = sure(owners[by]);
     const { id: appId } = await db
       .insertInto('apps')
       .values({
@@ -289,7 +290,7 @@ if (await db.selectFrom('users').select('id').limit(1).executeTakeFirst()) {
     for (const user of users) {
       await sql`
         insert into oauth_consents (client_id, user_id, scopes, created_at, last_used_at)
-        values (${appId}, ${owners[user]!.id}, '["api", "offline_access"]',
+        values (${appId}, ${sure(owners[user]).id}, '["api", "offline_access"]',
           ${ago(40 + user * 9)}, ${ago((usedHoursAgo * (user + 1)) / 24)})`.execute(db);
     }
     if (roles.length) {

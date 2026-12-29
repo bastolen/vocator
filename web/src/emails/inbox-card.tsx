@@ -7,6 +7,7 @@ import { Avatar, Card, MergeTag, Segmented, SelectField, useWords } from '@vocat
 import { dataFields } from '../../../server/src/email-content.ts';
 import { ContactChoice } from '../contacts/contact-choice.tsx';
 import { sentWords } from '../contacts/sent-words.ts';
+import { sure } from '../sure.ts';
 import { fillIn, nameOf, type Content, type Email, type Part, type Person } from './draft.ts';
 import { inboxAddress, type Shown, type Width } from './preview.tsx';
 import { senderOf } from './sender.tsx';
@@ -188,6 +189,7 @@ function Words({ parts, person }: { parts: Part[]; person: Person | 'tags' }) {
     return fillIn(parts, person);
   }
   return parts.map((part, index) =>
+    // eslint-disable-next-line react/no-array-index-key -- The same one can be there twice, and it has no state.
     part.type === 'text' ? part.text : <MergeTag key={index}>{fillIn([part], 'tags')}</MergeTag>,
   );
 }
@@ -201,7 +203,7 @@ function Other({ width, sizes }: { width: Width; sizes: string[] }) {
     return (
       <div aria-hidden className="flex items-center gap-3 px-4 py-4 max-sm:hidden">
         <span className="w-24 shrink-0">{line('block w-16')}</span>
-        <span className="flex grow">{line(sizes[1]!)}</span>
+        <span className="flex grow">{line(sure(sizes[1]))}</span>
       </div>
     );
   }

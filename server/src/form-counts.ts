@@ -2,6 +2,7 @@ import { sql, type Generated, type Kysely } from 'kysely';
 
 import type { Database } from '@vocator/plugin-kit/server';
 
+import { sure } from './sure.ts';
 import { dayIn } from './time-zone.ts';
 
 declare module '@vocator/plugin-kit/server' {
@@ -66,7 +67,7 @@ export function createFormCounts(db: Kysely<Database>, timeZone: () => Promise<s
       started.add(visit);
       // The oldest one goes first.
       if (started.size > 10_000) {
-        started.delete(started.values().next().value!);
+        started.delete(sure(started.values().next().value));
       }
       await add(formId, { started: 1 });
     },

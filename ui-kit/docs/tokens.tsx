@@ -1,11 +1,12 @@
+import { sure } from '../src/components/sure.ts';
 import theme from '../src/theme.css?raw';
 
 /** Every value in theme.css that has a comment above it. The comment says what it is for. */
 const values = [...theme.matchAll(/\n {2}\/\* (.*?) \*\/\n {2}--([\w-]+): ([^;]+);/g)].map(
   (found) => ({
-    usage: found[1]!,
-    name: found[2]!,
-    value: found[3]!,
+    usage: sure(found[1]),
+    name: sure(found[2]),
+    value: sure(found[3]),
   }),
 );
 const startingWith = (start: string) => values.filter(({ name }) => name.startsWith(start));
@@ -39,6 +40,7 @@ export function Colours() {
                 <code>{name}</code>
               </td>
               {places.map(({ title, mode, surface }) => (
+                // eslint-disable-next-line jsx-a11y/control-has-associated-label -- The header of the column says which one it is.
                 <td key={title} className={cell}>
                   <div data-mode={mode}>
                     <div

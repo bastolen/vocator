@@ -6,6 +6,7 @@ import type { Database } from '@vocator/plugin-kit/server';
 import { warnings } from './apps.ts';
 import type { Mail } from './mail.ts';
 import { findPeople } from './notice-people.ts';
+import { sure } from './sure.ts';
 
 interface Tools {
   mail: Mail;
@@ -31,7 +32,7 @@ export async function tellAboutApps(
     .where('expiresAt', '<=', sql<Date>`now() + ${first} * interval '1 day'`)
     .execute();
   const due = ending.flatMap((app) => {
-    const warning = warnings.findLast((days) => Number(app.days) <= days)!;
+    const warning = sure(warnings.findLast((days) => Number(app.days) <= days));
     return app.warnedDays === null || app.warnedDays > warning ? [{ ...app, warning }] : [];
   });
   if (!due.length) {
@@ -51,7 +52,7 @@ export async function tellAboutApps(
       const people = await findPeople(db, madeBy);
       for (const { name, email } of people) {
         const about = {
-          ...{ name, app, lastMoment: new Date(expiresAt!.getTime() - 1), timeZone: zone },
+          ...{ name, app, lastMoment: new Date(sure(expiresAt).getTime() - 1), timeZone: zone },
           link: `${publicUrl}/auth/settings/api/${id}`,
         };
         await mail.send({ to: email, ...(await emails(language).appEnds(about)) });

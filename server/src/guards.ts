@@ -1,5 +1,7 @@
 import type { Request, RequestHandler, Response, Router } from 'express';
 
+import { sure } from './sure.ts';
+
 /** Every handler that decides who may use a route. */
 const guards = new WeakSet<object>();
 /** Which guard let a request in, and the permission that its answer has to be limited by, if any. */
@@ -64,7 +66,7 @@ function findOpenRoutes(layers: Layer[]): string[] {
       const methods = new Set(route.stack.map(({ method }) => method));
       for (const method of methods) {
         const first = route.stack.find((layer) => !layer.method || layer.method === method);
-        if (guards.has(first!.handle)) {
+        if (guards.has(sure(first).handle)) {
           continue;
         }
         open.push(`${method?.toUpperCase() ?? 'ALL'} ${route.path}`);

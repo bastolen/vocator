@@ -3,6 +3,7 @@ import { expect, test } from 'vitest';
 import { Content, findProblems, type Block, type Part } from '../email-content.ts';
 import { fill, fillHtml, render, toMjml, type Media } from '../email-render.ts';
 import { ownLook } from '../email-style.ts';
+import { sure } from '../sure.ts';
 
 const text = (text: string): Part => ({ type: 'text', text });
 const firstName: Part = { type: 'field', field: 'contact:first_name', fallback: 'you' };
@@ -104,7 +105,7 @@ test('an image has its size, its alt text and its link', async () => {
   expect(img).toContain(`src="${publicUrl}/media/${wide}.jpg"`);
   expect(img).toContain('alt="A wheel"');
   // 600 pixels without the space at the sides, and half as high as in the table.
-  expect(sizeOf(img!)).toEqual([550, 275]);
+  expect(sizeOf(sure(img))).toEqual([550, 275]);
   // On a phone the picture gets smaller, so its height is not fixed.
   expect(img).toContain('height:auto');
   expect(html).toMatch(/<a\s+href="https:\/\/example\.com\/clay\?a=1&#38;b=2"[^>]*>\s*<img/);
@@ -113,7 +114,7 @@ test('an image has its size, its alt text and its link', async () => {
 
 test('an image is never wider than itself, unless someone wants that', async () => {
   const size = async (style?: object, picture = small) =>
-    sizeOf(imagesOf((await draw(email({ ...image, picture, style }))).html)[0]!);
+    sizeOf(sure(imagesOf((await draw(email({ ...image, picture, style }))).html)[0]));
   expect(await size()).toEqual([120, 60]);
   expect(await size({ width: 'full' })).toEqual([550, 275]);
   expect(await size({ width: 60 })).toEqual([60, 30]);
@@ -166,7 +167,7 @@ test('a gallery is a table with as many pictures next to each other', async () =
     [176, 88],
     [176, 88],
   ]);
-  const table = html.match(/<table[^>]*table-layout:fixed[^]*?<\/table>/)![0];
+  const table = sure(html.match(/<table[^>]*table-layout:fixed[^]*?<\/table>/))[0];
   const rows = table.split('<tr>').slice(1);
   expect(rows.map((row) => row.match(/<img/g)?.length)).toEqual([3, 1]);
   // Also the empty places have a cell, so the last picture does not get wider.
@@ -248,7 +249,7 @@ test('a cover keeps its own colours in a column with others', async () => {
 test('a video is a picture with a play button that opens it', async () => {
   const { html, plain } = await draw(email(video));
   expect(imagesOf(html)[0]).toContain(`src="${publicUrl}/media/${wide}-play.jpg"`);
-  expect(sizeOf(imagesOf(html)[0]!)).toEqual([550, 275]);
+  expect(sizeOf(sure(imagesOf(html)[0]))).toEqual([550, 275]);
   expect(html).toMatch(/<a\s+href="https:\/\/example\.com\/clay[^>]*>\s*<img/);
   expect(plain).toBe(`Watch the video: Clay: ${link}`);
   // Nothing is loaded from the website of the video.
@@ -260,7 +261,7 @@ test('every link of these blocks gets the UTM tags', async () => {
   const { html, plain } = await draw(content);
   const links = [...html.matchAll(/href="([^"]*)"/g)].map(([, link]) => link);
   expect(links).toHaveLength(4);
-  expect(links.every((link) => link!.endsWith('&#38;utm_source=clay'))).toBe(true);
+  expect(links.every((link) => sure(link).endsWith('&#38;utm_source=clay'))).toBe(true);
   expect(plain.match(/utm_source=clay/g)).toHaveLength(4);
 });
 

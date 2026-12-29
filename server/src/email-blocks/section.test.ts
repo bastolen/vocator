@@ -3,6 +3,7 @@ import { expect, test } from 'vitest';
 import { Content, findProblems, leavesOf, stylesOf, type Block } from '../email-content.ts';
 import { fill, fillHtml, findMistake, render, toMjml } from '../email-render.ts';
 import { ownLook, type EmailStyle } from '../email-style.ts';
+import { sure } from '../sure.ts';
 
 const text = (id: string, words: string): Block => ({
   ...{ id, type: 'text' },
@@ -37,7 +38,7 @@ test('a group holds blocks and columns, but no group', () => {
   const accepts = (block: object) =>
     Content.safeParse({ format: 3, subject: [], preview: [], blocks: [block] }).success;
   expect(accepts(group('g', []))).toBe(true);
-  expect(accepts(full[1]!)).toBe(true);
+  expect(accepts(sure(full[1]))).toBe(true);
   expect(accepts(group('g', [group('h', [])]))).toBe(false);
   expect(accepts(row('r', group('g', []) as never, text('a', 'x')))).toBe(false);
   expect(accepts({ id: 'g', type: 'section' })).toBe(false);
@@ -78,7 +79,7 @@ test('a group is one box, also in the box around everything', async () => {
       expect(html).toMatch(new RegExp(`color:${color};"\\s*><p [^>]*>${words}</p>`));
     }
     // Every table that opens also closes, also those that only Outlook sees.
-    const count = (tag: string) => html.match(new RegExp(`<${tag}\\b`, 'g'))!.length;
+    const count = (tag: string) => sure(html.match(new RegExp(`<${tag}\\b`, 'g'))).length;
     for (const tag of ['table', 'tr', 'td', 'div']) {
       expect(count(tag), tag).toBe(count(`/${tag}`));
     }

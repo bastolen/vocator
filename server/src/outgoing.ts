@@ -4,6 +4,7 @@ import { request as requestHttps } from 'node:https';
 import { BlockList, isIP, type LookupFunction } from 'node:net';
 
 import { readHost } from './host-names.ts';
+import { sure } from './sure.ts';
 
 /**
  * Requests to an address that someone filled in, such as in a campaign. They only go to the hosts that an
@@ -98,7 +99,7 @@ function allowsAddress(address: string, port: string, hosts: string[]) {
       return false;
     }
     const net = new BlockList();
-    net.addSubnet(host, bits!, family(host));
+    net.addSubnet(host, sure(bits), family(host));
     return net.check(address, family(address));
   });
 }
@@ -172,7 +173,7 @@ const safeLookup =
       if (options.all) {
         return callback(null, found);
       }
-      callback(null, found[0]!.address, found[0]!.family);
+      callback(null, sure(found[0]).address, sure(found[0]).family);
     });
   };
 
@@ -216,7 +217,7 @@ export async function sendOutgoing(
       const parts: Buffer[] = [];
       let size = 0;
       const done = () =>
-        resolve({ status: response.statusCode!, content: Buffer.concat(parts).toString() });
+        resolve({ status: sure(response.statusCode), content: Buffer.concat(parts).toString() });
       response.on('data', (part: Buffer) => {
         size += part.length;
         if (size <= mostAnswer) {

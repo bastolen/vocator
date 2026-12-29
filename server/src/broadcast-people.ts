@@ -5,6 +5,7 @@ import type { Database, User } from '@vocator/plugin-kit/server';
 import type { AppName } from './contact-events.ts';
 import { reachedLimit, type ReachedAt } from './email-limit.ts';
 import type { EmailSource } from './sending.ts';
+import { sure } from './sure.ts';
 import type { EmailKind } from './unsubscribing.ts';
 
 /** Who sends it, because not everyone may reach every contact. */
@@ -116,7 +117,7 @@ export async function estimate(db: Kysely<Database>, audience: Audience, user: R
   const { rows: sizes } = await sql<{ size: number }>`
     select greatest(reltuples, 1)::float8 as size from pg_class
     where oid = 'contacts'::regclass`.execute(db);
-  const part = Math.min(1, sampleSize / sizes[0]!.size);
+  const part = Math.min(1, sampleSize / sure(sizes[0]).size);
   const { rows } = await sql<Row>`
     select ${reasonFor(audience, user)} as reason, count(*)
     from contacts tablesample system (${part * 100}) repeatable (1)
@@ -169,5 +170,5 @@ export async function addPeople(
     )
     select (select count(*) from added)::int as total,
       (select count(*) from found where reason = 'limit')::int as limited`.execute(db);
-  return rows[0]!;
+  return sure(rows[0]);
 }

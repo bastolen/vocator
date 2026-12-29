@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 
 import { Content, newContent, type Block } from '../../../server/src/email-content.ts';
 import { ownLook, type Style } from '../../../server/src/email-style.ts';
+import { sure } from '../sure.ts';
 import { setWidths, turnInto } from './blocks.ts';
 import { canvasCss, customColors, groupsOf, mergeStyle, replaceColors } from './look.ts';
 
@@ -44,7 +45,7 @@ test('does not keep what nobody chose', () => {
 
 test('a block and a column keep their look when they change', () => {
   const wide = setWidths(row, [1, 3]);
-  expect(wide.columns[0]!.style).toEqual({ color: '#ff0000' });
+  expect(sure(wide.columns[0]).style).toEqual({ color: '#ff0000' });
   const styled = text('one', { color: 'main' });
   for (const type of ['heading', 'list', 'quote'] as const) {
     expect(turnInto(styled, type, blocks).style).toEqual({ color: 'main' });

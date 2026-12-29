@@ -9,6 +9,8 @@ import {
   type Node,
   type Place,
 } from '../editor/tree.ts';
+import { sure } from '../sure.ts';
+import { useNewest } from '../use-newest.ts';
 import type { Added } from './blocks.ts';
 
 /** Moving a block with a mouse, a pen or a finger. The keyboard has its own way, see editor.tsx. */
@@ -74,7 +76,7 @@ export function look(
       const { top, bottom } = element.getBoundingClientRect();
       return y > top && y < bottom;
     }) as HTMLElement | undefined;
-    return { over, target: over && find(blocks, over.dataset.block!)?.block };
+    return { over, target: over && find(blocks, sure(over.dataset.block))?.block };
   };
   let list: HTMLElement = canvas;
   let { over, target } = overIn(list);
@@ -90,14 +92,14 @@ export function look(
       if (target.type === 'cover' && (x < left + 24 || x > right - 24)) {
         return;
       }
-      list = over.querySelector<HTMLElement>('[data-row]')!;
+      list = sure(over.querySelector<HTMLElement>('[data-row]'));
       ({ over, target } = overIn(list));
     }
   };
   enter();
   const isClosed = target && !isColumns(target) && !fitsBeside(blocks, target.type, target.id);
   // Whether it can be in a column next to it.
-  const isLeaf = target && all.every((what) => fitsBeside(blocks, what, target!.id));
+  const isLeaf = target && all.every((what) => fitsBeside(blocks, what, sure(target).id));
   // In a column there is no place for more columns.
   const inColumn = list.dataset.column !== undefined;
   // Not those of a cover in one of the columns.
@@ -108,7 +110,7 @@ export function look(
     const box = over.getBoundingClientRect();
     const inside = y > box.top + box.height * 0.15 && y < box.bottom - box.height * 0.15;
     const beside = (at: number, left: number): Drop => ({
-      to: { beside: over!.dataset.block!, at },
+      to: { beside: sure(sure(over).dataset.block), at },
       line: { left: left - 2, top: box.top, width: 4, height: box.height },
     });
     if (inside && !isColumns(target)) {
@@ -128,13 +130,13 @@ export function look(
         columns.reverse();
       }
       const lines = [
-        columns[0]!.left,
-        ...columns.slice(1).map(({ left }, index) => (left + columns[index]!.right) / 2),
-        columns.at(-1)!.right,
+        sure(columns[0]).left,
+        ...columns.slice(1).map(({ left }, index) => (left + sure(columns[index]).right) / 2),
+        sure(columns.at(-1)).right,
       ];
       const near = lines.findIndex((line) => Math.abs(x - line) < 14);
       if (near >= 0) {
-        return beside(rtl ? columns.length - near : near, lines[near]!);
+        return beside(rtl ? columns.length - near : near, sure(lines[near]));
       }
     }
   }
@@ -180,8 +182,7 @@ export function useDrag<Kind = Added>({
 }) {
   const drag = useRef<Drag>(undefined);
   const [shown, setShown] = useState<{ drag: Drag; x: number; y: number; drop?: Drop }>();
-  const now = useRef({ blocks, onDrop, lookAt });
-  now.current = { blocks, onDrop, lookAt };
+  const now = useNewest({ blocks, onDrop, lookAt });
 
   useEffect(() => {
     const at = { x: 0, y: 0 };
@@ -189,15 +190,21 @@ export function useDrag<Kind = Added>({
 
     function update() {
       const { x, y } = at;
-      const drop = now.current.lookAt(canvas.current!, now.current.blocks, drag.current!, x, y);
-      setShown({ drag: drag.current!, x, y, drop });
+      const drop = now.current.lookAt(
+        sure(canvas.current),
+        now.current.blocks,
+        sure(drag.current),
+        x,
+        y,
+      );
+      setShown({ drag: sure(drag.current), x, y, drop });
     }
     /** Scrolls while someone holds a block near the top or the bottom. */
     function scroll() {
       if (!drag.current?.moving) {
         return;
       }
-      const own = scroller.current!;
+      const own = sure(scroller.current);
       if (sideways) {
         const { left, right } = own.getBoundingClientRect();
         const by = at.x > right - 40 ? 10 : at.x < left + 40 ? -10 : 0;
@@ -259,7 +266,7 @@ export function useDrag<Kind = Added>({
         return;
       }
       const { lookAt, blocks } = now.current;
-      const drop = lookAt(canvas.current!, blocks, last, event.clientX, event.clientY);
+      const drop = lookAt(sure(canvas.current), blocks, last, event.clientX, event.clientY);
       if (drop) {
         now.current.onDrop(last.what as Dragged<Kind>, drop.to);
       }
@@ -282,7 +289,7 @@ export function useDrag<Kind = Added>({
       removeEventListener('pointercancel', stop);
       removeEventListener('keydown', escape, true);
     };
-  }, [canvas, scroller, sideways]);
+  }, [canvas, scroller, sideways, now]);
 
   const grab = (event: ReactPointerEvent, what: Dragged<Kind>, label: string) => {
     if (event.button) {

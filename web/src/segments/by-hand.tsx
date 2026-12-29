@@ -3,6 +3,7 @@ import { DotsThreeIcon } from '@phosphor-icons/react';
 import { api } from '@vocator/plugin-kit/screen';
 import { IconButton, Menu, toast, useWords } from '@vocator/ui-kit';
 
+import { sure } from '../sure.ts';
 import { useQuickTask } from '../use-task.ts';
 import { words } from '../words.ts';
 import type { Choice } from './use-segments.ts';
@@ -24,10 +25,10 @@ export function useByHand(onDone: () => void) {
       toast({
         title:
           choice === 'in'
-            ? text.personAdded(who!, where!)
+            ? text.personAdded(sure(who), sure(where))
             : choice === 'out'
-              ? text.personRemoved(who!, where!)
-              : text.personFollows(who!),
+              ? text.personRemoved(sure(who), sure(where))
+              : text.personFollows(sure(who)),
       });
       onDone();
     });

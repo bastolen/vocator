@@ -8,6 +8,7 @@ import { forgetLayout, readLayout, saveLayout, seeLayout } from './dashboard-lay
 import { fail } from './errors.ts';
 import { hasReached } from './guards.ts';
 import { createUser, notAllowed } from './permissions.ts';
+import { sure } from './sure.ts';
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
@@ -124,7 +125,9 @@ export function createDashboard({ db, allow, timeZone, parts, attention, ...opti
 
   async function answer(id: string, user: User) {
     const answers = await Promise.all(sourcesOf(id, user).map((source) => read(source, user)));
-    return id === 'attention' ? combine(answers as DashboardAnswer<AttentionRow[]>[]) : answers[0]!;
+    return id === 'attention'
+      ? combine(answers as DashboardAnswer<AttentionRow[]>[])
+      : sure(answers[0]);
   }
 
   /** Waits for a count of the same numbers that runs already. */
@@ -159,7 +162,7 @@ export function createDashboard({ db, allow, timeZone, parts, attention, ...opti
         transaction,
       );
       const before = await find(transaction, source, scope, version);
-      if (before?.countedAt && before.countedAt >= rows[0]!.asked) {
+      if (before?.countedAt && before.countedAt >= sure(rows[0]).asked) {
         return;
       }
       if (!force && isNew(before)) {
@@ -211,7 +214,7 @@ export function createDashboard({ db, allow, timeZone, parts, attention, ...opti
   ];
 
   const layoutOf = async (user: User) => ({
-    bar: isFor(user)(parts[0]!),
+    bar: isFor(user)(sure(parts[0])),
     ...(await readLayout(db, user, availableTo(user))),
   });
 
@@ -279,7 +282,7 @@ function viewerOf(
       .filter((key) => user.may(key))
       .map((key) => [
         key,
-        user.admin || (key === permission && !reach) ? 'all' : user.permissions[key]!,
+        user.admin || (key === permission && !reach) ? 'all' : sure(user.permissions[key]),
       ]),
   );
   const { id: userId, roleId } = user;
@@ -294,8 +297,14 @@ function viewerOf(
   };
   const viewer: Pick<User, 'may' | 'reach'> & { user: User } = {
     user: who,
-    may: (key) => (known(key), who.may(key)),
-    reach: (key, column) => (known(key), who.reach(key, column)),
+    may(key) {
+      known(key);
+      return who.may(key);
+    },
+    reach(key, column) {
+      known(key);
+      return who.reach(key, column);
+    },
   };
   const names = { own: `own:${userId}`, role: `role:${roleId}`, all: 'all', none: 'none' };
   const scope = keys.map((key) => names[permissions[key] ?? 'none']).join(' ') || 'all';
@@ -341,7 +350,7 @@ const isNew = (row?: Pick<Found, 'age' | 'failed'>) =>
 function combine(answers: DashboardAnswer<AttentionRow[]>[]): DashboardAnswer<Attention> {
   const known = answers.filter(({ data }) => data);
   const rows = known
-    .flatMap(({ data }) => data!)
+    .flatMap(({ data }) => sure(data))
     .toSorted((one, other) => levels.indexOf(one.level) - levels.indexOf(other.level));
   // Without all of them, "nothing needs attention" would not be true yet.
   const isWhole = answers.every(({ data, failed }) => data || failed) && known.length > 0;
@@ -349,7 +358,7 @@ function combine(answers: DashboardAnswer<AttentionRow[]>[]): DashboardAnswer<At
     data: isWhole
       ? { rows: rows.slice(0, mostRows), more: Math.max(0, rows.length - mostRows) }
       : null,
-    age: known.length ? Math.max(...known.map(({ age }) => age!)) : null,
+    age: known.length ? Math.max(...known.map(({ age }) => age ?? 0)) : null,
     old: answers.some(({ old }) => old),
     failed: answers.some(({ failed }) => failed),
   };

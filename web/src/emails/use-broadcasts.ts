@@ -5,6 +5,7 @@ import { toast, useWords } from '@vocator/ui-kit';
 
 import type { AudienceCount } from '../../../server/src/broadcast-people.ts';
 import type { Broadcast as Row } from '../../../server/src/broadcasts.ts';
+import { useNewest } from '../use-newest.ts';
 import { sendWords } from './send-words.ts';
 
 /** As the server gives it, with moments as text. */
@@ -27,9 +28,14 @@ export function useCount(people: People) {
     {},
   );
   const [round, setRound] = useState(0);
+  const hasPeople = people.segments.length > 0;
+  // Without anyone there is nothing to keep either.
+  if (!hasPeople && answer.of !== undefined) {
+    setAnswer({});
+  }
   useEffect(() => {
-    if (!people.segments.length) {
-      return setAnswer({});
+    if (!hasPeople) {
+      return;
     }
     const stop = new AbortController();
     api<AudienceCount>('/broadcasts/count', { json: JSON.parse(wanted), signal: stop.signal }).then(
@@ -37,10 +43,10 @@ export function useCount(people: People) {
       (failed) => !stop.signal.aborted && setAnswer({ of: wanted, failed }),
     );
     return () => stop.abort();
-  }, [wanted, round]);
+  }, [wanted, hasPeople, round]);
   return {
     ...answer,
-    isBusy: people.segments.length > 0 && answer.of !== wanted,
+    isBusy: hasPeople && answer.of !== wanted,
     again: () => setRound((round) => round + 1),
   };
 }
@@ -64,8 +70,7 @@ export function useBroadcasts(email: { id: string; name: string }) {
   const take = (broadcast: Broadcast) =>
     setChanged((before) => ({ ...before, [broadcast.id]: broadcast }));
 
-  const now = useRef({ text, email });
-  now.current = { text, email };
+  const now = useNewest({ text, email });
 
   useEffect(() => {
     if (!sends) {
@@ -98,13 +103,17 @@ export function useBroadcasts(email: { id: string; name: string }) {
           return;
         }
       }
-      timer = setTimeout(next, wait * 1000);
+      timer = setTimeout(() => void next(), wait * 1000);
     }
     const pause = () => {
       here = false;
       clearTimeout(timer);
       // It still arrives when the page closes.
       return api(`${path}/pause`, { json: {}, keepalive: true }).catch(() => {});
+    };
+    const sayLeft = () => {
+      const { text, email } = now.current;
+      toast({ kind: 'info', title: text.leftPage(email.name) });
     };
     // The browser asks whether someone is sure.
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
@@ -126,10 +135,9 @@ export function useBroadcasts(email: { id: string; name: string }) {
         return;
       }
       void pause();
-      const { text, email } = now.current;
-      toast({ kind: 'info', title: text.leftPage(email.name) });
+      sayLeft();
     };
-  }, [sends]);
+  }, [sends, now]);
 
   const busy = all?.filter((one) => !isOver(one) && one.id !== sends && isGoing(one)) ?? [];
   const ids = busy.map(({ id }) => id).join();

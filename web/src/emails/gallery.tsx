@@ -7,7 +7,7 @@ import { Button, cx, IconButton, Segmented, useLanguage, useWords } from '@vocat
 import { perRow as counts, type Gallery } from '../../../server/src/email-content.ts';
 import { PictureField } from '../pictures/picture-field.tsx';
 import type { Picture } from '../pictures/use-upload.ts';
-import { Buttons, finalOf, Frame, type Tools } from './block.tsx';
+import { Buttons, finalOf, Frame, type Tools } from './block-parts.tsx';
 import { movePicture } from './blocks.ts';
 import { LinkField } from './link-field.tsx';
 import { boxCss, classesOf } from './look.ts';
@@ -258,6 +258,7 @@ export function GalleryBlock({
             style={{ gap, gridTemplateColumns: `repeat(${perRow}, minmax(0, 1fr))` }}
           >
             {pictures.map(({ picture, alt }, index) => (
+              // eslint-disable-next-line react/no-array-index-key -- Its place is what makes it this one.
               <li key={`${index} ${picture}`} className="min-w-0">
                 <button
                   type="button"

@@ -16,6 +16,7 @@ import {
   reachable,
 } from '../../../server/src/campaign-paths.ts';
 import type { Place } from '../editor/tree.ts';
+import { sure } from '../sure.ts';
 import type { StepKind } from './steps.tsx';
 
 export const startId = 'start';
@@ -55,9 +56,9 @@ export function routesOf(tree: CampaignStep[]): Routes {
   if (!hasRoutes(tree)) {
     return { steps: tree };
   }
-  const [normal, spam] = tree[0]!.paths!;
-  const routes = { steps: normal!.steps, spam: spam!.steps };
-  if (!normal!.to && !spam!.to) {
+  const [normal, spam] = sure(sure(tree[0]).paths);
+  const routes = { steps: sure(normal).steps, spam: sure(spam).steps };
+  if (!sure(normal).to && !sure(spam).to) {
     trees.set(routes.steps, { spam: routes.spam, tree });
   }
   return routes;
@@ -84,8 +85,10 @@ export function newStep(
   tools: CampaignStepScreenTools,
   id: string,
 ): CampaignStep {
-  const settings = structuredClone(screen!.start);
-  const paths = screen!.paths?.(settings, tools).map(({ id }) => ({ id, steps: [] }));
+  const settings = structuredClone(sure(screen).start);
+  const paths = sure(screen)
+    .paths?.(settings, tools)
+    .map(({ id }) => ({ id, steps: [] }));
   return {
     ...{ id, type, settings },
     ...(paths && { paths }),
@@ -192,11 +195,13 @@ export function insert(steps: CampaignStep[], place: Place, step: CampaignStep) 
       return { list: [...before, step, ...rest], to };
     }
     const free = step.paths.findIndex(({ steps, to }) => !steps.length && !to);
-    if (free < 0) {
+    const first = step.paths[free];
+    if (!first) {
       fitted = false;
+      return { list, to };
     }
-    const path = { ...step.paths[free]!, steps: rest, ...(to && { to }) };
-    return { list: [...before, { ...step, paths: step.paths.with(Math.max(free, 0), path) }] };
+    const path = { ...first, steps: rest, ...(to && { to }) };
+    return { list: [...before, { ...step, paths: step.paths.with(free, path) }] };
   });
   return fitted && fits(next) ? next : steps;
 }
@@ -208,7 +213,7 @@ export function remove(steps: CampaignStep[], id: string) {
     return steps;
   }
   const next = changeList(steps, place, (list, to) => {
-    const used = list[place.index]!.paths?.filter(({ steps, to }) => steps.length || to) ?? [];
+    const used = sure(list[place.index]).paths?.filter(({ steps, to }) => steps.length || to) ?? [];
     const [stays] = used.length === 1 ? used : [];
     return {
       list: list.toSpliced(place.index, 1, ...(stays?.steps ?? [])),
@@ -230,7 +235,7 @@ export function moveTo(steps: CampaignStep[], id: string, place: Place) {
   if (isSame && (place.index === from.index || place.index === from.index + 1)) {
     return steps;
   }
-  const step = listAt(steps, from)![from.index]!;
+  const step = sure(sure(listAt(steps, from))[from.index]);
   // Not on one of its own paths.
   if (allSteps([step]).some(({ id }) => id === place.row)) {
     return steps;
@@ -245,7 +250,7 @@ export function moveTo(steps: CampaignStep[], id: string, place: Place) {
 
 /** The end of this list, or of the last path when it ends with a split. */
 function endOf(steps: CampaignStep[], at: Omit<Place, 'index'>): Place {
-  const list = listAt(steps, at)!;
+  const list = sure(listAt(steps, at));
   const last = list.at(-1);
   return last?.paths
     ? endOf(steps, { row: last.id, column: last.paths.length - 1 })
@@ -254,9 +259,9 @@ function endOf(steps: CampaignStep[], at: Omit<Place, 'index'>): Place {
 
 /** The place before or after a step, in the order of the list. It goes from one path to the next. */
 export function placeBeside(steps: CampaignStep[], id: string, by: 1 | -1): Place | undefined {
-  const { index, row, column } = placeOf(steps, id)!;
+  const { index, row, column } = sure(placeOf(steps, id));
   const at = row === undefined ? {} : { row, column };
-  const list = listAt(steps, at)!;
+  const list = sure(listAt(steps, at));
   if (by < 0) {
     if (index > 0) {
       return { ...at, index: index - 1 };
@@ -273,16 +278,16 @@ export function placeBeside(steps: CampaignStep[], id: string, by: 1 | -1): Plac
   }
   // After the last one, on the next path of the closest split that has one.
   for (let way: Place | undefined = { ...at, index }; way?.row; way = placeOf(steps, way.row)) {
-    const { paths } = allSteps(steps).find(({ id }) => id === way!.row)!;
-    if (way.column! + 1 < paths!.length) {
-      return { row: way.row, column: way.column! + 1, index: 0 };
+    const { paths } = sure(allSteps(steps).find(({ id }) => id === sure(way).row));
+    if (sure(way.column) + 1 < sure(paths).length) {
+      return { row: way.row, column: sure(way.column) + 1, index: 0 };
     }
   }
 }
 
 /** The same place on the path above or below it. */
 export function placeAcross(steps: CampaignStep[], id: string, by: 1 | -1): Place | undefined {
-  const { index, row, column = 0 } = placeOf(steps, id)!;
+  const { index, row, column = 0 } = sure(placeOf(steps, id));
   const list = row && listAt(steps, { row, column: column + by });
   if (!list) {
     return;
@@ -298,14 +303,15 @@ export function targetsOf(steps: CampaignStep[], { row, column }: Omit<Place, 'i
   }
   const { steps: normal, spam = [] } = routesOf(steps);
   const route = allSteps(isForSpam(steps, { row, column }) ? spam : normal);
-  const list = listAt(steps, { row, column })!;
-  const end = list.at(-1)?.id ?? row!;
+  const list = sure(listAt(steps, { row, column }));
+  const end = list.at(-1)?.id ?? row;
   const ways = followers(steps);
   // Where it goes now does not count, so someone can choose that again.
-  const own = allSteps(steps).find(({ id }) => id === row)?.paths?.[column!]?.to;
+  const own = allSteps(steps).find(({ id }) => id === row)?.paths?.[sure(column)]?.to;
   const free = own ? followers(join(steps, { row, column })) : ways;
   return route.filter(
-    ({ id }) => id !== end && !reachable(id, free).has(end) && !list.some((one) => one.id === id),
+    ({ id }) =>
+      id !== end && !(end && reachable(id, free).has(end)) && !list.some((one) => one.id === id),
   );
 }
 
@@ -361,10 +367,13 @@ export function again(step: CampaignStep, newId: () => string): CampaignStep {
   const ids = new Map(allSteps([step]).map(({ id }) => [id, newId()]));
   const copy = (step: CampaignStep): CampaignStep => ({
     ...structuredClone(step),
-    id: ids.get(step.id)!,
+    id: sure(ids.get(step.id)),
     // It looks at the copy of its email, when that is copied too.
     ...(ids.has(step.settings.step as string) && {
-      settings: { ...structuredClone(step.settings), step: ids.get(step.settings.step as string)! },
+      settings: {
+        ...structuredClone(step.settings),
+        step: sure(ids.get(step.settings.step as string)),
+      },
     }),
     ...(step.paths && {
       paths: step.paths.map(({ id, steps, to }) => {

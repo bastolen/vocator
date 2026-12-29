@@ -1,13 +1,7 @@
+import { goodLink, only, px, writeCss, writeSides } from '../email-attributes.ts';
 import type { Network, Social } from '../email-content.ts';
-import {
-  goodLink,
-  only,
-  px,
-  writeCss,
-  writeSides,
-  type Drawing,
-  type Node,
-} from '../email-render.ts';
+import type { Drawing, Node } from '../email-render.ts';
+import { sure } from '../sure.ts';
 import { iconPath, sizesOf } from './social-icon.ts';
 
 /** The icons come from this Vocator. MJML would take them from its own website. */
@@ -16,10 +10,11 @@ export function drawSocial(block: Social, drawing: Drawing): Node {
   const { named } = block;
   const { size, gap, toName } = sizesOf(block);
   const half = gap / 2;
-  const { start, end, ...padding } = final.padding!;
+  const { start, end, ...padding } = sure(final.padding);
   const { 'letter-spacing': spacing, 'text-transform': transform, ...allowed } = words;
   const extra = writeCss(only({ 'letter-spacing': spacing, 'text-transform': transform }));
-  const src = (network: Network) => safe(media.publicUrl + iconPath(network, final.background!));
+  const src = (network: Network) =>
+    safe(media.publicUrl + iconPath(network, sure(final.background)));
   return {
     tagName: 'mj-social',
     attributes: {

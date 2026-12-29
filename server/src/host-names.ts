@@ -1,3 +1,5 @@
+import { sure } from './sure.ts';
+
 /**
  * The hosts that Vocator may send data to, as someone types them. The screen uses this too, so nothing in
  * here needs the server.
@@ -52,7 +54,7 @@ export function readHost(typed: string): Host | undefined {
   }
   const own = { ...(port && { port: String(Number(port)) }) };
   const all = other?.startsWith('*.');
-  const host = nameOf(six ?? (all ? other!.slice(2) : (other ?? text)));
+  const host = nameOf(six ?? (all ? sure(other).slice(2) : (other ?? text)));
   if (!host) {
     return;
   }

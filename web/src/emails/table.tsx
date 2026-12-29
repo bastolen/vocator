@@ -27,7 +27,9 @@ import {
 
 import { tableLimits, type Part, type Table } from '../../../server/src/email-content.ts';
 import { mix } from '../../../server/src/email-style.ts';
-import { finalOf, Frame, type Tools } from './block.tsx';
+import { sure } from '../sure.ts';
+import { useNewest } from '../use-newest.ts';
+import { finalOf, Frame, type Tools } from './block-parts.tsx';
 import { boxCss, classesOf, groupsOf, textCss } from './look.ts';
 import { Align, behindOf } from './style-panel.tsx';
 import {
@@ -125,8 +127,7 @@ export function TableBlock({ block, label, tools }: { block: Table; label: strin
   }
 
   // Tiptap can call these after a change from elsewhere, so they need the newest block.
-  const now = useRef({ block, tools, change, text, number });
-  now.current = { block, tools, change, text, number };
+  const now = useNewest({ block, tools, change, text, number });
   const [actions] = useState<CellActions>(() => ({
     write({ row, column }, parts) {
       const { block, tools } = now.current;
@@ -164,7 +165,7 @@ export function TableBlock({ block, label, tools }: { block: Table; label: strin
     if (!cell || event.altKey || event.metaKey || event.ctrlKey) {
       return;
     }
-    const at = { row: cell.parentElement!.dataset.at, column: cell.cellIndex };
+    const at = { row: sure(cell.parentElement).dataset.at, column: cell.cellIndex };
     const row = Number(at.row);
     const { column } = at;
     if (event.key === 'Tab') {
@@ -185,9 +186,9 @@ export function TableBlock({ block, label, tools }: { block: Table; label: strin
       return;
     }
     // Only from the first or the last line of the cell.
-    const range = getSelection()?.rangeCount ? getSelection()!.getRangeAt(0) : undefined;
+    const range = getSelection()?.rangeCount ? sure(getSelection()).getRangeAt(0) : undefined;
     const caret = range?.getClientRects()[0];
-    const box = cell.querySelector('[role=textbox]')!.getBoundingClientRect();
+    const box = sure(cell.querySelector('[role=textbox]')).getBoundingClientRect();
     const up = event.key === 'ArrowUp';
     if (caret && (up ? caret.top - box.top > 12 : box.bottom - caret.bottom > 12)) {
       return;
@@ -212,6 +213,7 @@ export function TableBlock({ block, label, tools }: { block: Table; label: strin
     label,
     icon,
     disabled: !can,
+    // eslint-disable-next-line react-hooks/refs -- This only runs after a choice from the menu.
     onSelect: () => requestAnimationFrame(() => change(make(), { row, column, ...to })),
   });
   const roomDown = rows.length < tableLimits.rows;
@@ -286,6 +288,7 @@ export function TableBlock({ block, label, tools }: { block: Table; label: strin
         const Tag = isHeader || (headerColumn && across === 0) ? 'th' : 'td';
         return (
           <Tag
+            // eslint-disable-next-line react/no-array-index-key -- Its place is what makes it this one.
             key={across}
             scope={Tag === 'th' ? (isHeader ? 'col' : 'row') : undefined}
             className={cx(
@@ -295,8 +298,8 @@ export function TableBlock({ block, label, tools }: { block: Table; label: strin
             style={{
               ...boxCss({ padding: innerPadding }),
               ...(line && {
-                border: `${border!.width}px ${line}`,
-                borderBottom: `${border!.width + (isHeader ? 1 : 0)}px ${line}`,
+                border: `${sure(border).width}px ${line}`,
+                borderBottom: `${sure(border).width + (isHeader ? 1 : 0)}px ${line}`,
               }),
               fontWeight: Tag === 'th' || final.bold ? 700 : 400,
               textAlign: aligns?.[across] ?? final.align,
@@ -396,6 +399,7 @@ export function TableBlock({ block, label, tools }: { block: Table; label: strin
             />
           </div>
         )}
+        {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- The keys come from what is inside it. */}
         <table ref={grid} onKeyDown={keys} className="w-full border-collapse">
           {headerRow && <thead>{lines[0]}</thead>}
           <tbody>{headerRow ? lines.slice(1) : lines}</tbody>

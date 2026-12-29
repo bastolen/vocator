@@ -1,4 +1,4 @@
-import type { PageBlock, PageTools } from '@vocator/plugin-kit/server';
+import type { Unchecked, PageBlock, PageTools } from '@vocator/plugin-kit/server';
 
 import {
   hasOtherFields,
@@ -20,7 +20,7 @@ export interface PageBlockInfo {
 
 export interface KnownPageBlock extends PageBlockInfo {
   plugin: string;
-  block: PageBlock<any>;
+  block: PageBlock<Unchecked>;
 }
 
 /** Where browsers get the script of a plugin for landing pages. Everyone may load it. */

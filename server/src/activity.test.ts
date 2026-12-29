@@ -6,6 +6,7 @@ import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import { forgetActivity, kinds, record, recordPlugins } from './activity.ts';
 import { createAuth } from './auth.ts';
 import type { Plugin } from './plugins.ts';
+import { sure } from './sure.ts';
 import { createTestDatabase, password, startVocator, type Send } from './testing.ts';
 
 const { db, url, drop } = await createTestDatabase();
@@ -136,7 +137,7 @@ test('passwords: changed, forgotten and chosen with a link', async () => {
   await ask('nobody@example.com');
   await ask(email);
   await vi.waitFor(() => expect(mails).toHaveLength(before + 2));
-  const link = mails.at(-1)!.match(/http\S+/)![0];
+  const link = sure(sure(mails.at(-1)).match(/http\S+/))[0];
   links.push(link);
   await vocator.logIn(email, link);
   expect(await log()).toEqual([
@@ -270,7 +271,7 @@ test('admin:create on the server', async () => {
       resolve(out + error),
     ),
   );
-  links.push(out.match(/http\S+/)![0]);
+  links.push(sure(out.match(/http\S+/))[0]);
   const { id } = await db
     .selectFrom('users')
     .select('id')
@@ -369,7 +370,7 @@ test('wrong passwords only count together within 15 minutes', async () => {
     const { rows } = await sql<{ last: number }>`
       select (failures->'tries'->-1->>'at')::bigint::float8 as last
       from login_attempts where email = ${email}`.execute(db);
-    expect(rows[0]!.last).toBeGreaterThan(Date.now() - 60_000);
+    expect(sure(rows[0]).last).toBeGreaterThan(Date.now() - 60_000);
   });
   expect(await triesOf(email)).toBe(2);
   expect(await log()).toEqual([]);
@@ -433,7 +434,7 @@ test('a long log comes in pages, also when many entries have the same time', asy
       if (!more) {
         return { ids, sizes };
       }
-      before = ids.at(-1)!;
+      before = sure(ids.at(-1));
     }
   };
   const all = await read('');
@@ -515,9 +516,9 @@ test('an entry never holds a password, a link or a code', async () => {
   expect((await log()).length).toBeGreaterThan(3);
   for (const secret of [...secrets, ...links.map((link) => new URL(link).hash.slice(1))]) {
     expect(secret.length).toBeGreaterThan(10);
-    expect(rows[0]!.all).not.toContain(secret);
+    expect(sure(rows[0]).all).not.toContain(secret);
   }
-  expect(rows[0]!.all).not.toMatch(/argon2|http|reset-password/);
+  expect(sure(rows[0]).all).not.toMatch(/argon2|http|reset-password/);
 });
 
 test('the filter offers every kind', async () => {

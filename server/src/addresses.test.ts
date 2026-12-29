@@ -9,6 +9,7 @@ import { afterAll, beforeAll, beforeEach, expect, onTestFinished, test, vi } fro
 
 import { normalRange } from './addresses.ts';
 import { connect } from './database.ts';
+import { sure } from './sure.ts';
 import {
   createTestDatabase,
   password,
@@ -379,7 +380,7 @@ test('of two administrators at the same moment, one is asked to look again', asy
     });
   const answers = await Promise.all([add('192.0.2.1'), add('192.0.2.2'), add('192.0.2.3')]);
   expect(answers.map(({ status }) => status).sort()).toEqual([200, 409, 409]);
-  const refused = answers.find(({ status }) => status === 409)!;
+  const refused = sure(answers.find(({ status }) => status === 409));
   expect(await codeOf(refused)).toBe('409 changed-meanwhile');
   expect((await read()).allowed).toHaveLength(1);
 });

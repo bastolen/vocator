@@ -6,6 +6,7 @@ import type { CampaignContent, CampaignStep } from './campaign-content.ts';
 import { formAfter, formTexts, type FormBlock } from './form-content.ts';
 import { createVisits } from './form-visits.ts';
 import type { Failure } from './mail.ts';
+import type { Json } from './testing-json.ts';
 import { createTestDatabase, startVocator, testSecret, type Send } from './testing.ts';
 
 const { db, drop } = await createTestDatabase();
@@ -229,7 +230,7 @@ test('the route only has steps that work without a contact', async () => {
   );
   const problems = async (spam: CampaignStep[]) => {
     await save(id, [step('w', 'wait', hour)], { form }, { spam });
-    return (await answer(admin(`${path}/${id}`))).problems.map(({ at, problem }: any) => [
+    return (await answer(admin(`${path}/${id}`))).problems.map(({ at, problem }: Json) => [
       at,
       problem,
     ]);

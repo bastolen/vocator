@@ -1,6 +1,6 @@
 import { sql, type Kysely } from 'kysely';
 
-import type { CampaignStepProblem, Database, User } from '@vocator/plugin-kit/server';
+import type { CampaignStepProblem, Database, User, Unchecked } from '@vocator/plugin-kit/server';
 
 import {
   FieldsSettings,
@@ -70,7 +70,10 @@ export interface ChangeTools {
   maker: Maker;
 }
 
-type Change = (settings: any, run: Omit<RunTools, 'values'> & { step: string }) => Promise<unknown>;
+type Change = (
+  settings: Unchecked,
+  run: Omit<RunTools, 'values'> & { step: string },
+) => Promise<unknown>;
 
 /** Whoever put the campaign live had to be allowed to do this, so the step itself may do it all. */
 const campaignItself: Pick<User, 'may' | 'reach'> = {
@@ -152,12 +155,14 @@ export function createContactSteps(tools: ChangeTools): Record<string, Change> {
 
     async segment({ segment: id, way }: SegmentSettings, { db, contactId, campaign, run }) {
       // An update that runs now would otherwise not see it, and turn it back.
-      const segment = await db
-        .selectFrom('segments')
-        .select(['id', 'name'])
-        .where('id', '=', id!)
-        .forUpdate()
-        .executeTakeFirst();
+      const segment =
+        id &&
+        (await db
+          .selectFrom('segments')
+          .select(['id', 'name'])
+          .where('id', '=', id)
+          .forUpdate()
+          .executeTakeFirst());
       if (!segment) {
         throw new CannotGoOn('The segment is not there any more.');
       }
@@ -165,7 +170,7 @@ export function createContactSteps(tools: ChangeTools): Record<string, Change> {
       const chosen = await db
         .selectFrom('segmentChoices')
         .select('included')
-        .where('segmentId', '=', id!)
+        .where('segmentId', '=', id)
         .where('contactId', '=', contactId)
         .where((where) =>
           where.or([where('chosenBy', 'is not', null), where('chosenApp', 'is not', null)]),
@@ -259,7 +264,7 @@ export async function checkSteps(
     : (await readFields(db)).filter((field) => field.sensitive).map(({ name }) => name);
   for (const { type, settings } of steps) {
     if (type === 'segment') {
-      await segmentToFill(db, user, rules, SegmentSettings.parse(settings).segment!);
+      await segmentToFill(db, user, rules, SegmentSettings.parse(settings).segment);
     }
     if (type === 'fields') {
       const { changes } = FieldsSettings.parse(settings);

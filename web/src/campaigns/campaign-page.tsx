@@ -38,6 +38,7 @@ import type { CampaignChoices } from '../../../server/src/campaigns.ts';
 import { useDraft, type Doc, type Home } from '../emails/draft.ts';
 import { NotSaved, useLeave } from '../emails/not-saved.tsx';
 import { lastAddress } from '../list-address.ts';
+import { sure } from '../sure.ts';
 import { usePhone } from '../use-phone.ts';
 import { useTask } from '../use-task.ts';
 import { words } from '../words.ts';
@@ -189,7 +190,8 @@ function OpenCampaign({
         settings?.field ||
         isSplitWrong ||
         (type &&
-          (isChosen({ type, settings: settings! }) || isWaitChosen({ type, settings: settings! }))),
+          (isChosen({ type, settings: sure(settings) }) ||
+            isWaitChosen({ type, settings: sure(settings) }))),
       )
     );
   });

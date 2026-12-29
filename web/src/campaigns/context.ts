@@ -6,6 +6,7 @@ import type { CampaignStep } from '../../../server/src/campaign-content.ts';
 import type { CampaignChoices } from '../../../server/src/campaigns.ts';
 import type { EntrySubject } from '../../../server/src/form-conditions.ts';
 import { dutch } from '../fields/use-fields.ts';
+import { sure } from '../sure.ts';
 import { namesOfEmails } from './wait-steps.ts';
 
 type Named = { id: string; name: string }[];
@@ -61,4 +62,4 @@ interface Open {
 }
 export const CampaignContext = createContext<Open | undefined>(undefined);
 
-export const useCampaign = () => useContext(CampaignContext)!;
+export const useCampaign = () => sure(useContext(CampaignContext));

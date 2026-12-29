@@ -5,5 +5,3 @@ CHANGELOG.md
 .release-please-manifest.json
 # The exact output that the tests of emails expect.
 server/src/fixtures/
-# ESLint writes this file.
-eslint-suppressions.json

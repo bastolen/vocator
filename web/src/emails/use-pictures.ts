@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { send, type Picture } from '../pictures/use-upload.ts';
+import { useNewest } from '../use-newest.ts';
 
 /** A picture that someone pasted or dropped, on its way to the block with this id. */
 export interface Upload {
@@ -21,8 +22,7 @@ export function usePictures(on: {
   const [uploads, setUploads] = useState<ReadonlyMap<string, number>>(new Map());
   const queue = useRef<Upload[]>([]);
   const request = useRef<XMLHttpRequest>(undefined);
-  const now = useRef(on);
-  now.current = on;
+  const now = useNewest(on);
   // A layout effect, so the draft hears about it before it saves for the last time.
   useLayoutEffect(
     () => () => {
@@ -33,7 +33,7 @@ export function usePictures(on: {
         now.current.onStop(left);
       }
     },
-    [],
+    [now],
   );
   useEffect(() => {
     // The browser asks whether someone is sure.
@@ -62,8 +62,8 @@ export function usePictures(on: {
     if (isBusy) {
       return;
     }
-    for (let next = queue.current[0]; next; next = queue.current[0]) {
-      const upload = next;
+    while (queue.current.length) {
+      const [upload] = queue.current as [Upload];
       try {
         const picture = await send(
           upload.file,

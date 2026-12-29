@@ -1,6 +1,8 @@
 import { once } from 'node:events';
 import { createServer, type AddressInfo } from 'node:net';
 
+import { sure } from './sure.ts';
+
 /**
  * A server with one mailbox and without encryption, for tests. It only knows what Vocator needs, so
  * anything that changes the mailbox fails. `got` is what it was asked.
@@ -17,7 +19,7 @@ export async function startImapServer(login: { user: string; password: string })
     let signingIn = '';
     socket.on('data', (data) => {
       const lines = (rest + data.toString()).split('\r\n');
-      rest = lines.pop()!;
+      rest = sure(lines.pop());
       for (const line of lines) {
         answer(line);
       }
@@ -36,7 +38,7 @@ export async function startImapServer(login: { user: string; password: string })
       const done = (...lines: string[]) => say(...lines, `${tag} OK done`);
       if (command === 'AUTHENTICATE') {
         got.push(command);
-        signingIn = tag!;
+        signingIn = sure(tag);
         return say('+ ');
       }
       got.push(`${command} ${about}`.trim());
@@ -59,10 +61,15 @@ export async function startImapServer(login: { user: string; password: string })
         return done(`* SEARCH ${found.map(({ uid }) => uid).join(' ')}`);
       }
       if (command === 'UID FETCH') {
-        const uids = more[0]!.split(',').flatMap((part) => {
-          const [from, to = from] = part.split(':').map(Number);
-          return Array.from({ length: to! - from! + 1 }, (_, index) => from! + index);
-        });
+        const uids = sure(more[0])
+          .split(',')
+          .flatMap((part) => {
+            const [from, to = from] = part.split(':').map(Number);
+            return Array.from(
+              { length: sure(to) - sure(from) + 1 },
+              (_, index) => sure(from) + index,
+            );
+          });
         box.emails.forEach(({ uid, at, source }, index) => {
           if (!uids.includes(uid)) {
             return;

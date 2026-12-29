@@ -12,7 +12,7 @@ import {
   TextTIcon,
   UserIcon,
 } from '@phosphor-icons/react';
-import { Fragment, useRef, useState, type ComponentProps } from 'react';
+import { Fragment, useCallback, useRef, useState, type ComponentProps } from 'react';
 
 import {
   Button,
@@ -47,6 +47,7 @@ import {
 } from '../../../server/src/rules.ts';
 import { stopWords } from '../contacts/contactable-words.ts';
 import { contactWords } from '../contacts/words.ts';
+import { sure } from '../sure.ts';
 import { words } from '../words.ts';
 import type { AboutRules } from './use-segments.ts';
 import { segmentWords } from './words.ts';
@@ -69,17 +70,22 @@ export function useTitleOf() {
   const contact = useWords(contactWords);
   const own = useWords(words);
   const stops = useWords(stopWords);
-  const titles: Record<string, string> = {
-    ...{ 'contact:first_name': contact.firstName, 'contact:last_name': contact.lastName },
-    ...{ 'contact:email': own.email, 'contact:phone': contact.phone },
-    ...{ 'contact:external_id': contact.externalId, tags: text.tags, owner: text.owner },
-    ...{ added: text.added, activity: text.activity, segment: text.segment },
-    ...{ unsubscribed: stops.unsubscribed, 'unsubscribed-reason': stops.unsubscribedReason },
-    'unsubscribed-cause': stops.unsubscribedCause,
-    ...{ blocked: stops.blocked, 'blocked-reason': stops.blockedReason },
-    ...{ campaign: text.inCampaign, 'campaign-done': text.throughCampaign },
-  };
-  return ({ on, title }: Subject) => title || titles[on] || on;
+  return useCallback(
+    ({ on, title }: Subject) => {
+      const titles: Record<string, string> = {
+        ...{ 'contact:first_name': contact.firstName, 'contact:last_name': contact.lastName },
+        ...{ 'contact:email': own.email, 'contact:phone': contact.phone },
+        ...{ 'contact:external_id': contact.externalId, tags: text.tags, owner: text.owner },
+        ...{ added: text.added, activity: text.activity, segment: text.segment },
+        ...{ unsubscribed: stops.unsubscribed, 'unsubscribed-reason': stops.unsubscribedReason },
+        'unsubscribed-cause': stops.unsubscribedCause,
+        ...{ blocked: stops.blocked, 'blocked-reason': stops.blockedReason },
+        ...{ campaign: text.inCampaign, 'campaign-done': text.throughCampaign },
+      };
+      return title || titles[on] || on;
+    },
+    [text, contact, own, stops],
+  );
 }
 
 interface Shared {
@@ -144,7 +150,7 @@ function Items({
     if (value === 'or') {
       return onChange({ match: 'any', rules: rules.map(plain) });
     }
-    const item = rules[index]!;
+    const item = sure(rules[index]);
     const next = value === 'and not' ? { ...item, not: true as const } : plain(item);
     onChange({ ...group, match: 'all', rules: rules.with(index, next) });
   }
@@ -178,6 +184,7 @@ function Items({
           />
         );
         return (
+          // eslint-disable-next-line react/no-array-index-key -- A row has nothing of its own that stays the same while someone types.
           <Fragment key={index}>
             {index > 0 ? (
               <RuleJoin
@@ -274,11 +281,11 @@ function OneRule({
     if (on === rule.on) {
       return;
     }
-    const next = about.subjects.find((subject) => subject.on === on)!;
-    onChange({ on, is: operatorsOf(next)[0]!, ...keep });
+    const next = sure(about.subjects.find((subject) => subject.on === on));
+    onChange({ on, is: sure(operatorsOf(next)[0]), ...keep });
   }
   function say(is: Operator) {
-    const stays = inputOf(subject!.kind, is) === inputOf(subject!.kind, rule.is);
+    const stays = inputOf(sure(subject).kind, is) === inputOf(sure(subject).kind, rule.is);
     onChange({ on: rule.on, is, ...(stays && { value: rule.value }), ...keep });
   }
 

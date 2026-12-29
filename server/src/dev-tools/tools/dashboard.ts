@@ -1,5 +1,6 @@
 import { sql } from 'kysely';
 
+import { sure } from '../../sure.ts';
 import { pick, random, unique, type Tool } from '../tool.ts';
 
 const day = 86_400_000;
@@ -111,7 +112,7 @@ export default {
         .insertInto('activity')
         .values(
           colleagues.map(({ id, name }, index) => ({
-            ...{ userId: id, userName: name, kind: kinds[index % kinds.length]! },
+            ...{ userId: id, userName: name, kind: sure(kinds[index % kinds.length]) },
             ...{ subjectName: index % kinds.length ? pick(names) : name, details: '{}' },
             at: new Date(Date.now() - (index + 1) * 3_100_000),
           })) as never,

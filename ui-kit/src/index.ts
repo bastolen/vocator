@@ -19,7 +19,6 @@ export {
   ColourField,
   DateField,
   Field,
-  FieldFrame,
   FileField,
   MergeField,
   NewPasswordField,
@@ -32,12 +31,12 @@ export {
   TextArea,
   type ChoicesFieldProps,
   type DateFieldProps,
-  type FieldProps,
   type FileFieldProps,
   type RadiosProps,
   type SwitchProps,
   type TagFieldProps,
 } from './components/fields.tsx';
+export { FieldFrame, type FieldProps } from './components/field-frame.tsx';
 export { Flag } from './components/flags.tsx';
 export { RowsField, type RowsFieldProps } from './components/rows-field.tsx';
 export * from './components/forms.tsx';

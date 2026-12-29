@@ -45,6 +45,8 @@ import { DragShown } from '../editor/parts.tsx';
 import type { Node, Place } from '../editor/tree.ts';
 import { newId } from '../emails/draft.ts';
 import { useDrag } from '../emails/use-drag.ts';
+import { sure } from '../sure.ts';
+import { useNewest } from '../use-newest.ts';
 import { usePhone } from '../use-phone.ts';
 import { useRoom } from '../use-room.ts';
 import { actionWords } from './action-words.ts';
@@ -187,7 +189,8 @@ export function CampaignEditor({
       onChange({ format: 1, start, stay, exits, ...routesOf(blocks) }),
   );
   const { canUndo, canRedo } = history;
-  useEffect(() => onSteps({ undo: canUndo, redo: canRedo }), [canUndo, canRedo]);
+  const tell = useNewest(onSteps);
+  useEffect(() => tell.current({ undo: canUndo, redo: canRedo }), [canUndo, canRedo, tell]);
 
   const describeStep = (step: CampaignStep) => describe(step, kinds, tools, text.chooseEmail);
   const nameOf = (step: CampaignStep) => isolate(describeStep(step).title);
@@ -243,14 +246,14 @@ export function CampaignEditor({
   /** What the path of a place is called, or nothing on the first line. */
   const pathOf = ({ row, column = 0 }: Omit<Place, 'index'>) => {
     if (row === startId) {
-      return isolate(text.routes[column]!);
+      return isolate(sure(text.routes[column]));
     }
     const split = stepAt(row);
-    return split && isolate(titlesOf(split)[column]!);
+    return split && isolate(sure(titlesOf(split)[column]));
   };
   /** The number is in the name, because the label on the line is only for the eye. */
   const sayPath = (step: CampaignStep, column: number) => {
-    const name = titlesOf(step)[column]!;
+    const name = sure(titlesOf(step)[column]);
     const runs = tookPath(step.id, column);
     return results ? resultText.onPath(name, runs, number(runs)) : name;
   };
@@ -326,8 +329,8 @@ export function CampaignEditor({
       return;
     }
     const { current } = history.now;
-    const from = placeOf(current, id)!;
-    if (needsContact(stepAt(id)!, place)) {
+    const from = sure(placeOf(current, id));
+    if (needsContact(sure(stepAt(id)), place)) {
       return;
     }
     const next = moveTo(current, id, place);
@@ -337,7 +340,7 @@ export function CampaignEditor({
       return stays ? undefined : noFit();
     }
     put(next);
-    const [path, name] = [pathOf(place), nameOf(stepAt(id)!)];
+    const [path, name] = [pathOf(place), nameOf(sure(stepAt(id)))];
     const at = stepsIn(next).findIndex((step) => step.id === id);
     setNews(
       path
@@ -354,7 +357,7 @@ export function CampaignEditor({
     if (!step) {
       return;
     }
-    const place = placeOf(current, id)!;
+    const place = sure(placeOf(current, id));
     put(without(current, id));
     const after = history.now.current;
     const list = listAt(after, place) ?? after;
@@ -401,13 +404,13 @@ export function CampaignEditor({
       return noFit();
     }
     history.set(next, typing && `${step.id}:${typing}`);
-    const count = gone < 0 ? 0 : allSteps(step.paths![gone]!.steps).length;
+    const count = gone < 0 ? 0 : allSteps(sure(sure(step.paths)[gone]).steps).length;
     if (!count) {
       return;
     }
     const after = history.now.current;
     toast({
-      title: text.pathGone(isolate(titlesOf(step)[gone]!), count, number(count)),
+      title: text.pathGone(isolate(sure(titlesOf(step)[gone])), count, number(count)),
       action: {
         label: text.undo,
         onClick: () => {
@@ -430,7 +433,7 @@ export function CampaignEditor({
     }
     const after = history.now.current;
     toast({
-      title: text.pathGone(isolate(text.routes[1]!), count, number(count)),
+      title: text.pathGone(isolate(sure(text.routes[1])), count, number(count)),
       action: {
         label: text.undo,
         onClick: () => {
@@ -444,7 +447,7 @@ export function CampaignEditor({
   function goOnAt(path: { row: string; column: number }, to?: string) {
     setJoining(undefined);
     put(join(history.now.current, path, to));
-    const name = pathOf(path)!;
+    const name = sure(pathOf(path));
     const target = stepAt(to);
     setNews(target ? text.joined(name, nameOf(target)) : text.ends(name));
   }
@@ -478,8 +481,7 @@ export function CampaignEditor({
     redo: () => takeStep('redo'),
   }));
 
-  const fromNowhere = useRef(takeStep);
-  fromNowhere.current = takeStep;
+  const fromNowhere = useNewest(takeStep);
   useEffect(() => {
     if (!mayEdit) {
       return;
@@ -494,7 +496,7 @@ export function CampaignEditor({
     }
     addEventListener('keydown', press);
     return () => removeEventListener('keydown', press);
-  }, [mayEdit]);
+  }, [mayEdit, fromNowhere]);
 
   /**
    * The keys of the editor: to walk through the steps, move, copy, paste, repeat and delete them.
@@ -517,7 +519,7 @@ export function CampaignEditor({
     }
     const index = all.indexOf(id);
     const step = stepAt(id);
-    const place = step ? placeOf(steps, id)! : { ...main, index: -1 };
+    const place = step ? sure(placeOf(steps, id)) : { ...main, index: -1 };
     const after = { ...place, index: place.index + 1 };
     const isUpDown = event.key === 'ArrowDown' || event.key === 'ArrowUp';
     /** On the canvas, up and down go to the path above or below. In the list, all is one line. */
@@ -561,7 +563,7 @@ export function CampaignEditor({
       const next = across
         ? closest(target, forward)
         : isWide && step && forward < 0
-          ? (listAt(steps, place)![place.index - 1]?.id ?? place.row ?? startId)
+          ? (sure(listAt(steps, place))[place.index - 1]?.id ?? place.row ?? startId)
           : all[index + forward];
       if (next) {
         go(next);
@@ -569,7 +571,7 @@ export function CampaignEditor({
     } else if (event.key === 'Home') {
       go(startId);
     } else if (event.key === 'End') {
-      go(all.at(-1)!);
+      go(sure(all.at(-1)));
     } else if ((event.key === 'Delete' || event.key === 'Backspace') && step && mayEdit) {
       remove(id);
     } else if (event.key === 'Escape' && open) {
@@ -714,7 +716,7 @@ export function CampaignEditor({
           title={kinds.find(step)?.title ?? (step.kind || step.type)}
           icon={describeStep(step).icon}
           usual={describeStep({ ...step, name: undefined }).title}
-          onChange={(part, typing) => change(stepAt(step.id)!, part, typing)}
+          onChange={(part, typing) => change(sure(stepAt(step.id)), part, typing)}
           onMove={{
             ...(all[1] !== step.id && {
               earlier: () => move(step.id, placeBeside(steps, step.id, -1)),
@@ -727,7 +729,7 @@ export function CampaignEditor({
             isFull(steps) || step.paths
               ? undefined
               : () => {
-                  const place = placeOf(steps, step.id)!;
+                  const place = sure(placeOf(steps, step.id));
                   add(again(step, newId), { ...place, index: place.index + 1 });
                 }
           }
@@ -738,7 +740,7 @@ export function CampaignEditor({
         />
       )
     );
-  const isOnSpam = step && isForSpam(steps, placeOf(steps, step.id)!);
+  const isOnSpam = step && isForSpam(steps, sure(placeOf(steps, step.id)));
   const panel = (className: string) =>
     isOnSpam ? (
       <CampaignContext value={forSpam}>{panelFor(className)}</CampaignContext>
@@ -774,7 +776,7 @@ export function CampaignEditor({
 
   const joinDialog = joining && stepAt(joining.row) && (
     <JoinDialog
-      value={stepAt(joining.row)!.paths?.[joining.column]?.to}
+      value={sure(stepAt(joining.row)).paths?.[joining.column]?.to}
       options={targetsOf(steps, joining).map((step) => ({
         ...{ value: step.id, label: describeStep(step).title },
         detail: `${describeStep(step).kind}, ${number(all.indexOf(step.id))}`,
@@ -832,7 +834,7 @@ export function CampaignEditor({
                     {step.paths.map(({ id, steps, to }, column) => (
                       <li key={id} aria-label={sayPath(step, column)} className="flex flex-col">
                         <PathName count={results && number(tookPath(step.id, column))}>
-                          {titlesOf(step)[column]!}
+                          {sure(titlesOf(step)[column])}
                         </PathName>
                         {rows(steps, { row: step.id, column }, to)}
                       </li>
@@ -846,7 +848,7 @@ export function CampaignEditor({
           })}
         </ol>
         {to && at.row && !last?.paths && (
-          <div className="ps-3">{goesOnAt(at.row, at.column!, to)}</div>
+          <div className="ps-3">{goesOnAt(at.row, sure(at.column), to)}</div>
         )}
       </>
     );
@@ -854,7 +856,7 @@ export function CampaignEditor({
 
   if (!isWide) {
     return (
-      <div onKeyDown={keys} className="flex items-start gap-6">
+      <div role="presentation" onKeyDown={keys} className="flex items-start gap-6">
         {help}
         {live}
         <div className="flex max-w-[640px] min-w-0 grow flex-col">
@@ -942,7 +944,7 @@ export function CampaignEditor({
                           className="flex shrink-0"
                         >
                           <PathName count={results && number(tookPath(step.id, column))}>
-                            {titlesOf(step)[column]!}
+                            {sure(titlesOf(step)[column])}
                           </PathName>
                         </span>
                         {row(steps, { row: step.id, column }, to)}
@@ -957,12 +959,14 @@ export function CampaignEditor({
         {hasEnd && (mayEdit || joins) && (
           <span
             data-place={mayEdit ? placeKey({ ...at, index: list.length }) : undefined}
-            data-point={joins ? `${endKey(at.row!, at.column!)}-end` : undefined}
+            data-point={joins ? `${endKey(sure(at.row), sure(at.column))}-end` : undefined}
             className="flex shrink-0 items-center"
           >
             {straight}
             {mayEdit && plus({ ...at, index: list.length }, last?.id ?? at.row ?? startId, true)}
-            {joins && <span className="ms-2 flex">{goesOnAt(at.row!, at.column!, to)}</span>}
+            {joins && (
+              <span className="ms-2 flex">{goesOnAt(sure(at.row), sure(at.column), to)}</span>
+            )}
           </span>
         )}
       </>
@@ -995,7 +999,7 @@ export function CampaignEditor({
               kinds={kinds.choices}
               className={fills ? 'absolute start-0 bottom-0 z-10' : 'mt-4'}
               onAdd={(kind) => {
-                const place = open && open !== startId ? placeOf(steps, open)! : undefined;
+                const place = open && open !== startId ? placeOf(steps, open) : undefined;
                 const next = step?.paths
                   ? { row: step.id, column: 0, index: 0 }
                   : place
@@ -1045,8 +1049,10 @@ function closest(from: HTMLElement, by: number) {
     return { x: left + width / 2, y: top + height / 2 };
   };
   const own = center(from);
-  const found = [...from.closest('[data-canvas]')!.querySelectorAll<HTMLElement>('[data-step]')]
-    .map((element) => ({ id: element.dataset.step!, ...center(element) }))
+  const found = [
+    ...sure(from.closest('[data-canvas]')).querySelectorAll<HTMLElement>('[data-step]'),
+  ]
+    .map((element) => ({ id: sure(element.dataset.step), ...center(element) }))
     .filter(({ y }) => (y - own.y) * by > 20)
     .map(({ id, x, y }) => ({ id, far: Math.hypot((x - own.x) * 2, y - own.y) }))
     .toSorted((one, other) => one.far - other.far);
@@ -1078,6 +1084,7 @@ function Room({
   const { element, room } = useRoom({ least: 440 });
   return (
     <div
+      role="presentation"
       ref={element}
       onKeyDown={onKeyDown}
       className="relative flex min-h-[440px] flex-col"

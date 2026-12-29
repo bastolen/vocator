@@ -39,6 +39,7 @@ import { aboutRules, checkUse } from './rule-access.ts';
 import { toCondition, type PluginRules } from './rule-query.ts';
 import { Rules } from './rules.ts';
 import { recountGone } from './segment-uses.ts';
+import { sure } from './sure.ts';
 import { setContactable } from './unsubscribing.ts';
 
 declare module '@vocator/plugin-kit/server' {
@@ -528,7 +529,7 @@ export async function matching(
         // Not who only joined a segment.
         .where('kind', 'like', 'contact.%')
         .$if(imported.only !== undefined, (query) =>
-          query.where('kind', '=', `contact.${imported.only!}`),
+          query.where('kind', '=', `contact.${sure(imported.only)}`),
         ),
     );
   }

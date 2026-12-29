@@ -17,6 +17,8 @@ import type { SendMail } from './mail.ts';
 import { migrations } from './migrations/index.ts';
 import type { PluginRules } from './rule-query.ts';
 import type { Env } from './settings.ts';
+import { sure } from './sure.ts';
+import type { Json } from './testing-json.ts';
 import { makeAdmin } from './users.ts';
 
 /** Makes an empty database next to the one you work with, which is left alone. */
@@ -122,8 +124,8 @@ export async function startVocator({
         },
       });
       for (const cookie of response.headers.getSetCookie()) {
-        const [, name, value] = cookie.match(/^([^=]+)=([^;]*)/)!;
-        cookies.set(name!, value!);
+        const [, name, value] = sure(cookie.match(/^([^=]+)=([^;]*)/));
+        cookies.set(sure(name), sure(value));
       }
       return response;
     };
@@ -220,7 +222,7 @@ export async function makeTestApp(
     const text = await response.text();
     return {
       status: response.status,
-      json: (text ? JSON.parse(text) : undefined) as Record<string, any>,
+      json: (text ? JSON.parse(text) : undefined) as Record<string, Json>,
     };
   };
 }

@@ -1,6 +1,8 @@
 import { sql } from 'kysely';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 
+import { sure } from './sure.ts';
+import type { Json } from './testing-json.ts';
 import {
   createTestDatabase,
   makeTestApp,
@@ -14,8 +16,6 @@ let vocator: Awaited<ReturnType<typeof startVocator>>;
 let admin: Send;
 let app: TestApp;
 let nobody: TestApp;
-type Json = Record<string, any>;
-
 beforeAll(async () => {
   vocator = await startVocator({ db });
   admin = await vocator.logInAsAdmin();
@@ -154,7 +154,7 @@ test('says how an import went, without what was in it', async () => {
     values ('people.csv', 'Ada', 'done', 8, ${JSON.stringify(result)}::jsonb) returning id`.execute(
     db,
   );
-  const shown = await ok(app('GET', `/imports/${rows[0]!.id}`));
+  const shown = await ok(app('GET', `/imports/${sure(rows[0]).id}`));
   expect(shown).toMatchObject({
     ...{ name: 'people.csv', startedBy: 'Ada', status: 'done', added: 5, skipped: 2, rows: 8 },
     reasons: [{ problem: 'email', field: 'externalId', count: 2 }],

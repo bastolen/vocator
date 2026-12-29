@@ -3,6 +3,8 @@ import { BlockList, isIP } from 'node:net';
 
 import type { Request } from 'express';
 
+import { sure } from './sure.ts';
+
 /** This computer and the network it is in, where a proxy such as Caddy runs. */
 const nearby = new BlockList();
 nearby.addSubnet('127.0.0.0', 8);
@@ -42,7 +44,7 @@ export function addressInHeader(request: IncomingMessage, name: string) {
   if (typeof value !== 'string' || !trustProxy(connectionOf(request), 0)) {
     return undefined;
   }
-  return normalAddress(value.split(',').at(-1)!.trim());
+  return normalAddress(sure(value.split(',').at(-1)).trim());
 }
 
 /**

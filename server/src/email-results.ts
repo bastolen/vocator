@@ -7,6 +7,7 @@ import type { BounceReason, Database, PluginContext } from '@vocator/plugin-kit/
 import { titleOf } from './contacts.ts';
 import { noEmail } from './emails.ts';
 import type { SentStatus } from './sending.ts';
+import { sure } from './sure.ts';
 
 const Id = z.object({ id: z.uuid() });
 const Which = z.object({ broadcast: z.uuid().optional() });
@@ -153,7 +154,7 @@ export function emailResultsRouter({ db, allow, timeZone }: Options) {
         .where(isOf({ email: id, broadcast }))
         .where('endedAt', 'is not', null)
         .where(user.reach('contacts.view', 'contacts.ownerId'))
-        .$if(only !== undefined, (all) => all.where(choices[only!]))
+        .$if(only !== undefined, (all) => all.where(choices[sure(only)]))
         .orderBy('endedAt', 'desc')
         .orderBy('sentEmails.id', 'desc')
         // One more than fits, to know whether there are others.
@@ -162,7 +163,7 @@ export function emailResultsRouter({ db, allow, timeZone }: Options) {
       const people = rows.slice(0, limit).map((row): EmailPerson => {
         const { firstName, lastName, email, externalId, endedAt, ...rest } = row;
         const contact = titleOf({ firstName, lastName, email, externalId });
-        return { ...rest, contact, at: endedAt! };
+        return { ...rest, contact, at: sure(endedAt) };
       });
       response.json({ people, more: rows.length > limit });
     },
@@ -213,7 +214,7 @@ async function count(db: Kysely<Database>, which: Which): Promise<EmailNumbers> 
     .select(sql<number>`coalesce(sum(opens), 0)::int`.as('opened'))
     .where(isOpenOf(which))
     .executeTakeFirstOrThrow();
-  return { ...rows[0]!, opened };
+  return { ...sure(rows[0]), opened };
 }
 
 /** Every hour of the first two days, then every day, and every week for a long time. */
@@ -230,7 +231,7 @@ async function draw(
       ) end as "from"
       from sent_emails where ${isOf(which)} and ${went}
     ) start`.execute(db);
-  const { from, hours } = starts[0]!;
+  const { from, hours } = sure(starts[0]);
   if (!from) {
     return { unit: 'day', points: [] };
   }

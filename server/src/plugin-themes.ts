@@ -7,6 +7,7 @@ import type { Database } from '@vocator/plugin-kit/server';
 
 import { isTaken } from './errors.ts';
 import type { Plugin } from './plugins.ts';
+import { sure } from './sure.ts';
 import { mostBytes, readTheme, ThemeError } from './theme-file.ts';
 import { addContents, columns, removeContents, removeUnused } from './themes.ts';
 import { writeZip } from './zip.ts';
@@ -42,7 +43,7 @@ export async function retirePluginThemes(db: Kysely<Database>, installed: Plugin
     const rows = await themesOf(transaction);
     await retire(
       transaction,
-      rows.filter(({ plugin }) => !ids.has(plugin!.split(':')[0]!)),
+      rows.filter(({ plugin }) => !ids.has(sure(sure(plugin).split(':')[0]))),
     );
   });
 }

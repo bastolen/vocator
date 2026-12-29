@@ -1,5 +1,14 @@
 import { createRequire } from 'node:module';
 
+import {
+  px,
+  writeBorder,
+  writeSides,
+  only,
+  writeCss,
+  goodLink,
+  breaks,
+} from './email-attributes.ts';
 import { drawCover, MjCover } from './email-blocks/cover.ts';
 import { drawDetails, plainDetails } from './email-blocks/details.ts';
 import { drawGallery, plainGallery } from './email-blocks/gallery.ts';
@@ -13,7 +22,6 @@ import { drawTable, plainTable } from './email-blocks/table.ts';
 import {
   fieldId,
   fieldInText,
-  isGoodLink,
   wholeLink,
   leavesOf,
   stylesOf,
@@ -47,13 +55,13 @@ import {
   resolve,
   resolveEmail,
   type Final,
-  type FinalBorder,
   type Group,
   type Style,
   type Theme,
 } from './email-style.ts';
 import { nowCalled } from './old-fields.ts';
 import { findOwnProblems, pluginBlocksIn, reasonOf, type PluginBlocks } from './plugin-blocks.ts';
+import { sure } from './sure.ts';
 import { tagLink } from './utm.ts';
 
 /** A part of an email in MJML. */
@@ -155,7 +163,7 @@ function findWarnings(html: string): Warning[] {
   const styles = html
     .replace(/<!--\[if (?!!mso)[^]*?<!\[endif\]-->/g, '')
     .matchAll(/<style\b[^>]*>([^]*?)<\/style/gi);
-  const size = [...styles].reduce((sum, [, css]) => sum + Buffer.byteLength(css!), 0);
+  const size = [...styles].reduce((sum, [, css]) => sum + Buffer.byteLength(sure(css)), 0);
   return size > mostHeadCss ? [{ problem: 'head-css', size, most: mostHeadCss }] : [];
 }
 
@@ -169,7 +177,7 @@ export async function render(content: Content, theme: Look = ownLook, media = no
   const cut = (made: string): Pieces =>
     made
       .split(new RegExp(`${mark}:(\\d+);`))
-      .map((piece, index) => (index % 2 ? places[Number(piece)]! : piece))
+      .map((piece, index) => (index % 2 ? sure(places[Number(piece)]) : piece))
       .filter((piece) => piece !== '');
   const utm = Object.fromEntries(
     utmTags.flatMap((tag) => (content.utm?.[tag]?.trim() ? [[tag, content.utm[tag].trim()]] : [])),
@@ -215,7 +223,7 @@ export async function render(content: Content, theme: Look = ownLook, media = no
   const left = [...links];
   const sameLink: PutLink = (link) => {
     const at = left.findIndex((other) => other.link === link);
-    return at < 0 ? putLink(link) : left.splice(at, 1)[0]!.place;
+    return at < 0 ? putLink(link) : sure(left.splice(at, 1)[0]).place;
   };
   const plain = leavesOf(content.blocks)
     .filter(({ id }) => !leftOut.has(id))
@@ -264,7 +272,7 @@ export async function render(content: Content, theme: Look = ownLook, media = no
         return '';
       }
       if (block.type === 'plugin') {
-        return plainPlugin(block, media.plugins!, rich, sameLink);
+        return plainPlugin(block, sure(media.plugins), rich, sameLink);
       }
       const text = write(block.text, put);
       if (block.type !== 'button') {
@@ -300,7 +308,7 @@ export async function findPluginProblems(
     if (serious.length) {
       return serious;
     }
-    const detail = await tryPlugin(block, plugins!);
+    const detail = await tryPlugin(block, sure(plugins));
     if (detail) {
       return [{ at: block.id, problem: 'broken' as const, detail }];
     }
@@ -570,21 +578,6 @@ function collectCss(look: Look, all: ReturnType<typeof stylesOf>) {
 }
 type Css = ReturnType<typeof collectCss>;
 
-export const px = (size: number) => `${Math.round(size * 100) / 100}px`;
-export const writeBorder = ({ width, style, color }: FinalBorder) =>
-  width ? `${px(width)} ${style} ${color}` : 'none';
-export const writeSides = (sides: NonNullable<Final['padding']>, rightToLeft: boolean) => {
-  const { top, end, bottom, start } = sides;
-  const all = [top, rightToLeft ? start : end, bottom, rightToLeft ? end : start];
-  return (top === bottom && start === end ? [top, end] : all).map(px).join(' ');
-};
-
-/** Attributes of MJML, or properties of CSS. What is not chosen is left out. */
-export const only = (attributes: Record<string, string | false | undefined>) =>
-  Object.fromEntries(
-    Object.entries(attributes).filter((entry): entry is [string, string] => Boolean(entry[1])),
-  );
-
 const writeBox = (
   { background, border, borderRadius, padding }: Partial<Final>,
   rightToLeft: boolean,
@@ -595,11 +588,6 @@ const writeBox = (
     'border-radius': borderRadius !== undefined && px(borderRadius),
     padding: padding && writeSides(padding, rightToLeft),
   });
-
-export const writeCss = (properties: Record<string, string>) =>
-  Object.entries(properties)
-    .map(([name, value]) => `${name}:${value};`)
-    .join('');
 
 function plainQuote({ lines, by }: Quote, put: Put, putLink: PutLink) {
   const words = lines.map(({ text }) => plainRich(text, put, putLink)).filter(Boolean);
@@ -671,7 +659,7 @@ function toTree(
           continue;
         }
         if (open) {
-          open.children!.push(...[draw(block, around, tools)].flat());
+          sure(open.children).push(...[draw(block, around, tools)].flat());
         } else {
           rows.push({ group, children: [(open = column([block], undefined, {}, around))] });
         }
@@ -680,7 +668,7 @@ function toTree(
       open = undefined;
       const { final, box, class: name } = lookOf(around, 'columns', block.style);
       const whole = block.columns.reduce((sum, { width }) => sum + width, 0);
-      const equal = block.columns.every(({ width }) => width === block.columns[0]!.width);
+      const equal = block.columns.every(({ width }) => width === sure(block.columns[0]).width);
       const row: Group = { kind: 'columns', style: block.style };
       rows.push({
         group,
@@ -905,9 +893,6 @@ const decode = (text: string) =>
 const inCode = (text: string) =>
   escape(text).replace(/[{}|]/g, (character) => `&#${character.charCodeAt(0)};`);
 
-export const goodLink = ({ link }: { link: string }) =>
-  isGoodLink(link.trim()) ? link.trim() : undefined;
-
 const isWebLink = (link: string) => /^https?:/i.test(link);
 
 /** Gives every link in the finished HTML its place, however someone wrote it in code. */
@@ -968,7 +953,7 @@ function draw(block: Leaf, groups: Group[], tools: Tools): Node | Node[] {
   const final = resolve(theme, email, groups, block);
   const { color, linkColor, fontSize, lineHeight, letterSpacing, bold, italic } = final;
   const [start, end] = rightToLeft ? ['right', 'left'] : ['left', 'right'];
-  const align = { start, end, center: 'center' }[final.align]!;
+  const align = sure({ start, end, center: 'center' }[final.align]);
   /** Their `background` is of what is inside. */
   const isFilled = block.type === 'button' || block.type === 'social';
 
@@ -989,7 +974,7 @@ function draw(block: Leaf, groups: Group[], tools: Tools): Node | Node[] {
     underline: { 'text-decoration': final.underline ? 'underline' : 'none' },
     uppercase: { 'text-transform': final.uppercase ? 'uppercase' : 'none' },
   };
-  const padding = writeSides(final.padding!, rightToLeft);
+  const padding = writeSides(sure(final.padding), rightToLeft);
   const behind = isFilled ? final.containerBackground : final.background;
   const around = choose({
     padding: { padding },
@@ -1012,7 +997,7 @@ function draw(block: Leaf, groups: Group[], tools: Tools): Node | Node[] {
   const own = (): Drawing => ({
     ...tools,
     ...{ final, words, box, pixelsHigh, around },
-    side: { start: start!, end: end!, center: 'center' },
+    side: { start: sure(start), end: sure(end), center: 'center' },
     surface:
       final.background ??
       backgroundIn(theme, email, groups) ??
@@ -1080,7 +1065,7 @@ function draw(block: Leaf, groups: Group[], tools: Tools): Node | Node[] {
           ...(bold && { 'font-weight': '700' }),
           ...css.add(block.type, block.style, options, fontSize),
         },
-        content: isList ? drawList(block, html, start!) : paragraphs(block.lines, html),
+        content: isList ? drawList(block, html, sure(start)) : paragraphs(block.lines, html),
       };
     }
     case 'quote': {
@@ -1099,13 +1084,13 @@ function draw(block: Leaf, groups: Group[], tools: Tools): Node | Node[] {
             fontSize,
           ),
         },
-        content: drawQuote(block, inside, safe, { start: start!, side: align, color }),
+        content: drawQuote(block, inside, safe, { start: sure(start), side: align, color }),
       };
     }
     case 'button': {
       const link = goodLink(block);
       const { background, border, borderRadius, height } = final;
-      const inside = final.innerPadding!;
+      const inside = sure(final.innerPadding);
       const wide = isWide(block);
       // The width of the text is what stays, and that cannot be less than nothing.
       const least = inside.start + inside.end + 2 * (border?.width ?? 0) + 1;
@@ -1113,8 +1098,8 @@ function draw(block: Leaf, groups: Group[], tools: Tools): Node | Node[] {
         ? '100%'
         : typeof final.width === 'number' && px(Math.max(final.width, least));
       const colour = choose({
-        background: { background: background! },
-        borderRadius: { 'border-radius': px(borderRadius!) },
+        background: { background: sure(background) },
+        borderRadius: { 'border-radius': px(sure(borderRadius)) },
       });
       const edge = choose({ border: { border: border ? writeBorder(border) : 'none' } });
       const room = choose({ innerPadding: { padding: writeSides(inside, rightToLeft) } });
@@ -1128,10 +1113,10 @@ function draw(block: Leaf, groups: Group[], tools: Tools): Node | Node[] {
         tagName: 'mj-button',
         attributes: {
           ...{ ...words, 'font-weight': bold ? '700' : '400', align },
-          ...{ color, 'background-color': background!, ...box },
+          ...{ color, 'background-color': sure(background), ...box },
           ...{
             'inner-padding': writeSides(inside, rightToLeft),
-            'border-radius': px(borderRadius!),
+            'border-radius': px(sure(borderRadius)),
           },
           ...{ 'line-height': `${Math.round(lineHeight * 100)}%` },
           ...only({ width, height: height !== undefined && px(height) }),
@@ -1149,7 +1134,7 @@ function draw(block: Leaf, groups: Group[], tools: Tools): Node | Node[] {
         ...css.add('spacer', block.style, `&{${around}}`),
       });
     case 'line': {
-      const { width: thick, style, color } = final.border!;
+      const { width: thick, style, color } = sure(final.border);
       const width = final.width === 'full' ? '100%' : final.width && px(final.width);
       const options = choose({
         border: { 'border-top': `${px(thick)} ${style} ${color}` },
@@ -1187,7 +1172,7 @@ function drawQuote(
 ) {
   const line = `3px solid ${color}`;
   // The softer colour is only sure to be readable next to the usual one.
-  const soft = color === colourOf(ownLook, ownLook.style!.color) ? '#595959' : color;
+  const soft = color === colourOf(ownLook, sure(ownLook.style).color) ? '#595959' : color;
   const cell =
     look === 'pull'
       ? `border-top:${line};border-bottom:${line};padding:16px 0`
@@ -1217,8 +1202,6 @@ function drawList(list: List, html: (parts: Part[]) => string, side: string) {
   };
   return write(nest(list.items), false);
 }
-
-export const breaks = (html: string) => html.replaceAll('\n', '<br>');
 
 /** MJML expects every part to be there. */
 const withDefaults = ({ attributes = {}, children = [], ...node }: Node): Node => ({

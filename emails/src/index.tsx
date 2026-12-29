@@ -3,6 +3,7 @@ import { render, toPlainText } from 'react-email';
 
 import header from './header.png?inline';
 import { Layout, type LayoutProps } from './layout.tsx';
+import { sure } from './sure.ts';
 import { securityWords, words, type SecurityEvent } from './words.ts';
 
 export type { SecurityEvent } from './words.ts';
@@ -18,7 +19,7 @@ export interface Email {
 export function emails(acceptLanguage?: string | null) {
   const wanted = acceptLanguage?.split(/[-,;]/)[0]?.toLowerCase() ?? '';
   const language = wanted in words ? wanted : 'en';
-  const text = words[language]!;
+  const text = sure(words[language]);
 
   const make = async (
     subject: string,

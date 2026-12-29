@@ -5,13 +5,15 @@ import { z } from 'zod';
 import type { Database, PluginContext, User } from '@vocator/plugin-kit/server';
 
 import type { CampaignContent } from './campaign-content.ts';
+import type { EndReason } from './campaign-ends.ts';
 import { closedRules, readRuns, type RunShown } from './campaign-history.ts';
 import { allSteps } from './campaign-paths.ts';
-import type { Context, EndReason } from './campaign-runs.ts';
+import type { Context } from './campaign-runs.ts';
 import { rulesOf } from './campaign-waits.ts';
 import { noContact, titleOf } from './contacts.ts';
 import { fail } from './errors.ts';
 import type { PluginRules } from './rule-query.ts';
+import { sure } from './sure.ts';
 
 /** Nobody looks through more runs of one person than this. */
 const mostRuns = 100;
@@ -257,7 +259,9 @@ export async function readResults(db: Kysely<Database>, chosen: Chosen): Promise
           .selectFrom('campaignVersions')
           .select(sql<number>`coalesce(sum(gone), 0)::int`.as('gone'))
           .where('campaignId', '=', chosen.id)
-          .$if(chosen.version !== undefined, (all) => all.where('number', '=', chosen.version!))
+          .$if(chosen.version !== undefined, (all) =>
+            all.where('number', '=', sure(chosen.version)),
+          )
           .executeTakeFirstOrThrow()
       : { gone: 0 },
     chosen.days === 'all'
@@ -267,7 +271,9 @@ export async function readResults(db: Kysely<Database>, chosen: Chosen): Promise
           .select(['step', sql<string | null>`nullif(path, '')`.as('path')])
           .select(sql<number>`sum(runs)::int`.as('runs'))
           .where('campaignId', '=', chosen.id)
-          .$if(chosen.version !== undefined, (all) => all.where('number', '=', chosen.version!))
+          .$if(chosen.version !== undefined, (all) =>
+            all.where('number', '=', sure(chosen.version)),
+          )
           .groupBy(['step', 'path'])
           .execute()
       : [],
@@ -285,7 +291,7 @@ export async function readResults(db: Kysely<Database>, chosen: Chosen): Promise
       one.paths[path] = (one.paths[path] ?? 0) + runs;
     }
   }
-  const all = counts.rows[0]!;
+  const all = sure(counts.rows[0]);
   return {
     ...all,
     // Each of those counts as a person, just like in the list of versions.
@@ -334,7 +340,7 @@ export async function listPeople(
     )
     .where(isOf(chosen))
     .$if(step !== undefined, (all) =>
-      all.where('campaignRuns.step', '=', step!).where('endedAt', 'is', null),
+      all.where('campaignRuns.step', '=', sure(step)).where('endedAt', 'is', null),
     )
     .$if(now, (all) => all.where('endedAt', 'is', null))
     // At a step, whoever goes on first is first. Otherwise, that is the newest one.
@@ -358,7 +364,7 @@ export async function listPeople(
         // Whoever asks for one step knows where all of these are.
         contact:
           isOpen && !(isHidden && step !== undefined)
-            ? { id: contactId!, name: titleOf({ firstName, lastName, email, externalId }) }
+            ? { id: sure(contactId), name: titleOf({ firstName, lastName, email, externalId }) }
             : null,
         entry: entryId && form ? { id: entryId, form } : null,
         dueAt: row.failed ? null : dueAt,

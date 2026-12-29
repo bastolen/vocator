@@ -1,5 +1,6 @@
 import { utmTags, type Content, type Utm } from './email-content.ts';
 import { slugOf } from './slug.ts';
+import { sure } from './sure.ts';
 
 /** The campaign of an email with this name. A name without Latin letters stays as it is. */
 export const campaignOf = (name: string) => slugOf(name) || name.trim();
@@ -22,7 +23,7 @@ export function renameCampaign(content: Content, from: string, to: string): Cont
 
 /** Splits an address in what comes before the UTM tags, the tags, and what comes after them. */
 export function splitLink(link: string, utm: Utm) {
-  const [, address = '', hash = ''] = link.match(/^([^#]*)(.*)$/s)!;
+  const [, address = '', hash = ''] = sure(link.match(/^([^#]*)(.*)$/s));
   const tags = utmTags.flatMap((tag) => {
     const value = utm[tag]?.trim();
     // A tag that is there already stays as it is.

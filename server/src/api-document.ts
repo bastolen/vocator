@@ -1,12 +1,13 @@
-import type { ApiSchema } from '@vocator/plugin-kit/server';
+import type { ApiSchema, Unchecked } from '@vocator/plugin-kit/server';
 
+import { changes, permissionsOf, statusOf, type KnownRequest } from './api-calls.ts';
 import { apiErrors, type ApiErrorCode } from './api-errors.ts';
 import type { ContactField } from './contact-fields.ts';
 import type { FieldType } from './field-types.ts';
 import type { PermissionGroup } from './permissions.ts';
-import { changes, permissionsOf, statusOf, type KnownRequest } from './public-api.ts';
+import { sure } from './sure.ts';
 
-type Json = Record<string, any>;
+type Json = Record<string, Unchecked>;
 
 interface About {
   groups: PermissionGroup[];
@@ -21,7 +22,7 @@ export function describeApi(requests: KnownRequest[], { groups, publicUrl, field
   const paths: Record<string, Json> = {};
   for (const request of requests) {
     paths[request.path] ??= {};
-    paths[request.path]![request.method.toLowerCase()] = describeRequest(request, groups);
+    sure(paths[request.path])[request.method.toLowerCase()] = describeRequest(request, groups);
   }
   const document = {
     openapi: '3.1.0',
@@ -102,7 +103,7 @@ const describeFields = (fields: ContactField[]) => ({
   description: 'The contact fields of this Vocator. `null` clears one.',
   properties: Object.fromEntries(
     fields.map(({ name, title, description, type, options, sensitive, least, most, maxLength }) => {
-      const { type: json, ...rest } = jsonTypes[type]!;
+      const { type: json, ...rest } = sure(jsonTypes[type]);
       const values = options.map(({ value }) => value);
       const about = [
         description,
@@ -224,10 +225,10 @@ function permissionLine(wanted: string[], groups: PermissionGroup[]) {
     return 'Every app may do this.';
   }
   const names = wanted.map((permission) => {
-    const group = groups.find(({ permissions }) =>
-      permissions.some(({ key }) => key === permission),
-    )!;
-    const { title } = group.permissions.find(({ key }) => key === permission)!;
+    const group = sure(
+      groups.find(({ permissions }) => permissions.some(({ key }) => key === permission)),
+    );
+    const { title } = sure(group.permissions.find(({ key }) => key === permission));
     return `**${title}** for **${group.title}** (\`${permission}\`)`;
   });
   return `The app needs ${names.join(' and ')}.`;

@@ -10,6 +10,7 @@ import { remember, saveReports } from './mail-reports.ts';
 import type { MailProblem, MailSettings } from './mail.ts';
 import { describeServer, isThisComputer, serverUrl, type Server } from './server-url.ts';
 import { namesOf, type Settings } from './settings.ts';
+import { sure } from './sure.ts';
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
@@ -119,7 +120,7 @@ export function createMailboxes({ db, settings, bounces, patience }: Options) {
           await remember(db, service, { heardAt: new Date() });
         }
         count += ours;
-        last = some.at(-1)!;
+        last = sure(some.at(-1));
         await save(service, { validity, lastUid: String(last) });
       }
       if (!isKnown && !last) {

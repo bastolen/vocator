@@ -6,6 +6,8 @@ import type { Kysely } from 'kysely';
 
 import type { Database } from '@vocator/plugin-kit/server';
 
+import { sure } from './sure.ts';
+
 const hashWith = promisify(argon2);
 
 // Slow and memory-hungry on purpose, so a stolen database is hard to crack. The settings are stored
@@ -37,12 +39,12 @@ export function createVerifyPassword(db: Kysely<Database>) {
     const parts = hash.match(/^\$argon2id\$v=19\$m=(\d+),t=(\d+),p=(\d+)\$([^$]+)\$([^$]+)$/);
     if (parts) {
       const [, m, t, p, salt, expected] = parts;
-      const found = await calculate(password, Buffer.from(salt!, 'base64'), {
-        m: +m!,
-        t: +t!,
-        p: +p!,
+      const found = await calculate(password, Buffer.from(sure(salt), 'base64'), {
+        m: +sure(m),
+        t: +sure(t),
+        p: +sure(p),
       });
-      return timingSafeEqual(found, Buffer.from(expected!, 'base64'));
+      return timingSafeEqual(found, Buffer.from(sure(expected), 'base64'));
     }
     // Vocator used scrypt at first. Replace such a hash now that the password is known.
     if (!(await verifyScrypt({ hash, password }))) {

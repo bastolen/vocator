@@ -4,6 +4,8 @@ import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 import type { PluginRules } from './rule-query.ts';
 import type { Rule, RuleGroup } from './rules.ts';
 import { updateAll } from './segment-updates.ts';
+import { sure } from './sure.ts';
+import type { Json } from './testing-json.ts';
 import { createTestDatabase, startVocator, type Send } from './testing.ts';
 import { runUpdates } from './update-segments.ts';
 
@@ -84,7 +86,7 @@ async function moves(id: string) {
     .orderBy('at', 'desc')
     .execute();
   return moves.map(({ email, kind, userName }) =>
-    [nameOf({ email: email! }), kind.split('.')[1], userName && 'by hand']
+    [nameOf({ email: sure(email) }), kind.split('.')[1], userName && 'by hand']
       .filter(Boolean)
       .join(' '),
   );
@@ -148,7 +150,7 @@ test('groups go inside groups', async () => {
   await contact('student', { fields: { country: 'NL', my_orders: 9 }, ...tagged });
   await contact('belgian', { fields: { country: 'BE', my_orders: 9 } });
   const { tags } = await answer(admin(`${address}/about`));
-  const student = tags.find(({ name }: any) => name === 'Student').id;
+  const student = tags.find(({ name }: Json) => name === 'Student').id;
   const rules = all(
     { on: 'contact:country', is: 'any', value: ['NL'] },
     any(
@@ -275,7 +277,7 @@ test('rules about tags', async () => {
   await contact('one', { addTags: ['One'] });
   await contact('none');
   const { tags } = await answer(admin(`${address}/about`));
-  const value = ['One', 'Two'].map((name) => tags.find((tag: any) => tag.name === name).id);
+  const value = ['One', 'Two'].map((name) => tags.find((tag: Json) => tag.name === name).id);
   expect(await fits(all({ on: 'tags', is: 'any', value }))).toEqual(['both', 'one']);
   expect(await fits(all({ on: 'tags', is: 'all', value }))).toEqual(['both']);
   expect(await fits(all({ on: 'tags', is: 'none', value }))).toEqual(['none']);
@@ -344,7 +346,7 @@ test('remembers how many people were in it over time', async () => {
   /** The numbers of all periods together, and the last one. */
   async function sums() {
     const { points } = await history();
-    const sum = (what: string) => points.reduce((sum: number, point: any) => sum + point[what], 0);
+    const sum = (what: string) => points.reduce((sum: number, point: Json) => sum + point[what], 0);
     return [points.at(-1).people, sum('joined'), sum('left')];
   }
   expect(await history()).toEqual({ unit: 'hour', points: [] });
@@ -379,7 +381,7 @@ test('the graph has a point for every day, week or month, also when nothing chan
   });
   expect(points[4]).toMatchObject({ people: 100, joined: 0, left: 0 });
   expect(points.at(-1)).toMatchObject({ people: 103, joined: 0, left: 0 });
-  const total = (what: string) => points.reduce((sum: number, one: any) => sum + one[what], 0);
+  const total = (what: string) => points.reduce((sum: number, one: Json) => sum + one[what], 0);
   expect([total('joined'), total('left')]).toEqual([106, 3]);
 
   await add(200, 90, 90, 0);
@@ -489,7 +491,7 @@ test('a sensitive field stays closed for who may not see it, also through anothe
     ...{ 'contacts.view': 'all', 'segments.view': 'all', 'segments.edit': 'all' },
   });
   const about = await answer(editor(`${address}/about`));
-  expect(about.subjects.map(({ on }: any) => on)).not.toContain('contact:my_health');
+  expect(about.subjects.map(({ on }: Json) => on)).not.toContain('contact:my_health');
   expect(about.segments).toEqual([]);
   expect(await answer(editor(`/auth/api/segments/of/${anna}`))).toEqual([]);
   const refused = [403, 'not-allowed'];
@@ -579,7 +581,7 @@ test('rules of a plugin count, and without the plugin the people stay', async ()
 /** What someone reads about segments on the page of a contact. */
 async function told(contactId: string, send = admin) {
   const { events } = await answer(send(`/auth/api/contacts/${contactId}/events?only=segments`));
-  return events.map(({ kind, userName, details }: any) =>
+  return events.map(({ kind, userName, details }: Json) =>
     [kind, details.segment, details.cause, userName].filter(Boolean).join(' '),
   );
 }

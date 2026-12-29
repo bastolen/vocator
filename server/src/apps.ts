@@ -6,11 +6,13 @@ import type { Database, Permissions, PluginContext, User } from '@vocator/plugin
 
 import { changes, record } from './activity.ts';
 import { normalRange } from './addresses.ts';
+import { requestDays } from './api-calls.ts';
 import { giveKey } from './app-keys.ts';
 import { fail, isTaken } from './errors.ts';
 import { connections, disconnect, isReturnAddress, oauthPlaces } from './oauth.ts';
 import { covers, type PermissionGroup, type RoleRights } from './permissions.ts';
-import { requestDays, type PublicApi } from './public-api.ts';
+import type { PublicApi } from './public-api.ts';
+import { sure } from './sure.ts';
 import { dayIn, startOfDay } from './time-zone.ts';
 
 const Id = z.object({ id: z.uuid() });
@@ -106,7 +108,7 @@ export function appsRouter(options: Options) {
       .$call((query) => ({
         async read(user: User, id?: string) {
           const apps = await query
-            .$if(id !== undefined, (one) => one.where('apps.id', '=', id!))
+            .$if(id !== undefined, (one) => one.where('apps.id', '=', sure(id)))
             .orderBy('apps.name')
             .execute();
           return apps.map(({ permissions, addresses, expiresAt, roles, ...app }) => ({
@@ -294,7 +296,7 @@ export function appsRouter(options: Options) {
       // The command `cleanup:run` deletes older ones, and it can be a while ago that it ran.
       .where('at', '>=', sql<Date>`now() - ${requestDays} * interval '1 day'`)
       .$if(show === 'errors', (query) => query.where(sql<boolean>`status >= 400`))
-      .$if(before !== undefined, (query) => query.where('id', '<', before!))
+      .$if(before !== undefined, (query) => query.where('id', '<', sure(before)))
       .orderBy('id', 'desc')
       // One more than fits, to know whether there are older ones.
       .limit(pageSize + 1)

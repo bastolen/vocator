@@ -18,6 +18,7 @@ import {
   type Question,
 } from './form-content.ts';
 import { findFormProblems } from './form-problems.ts';
+import { sure } from './sure.ts';
 import { createTestDatabase, startVocator, type Send } from './testing.ts';
 
 const { db, drop } = await createTestDatabase();
@@ -354,9 +355,9 @@ test('knows which fields a question can fill, and which options they have', () =
   expect(fillable(question('text'))).not.toContain('email');
   expect(fillable(question('plugin'))).toEqual([]);
   expect(fillable(question('plugin'), 'number')).toContain('number');
-  const field = fields.find(({ name }) => name === 'course')!;
+  const field = sure(fields.find(({ name }) => name === 'course'));
   expect(unknownOptions(course as never, field).map(({ value }) => value)).toEqual(['drawing']);
-  expect(unknownOptions(course as never, standardFields[0]!)).toEqual([]);
+  expect(unknownOptions(course as never, sure(standardFields[0]))).toEqual([]);
 });
 
 test('makes a name that is free', () => {

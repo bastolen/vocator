@@ -9,15 +9,17 @@ import {
   textOf,
   type PatternBlock as Pattern,
 } from '../../../server/src/email-content.ts';
-import { AnyBlock, Frame, type Tools } from '../emails/block.tsx';
+import { Frame, type BlockComponent, type Tools } from '../emails/block-parts.tsx';
 import { patternWords } from './words.ts';
 
 /** What is in a synced pattern, as the email shows it. Nobody can change it here. */
 export function PatternBlock({
+  Any,
   block,
   label,
   tools,
 }: {
+  Any: BlockComponent;
   block: Pattern;
   label: string;
   tools: Tools;
@@ -76,7 +78,7 @@ export function PatternBlock({
       <p className="v-tools sr-only">{words.filter(Boolean).join(' ')}</p>
       <div inert>
         {inside.map((one) => (
-          <AnyBlock key={one.id} block={one} tools={{ ...tools, ...still, blocks: inside }} />
+          <Any key={one.id} block={one} tools={{ ...tools, ...still, blocks: inside }} />
         ))}
       </div>
     </Frame>

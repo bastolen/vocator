@@ -18,7 +18,8 @@ import {
   type ReactNode,
 } from 'react';
 
-import { useUser, type CampaignStepScreen } from '@vocator/plugin-kit/screen';
+import { useUser } from '@vocator/plugin-kit/screen';
+import type { Unchecked, CampaignStepScreen } from '@vocator/plugin-kit/screen';
 import { useLanguage, useWords, type Icon } from '@vocator/ui-kit';
 
 import {
@@ -33,6 +34,8 @@ import {
   type WaitSettings,
 } from '../../../server/src/campaign-content.ts';
 import type { Plugin } from '../app.tsx';
+import { sure } from '../sure.ts';
+import { useNewest } from '../use-newest.ts';
 import { actionSteps, leave } from './action-steps.ts';
 import { actionWords } from './action-words.ts';
 import type { OwnTools } from './context.ts';
@@ -56,7 +59,7 @@ export interface StepKind {
   state: 'loading' | 'failed' | 'ready';
   /** Whether this person can add it. */
   mayAdd: boolean;
-  screen?: CampaignStepScreen<any>;
+  screen?: CampaignStepScreen<Unchecked>;
 }
 
 const email: CampaignStepScreen<EmailSettings> = {
@@ -80,7 +83,7 @@ const split: CampaignStepScreen<SplitSettings> = {
   look: 'tile',
   paths(settings, tools) {
     const ids = [...settings.paths.map(({ id }) => id), elsePath];
-    return splitNames(settings, tools).map((title, index) => ({ id: ids[index]!, title }));
+    return splitNames(settings, tools).map((title, index) => ({ id: sure(ids[index]), title }));
   },
   Settings: SplitFields,
 };
@@ -97,7 +100,7 @@ const random: CampaignStepScreen<RandomSettings> = {
   paths(settings, tools) {
     const say = new Intl.NumberFormat(tools.locale, { style: 'percent' });
     return randomNames(settings, tools).map((title, index) => {
-      const { id, percent } = settings.paths[index]!;
+      const { id, percent } = sure(settings.paths[index]);
       return { id, title: `${title}, ${say.format(percent / 100)}` };
     });
   },
@@ -107,7 +110,7 @@ const random: CampaignStepScreen<RandomSettings> = {
 type Own<Settings> = Omit<CampaignStepScreen<Settings>, 'title' | 'paths' | 'Settings'> & {
   title: (settings: Settings, tools: OwnTools) => string | undefined;
   paths: (settings: Settings, tools: OwnTools) => { id: string; title: string }[];
-  Settings: (props: any) => ReactNode;
+  Settings: (props: Unchecked) => ReactNode;
 };
 
 const response: Own<ResponseSettings> = {
@@ -118,7 +121,7 @@ const response: Own<ResponseSettings> = {
     const ids = [...settings.paths.map(({ id }) => id), elsePath];
     const { everyoneElse } = language === 'nl' ? campaignWords.nl : campaignWords.en;
     return responseNames(settings, language, everyoneElse).map((title, index) => ({
-      ...{ id: ids[index]!, title },
+      ...{ id: sure(ids[index]), title },
     }));
   },
   Settings: ResponseFields,
@@ -138,7 +141,7 @@ const until: Own<UntilSettings> = {
   Settings: UntilFields,
 };
 
-type Screens = Record<string, CampaignStepScreen<any>>;
+type Screens = Record<string, CampaignStepScreen<Unchecked>>;
 const StepsContext = createContext<{ added: StepKind[]; load: () => void }>({
   added: [],
   load: () => {},
@@ -156,8 +159,7 @@ export function CampaignStepsProvider({
   const { may } = useUser();
   const [screens, setScreens] = useState<Record<string, Screens | 'failed'>>({});
   const started = useRef(new Set<string>());
-  const now = useRef(plugins);
-  now.current = plugins;
+  const now = useNewest(plugins);
 
   const load = useCallback(() => {
     for (const { id, campaignSteps, error, screen } of now.current) {
@@ -170,7 +172,7 @@ export function CampaignStepsProvider({
         () => setScreens((all) => ({ ...all, [id]: 'failed' })),
       );
     }
-  }, []);
+  }, [now]);
 
   const known = useMemo(
     () => ({
@@ -195,7 +197,7 @@ export function CampaignStepsProvider({
   return (
     <StepsContext value={known}>
       {styles.map(({ id, style }) => (
-        <link key={id} rel="stylesheet" href={style!} precedence="default" />
+        <link key={id} rel="stylesheet" href={sure(style)} precedence="default" />
       ))}
       {children}
     </StepsContext>
@@ -217,21 +219,24 @@ export function useStepKinds() {
       { ...own, type: 'wait', title: text.wait, icon: ClockIcon, screen: wait },
       {
         ...{ ...own, type: 'until', title: waits.until, icon: HourglassIcon },
-        screen: until as CampaignStepScreen<any>,
+        screen: until as CampaignStepScreen<Unchecked>,
       },
       { ...own, type: 'split', title: text.split, icon: GitBranchIcon, screen: split },
       {
         ...{ ...own, type: 'response', title: waits.response, icon: CursorClickIcon },
-        screen: response as CampaignStepScreen<any>,
+        screen: response as CampaignStepScreen<Unchecked>,
       },
       { ...own, type: 'random', title: text.random, icon: ShuffleIcon, screen: random },
       ...actionSteps(language).map(([type, screen, permission]) => ({
         ...{ ...own, type, title: titles[type], icon: screen.icon as Icon },
-        ...{ screen: screen as CampaignStepScreen<any>, mayAdd: !permission || may(permission) },
+        ...{
+          screen: screen as CampaignStepScreen<Unchecked>,
+          mayAdd: !permission || may(permission),
+        },
       })),
       {
         ...{ ...own, type: 'leave', title: text.leave, icon: leave.icon as Icon },
-        screen: leave as CampaignStepScreen<any>,
+        screen: leave as CampaignStepScreen<Unchecked>,
       },
       ...added,
     ];

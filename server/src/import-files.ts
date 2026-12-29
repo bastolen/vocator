@@ -15,6 +15,7 @@ import {
   type CsvRow,
 } from './csv.ts';
 import { fail } from './errors.ts';
+import { sure } from './sure.ts';
 
 export const importLimits = {
   bytes: 10 * 1024 ** 3,
@@ -126,7 +127,7 @@ async function readFile(db: Kysely<Database>, importId: string, from: number, le
   if (!rows.length) {
     return Buffer.alloc(0);
   }
-  const start = from - Number(rows[0]!.position);
+  const start = from - Number(sure(rows[0]).position);
   return Buffer.concat(rows.map(({ bytes }) => bytes)).subarray(start, start + length);
 }
 

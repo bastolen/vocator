@@ -24,6 +24,7 @@ import { csv } from './export-csv.ts';
 import type { FieldType, FieldValue } from './field-types.ts';
 import { notAllowed } from './permissions.ts';
 import type { PluginRules } from './rule-query.ts';
+import { sure } from './sure.ts';
 
 /** The kinds of files that plugins make, by `hello:json`. */
 export type ExportFormats = Map<string, { permission?: string; format: ExportFormat }>;
@@ -146,7 +147,7 @@ async function readColumns(
   const fields = await readFields(db);
   return asked.map(({ id, title, value: asValue }) => {
     if (Object.hasOwn(mainColumns, id)) {
-      return { id, title, ...mainColumns[id]! };
+      return { id, title, ...sure(mainColumns[id]) };
     }
     const field = fields.find(({ name }) => id === `field:${name}`);
     if (!field) {

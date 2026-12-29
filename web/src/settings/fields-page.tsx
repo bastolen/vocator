@@ -47,6 +47,7 @@ import { moveField, placeOf, stepField, stepGroup } from '../fields/layout.ts';
 import { useFields, type ContactField, type DeletedField } from '../fields/use-fields.ts';
 import { fieldWords } from '../fields/words.ts';
 import { useFieldTypes } from '../plugin-parts.tsx';
+import { sure } from '../sure.ts';
 import { useQuickTask, useTask } from '../use-task.ts';
 import { useWhen } from '../when.ts';
 import { words } from '../words.ts';
@@ -98,11 +99,11 @@ export function FieldsPage() {
   function describe(what: Moved, groups: FieldGroup[]) {
     if (what.group !== undefined) {
       const place = groups.findIndex(({ id }) => id === what.group);
-      return text.groupMoved(isolate(groupTitle(groups[place]!)), number(place + 1));
+      return text.groupMoved(isolate(groupTitle(sure(groups[place]))), number(place + 1));
     }
     const { group, index } = placeOf(groups, what.field);
     const title = isolate(titleOf(what.field));
-    return text.moved(title, number(index + 1), isolate(groupTitle(groups[group]!)));
+    return text.moved(title, number(index + 1), isolate(groupTitle(sure(groups[group]))));
   }
 
   async function save(next: FieldGroup[], what: Moved) {
@@ -133,7 +134,7 @@ export function FieldsPage() {
       const title = isolate(
         what.field !== undefined
           ? titleOf(what.field)
-          : groupTitle(groups.find(({ id }) => id === what.group)!),
+          : groupTitle(sure(groups.find(({ id }) => id === what.group))),
       );
       setSaid(
         state === 'moved'
@@ -267,7 +268,7 @@ export function FieldsPage() {
       {(open?.kind === 'new' || (open?.kind === 'edit' && field)) && (
         <FieldForm
           field={field}
-          groups={data!.groups}
+          groups={sure(data).groups}
           onClose={close}
           onSaved={() => {
             close();
@@ -276,12 +277,12 @@ export function FieldsPage() {
         />
       )}
       {(open?.kind === 'new-group' || (open?.kind === 'rename' && group)) && (
-        <GroupForm group={group} groups={data!.groups} onClose={close} reload={reload} />
+        <GroupForm group={group} groups={sure(data).groups} onClose={close} reload={reload} />
       )}
       {open?.kind === 'delete-group' && group && (
         <DeleteGroup
           group={group}
-          first={data!.groups.find((one) => one !== group)!}
+          first={sure(sure(data).groups.find((one) => one !== group))}
           onClose={close}
           reload={reload}
         />
@@ -290,16 +291,21 @@ export function FieldsPage() {
         <MoveToGroup
           title={titleOf(open.name)}
           groups={groups}
-          now={groups[placeOf(groups, open.name).group]!.id}
+          now={sure(groups[placeOf(groups, open.name).group]).id}
           onClose={close}
           onMove={(id) => {
-            const { fields } = groups.find((group) => group.id === id)!;
+            const { fields } = sure(groups.find((group) => group.id === id));
             void save(moveField(groups, open.name, id, fields.length), { field: open.name });
           }}
         />
       )}
       {open?.kind === 'delete' && field && (
-        <DeleteField field={field} days={data!.daysToRestore} onClose={close} reload={reload} />
+        <DeleteField
+          field={field}
+          days={sure(data).daysToRestore}
+          onClose={close}
+          reload={reload}
+        />
       )}
       {gone && <EraseField field={gone} onClose={close} reload={reload} />}
     </Page>

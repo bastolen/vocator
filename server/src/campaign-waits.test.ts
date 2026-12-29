@@ -8,6 +8,7 @@ import type { Content } from './email-content.ts';
 import { formAfter, formTexts, type FormBlock } from './form-content.ts';
 import { createVisits } from './form-visits.ts';
 import type { Failure } from './mail.ts';
+import { sure } from './sure.ts';
 import { createTestDatabase, startVocator, testSecret, type Send } from './testing.ts';
 
 const { db, drop } = await createTestDatabase();
@@ -241,7 +242,7 @@ test('a click of just now waits until it is clear that it was a person', async (
   await letTimePass(other.id, '2 hours');
   await run();
   expect(await did(other.id)).toEqual(['email', 'wait']);
-  expect((await dueAt(other.id))!.getTime()).toBeGreaterThan(Date.now());
+  expect(sure(await dueAt(other.id)).getTime()).toBeGreaterThan(Date.now());
 });
 
 test('waiting goes on when the email comes back later', async () => {
@@ -265,7 +266,7 @@ test('waiting for a click goes on right after it, or when the time is over', asy
   const [fast, slow] = [await start(await steps()), await start(await steps())];
   await run();
   await run();
-  const left = (await dueAt(slow.id))!.getTime() - Date.now();
+  const left = sure(await dueAt(slow.id)).getTime() - Date.now();
   expect(Math.round(left / 86_400_000)).toBe(7);
   await db
     .insertInto('emailClicks')

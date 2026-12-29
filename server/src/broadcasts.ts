@@ -29,6 +29,7 @@ import { findClosed, noSegment } from './rule-access.ts';
 import type { PluginRules } from './rule-query.ts';
 import { isRunning } from './run-once.ts';
 import { settingsProblems, type Sending, type SendProblem, type SentStatus } from './sending.ts';
+import { sure } from './sure.ts';
 
 interface Segment {
   id: string;
@@ -423,7 +424,7 @@ export function createBroadcasts(options: Options) {
         return void (await pause('no-right'));
       }
       const audience: Audience = {
-        ...{ emailId: row.emailId!, kind: email.kind, again: row.again },
+        ...{ emailId: sure(row.emailId), kind: email.kind, again: row.again },
         segments: row.segments.map(({ id }) => id),
         without: row.without.map(({ id }) => id),
         limit: await limit(),
@@ -604,8 +605,8 @@ async function list(
     .select(['id', 'emailId', 'name', 'segments', 'without', 'again', 'way', 'status', 'problem'])
     .select(['startAt', 'startedAt', 'endedAt', 'total', 'limited', 'userName', 'createdAt'])
     .select(exactly('createdAt'))
-    .$if(email !== undefined, (all) => all.where('emailId', '=', email!))
-    .$if(id !== undefined, (all) => all.where('id', '=', id!))
+    .$if(email !== undefined, (all) => all.where('emailId', '=', sure(email)))
+    .$if(id !== undefined, (all) => all.where('id', '=', sure(id)))
     .orderBy('createdAt', 'desc')
     .$if(before !== undefined, (all) =>
       all.where(
@@ -660,25 +661,6 @@ async function list(
       isWaiting: row.way === 'background' && !isBusy && (status === 'sending' || isDue),
     };
   });
-}
-
-/** Whether a broadcast that did not end uses one of these, which then has to stay. */
-export async function isInBroadcast(
-  db: Kysely<Database>,
-  what: { email: string } | { segment: string },
-) {
-  const found = await db
-    .selectFrom('broadcasts')
-    .select('id')
-    .where(
-      'email' in what
-        ? sql<SqlBool>`email_id = ${what.email} and status in ('planned', 'sending', 'paused')`
-        : sql<SqlBool>`started_at is null and status in ('planned', 'paused')
-            and (segments || without) @> ${JSON.stringify([{ id: what.segment }])}::jsonb`,
-    )
-    .limit(1)
-    .executeTakeFirst();
-  return Boolean(found);
 }
 
 const write = (

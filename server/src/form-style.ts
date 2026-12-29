@@ -1,4 +1,5 @@
 import { colourOf, contrast, mix, resolve, resolveEmail, type Theme } from './email-style.ts';
+import { sure } from './sure.ts';
 
 /**
  * How a form looks with a theme. The page of the form, the script on a website and the builder all use
@@ -92,8 +93,8 @@ export function lookOf(theme: Theme): FormLook {
   const heading = resolve(theme, undefined, [], { type: 'heading', level: 1 });
   const button = resolve(theme, undefined, [], { type: 'button' });
   const paper = color(box.background) ?? email.contentBackground;
-  const main = color('main')!;
-  const line = color('line')!;
+  const main = sure(color('main'));
+  const line = sure(color('line'));
   const words = readable(text.color, paper, ofText);
   const field = color(fields.background) ?? paper;
   const send = color(buttons.background) ?? button.background ?? main;
@@ -105,7 +106,7 @@ export function lookOf(theme: Theme): FormLook {
     edge: border(box.border ?? { width: 1, style: 'solid' }, color(box.border?.color) ?? line),
     corner: `${box.borderRadius ?? email.borderRadius ?? 8}px`,
     text: words,
-    muted: readable(color('muted')!, paper, ofText),
+    muted: readable(sure(color('muted')), paper, ofText),
     link: readable(text.linkColor ?? main, paper, ofText),
     accent: readable(main, paper, ofShape),
     track: line,

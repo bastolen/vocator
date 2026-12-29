@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { findCssMistake } from './email-css.ts';
+import { sure } from './sure.ts';
 
 /**
  * The look of emails: what can be chosen for the whole email, a group and a block, what a theme
@@ -386,18 +387,18 @@ export const colourOf = (theme: Theme, colour?: string) =>
 
 function fontOf(theme: Theme, name: string) {
   const font = theme.fonts.find(({ key }) => key === name);
-  const standard = Object.hasOwn(standardFonts, name) ? standardFonts[name]!.stack : undefined;
+  const standard = Object.hasOwn(standardFonts, name) ? sure(standardFonts[name]).stack : undefined;
   if (!font) {
     return standard;
   }
-  const fallback = standardFonts[font.fallback]?.stack ?? standardFonts.arial!.stack;
+  const fallback = standardFonts[font.fallback]?.stack ?? sure(standardFonts.arial).stack;
   return `${font.stack.replaceAll('"', "'")}, ${fallback}`;
 }
 
 const borderOf = (theme: Theme, border?: z.infer<typeof Border>): FinalBorder | undefined =>
   border && {
     ...border,
-    color: colourOf(theme, border.color) ?? colourOf(theme, 'line')!,
+    color: colourOf(theme, border.color) ?? sure(colourOf(theme, 'line')),
   };
 
 /** The value to put in an email. Nothing for a name that the theme does not know. */
@@ -604,10 +605,10 @@ export function contrast(one: string, other: string): number {
       const part = parseInt(colour.slice(start, start + 2), 16) / 255;
       return part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4;
     });
-    return 0.2126 * red! + 0.7152 * green! + 0.0722 * blue!;
+    return 0.2126 * sure(red) + 0.7152 * sure(green) + 0.0722 * sure(blue);
   };
   const [dark, bright] = [light(one), light(other)].sort((a, b) => a - b);
-  return (bright! + 0.05) / (dark! + 0.05);
+  return (sure(bright) + 0.05) / (sure(dark) + 0.05);
 }
 
 /** A colour with a little of another one in it. */
@@ -615,7 +616,7 @@ export const mix = (behind: string, front: string, share: number) =>
   `#${[1, 3, 5]
     .map((at) => {
       const [from, to] = [behind, front].map((colour) => parseInt(colour.slice(at, at + 2), 16));
-      return Math.round(from! + (to! - from!) * share)
+      return Math.round(sure(from) + (sure(to) - sure(from)) * share)
         .toString(16)
         .padStart(2, '0');
     })

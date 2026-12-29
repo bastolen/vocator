@@ -1,6 +1,8 @@
 import { promisify } from 'node:util';
 import { crc32, deflateRawSync, inflateRaw } from 'node:zlib';
 
+import { sure } from './sure.ts';
+
 /**
  * Reads and writes zip files, with only what a theme needs. Reading refuses everything unusual,
  * because the file comes from someone else. The list at the end of a zip says what is in it, and
@@ -186,11 +188,11 @@ function readList(zip: Buffer, limits: ZipLimits) {
 
   // Files that share the same bytes make a small zip unpack to something huge.
   const inOrder = entries.toSorted((a, b) => a.start - b.start);
-  if (inOrder.length && inOrder[0]!.start !== 0) {
+  if (inOrder.length && sure(inOrder[0]).start !== 0) {
     throw new ZipError('damaged');
   }
   inOrder.forEach(({ name, start }, index) => {
-    if (index && start < inOrder[index - 1]!.dataEnd) {
+    if (index && start < sure(inOrder[index - 1]).dataEnd) {
       throw new ZipError('damaged', name);
     }
   });

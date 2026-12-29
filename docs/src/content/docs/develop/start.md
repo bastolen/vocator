@@ -129,9 +129,14 @@ one from 10 paths through the function: each `if`, loop, `case`, `catch`, `? :`,
 one. Smaller functions only need a comment when the code does not explain itself. The rule is in
 `eslint.logic-comments.mjs`.
 
-Some rules are newer than the code. `eslint-suppressions.json` counts what broke them in each file, so
-that passes, but one more in the same file does not. After you repair some, run `pnpm lint:prune` to
-lower the count.
+TypeScript cannot always know that a value is there. Check it, or use `sure()` for a value that is always
+there: it stops with an error when it is missing after all. ESLint refuses `!` and `any`.
+
+When a rule does not fit in one place, turn it off for that line and say why:
+
+```ts
+// eslint-disable-next-line react/no-array-index-key -- The same one can be there twice, and it has no state.
+```
 
 VS Code offers to install the extensions for all this when you open the project. It then formats a file
 when you save it.
@@ -153,7 +158,6 @@ Run these in the folder of the project.
 | `pnpm typecheck`                                                                                                                                        | Checks the types                                                                                                                               |
 | `pnpm lint`                                                                                                                                             | Checks the code and the CSS                                                                                                                    |
 | `pnpm lint:fix`                                                                                                                                         | Checks them, and repairs what it can                                                                                                           |
-| `pnpm lint:prune`                                                                                                                                       | Lowers the counts in `eslint-suppressions.json` after you repaired something                                                                   |
 | `pnpm format`                                                                                                                                           | Formats all files                                                                                                                              |
 | `pnpm format:check`                                                                                                                                     | Checks that all files are formatted                                                                                                            |
 | `pnpm test`                                                                                                                                             | Runs all tests                                                                                                                                 |

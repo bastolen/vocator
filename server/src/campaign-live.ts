@@ -9,15 +9,17 @@ import { byPerson } from './by.ts';
 import { checkSteps } from './campaign-changes.ts';
 import { stepsOf, type CampaignContent, type CampaignProblem } from './campaign-content.ts';
 import { countRuns, findToChange, goOn, pause, type Counted } from './campaign-control.ts';
+import { endRuns } from './campaign-ends.ts';
 import { addFailureRoutes } from './campaign-failures.ts';
 import { noPause, noPlan, type PauseReason } from './campaign-pauses.ts';
 import { addResultRoutes } from './campaign-results.ts';
-import { endRuns, type CampaignRuns } from './campaign-runs.ts';
+import type { CampaignRuns } from './campaign-runs.ts';
 import { countPresent, holdSegment, startPresent } from './campaign-segments.ts';
 import { momentOf } from './campaign-time.ts';
 import { noContact } from './contacts.ts';
 import { fail } from './errors.ts';
 import type { PluginRules } from './rule-query.ts';
+import { sure } from './sure.ts';
 
 const Id = z.object({ id: z.uuid() });
 const OneVersion = Id.extend({ number: z.coerce.number().int().min(1) });
@@ -289,7 +291,7 @@ export function addLiveRoutes(router: Router, options: Options) {
         contactIds: [contact],
         userId: user.id,
       });
-      return results[0]!;
+      return sure(results[0]);
     });
     response.json({ result });
   });
@@ -306,7 +308,7 @@ export function addLiveRoutes(router: Router, options: Options) {
       .orderBy('number', 'desc')
       .execute();
     const counts = new Map<string, Counted>(
-      (await countRuns(db, id, 'version')).map((row) => [row.version!, row]),
+      (await countRuns(db, id, 'version')).map((row) => [sure(row.version), row]),
     );
     response.json(
       versions.map(({ id, gone, ...version }): VersionRow => ({
@@ -427,7 +429,7 @@ async function countPause(db: Kysely<Database>, id: string, pausedAt: Date) {
       select count(*)::int from campaign_kept_starts
       where campaign_id = ${id} and at > ${pausedAt}::timestamptz
     ) as kept`.execute(db);
-  return rows[0]!;
+  return sure(rows[0]);
 }
 
 export const statusOf = ({

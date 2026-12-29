@@ -20,6 +20,7 @@ import type { TestAnswer, TestDone } from '../../../server/src/campaign-tests.ts
 import { ContactChoice } from '../contacts/contact-choice.tsx';
 import { ShownEmail } from '../contacts/send-email.tsx';
 import { sentWords } from '../contacts/sent-words.ts';
+import { sure } from '../sure.ts';
 import { useTask } from '../use-task.ts';
 import { words } from '../words.ts';
 import { actionWords } from './action-words.ts';
@@ -77,7 +78,7 @@ export function TestDialog({
 
   const ask = (began: string, more: object = {}) =>
     api<Answer>(`/campaigns/${id}/test`, {
-      json: { contact: contact!.id, began, revision, time: began, ...more },
+      json: { contact: sure(contact).id, began, revision, time: began, ...more },
     });
   const begin = () =>
     run(async () => {
@@ -86,7 +87,7 @@ export function TestDialog({
     });
   const goOn = ({ began, rows, answer }: Walk) =>
     run(async () => {
-      const { step, at } = answer.next!;
+      const { step, at } = sure(answer.next);
       const more = { at: step, time: at, toMe, ...(answer.choose && { path }) };
       const result = await ask(began, more);
       setPath('');
@@ -125,7 +126,10 @@ export function TestDialog({
       return [];
     }
     const titles = pathTitles(step, kinds, tools, text.pathAt);
-    return (step.paths ?? []).map((path, index) => ({ value: path.id, label: titles[index]! }));
+    return (step.paths ?? []).map((path, index) => ({
+      value: path.id,
+      label: sure(titles[index]),
+    }));
   };
   const moment = (at: string) => date(at, { dateStyle: 'long', timeStyle: 'short', timeZone });
 
@@ -257,7 +261,7 @@ export function TestDialog({
                           email={done.email}
                           name={contact.name}
                           address={`/campaigns/${id}/test/email?${new URLSearchParams({
-                            ...{ contact: contact.id, began: began!, step: done.step },
+                            ...{ contact: contact.id, began: sure(began), step: done.step },
                           })}`}
                         />
                       )}
@@ -368,7 +372,7 @@ function TestedEmail({
       )}
       {isOpen && (
         <div className="mt-2 w-full">
-          <ShownEmail subject={subject!} title={sent.previewFor(name)} address={address} />
+          <ShownEmail subject={sure(subject)} title={sent.previewFor(name)} address={address} />
           {hides && <p className="mt-2 text-small text-text-muted">{sent.hides}</p>}
         </div>
       )}

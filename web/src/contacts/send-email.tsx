@@ -15,6 +15,7 @@ import {
 
 import type { SendResult } from '../../../server/src/sending.ts';
 import { newId } from '../emails/draft.ts';
+import { sure } from '../sure.ts';
 import { useTask } from '../use-task.ts';
 import { words } from '../words.ts';
 import { sentWords } from './sent-words.ts';
@@ -122,7 +123,7 @@ export function SendEmail({
                 value={chosen}
                 onChange={setChosen}
                 options={published.map(({ id, name, version }) => ({
-                  ...{ value: id, label: name, detail: text.version(number(version!)) },
+                  ...{ value: id, label: name, detail: text.version(number(sure(version))) },
                 }))}
               />
               {chosen && (

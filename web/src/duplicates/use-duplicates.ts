@@ -7,6 +7,7 @@ import type { FieldType } from '../../../server/src/field-types.ts';
 import { mainFields, type RuleField } from '../../../server/src/match-kinds.ts';
 import { contactWords } from '../contacts/words.ts';
 import { useTranslated, type ContactField } from '../fields/use-fields.ts';
+import { sure } from '../sure.ts';
 import { words } from '../words.ts';
 import { duplicateWords } from './words.ts';
 
@@ -28,7 +29,7 @@ export function useRules() {
     checking: boolean;
   }>('/duplicates/rules');
   const fields = useTranslated(data?.fields);
-  return { ...answer, data: data && { ...data, fields: fields! } };
+  return { ...answer, data: data && { ...data, fields: sure(fields) } };
 }
 
 /** A field that a rule can compare. */

@@ -6,7 +6,7 @@ import { sql, type Kysely } from 'kysely';
 import { z } from 'zod';
 
 import { emails } from '@vocator/emails';
-import type { Database, PluginContext } from '@vocator/plugin-kit/server';
+import type { Database, PluginContext, Unchecked } from '@vocator/plugin-kit/server';
 
 import { record } from './activity.ts';
 import type { Auth } from './auth.ts';
@@ -27,6 +27,7 @@ import {
   type Sender,
 } from './mail.ts';
 import { changedMeanwhile, check, inEnv as fromEnv, namesOf, type Values } from './settings.ts';
+import { sure } from './sure.ts';
 
 const Name = z.string().trim().max(100);
 const SenderFields = z.object({ name: Name, address: z.string().trim() });
@@ -197,7 +198,7 @@ export function mailRouter(options: Options) {
     }
     const { data: to, error } = Pace.safeParse(perSecond);
     if (error) {
-      throw fail(400, `The number ${error.issues[0]!.message}.`, 'bad-pace');
+      throw fail(400, `The number ${sure(error.issues[0]).message}.`, 'bad-pace');
     }
     const from = await pace.current();
     if (from !== to) {
@@ -303,7 +304,12 @@ export function mailRouter(options: Options) {
   });
 
   /** Sends an email with exactly these settings, because only what works is saved. */
-  async function tryOut(request: Request, service: MailService, values: Values<any>, from: Sender) {
+  async function tryOut(
+    request: Request,
+    service: MailService,
+    values: Values<Unchecked>,
+    from: Sender,
+  ) {
     const { id: userId, name, email: to } = request.user;
     if (!(await mayEmail(db, userId, 'test'))) {
       throw fail(429, 'Too many tests. Wait an hour.', 'too-many-tests');
@@ -613,7 +619,7 @@ export function mailRouter(options: Options) {
       for (const key of keys) {
         await record(transaction, {
           ...{ kind: 'mail.sender.default', ...about(request) },
-          subject: { name: labelOf(find(wanted[key])!) },
+          subject: { name: labelOf(sure(find(wanted[key]))) },
           details: { for: key },
         });
       }

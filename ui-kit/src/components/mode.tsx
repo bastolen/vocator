@@ -7,6 +7,7 @@ import { Flag } from './flags.tsx';
 import { useLanguage, useText } from './language.tsx';
 import { Menu, type MenuRow } from './menus.tsx';
 import { SelectField } from './select.tsx';
+import { sure } from './sure.ts';
 import { languages } from './words.ts';
 
 export type Mode = 'device' | 'light' | 'dark';
@@ -96,7 +97,7 @@ export function useModeRow(): MenuRow<Mode> {
  */
 export function ModeButton() {
   const row = useModeRow();
-  const chosen = row.options.find(({ value }) => value === row.value)!;
+  const chosen = sure(row.options.find(({ value }) => value === row.value));
   return (
     <Menu
       align="end"

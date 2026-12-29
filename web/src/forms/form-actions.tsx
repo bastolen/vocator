@@ -31,6 +31,7 @@ import {
 import { aboutOf, mostActions, type FormAction } from '../../../server/src/form-content.ts';
 import { newId } from '../emails/draft.ts';
 import { useFormActionKinds } from '../plugin-parts.tsx';
+import { sure } from '../sure.ts';
 import { words } from '../words.ts';
 import { actionWords } from './action-words.ts';
 import { MoreDialog } from './more-dialog.tsx';
@@ -63,12 +64,15 @@ export function useDescribeAction() {
     if (action.type === 'tags') {
       const [add, remove] = [action.add, action.remove].map((tags) => isolate(tags.join(', ')));
       if (action.add.length && action.remove.length) {
-        return { icon, title: text.addTags(add!), detail: text.removeTags(remove!) };
+        return { icon, title: text.addTags(sure(add)), detail: text.removeTags(sure(remove)) };
       }
       if (action.add.length) {
-        return { icon, title: text.addTags(add!) };
+        return { icon, title: text.addTags(sure(add)) };
       }
-      return { icon, title: action.remove.length ? text.removeTags(remove!) : text.changeTags };
+      return {
+        icon,
+        title: action.remove.length ? text.removeTags(sure(remove)) : text.changeTags,
+      };
     }
     if (action.type === 'segment') {
       const name = about ? isolate(about) : text.aSegment;
@@ -239,7 +243,11 @@ export function FormActions({ actions, errorOf, onChange }: Props) {
       {open &&
         createPortal(
           // Its keys are not for the form behind it.
-          <div onKeyDown={(event) => event.stopPropagation()} className="contents">
+          <div
+            role="presentation"
+            onKeyDown={(event) => event.stopPropagation()}
+            className="contents"
+          >
             <EditAction
               action={open}
               choices={choices}

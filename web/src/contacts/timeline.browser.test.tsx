@@ -8,6 +8,7 @@ import { LanguageProvider } from '@vocator/ui-kit';
 
 import type { Cause } from '../../../server/src/segment-uses.ts';
 import '../style.css';
+import { sure } from '../sure.ts';
 import { ContactTimeline } from './timeline.tsx';
 
 let stop = () => {};
@@ -80,7 +81,7 @@ const event = (more: object) => ({
 const button = (name: string | RegExp) => page.getByRole('button', { name });
 
 /** The names are isolated, for languages from right to left. */
-const plain = () => document.body.textContent!.replace(/[\u2068\u2069]/g, '');
+const plain = () => sure(document.body.textContent).replace(/[\u2068\u2069]/g, '');
 
 test.each<[string, Cause, string | null, string]>([
   ['joined', 'rules', null, 'Fits the rules'],

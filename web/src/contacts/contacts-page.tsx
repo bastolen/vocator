@@ -43,6 +43,8 @@ import { readNames, readPage, useListAddress, writeNames } from '../list-address
 import { useOpenOver } from '../over.ts';
 import { noRules } from '../segments/rule-editor.tsx';
 import { segmentWords } from '../segments/words.ts';
+import { sure } from '../sure.ts';
+import { useNewest } from '../use-newest.ts';
 import { usePhone } from '../use-phone.ts';
 import { useQuickTask } from '../use-task.ts';
 import { useWhen } from '../when.ts';
@@ -74,7 +76,9 @@ const orders: Record<string, Pick<Search, 'sort' | 'down'>> = {
 };
 const usual: Pick<Search, 'sort' | 'down'> = { sort: 'activity', down: true };
 const nameOfOrder = ({ sort, down }: Pick<Search, 'sort' | 'down'>) =>
-  Object.keys(orders).find((name) => orders[name]!.sort === sort && orders[name]!.down === down);
+  Object.keys(orders).find(
+    (name) => sure(orders[name]).sort === sort && sure(orders[name]).down === down,
+  );
 
 /** The list of contacts, with search, filters, and what someone can do with several at once. */
 export function ContactsPage() {
@@ -99,7 +103,7 @@ export function ContactsPage() {
     document.getElementById(`${filterId}-button`)?.focus();
   }
   const sort = values.get('sort') ?? '';
-  const order = Object.hasOwn(orders, sort) ? orders[sort]! : usual;
+  const order = Object.hasOwn(orders, sort) ? sure(orders[sort]) : usual;
   const only = values.get('changes');
   const importId = values.get('import');
   const search: Search = {
@@ -114,7 +118,7 @@ export function ContactsPage() {
   const found = useSearch(search);
   const total = found.data?.total;
   const columns = useColumns(
-    about.data?.fields.filter(({ sensitive }) => !sensitive || about.data!.maySeeSensitive),
+    about.data?.fields.filter(({ sensitive }) => !sensitive || sure(about.data).maySeeSensitive),
   );
   // Of the address, then what this person chose, and else what everyone starts with.
   const [justChosen, setJustChosen] = useState<string[]>();
@@ -152,11 +156,13 @@ export function ContactsPage() {
 
   // A page that is not there any more, such as in an old link.
   const lastPage = found.data && Math.max(1, Math.ceil(found.data.total / found.data.pageSize));
+  const goTo = useNewest(change);
+  const { current: isCurrent } = found;
   useEffect(() => {
-    if (found.current && lastPage && search.page > lastPage) {
-      change({ page: lastPage > 1 ? String(lastPage) : undefined }, { replace: true });
+    if (isCurrent && lastPage && search.page > lastPage) {
+      goTo.current({ page: lastPage > 1 ? String(lastPage) : undefined }, { replace: true });
     }
-  }, [found.current, lastPage, search.page]);
+  }, [isCurrent, lastPage, search.page, goTo]);
 
   const add = () => openOver('/contacts/new');
   const nothingYet =

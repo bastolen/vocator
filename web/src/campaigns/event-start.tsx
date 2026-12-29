@@ -26,6 +26,7 @@ import {
 import { eventFieldsOf, type EventField } from '../../../server/src/campaign-event-fields.ts';
 import type { CampaignEvent } from '../../../server/src/campaigns.ts';
 import { fieldWords } from '../fields/words.ts';
+import { sure } from '../sure.ts';
 import { useTask } from '../use-task.ts';
 import { words } from '../words.ts';
 import { useCampaign } from './context.ts';
@@ -58,7 +59,7 @@ export function exampleOf(fields: Pick<EventField, 'title' | 'type'>[]): object 
         inner && typeof inner === 'object' ? inner : (place[key] = Object.create(null))
       ) as typeof data;
     }
-    place[keys.at(-1)!] = samples[type];
+    place[sure(keys.at(-1))] = samples[type];
   }
   return asLists(data) as object;
 }
@@ -244,7 +245,9 @@ function readJson(json: string): object | undefined {
     }
     const { contact, data } = read as { contact?: unknown; data?: unknown };
     return contact && data && typeof data === 'object' && !Array.isArray(data) ? data : read;
-  } catch {}
+  } catch {
+    // It is no JSON.
+  }
 }
 
 function PasteExample({ onClose }: { onClose: () => void }) {

@@ -1,6 +1,8 @@
 import { sql } from 'kysely';
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 
+import { sure } from './sure.ts';
+import type { Json } from './testing-json.ts';
 import {
   createTestDatabase,
   makeTestApp,
@@ -19,8 +21,6 @@ let full: App;
 let trusted: App;
 
 type App = TestApp;
-type Json = Record<string, any>;
-
 const makeApp = (name: string, permissions: string[]) =>
   makeTestApp({ db, publicUrl: vocator.publicUrl }, name, permissions);
 
@@ -59,7 +59,7 @@ const save = async (app: App, ...contacts: unknown[]) => {
 const add = async (contact: object, app = full) => {
   const [result] = await save(app, contact);
   expect(result).toMatchObject({ status: 'added' });
-  return result!.id as string;
+  return sure(result).id as string;
 };
 const get = async (id: string, app = full) => (await app('GET', `/contacts/${id}`)).json;
 const timeline = async (id: string, app = full) =>
@@ -106,8 +106,8 @@ test('adds, updates and refuses in one request, each on its own', async () => {
     ['added', undefined, undefined],
     ['updated', undefined, undefined],
   ]);
-  expect(results[1]!.detail).toContain('external ID');
-  expect(results[7]!.id).toBe(results[6]!.id);
+  expect(sure(results[1]).detail).toContain('external ID');
+  expect(sure(results[7]).id).toBe(sure(results[6]).id);
   expect(await get(id)).toMatchObject({ firstName: 'Eva', lastName: 'Jansen', phone: null });
   expect(await db.selectFrom('contacts').select('id').execute()).toHaveLength(2);
 });
@@ -134,17 +134,17 @@ test('the same request twice with one code adds nobody twice', async () => {
 test('an app that may only edit learns nothing but the result and the ID', async () => {
   const [result] = await save(writer, { email: 'eva@example.com', firstName: 'Eva' });
   expect(result).toEqual({ status: 'added', id: expect.any(String) });
-  const changed = await writer('PATCH', `/contacts/${result!.id}`, { lastName: 'Jansen' });
-  expect(changed).toEqual({ status: 200, json: { id: result!.id } });
+  const changed = await writer('PATCH', `/contacts/${sure(result).id}`, { lastName: 'Jansen' });
+  expect(changed).toEqual({ status: 200, json: { id: sure(result).id } });
   for (const [method, path, body] of [
     ['GET', '/contacts'],
-    ['GET', `/contacts/${result!.id}`],
+    ['GET', `/contacts/${sure(result).id}`],
     ['POST', '/contacts/find', { email: 'eva@example.com' }],
-    ['GET', `/contacts/${result!.id}/timeline`],
-    ['GET', `/contacts/${result!.id}/notes`],
-    ['GET', `/contacts/${result!.id}/possible-duplicates`],
+    ['GET', `/contacts/${sure(result).id}/timeline`],
+    ['GET', `/contacts/${sure(result).id}/notes`],
+    ['GET', `/contacts/${sure(result).id}/possible-duplicates`],
     ['GET', '/tags'],
-    ['DELETE', `/contacts/${result!.id}`],
+    ['DELETE', `/contacts/${sure(result).id}`],
   ] as const) {
     expect(refusal(await writer(method, path, body)), path).toEqual([403, 'not-allowed']);
   }
@@ -152,7 +152,7 @@ test('an app that may only edit learns nothing but the result and the ID', async
     403,
     'not-allowed',
   ]);
-  expect(refusal(await reader('PATCH', `/contacts/${result!.id}`, {}))).toEqual([
+  expect(refusal(await reader('PATCH', `/contacts/${sure(result).id}`, {}))).toEqual([
     403,
     'not-allowed',
   ]);
@@ -172,7 +172,9 @@ test('sensitive fields have a name but no value, and only a trusted app can fill
   expect((await trusted('PATCH', `/contacts/${id}`, change)).status).toBe(200);
   // The timeline never has it, for no app.
   const [event] = await timeline(id, trusted);
-  expect(event!.changes).toEqual([{ field: 'fields.health', from: null, to: null, hidden: true }]);
+  expect(sure(event).changes).toEqual([
+    { field: 'fields.health', from: null, to: null, hidden: true },
+  ]);
   const stored = await db.selectFrom('contactEvents').selectAll().execute();
   expect(JSON.stringify(stored)).not.toMatch(/secret|other"/);
 });
@@ -189,9 +191,9 @@ test('a sensitive rule does not tell who may be the same person', async () => {
   expect(await list(trusted)).toEqual([other]);
   expect(await list(full)).toEqual([]);
   const [hidden] = await save(full, { id: one, firstName: 'Eva' });
-  expect(hidden!.possibleDuplicates).toEqual([]);
+  expect(sure(hidden).possibleDuplicates).toEqual([]);
   const [shown] = await save(trusted, { id: one, firstName: 'Eva' });
-  expect(shown!.possibleDuplicates).toEqual([other]);
+  expect(sure(shown).possibleDuplicates).toEqual([other]);
 });
 
 test('goes through all contacts in pages, and none is skipped or there twice', async () => {

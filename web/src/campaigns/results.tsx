@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
 
 import { useApi, useUser } from '@vocator/plugin-kit/screen';
@@ -24,6 +24,8 @@ import type {
 } from '../../../server/src/campaign-results.ts';
 import { ContactChoice } from '../contacts/contact-choice.tsx';
 import type { Run } from '../contacts/use-timeline.ts';
+import { sure } from '../sure.ts';
+import { useSteady } from '../use-steady.ts';
 import { words } from '../words.ts';
 import { useCampaign } from './context.ts';
 import { moment } from './live.tsx';
@@ -45,17 +47,6 @@ type WayOf = Run &
     'dueAt' | 'fullUntil',
     string | null
   >;
-
-/** Keeps what is there while other numbers load, so the page does not jump. */
-function useSteady<T>(path: string) {
-  const answer = useApi<T>(path);
-  const before = useRef<T>(undefined);
-  if (answer.data) {
-    before.current = answer.data;
-  }
-  const data = answer.data ?? (answer.error ? undefined : before.current);
-  return { ...answer, data, ...(data && { state: 'ready' as const }) };
-}
 
 /** What someone chose is in the address, so Back and a reload keep it. */
 export function usePeriod() {
@@ -150,7 +141,7 @@ export function StepResults({
       : step.paths
         ? pathTitles(step, kinds, tools, own.pathAt).map((name, index) => ({
             name,
-            count: paths[step.paths![index]!.id] ?? 0,
+            count: paths[sure(sure(step.paths)[index]).id] ?? 0,
           }))
         : [{ name: names.done, count: done }]),
     ...(waiting > full ? [{ name: names.waiting, count: waiting - full }] : []),

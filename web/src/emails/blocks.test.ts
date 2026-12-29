@@ -10,6 +10,7 @@ import {
   type Part,
   type Section,
 } from '../../../server/src/email-content.ts';
+import { sure } from '../sure.ts';
 import {
   aroundLine,
   beside,
@@ -136,7 +137,7 @@ test('other widths keep every block', () => {
 test('add, find, copy and remove', () => {
   let ids = 0;
   const newId = () => `n${++ids}`;
-  const copy = duplicate(email[1]!, newId);
+  const copy = duplicate(sure(email[1]), newId);
   expect(show(insert(email, copy, { index: 2 }))).toBe('a [b c|d] [n2 n3|n4] e');
   expect(find(email, 'c')?.place).toEqual({ row: 'r', column: 0, index: 1 });
   expect(find(email, 'x')).toBeUndefined();
@@ -204,7 +205,7 @@ test('blocks in a group can be next to each other', () => {
   );
   expect(putBeside(grouped, line('a'), { beside: 'g', at: 0 }, 'n')).toBe(grouped);
   expect(putBeside(grouped, line('a'), { beside: 'c', at: 0 }, 'n')).toBe(grouped);
-  expect(putBeside(grouped, grouped[1]!, { beside: 'a', at: 0 }, 'n')).toBe(grouped);
+  expect(putBeside(grouped, sure(grouped[1]), { beside: 'a', at: 0 }, 'n')).toBe(grouped);
 });
 
 test('the keyboard gets into and out of a group', () => {
@@ -238,7 +239,7 @@ test('a group is made, copied, changed and taken away', () => {
   expect(show(ungroup(putInGroup(email, 'r', 'n'), 'n'))).toBe(show(email));
 
   let ids = 0;
-  const copy = duplicate(grouped[1]!, () => `n${++ids}`);
+  const copy = duplicate(sure(grouped[1]), () => `n${++ids}`);
   expect(inOrder([copy]).map(({ id }) => id)).toEqual(['n1', 'n2', 'n3', 'n4', 'n5', 'n6', 'n7']);
   const column = { width: 1, blocks: [], style: { background: 'main' } };
   const styled: Block = { id: 'r', type: 'columns', columns: [column, column] };
@@ -321,7 +322,7 @@ test('someone gets out of a list at every item', () => {
   };
   const out = (index: number) => {
     const { blocks, at } = leaveList(list, index, ids());
-    expect(blocks.find(({ id }) => id === at)!.type).toBe('text');
+    expect(sure(blocks.find(({ id }) => id === at)).type).toBe('text');
     return tell(blocks);
   };
   expect(out(0)).toEqual(['text(One)', 'list(Two,>Deep,Three)']);
@@ -437,7 +438,7 @@ test('the keyboard gets into and out of a cover, also in a group or a column', (
 
 test('a cover in another place has blocks of its own', () => {
   let count = 0;
-  const copy = duplicate(covered[1]!, () => `n${count++}`);
+  const copy = duplicate(sure(covered[1]), () => `n${count++}`);
   const ids = inOrder([copy]).map(({ id }) => id);
   expect(new Set(ids).size).toBe(5);
   expect(ids.every((id) => id.startsWith('n'))).toBe(true);
@@ -460,7 +461,12 @@ test('the pictures of a gallery change places', () => {
     picture: `6f1c1f0e-5b0a-4c57-9d3e-0a4f6f1f0a0${end}`,
     alt: end,
   }));
-  const gallery = { id: 'g', type: 'gallery', perRow: 2, pictures: [a!, b!, c!] } as const;
+  const gallery = {
+    id: 'g',
+    type: 'gallery',
+    perRow: 2,
+    pictures: [sure(a), sure(b), sure(c)],
+  } as const;
   const order = (from: number, to: number) => {
     const next = movePicture({ ...gallery, pictures: [...gallery.pictures] }, from, to);
     show([next]);
@@ -511,8 +517,8 @@ test('a synced pattern stays out of groups and columns', () => {
   expect(putInGroup(blocks, 'p', 'new')).toEqual(blocks);
   expect(moveTo(blocks, 'p', { row: 'g', index: 0 })).toBe(blocks);
   expect(moveTo(blocks, 'p', { row: 'r', column: 0, index: 0 })).toBe(blocks);
-  expect(putBeside(blocks, blocks[1]!, { beside: 'b', at: 0 }, 'new')).toBe(blocks);
-  expect(putBeside(blocks, blocks[2]!, { beside: 'p', at: 0 }, 'new')).toBe(blocks);
+  expect(putBeside(blocks, sure(blocks[1]), { beside: 'b', at: 0 }, 'new')).toBe(blocks);
+  expect(putBeside(blocks, sure(blocks[2]), { beside: 'p', at: 0 }, 'new')).toBe(blocks);
 });
 
 test('blocks take the place of others, unless they do not fit there', () => {

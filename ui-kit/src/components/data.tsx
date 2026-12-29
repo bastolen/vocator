@@ -14,6 +14,7 @@ import { cx, Glyph, IconTile, type Icon } from './base.tsx';
 import { Checkbox } from './fields.tsx';
 import { Avatar } from './labels.tsx';
 import { useLanguage, useText } from './language.tsx';
+import { sure } from './sure.ts';
 
 export interface Column<T> {
   /** Unique, and what `sort` refers to. */
@@ -72,7 +73,7 @@ export function Table<T>({
       return;
     }
     const watcher = new ResizeObserver(([entry]) =>
-      setScrolls(entry!.target.scrollWidth > entry!.target.clientWidth),
+      setScrolls(sure(entry).target.scrollWidth > sure(entry).target.clientWidth),
     );
     watcher.observe(frame.current);
     return () => watcher.disconnect();
@@ -162,7 +163,7 @@ export function Table<T>({
                       onChange={() =>
                         onSelect(
                           on
-                            ? selected!.filter((other) => other !== id)
+                            ? sure(selected).filter((other) => other !== id)
                             : [...(selected ?? []), id],
                         )
                       }
@@ -241,6 +242,7 @@ export function Details({ items }: { items: { name: string; value: ReactNode }[]
     <dl className="divide-y divide-line">
       {items.map((item, index) => (
         <div
+          // eslint-disable-next-line react/no-array-index-key -- The same one can be there twice, and it has no state.
           key={index}
           className="grid grid-cols-[minmax(110px,1fr)_2fr] items-center gap-3 py-2.5"
         >
@@ -479,6 +481,7 @@ export function Changes({
     <dl className="@container rounded-card text-small shadow-[0_0_0_1px_var(--color-line)] forced-colors:border">
       {items.map(({ name, now, before }, index) => (
         <div
+          // eslint-disable-next-line react/no-array-index-key -- The same one can be there twice, and it has no state.
           key={index}
           className="grid gap-x-4 border-line px-3.5 py-2 not-first:border-t @min-[440px]:grid-cols-3"
         >

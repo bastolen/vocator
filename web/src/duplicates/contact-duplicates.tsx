@@ -4,6 +4,7 @@ import type { Contact } from '@vocator/plugin-kit/screen';
 import { Avatar, List, ListItem, Section, TextLink, useWords } from '@vocator/ui-kit';
 
 import { useNameOf, type AboutContacts } from '../contacts/use-contacts.ts';
+import { sure } from '../sure.ts';
 import { usePossibleDuplicates, useReasons } from './use-duplicates.ts';
 import { duplicateWords } from './words.ts';
 
@@ -33,7 +34,7 @@ export function ContactDuplicates({ contact, about }: { contact: Contact; about?
     >
       <List>
         {data.pairs.slice(0, 5).map(({ contacts, reasons }) => {
-          const other = contacts.find(({ id }) => id !== contact.id)!;
+          const other = sure(contacts.find(({ id }) => id !== contact.id));
           return (
             <ListItem
               key={other.id}

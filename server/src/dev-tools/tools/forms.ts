@@ -1,5 +1,6 @@
 import { formAfter, FormContent, formTexts, type FormBlock } from '../../form-content.ts';
 import type { RuleGroup } from '../../rules.ts';
+import { sure } from '../../sure.ts';
 import { newRevision, past, pick, random, since, unique, type Tool } from '../tool.ts';
 
 const titles = [
@@ -112,7 +113,7 @@ export default {
 } satisfies Tool;
 
 const withNew = ([heading, ...blocks]: FormBlock[]): FormBlock[] => [
-  heading!,
+  sure(heading),
   {
     id: unique(),
     type: 'paragraph',

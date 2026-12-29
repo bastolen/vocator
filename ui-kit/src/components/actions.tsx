@@ -76,6 +76,7 @@ export function Button({
     );
   }
   return (
+    // eslint-disable-next-line react/button-has-type -- Whoever uses it gives the type.
     <button
       {...props}
       aria-busy={busy || undefined}

@@ -46,12 +46,15 @@ import { CreatePattern } from '../patterns/create-pattern.tsx';
 import { usePatterns, type Choice } from '../patterns/use-patterns.ts';
 import { patternWords } from '../patterns/words.ts';
 import { problemOf } from '../pictures/use-upload.ts';
+import { sure } from '../sure.ts';
+import { useNewest } from '../use-newest.ts';
 import { useRoom } from '../use-room.ts';
 import { useExplain, useQuickTask } from '../use-task.ts';
 import { words } from '../words.ts';
 import { AddPanel, useKinds } from './add-panel.tsx';
 import type { Around } from './bar-place.ts';
-import { AnyBlock, blockIcons, type Tools } from './block.tsx';
+import { blockIcons, type Tools } from './block-parts.tsx';
+import { AnyBlock } from './block.tsx';
 import {
   aroundLine,
   beside,
@@ -190,20 +193,20 @@ export function Editor({
   const { groups: kindGroups, kinds } = useKinds();
   const all = inOrder(blocks);
   const path = pathTo(blocks, selected);
-  const chosen = path.length ? all.find(({ id }) => id === path.at(-1)!.id) : undefined;
+  const chosen = path.length ? all.find(({ id }) => id === sure(path.at(-1)).id) : undefined;
   const column = path.at(-1)?.column;
   const range = start && selected ? rangeOf(blocks, start, selected.id) : undefined;
   const several = range && range.blocks.length > 1 ? range.blocks : undefined;
   const nameOf = (block: Block) => text.blockAt(nameOfKind(block), number(all.indexOf(block) + 1));
 
   function barRoom(): Around {
-    const box = free.current!.getBoundingClientRect();
-    const { left, right, top, bottom } = scroller.current!.getBoundingClientRect();
+    const box = sure(free.current).getBoundingClientRect();
+    const { left, right, top, bottom } = sure(scroller.current).getBoundingClientRect();
     // Without a scrollbar of its own, the email is as far in view as the window goes.
     const view = room
       ? { left, right, top, bottom }
       : { left, right, top: Math.max(top, 0), bottom: Math.min(bottom, innerHeight) };
-    return { view, middle: middle.current!.getBoundingClientRect(), row: box };
+    return { view, middle: sure(middle.current).getBoundingClientRect(), row: box };
   }
 
   function select(next?: Step) {
@@ -229,7 +232,9 @@ export function Editor({
       focus(next.end);
       setSelected({ id: next.end });
       setStart(starting.current);
-      setNews(isMore ? ofPattern.several(number(next.blocks.length)) : nameOf(next.blocks[0]!));
+      setNews(
+        isMore ? ofPattern.several(number(next.blocks.length)) : nameOf(sure(next.blocks[0])),
+      );
     });
     starting.current = undefined;
   }
@@ -376,7 +381,7 @@ export function Editor({
       if (next === now.current) {
         return;
       }
-      show(next, added[0]!.id);
+      show(next, sure(added[0]).id);
       setNews(ofPattern.inserted(name));
     });
 
@@ -484,7 +489,7 @@ export function Editor({
     }
     const bad = files.filter(problemOf);
     if (bad.length) {
-      const codes = [...new Set(bad.map((file) => problemOf(file)!))];
+      const codes = [...new Set(bad.map((file) => sure(problemOf(file))))];
       const namesOf = (code: string) =>
         bad
           .filter((file) => problemOf(file) === code)
@@ -495,7 +500,7 @@ export function Editor({
         title:
           bad.length > 1
             ? ofMedia.severalNotAdded(number(bad.length))
-            : ofMedia.notAdded(isolate(bad[0]!.name)),
+            : ofMedia.notAdded(isolate(sure(bad[0]).name)),
         detail: codes
           .map((code) => (bad.length > 1 ? `${namesOf(code)}: ` : '') + own.errors[code])
           .join(' '),
@@ -514,20 +519,20 @@ export function Editor({
         : 'beside' in to
           ? insertBeside(current, added, to, newId())
           : 'into' in to
-            ? insertAll(current, added, { ...into!.place, index: into!.place.index + 1 })
+            ? insertAll(current, added, { ...sure(into).place, index: sure(into).place.index + 1 })
             : insertAll(current, added, to);
     if (added.length && next === current) {
       return;
     }
     const ids = [...(into ? [into.block.id] : []), ...added.map(({ id }) => id)];
     if (added.length) {
-      show(next, ids[0]!);
+      show(next, sure(ids[0]));
     } else {
       focus(ids[0]);
     }
     setNews(ofMedia.uploadingAll(number(ids.length), ids.length === 1));
     void pictures.start(
-      ids.map((id, index) => ({ id, file: good[index]!, isNew: id !== into?.block.id })),
+      ids.map((id, index) => ({ id, file: sure(good[index]), isNew: id !== into?.block.id })),
     );
   }
 
@@ -539,11 +544,11 @@ export function Editor({
       return;
     }
     const box = under.closest<HTMLElement>('[data-block]');
-    if (box && isEmptyImage(find(now.current, box.dataset.block!)?.block)) {
+    if (box && isEmptyImage(find(now.current, sure(box.dataset.block))?.block)) {
       const { left, top, width, height } = box.getBoundingClientRect();
-      return { to: { into: box.dataset.block! }, line: { left, top, width, height } };
+      return { to: { into: sure(box.dataset.block) }, line: { left, top, width, height } };
     }
-    return lookFor(canvas.current!, now.current, { what: { type: 'image' }, x }, x, y);
+    return lookFor(sure(canvas.current), now.current, { what: { type: 'image' }, x }, x, y);
   }
   useFiles({
     onOver(x, y) {
@@ -585,7 +590,7 @@ export function Editor({
     if (!line || line.textContent || !target.contains(line)) {
       return;
     }
-    const index = [...line.parentElement!.children].indexOf(line);
+    const index = [...sure(line.parentElement).children].indexOf(line);
     const { before, after } = aroundLine(block, index, newId);
     return (added: Block[]) => replaceAll(now.current, [block.id], [...before, ...added, ...after]);
   }
@@ -643,7 +648,7 @@ export function Editor({
         return;
       }
       const blocks = pattern.blocks.map((block) => duplicate(block, newId));
-      show(replaceAll(now.current, [id], blocks), blocks[0]!.id);
+      show(replaceAll(now.current, [id], blocks), sure(blocks[0]).id);
       setNews(ofPattern.detached(pattern.name));
     },
     copy(id) {
@@ -722,7 +727,7 @@ export function Editor({
       }
     },
     choices(id) {
-      const { row, column } = find(now.current, id)!.place;
+      const { row, column } = sure(find(now.current, id)).place;
       const here = (type: Kind) => fits(blocks, type, { row, column });
       const icon = (Icon: Icon) => <Glyph icon={Icon} size={18} className="text-link" />;
       return [
@@ -784,17 +789,16 @@ export function Editor({
   };
 
   // The toast stays while someone goes on writing, so it needs what is there by then.
-  const putBack = useRef((_blocks: Block[], _place: Place) => {});
-  putBack.current = (gone, place) => {
+  const putBack = useNewest((gone: Block[], place: Place) => {
     if (gone.some(({ id }) => find(now.current, id))) {
       return;
     }
     const row = place.row !== undefined && find(now.current, place.row);
     show(
       insertAll(now.current, gone, row ? place : { index: Math.min(place.index, blocks.length) }),
-      gone[0]!.id,
+      sure(gone[0]).id,
     );
-  };
+  });
   const adder = useRef<HTMLDivElement>(null);
 
   function takeStep(way: 'undo' | 'redo') {
@@ -819,8 +823,7 @@ export function Editor({
   }
 
   // Without this, the browser would undo in the text of the email, and Tiptap does not know that.
-  const stepFromNowhere = useRef(takeStep);
-  stepFromNowhere.current = takeStep;
+  const stepFromNowhere = useNewest(takeStep);
   useEffect(() => {
     function press(event: globalThis.KeyboardEvent) {
       const way = event.target === document.body && stepOf(event);
@@ -832,7 +835,7 @@ export function Editor({
     }
     addEventListener('keydown', press);
     return () => removeEventListener('keydown', press);
-  }, []);
+  }, [stepFromNowhere]);
 
   // From anywhere, also when nothing in the email has the focus.
   useEffect(() => {
@@ -854,7 +857,7 @@ export function Editor({
     }
     addEventListener('keydown', press);
     return () => removeEventListener('keydown', press);
-  }, []);
+  }, [desk]);
 
   /**
    * The keys of the paper: undo, the arrows between blocks, and Escape to what is around a block.
@@ -879,7 +882,7 @@ export function Editor({
     if (event.key === 'Escape' && several) {
       event.preventDefault();
       setStart(undefined);
-      return setNews(nameOf(chosen!));
+      return setNews(nameOf(sure(chosen)));
     }
     if (event.key === 'Escape' && !whole) {
       event.preventDefault();
@@ -926,6 +929,7 @@ export function Editor({
   );
 
   return (
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- The keys come from what is inside it.
     <section aria-label={text.blocks} onKeyDown={keys} className="flex flex-col gap-4">
       <p role="status" className="sr-only">
         {news}
@@ -951,6 +955,7 @@ export function Editor({
         />
         <div
           ref={middle}
+          role="presentation"
           onMouseDown={press}
           className="@container/email relative flex min-w-0 grow flex-col self-stretch"
         >
@@ -1051,7 +1056,7 @@ export function Editor({
                 step,
                 name:
                   step.column === undefined
-                    ? nameOfKind(find(blocks, step.id)!.block)
+                    ? nameOfKind(sure(find(blocks, step.id)).block)
                     : text.columnAt(number(step.column + 1)),
               })),
             ]}
@@ -1090,7 +1095,7 @@ export function Editor({
                     select(
                       tab === 'email'
                         ? undefined
-                        : (selected ?? pathTo(blocks, last).at(-1) ?? { id: blocks[0]!.id }),
+                        : (selected ?? pathTo(blocks, last).at(-1) ?? { id: sure(blocks[0]).id }),
                     ),
                 }
               : undefined
@@ -1100,7 +1105,9 @@ export function Editor({
         >
           <div ref={setSide} className="empty:hidden" />
           {!chosen && (
-            <div onKeyDown={(event) => event.key === 'Escape' && focus()}>{emailSettings}</div>
+            <div role="presentation" onKeyDown={(event) => event.key === 'Escape' && focus()}>
+              {emailSettings}
+            </div>
           )}
         </SidePanel>
       </div>
@@ -1119,7 +1126,7 @@ export function Editor({
       {creating && (
         <CreatePattern
           blocks={creating}
-          inBlock={find(blocks, creating[0]!.id)?.place.row !== undefined}
+          inBlock={find(blocks, sure(creating[0]).id)?.place.row !== undefined}
           inSynced={inPattern === 'synced'}
           onClose={() => setCreating(undefined)}
           onMade={(pattern) => {

@@ -14,6 +14,7 @@ import type {
 import { addToSpf } from './domain-records.ts';
 import { ascii, call, post, problem } from './mail-providers.ts';
 import { readSns } from './sns.ts';
+import { sure } from './sure.ts';
 
 /** Amazon SES, through version 2 of its API. */
 export const ses: MailProvider<'region' | 'keyId' | 'secret'> = {
@@ -330,7 +331,7 @@ function encodeName(name: string) {
   }
   const parts = [''];
   for (const character of name) {
-    if (Buffer.byteLength(parts.at(-1)! + character) > 45) {
+    if (Buffer.byteLength(sure(parts.at(-1)) + character) > 45) {
       parts.push('');
     }
     parts[parts.length - 1] += character;

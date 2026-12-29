@@ -13,6 +13,7 @@ import {
 } from './form-content.ts';
 import type { PluginQuestions } from './form-questions.ts';
 import { isCountry } from './fuzzy.ts';
+import { sure } from './sure.ts';
 
 /** What a browser sends, by the name of the question. */
 export type Sent = Record<string, string[]>;
@@ -207,7 +208,7 @@ export function readAnswers(
       read.answers[name] = value;
       if (hasOptions(block)) {
         const labelOf = (value: string) =>
-          block.options.find((option) => option.value === value)!.label;
+          sure(block.options.find((option) => option.value === value)).label;
         read.labels[name] = Array.isArray(value) ? value.map(labelOf) : labelOf(String(value));
       }
       if (block.type === 'consent' && value) {
@@ -275,10 +276,10 @@ export function detailsFrom(
     const kept = field && fillable(block, base).includes(field.type) ? fit(field, value) : null;
     if (kept === null) {
       notKept.push(block.name);
-    } else if (field!.name in standard) {
-      details[standard[field!.name]!] = String(kept);
+    } else if (sure(field).name in standard) {
+      details[sure(standard[sure(field).name])] = String(kept);
     } else {
-      details.fields[field!.name] = kept;
+      details.fields[sure(field).name] = kept;
     }
   }
   return { details, notKept };

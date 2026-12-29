@@ -2,6 +2,8 @@ import type { Kysely } from 'kysely';
 
 import type { Database } from '@vocator/plugin-kit/server';
 
+import { sure } from '../sure.ts';
+
 /**
  * Something in the panel with developer tools. Each file in `tools` has one as its default export,
  * and is found by itself. It may only add to the database. It never changes or deletes what a
@@ -27,7 +29,7 @@ export const mostAtOnce = 1000;
 
 /** From 0 up to `below`. */
 export const random = (below: number) => Math.floor(Math.random() * below);
-export const pick = <T>(list: readonly T[]) => list[random(list.length)]!;
+export const pick = <T>(list: readonly T[]) => sure(list[random(list.length)]);
 /** Null for some, because real data has gaps. */
 export const maybe = <T>(share: number, make: () => T) => (Math.random() < share ? make() : null);
 /** Different every time, for what can be in the database only once. */

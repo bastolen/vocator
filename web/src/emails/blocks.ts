@@ -18,6 +18,7 @@ import {
   type Section,
 } from '../../../server/src/email-content.ts';
 import { fits } from '../editor/tree.ts';
+import { sure } from '../sure.ts';
 
 /** The blocks of an email. What moves, adds and removes them is the same for a form. */
 export * from '../editor/tree.ts';
@@ -125,7 +126,7 @@ export const partsOf = (block: Block): Part[] =>
 /** Puts a picture of a gallery in another place. */
 export const movePicture = (block: Gallery, from: number, to: number): Gallery => ({
   ...block,
-  pictures: block.pictures.toSpliced(from, 1).toSpliced(to, 0, block.pictures[from]!),
+  pictures: block.pictures.toSpliced(from, 1).toSpliced(to, 0, sure(block.pictures[from])),
 });
 
 /** The kinds that can become each other. */
@@ -172,7 +173,7 @@ export function startList(
   list: Pick<List, 'ordered' | 'start'>,
   newId: () => string,
 ) {
-  const [first, ...rest] = block.lines[index]!.text;
+  const [first, ...rest] = sure(block.lines[index]).text;
   const start =
     first?.type === 'text'
       ? [{ ...first, text: first.text.replace(marker, '') }]
@@ -189,7 +190,7 @@ export function startList(
     ],
     newId,
   );
-  return { blocks: made, at: made.find(({ type }) => type === 'list')!.id };
+  return { blocks: made, at: sure(made.find(({ type }) => type === 'list')).id };
 }
 
 /** Takes one item out of a list. It becomes a text, and what is after it stays a list. */
@@ -200,7 +201,7 @@ export function leaveList(block: List, index: number, newId: () => string) {
   const at = before.length ? newId() : id;
   const blocks: Leaf[] = [
     ...(before.length ? [{ ...block, items: before }] : []),
-    { id: at, type: 'text', lines: [{ text: items[index]!.text }] },
+    { id: at, type: 'text', lines: [{ text: sure(items[index]).text }] },
     ...(after.length ? [{ ...rest, id: newId(), items: after }] : []),
   ];
   return { blocks, at };
@@ -252,14 +253,14 @@ const linesOf = (block: Extract<Leaf, { type: WrittenKind }>): Line[] => {
   const lines: Line[] = [{ text: [] }];
   for (const part of block.text) {
     if (part.type !== 'text') {
-      lines.at(-1)!.text.push(part);
+      sure(lines.at(-1)).text.push(part);
     } else {
       part.text.split('\n').forEach((text, index) => {
         if (index) {
           lines.push({ text: [] });
         }
         if (text) {
-          lines.at(-1)!.text.push({ type: 'text', text });
+          sure(lines.at(-1)).text.push({ type: 'text', text });
         }
       });
     }

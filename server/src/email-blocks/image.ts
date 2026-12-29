@@ -1,13 +1,6 @@
+import { goodLink, only, px, writeBorder } from '../email-attributes.ts';
 import type { Image, Video } from '../email-content.ts';
-import {
-  goodLink,
-  only,
-  px,
-  writeBorder,
-  type Media,
-  type Node,
-  type PutLink,
-} from '../email-render.ts';
+import type { Media, Node, PutLink } from '../email-render.ts';
 import type { Final } from '../email-style.ts';
 import { playPath } from '../picture-limits.ts';
 

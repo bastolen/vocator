@@ -4,6 +4,7 @@ import { expect, waitFor } from 'storybook/test';
 import { MergeTextField, Stack, type TextPart } from '@vocator/ui-kit';
 
 import preview from '../.storybook/preview.tsx';
+import { sure } from '../src/components/sure.ts';
 
 const fields = [
   { id: 'contact:first_name', label: 'First name', group: 'Contact' },
@@ -65,7 +66,7 @@ export const Examples = meta.story(function Example() {
 const type = (text: string) => document.execCommand('insertText', false, text);
 const goTo = (element: HTMLElement, at = element.textContent.length) => {
   element.focus();
-  getSelection()!.collapse(element.firstChild ?? element, at);
+  sure(getSelection()).collapse(element.firstChild ?? element, at);
 };
 
 export const AddsAField = Examples.extend({
@@ -73,7 +74,7 @@ export const AddsAField = Examples.extend({
   play: async ({ canvas, userEvent }) => {
     const subject = canvas.getByRole('textbox', { name: 'Subject' });
     await userEvent.click(canvas.getByRole('button', { name: 'Add a merge tag: Subject' }));
-    await userEvent.click(canvas.getAllByRole('menuitem', { name: 'City' })[0]!);
+    await userEvent.click(sure(canvas.getAllByRole('menuitem', { name: 'City' })[0]));
     await waitFor(() => expect(subject).toHaveTextContent('Clay evenings{{contact:city|}}'));
     await expect(canvas.getAllByRole('status')[0]).toHaveTextContent('City added');
     await expect(subject).toHaveFocus();

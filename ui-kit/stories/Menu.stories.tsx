@@ -4,6 +4,7 @@ import { expect, screen, waitFor } from 'storybook/test';
 import { Button, IconButton, Menu } from '@vocator/ui-kit';
 
 import preview from '../.storybook/preview.tsx';
+import { sure } from '../src/components/sure.ts';
 
 /**
  * A list of actions behind a button.
@@ -93,11 +94,11 @@ export const WithParts = meta.story({
     await waitFor(() => expect(item('Answers of a form')).toHaveFocus());
     const isRtl = getComputedStyle(button).direction === 'rtl';
     const [into, back] = isRtl ? ['{ArrowLeft}', '{ArrowRight}'] : ['{ArrowRight}', '{ArrowLeft}'];
-    await userEvent.keyboard(into!);
+    await userEvent.keyboard(sure(into));
     await expect(item('Brochure')).toHaveFocus();
     await userEvent.keyboard('{ArrowDown}{Enter}');
     await expect(item('Which day?')).toHaveFocus();
-    await userEvent.keyboard(back!);
+    await userEvent.keyboard(sure(back));
     await expect(item('Open day')).toHaveFocus();
     await userEvent.click(item('Back from Answers of a form'));
     await expect(item('Answers of a form')).toHaveFocus();

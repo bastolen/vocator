@@ -4,6 +4,8 @@ import type { NewContactDetails } from '@vocator/plugin-kit/server';
 
 import { contactWasActive } from './contacts.ts';
 import { saveContact } from './save-contact.ts';
+import { sure } from './sure.ts';
+import type { Json } from './testing-json.ts';
 import { createTestDatabase, startVocator, type Send } from './testing.ts';
 
 const { db, drop } = await createTestDatabase();
@@ -69,7 +71,7 @@ async function makeField(json: object) {
 }
 
 const eventsOf = async (id: string) =>
-  (await (await admin(`${contacts}/${id}/events`)).json()).events as any[];
+  (await (await admin(`${contacts}/${id}/events`)).json()).events as Json[];
 
 test('two contacts become one with the chosen values, and what only one has comes along', async () => {
   const one = await made({
@@ -231,7 +233,7 @@ test('contacts with the same shared email address can be merged', async () => {
   const two = await made({ email: 'family@example.com', externalId: '2' });
   // It is not clear who this is, so Vocator adds one that shares the address without an external ID.
   const { id: unclear } = await save({ email: 'family@example.com', firstName: 'Ada' });
-  expect(await merged(one, unclear!)).toBe(one);
+  expect(await merged(one, sure(unclear))).toBe(one);
   expect(await read(one)).toMatchObject({ firstName: 'Ada', externalId: '1' });
   expect(await merged(one, two, { main: { externalId: one } })).toBe(one);
 });
@@ -241,7 +243,7 @@ test('the one whose address stays may still share it', async () => {
   await made({ email: 'family@example.com', externalId: '1' });
   await made({ email: 'family@example.com', externalId: '2' });
   const { id: unclear } = await save({ email: 'family@example.com' });
-  expect(await merged(old, unclear!, { main: { email: unclear } })).toBe(unclear);
+  expect(await merged(old, sure(unclear), { main: { email: unclear } })).toBe(unclear);
 });
 
 test('it was added when the first one was, and was active when the last one was', async () => {

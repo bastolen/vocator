@@ -13,6 +13,7 @@ import { giveKey, hashToken, makeToken } from './app-keys.ts';
 import { fail } from './errors.ts';
 import { listPermissions } from './permissions.ts';
 import { createPublicApi, forgetRequests, groupOf } from './public-api.ts';
+import { sure } from './sure.ts';
 import { createTestDatabase } from './testing.ts';
 
 const { db, drop } = await createTestDatabase();
@@ -282,7 +283,7 @@ test('a change with the same Idempotency-Key happens once', async () => {
 
 test('a request that is not right is refused when Vocator starts', () => {
   const api = createPublicApi({ db, groups, publicUrl: 'http://localhost' });
-  const good = requests['tags.delete']!;
+  const good = sure(requests['tags.delete']);
   const add =
     (change: Partial<ApiRequest>, name = 'one') =>
     () =>
@@ -306,7 +307,7 @@ test('the description comes from the same schemas', async () => {
   }
   const { paths, servers } = await api.document();
   expect(servers).toEqual([{ url: 'https://vocator.example.com/api/v1' }]);
-  const { get, post } = paths['/plugins/shop/tags']!;
+  const { get, post } = sure(paths['/plugins/shop/tags']);
   expect(get.parameters).toEqual([
     {
       ...{ name: 'size', in: 'query', required: false },
@@ -320,7 +321,7 @@ test('the description comes from the same schemas', async () => {
   expect(Object.keys(post.responses)).toEqual(
     expect.arrayContaining(['201', '400', '401', '403', '413', '415', '422', '429', '500']),
   );
-  expect(paths['/plugins/shop/tags/{id}']!.delete.responses).toHaveProperty('204');
+  expect(sure(paths['/plugins/shop/tags/{id}']).delete.responses).toHaveProperty('204');
 });
 
 test('with https, a request without it is refused', async () => {
@@ -364,7 +365,7 @@ async function count() {
     select (select count(*)::int from app_requests) as requests,
       (select count(*)::int from app_answers) as answers,
       (select count(*)::int from app_keys) as keys`.execute(db);
-  return rows[0]!;
+  return sure(rows[0]);
 }
 
 test('someone with IPv6 is one visitor, whatever address they take', () => {

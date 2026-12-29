@@ -3,7 +3,9 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useText } from './language.tsx';
 import { findField, rangeOf, readTags, readText, searchFields, tagAt } from './merge-tags.ts';
 import type { MergeFieldName } from './merge-tags.ts';
+import { sure } from './sure.ts';
 import { TypedList } from './typed-list.tsx';
+import { useNewest } from './use-newest.ts';
 
 export interface TypedChoicesProps {
   /** The element where someone writes. It has to be there before this one shows. */
@@ -25,14 +27,14 @@ function findTyped(editor: HTMLElement) {
   if (!selection?.isCollapsed || !node || !editor.contains(node)) {
     return;
   }
-  const element = node instanceof Element ? node : node.parentElement!;
+  const element = node instanceof Element ? node : sure(node.parentElement);
   const line = element.closest('p');
   const read = readText(line && editor.contains(line) ? line : editor);
   const caret = read.indexOf(node, selection.anchorOffset);
   const tag = tagAt(readTags(read.text, []), caret);
   const name = /\{\{([\p{L}\p{M}\p{N} _:.-]{0,120})(\|?)$/u.exec(read.text.slice(0, caret));
   const typed = name && {
-    words: name[1]!,
+    words: sure(name[1]),
     /** Someone just wrote the | as well. */
     hasBar: Boolean(name[2]),
     range: rangeOf(read, name.index, tag?.end ?? caret),
@@ -86,16 +88,15 @@ export function TypedChoices({ editor, label, choices, onChoose }: TypedChoicesP
     }
   }
 
-  const now = useRef({ choices, find, choose, options, at, typed });
-  now.current = { choices, find, choose, options, at, typed };
+  const now = useNewest({ editor, choices, find, choose, options, at, typed });
 
   useEffect(() => {
-    const element = editor();
+    const element = now.current.editor();
     if (!element) {
       return;
     }
     function look(wrote: boolean) {
-      const next = findTyped(element!)?.typed;
+      const next = findTyped(sure(element))?.typed;
       if (!next) {
         closed.current = false;
       }
@@ -126,18 +127,18 @@ export function TypedChoices({ editor, label, choices, onChoose }: TypedChoicesP
       // A | goes on with the choice that is marked.
       if (event.data === '|' && typed && options.length) {
         stop(event);
-        return choose(options[at]!.value);
+        return choose(sure(options[at]).value);
       }
       if (event.data !== '}') {
         return;
       }
-      const found = findTyped(element!);
+      const found = findTyped(sure(element));
       if (!found?.tag || found.read.text[found.caret] !== '}') {
         return;
       }
       // The } is there already.
       stop(event);
-      getSelection()!.collapse(...found.read.at(found.caret + 1));
+      sure(getSelection()).collapse(...found.read.at(found.caret + 1));
     }
     // Some keyboards on a phone skip `before`, so this does the same after it. The editor first has
     // to read what came.
@@ -145,7 +146,7 @@ export function TypedChoices({ editor, label, choices, onChoose }: TypedChoicesP
       const { data } = event as InputEvent;
       const { typed, options, at, choose } = now.current;
       if (data === '|' && typed && options.length) {
-        setTimeout(() => choose(options[at]!.value));
+        setTimeout(() => choose(sure(options[at]).value));
       }
       if (data === '}') {
         setTimeout(dropBraces);
@@ -154,18 +155,18 @@ export function TypedChoices({ editor, label, choices, onChoose }: TypedChoicesP
     }
     /** Takes away the }} that were there already, after someone typed them. */
     function dropBraces() {
-      const found = findTyped(element!);
+      const found = findTyped(sure(element));
       if (!found) {
         return;
       }
       const { read, caret } = found;
       const before = /\{\{[^{}\n]*(\}{1,2})$/.exec(read.text.slice(0, caret));
-      const after = /^\}*/.exec(read.text.slice(caret))![0].length;
-      const extra = before ? Math.min(after, before[1]!.length + after - 2) : 0;
+      const after = sure(/^\}*/.exec(read.text.slice(caret)))[0].length;
+      const extra = before ? Math.min(after, sure(before[1]).length + after - 2) : 0;
       if (extra <= 0) {
         return;
       }
-      const selection = getSelection()!;
+      const selection = sure(getSelection());
       selection.removeAllRanges();
       selection.addRange(rangeOf(read, caret, caret + extra));
       document.execCommand('delete');
@@ -189,12 +190,12 @@ export function TypedChoices({ editor, label, choices, onChoose }: TypedChoicesP
         if (key !== 'Enter' && key !== 'Tab') {
           return;
         }
-        const found = findTyped(element!);
+        const found = findTyped(sure(element));
         if (!found?.tag) {
           return;
         }
         stop(event);
-        return getSelection()!.collapse(...found.read.at(found.tag.end));
+        return sure(getSelection()).collapse(...found.read.at(found.tag.end));
       }
       const last = options.length - 1;
       if (key === 'Tab') {
@@ -211,7 +212,7 @@ export function TypedChoices({ editor, label, choices, onChoose }: TypedChoicesP
         setActive(at ? at - 1 : last);
       }
       if (key === 'Enter') {
-        choose(options[at]!.value);
+        choose(sure(options[at]).value);
       }
       if (key === 'Escape') {
         closed.current = true;
@@ -230,14 +231,14 @@ export function TypedChoices({ editor, label, choices, onChoose }: TypedChoicesP
       element.removeEventListener('blur', leave);
       document.removeEventListener('selectionchange', move);
     };
-  }, []);
+  }, [now]);
 
   return (
     <>
       {open && (
         <TypedList
           {...{ id, editor, label, options }}
-          at={typed!.range}
+          at={sure(typed).range}
           active={at}
           onActive={setActive}
           onChoose={choose}

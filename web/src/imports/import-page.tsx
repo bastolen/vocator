@@ -25,6 +25,7 @@ import {
 
 import type { ImportCounts } from '../../../server/src/imports.ts';
 import { useAboutContacts, type AboutContacts } from '../contacts/use-contacts.ts';
+import { sure } from '../sure.ts';
 import { useTask } from '../use-task.ts';
 import { WaitsFor } from '../waits-for.tsx';
 import { useWhen } from '../when.ts';
@@ -41,7 +42,7 @@ const stepOf = { uploading: 0, ready: 1, checking: 2, checked: 2, running: 3, st
 export function ImportPage() {
   const { id } = useParams();
   const text = useWords(importWords);
-  const answer = useImport(id!);
+  const answer = useImport(sure(id));
   const about = useAboutContacts();
   const when = useWhen();
   const [changing, setChanging] = useState(false);
@@ -83,7 +84,7 @@ export function ImportPage() {
         >
           {({ one, about: known }) => (
             <Stack gap="large" className="max-w-[760px]">
-              <Steps label={text.title} steps={text.steps} current={step!} />
+              <Steps label={text.title} steps={text.steps} current={sure(step)} />
               <div ref={top} tabIndex={-1} className="outline-none">
                 {step === 1 && one.mayChange ? (
                   <MatchColumns
@@ -214,19 +215,20 @@ function Status({
   }
 
   if (status === 'checked' && mayChange) {
+    const counts = sure(checked);
     // Someone who is up to date can still join the segment.
-    const same = one.settings?.segmentId ? checked!.same : 0;
-    const count = checked!.added + checked!.updated + same;
+    const same = one.settings?.segmentId ? counts.same : 0;
+    const count = counts.added + counts.updated + same;
     return (
       <Stack gap="large">
         {problem && <Notice tone="bad" title={problem} />}
         <Counts
           title={text.checkTitle}
           intro={text.checkText}
-          counts={checked!}
+          counts={counts}
           segment={one.segment}
         />
-        <Reasons counts={checked!} about={about} />
+        <Reasons counts={counts} about={about} />
         {!count && <Notice tone="wait">{text.nothingToDo}</Notice>}
         <p className="text-text-muted">{text.waits(number(hoursToFinish))}</p>
         <Row className="justify-end">
@@ -246,8 +248,9 @@ function Status({
     );
   }
 
+  const counts = sure(result);
   const isStopped = status !== 'done';
-  const many = result!.added + result!.updated;
+  const many = counts.added + counts.updated;
   return (
     <Stack gap="large">
       {problem && <Notice tone="bad" title={problem} />}
@@ -260,7 +263,7 @@ function Status({
       <Report one={one} />
       <Counts
         title={text.resultTitle}
-        counts={result!}
+        counts={counts}
         segment={one.segment}
         onDuplicates={() => {
           duplicates.current?.scrollIntoView({ block: 'start' });
@@ -269,7 +272,7 @@ function Status({
         actions={
           many > 0 && (
             <>
-              {result!.added > 0 && result!.added < many && (
+              {counts.added > 0 && counts.added < many && (
                 <Button kind="second" to={`/contacts?import=${id}&changes=added`}>
                   {text.seeAdded}
                 </Button>
@@ -281,8 +284,8 @@ function Status({
           )
         }
       />
-      {result!.skipped > 0 && <SkippedRows one={one} fields={about.fields} />}
-      {result!.duplicates > 0 && (
+      {counts.skipped > 0 && <SkippedRows one={one} fields={about.fields} />}
+      {counts.duplicates > 0 && (
         <div ref={duplicates} tabIndex={-1} className="scroll-mt-6 outline-none">
           <DuplicatesOfImport one={one} fields={about.fields} />
         </div>
@@ -339,7 +342,7 @@ function Report({ one }: { one: OneImport }) {
   const { number, locale } = useLanguage();
   const when = useWhen();
   const { name, userName, lines, startedAt, workedMs, result } = one;
-  const { added, updated, same, skipped } = result!;
+  const { added, updated, same, skipped } = sure(result);
   const isLong = workedMs >= 1000;
   const seconds = Math.round(workedMs / 1000);
   const parts = [

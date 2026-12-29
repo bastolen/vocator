@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 /**
  * How high something can be to end at the bottom of the window, and keeps the page itself from
@@ -8,7 +8,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 export function useRoom({ least }: { least: number }) {
   const element = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState<number>();
-  function measure() {
+  const measure = useCallback(() => {
     if (!element.current) {
       return;
     }
@@ -18,7 +18,7 @@ export function useRoom({ least }: { least: number }) {
     // With zoom, the height of the window can be rounded up.
     const left = Math.floor(innerHeight - top - below) - 1;
     setRoom(left >= least && matchMedia('(min-width: 640px)').matches ? left : undefined);
-  }
+  }, [least]);
   // Something above it can come or go with every draw, such as a notice.
   useLayoutEffect(measure);
   useEffect(() => {
@@ -29,7 +29,7 @@ export function useRoom({ least }: { least: number }) {
       watch.disconnect();
       removeEventListener('resize', measure);
     };
-  }, []);
+  }, [measure]);
 
   const fills = room !== undefined;
   // The page then cannot scroll at all, whatever is on it, see style.css.

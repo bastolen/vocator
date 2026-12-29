@@ -34,6 +34,7 @@ import {
 import type { Columns, DashboardLayout } from '../../../server/src/dashboard-layout.ts';
 import { isolate } from '../activity-sentence.ts';
 import { boxes, countAbove, DragHandle, DragShown, useDrag } from '../drag.tsx';
+import { sure } from '../sure.ts';
 import { usePhone, useWide } from '../use-phone.ts';
 import { useQuickTask } from '../use-task.ts';
 import { words } from '../words.ts';
@@ -63,7 +64,7 @@ function look(list: HTMLElement, columns: Columns, id: string, x: number, y: num
   const nearest = Math.min(...all.map(away));
   // On a narrow screen the columns are under each other.
   const near = all.filter((column) => away(column) === nearest);
-  const over = near.findLast(({ box }) => box.top <= y) ?? near[0]!;
+  const over = near.findLast(({ box }) => box.top <= y) ?? sure(near[0]);
   const others = boxes(over.element, 'part').filter((part) => part.id !== id);
   const index = countAbove(others, y);
   const next = others[index]?.box.top;
@@ -198,7 +199,7 @@ export function Arrangement({
     const { column, index } = placeOf(columns, id);
     const isFirst = !index && (wide || !column);
     const isLast =
-      index === columns[column]!.length - 1 && (wide || column === 1 || !columns[1].length);
+      index === sure(columns[column]).length - 1 && (wide || column === 1 || !columns[1].length);
     const go = (next: Columns) => {
       save(next, describe(id, next));
       focusOn(id, '[aria-haspopup=menu]');
@@ -294,6 +295,7 @@ export function Arrangement({
       ]
     : columns;
   return (
+    // eslint-disable-next-line react/jsx-no-constructed-context-values -- A frame shows the newest order, so it changes every time.
     <ArrangeContext value={arranging ? { frame } : undefined}>
       {arranging && (
         <div
@@ -329,6 +331,7 @@ export function Arrangement({
         >
           {shownColumns.map((ids, column) => (
             <div
+              // eslint-disable-next-line react/no-array-index-key -- Its place is what makes it this one.
               key={column}
               data-column={column}
               className={cx(

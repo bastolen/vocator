@@ -4,6 +4,8 @@ import { join } from 'node:path';
 
 import type { RequestHandler } from 'express';
 
+import { sure } from './sure.ts';
+
 /** Tells browsers what Vocator never does, so they can refuse it when an attacker tries. */
 export function securityHeaders(publicUrl: string, webDir: string): RequestHandler {
   const policy = [
@@ -180,6 +182,6 @@ function inlineScripts(page: string) {
     /<script(?![^>]*\ssrc=)[^>]*>([^]*?)<\/script>/g,
   );
   return [...scripts]
-    .map(([, code]) => `'sha256-${createHash('sha256').update(code!).digest('base64')}'`)
+    .map(([, code]) => `'sha256-${createHash('sha256').update(sure(code)).digest('base64')}'`)
     .join(' ');
 }

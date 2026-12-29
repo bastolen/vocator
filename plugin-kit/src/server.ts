@@ -2,6 +2,9 @@ import type { RequestHandler, Router } from 'express';
 import type { ColumnType, Expression, Generated, Kysely, SqlBool } from 'kysely';
 
 import type { BlockLook } from './email.ts';
+import type { Unchecked } from './unchecked.ts';
+
+export type { Unchecked };
 
 /** The database tables. Vocator and plugins add theirs with `declare module`. */
 export interface Database {
@@ -101,6 +104,7 @@ export interface User {
 }
 
 declare global {
+  // eslint-disable-next-line @typescript-eslint/no-namespace -- Express only reads it from here.
   namespace Express {
     interface Request {
       user: User;
@@ -109,7 +113,7 @@ declare global {
 }
 
 /** Changes to the database tables. They run once each, in the order of their names. */
-export type Migrations = Record<string, (db: Kysely<any>) => Promise<void>>;
+export type Migrations = Record<string, (db: Kysely<Unchecked>) => Promise<void>>;
 
 /** One line in the activity log, which administrators read under Activity in the settings. */
 export interface ActivityEntry {
@@ -584,7 +588,7 @@ export interface NewContactField {
  * Gets a value that fits the base of the type, and gives what to save. Throw an error when it is not
  * right. It cannot wait for something else.
  */
-export type FieldCheck = (value: any) => string | number | boolean | string[];
+export type FieldCheck = (value: Unchecked) => string | number | boolean | string[];
 
 /** What another system knows about someone. What you leave out stays as it is. */
 export interface NewContactDetails {
@@ -871,16 +875,24 @@ export interface ApiApp {
 }
 
 /** Checks what is in a request, and describes it in the documentation. A Zod 4 schema is one. */
-export interface ApiSchema<Output = any> {
+export interface ApiSchema<Output = Unchecked> {
   '~standard': {
     validate(value: unknown): unknown;
-    jsonSchema: Record<'input' | 'output', (options: { target: any }) => Record<string, unknown>>;
+    jsonSchema: Record<
+      'input' | 'output',
+      (options: { target: Unchecked }) => Record<string, unknown>
+    >;
     types?: { output: Output } | undefined;
   };
 }
 
 /** A request that apps can send to the API. Everything in it is in English, also the errors. */
-export interface ApiRequest<Params = any, Query = any, Body = any, Answer = any> {
+export interface ApiRequest<
+  Params = Unchecked,
+  Query = Unchecked,
+  Body = Unchecked,
+  Answer = Unchecked,
+> {
   /** A `GET` only reads. Anything else runs in one transaction, so an error undoes all of it. */
   method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   /** Such as `/greetings/{id}`. */

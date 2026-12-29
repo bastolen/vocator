@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 
+import { sure } from './sure.ts';
+import type { Json } from './testing-json.ts';
 import { createTestDatabase, startVocator, type Send } from './testing.ts';
 
 const { db, drop } = await createTestDatabase();
@@ -54,7 +56,7 @@ async function lines(json: object, by = admin) {
   return all;
 }
 const newest = async (id: string) =>
-  (await answer(admin(`${address}/${id}/events`))).events[0] as Record<string, any>;
+  (await answer(admin(`${address}/${id}/events`))).events[0] as Record<string, Json>;
 
 test('puts the chosen columns in a file, in the order of the list', async () => {
   const id = await contact({
@@ -68,7 +70,7 @@ test('puts the chosen columns in a file, in the order of the list', async () => 
     ...['vocatorId', 'firstName', 'lastName', 'email', 'phone', 'externalId'],
     ...['tags', 'owner', 'activity'],
   );
-  wanted[0]!.title = 'Vocator ID';
+  sure(wanted[0]).title = 'Vocator ID';
   const file = await lines({ columns: wanted, order: { sort: 'name', down: true } });
   expect(file).toHaveLength(3);
   expect(file[0]).toMatch(/^"Vocator ID","firstName",/);
@@ -215,7 +217,7 @@ test('stops when someone cancels the download', async () => {
   const values = Array.from({ length: 4000 }, (_, n) => ({ externalId: `${n}`, fields }));
   await db.insertInto('contacts').values(values).execute();
   const response = await send({ columns: columns('field:story') });
-  const reader = response.body!.getReader();
+  const reader = sure(response.body).getReader();
   await reader.read();
   await reader.cancel();
   const said = async () => {

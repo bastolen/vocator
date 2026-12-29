@@ -7,7 +7,8 @@ import { standardOverlay, type Cover } from '../../../server/src/email-content.t
 import { contrast } from '../../../server/src/email-style.ts';
 import { PictureField } from '../pictures/picture-field.tsx';
 import type { Picture } from '../pictures/use-upload.ts';
-import { AnyBlock, finalOf, Frame, type Tools } from './block.tsx';
+import { sure } from '../sure.ts';
+import { finalOf, Frame, type BlockComponent, type Tools } from './block-parts.tsx';
 import { boxCss, classesOf, mergeStyle } from './look.ts';
 import { mediaWords } from './media-words.ts';
 import { Amount, NoPicture } from './media.tsx';
@@ -15,7 +16,17 @@ import { useThemeColors } from './style-panel.tsx';
 import { emailWords } from './words.ts';
 
 /** Blocks on a picture, with a colour in between so they are easy to read. */
-export function CoverBlock({ block, label, tools }: { block: Cover; label: string; tools: Tools }) {
+export function CoverBlock({
+  Any,
+  block,
+  label,
+  tools,
+}: {
+  Any: BlockComponent;
+  block: Cover;
+  label: string;
+  tools: Tools;
+}) {
   const text = useWords(mediaWords);
   const own = useWords(emailWords);
   const { number } = useLanguage();
@@ -23,7 +34,7 @@ export function CoverBlock({ block, label, tools }: { block: Cover; label: strin
   const list = useRef<HTMLOListElement>(null);
   const { picture, overlay = standardOverlay, blocks } = block;
   const { color, height, border, borderRadius, padding, ...look } = finalOf(block, tools);
-  const background = look.background!;
+  const background = sure(look.background);
   const choose = (picture?: string) => tools.change({ ...block, picture }, '');
   const clear = contrast(color, background);
 
@@ -104,7 +115,7 @@ export function CoverBlock({ block, label, tools }: { block: Cover; label: strin
           >
             {blocks.map((inside) => (
               <li key={inside.id}>
-                <AnyBlock block={inside} tools={tools} />
+                <Any block={inside} tools={tools} />
               </li>
             ))}
             {!blocks.length && <li className="v-tools px-1.5 py-3">{tools.adder(block.id)}</li>}

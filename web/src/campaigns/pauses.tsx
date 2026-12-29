@@ -14,6 +14,7 @@ import {
   useWords,
 } from '@vocator/ui-kit';
 
+import { sure } from '../sure.ts';
 import { usePhone } from '../use-phone.ts';
 import { useTask } from '../use-task.ts';
 import { words } from '../words.ts';
@@ -80,8 +81,8 @@ export function CampaignNotices({
           icon={pause.reason ? undefined : PauseIcon}
           title={
             pause.reason
-              ? text.pausedItself(since!)
-              : text.pausedBy(since!, `\u2068${pause.by ?? text.someone}\u2069`)
+              ? text.pausedItself(sure(since))
+              : text.pausedBy(sure(since), `\u2068${pause.by ?? text.someone}\u2069`)
           }
           action={!phone && failed}
         >

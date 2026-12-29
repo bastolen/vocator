@@ -2,6 +2,8 @@ import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 
 import { runBackground } from './background-commands.ts';
 import { createBulkChanges, forgetBulkChanges, type ContactActions } from './bulk-changes.ts';
+import { sure } from './sure.ts';
+import type { Json } from './testing-json.ts';
 import { createTestDatabase, startVocator, type Send } from './testing.ts';
 
 const { db, drop } = await createTestDatabase();
@@ -52,7 +54,7 @@ const start = (target: object, change: object, send = admin) =>
   answer(send(bulk, { json: { target, change } }));
 /** The newest line in the timeline. */
 const newest = async (id: string) =>
-  (await answer(admin(`${address}/${id}/events`))).events[0] as Record<string, any>;
+  (await answer(admin(`${address}/${id}/events`))).events[0] as Record<string, Json>;
 
 /** Many at once, without the time that a request for each takes. */
 const many = async (count: number, ownerId: string | null = null) =>
@@ -100,9 +102,12 @@ test('a large change waits for the command, for everyone who matches the filter'
     ...{ done: 1201, changed: 1201, ended: true, waiting: false },
   });
   expect(await answer(admin(bulk))).toEqual([]);
-  expect((await read(ids.at(-1)!)).ownerId).toBe(owner);
+  expect((await read(sure(ids.at(-1)))).ownerId).toBe(owner);
   expect((await read(other)).ownerId).toBeNull();
-  expect((await newest(ids[0]!)).details).toMatchObject({ owner: [null, 'Admin'], bulk: 1201 });
+  expect((await newest(sure(ids[0]))).details).toMatchObject({
+    owner: [null, 'Admin'],
+    bulk: 1201,
+  });
 });
 
 test('the search and the anonymous visitors decide who is in it', async () => {

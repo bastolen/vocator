@@ -19,6 +19,7 @@ import {
 import type { PluginQuestions } from './form-questions.ts';
 import { cssOf, vocatorLook, type FormLook } from './form-style.ts';
 import { countries } from './fuzzy.ts';
+import { sure } from './sure.ts';
 
 /**
  * The page with a form, for visitors. It is plain HTML that works without JavaScript, because many
@@ -150,7 +151,7 @@ export function drawForm(drawing: Drawing) {
       ...errors,
     ]
       .map(([id, error]) => {
-        const block = titles.get(id)!;
+        const block = sure(titles.get(id));
         return `<li><a href="#${firstField(block)}">${escape(block.title)}</a>: ${escape(error)}</li>`;
       })
       .join('')}</ul></div>`;
@@ -273,7 +274,7 @@ function drawSteps(blocks: FormBlock[], form: Page) {
     if (block.type === 'step') {
       steps.push({ checks: form.checksOf(block), blocks: [] });
     } else {
-      steps.at(-1)!.blocks.push(block);
+      sure(steps.at(-1)).blocks.push(block);
     }
   }
   return steps

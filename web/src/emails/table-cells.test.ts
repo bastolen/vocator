@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 
 import { Content, tableLimits, type Part, type Table } from '../../../server/src/email-content.ts';
+import { sure } from '../sure.ts';
 import {
   addColumn,
   addRow,
@@ -66,7 +67,7 @@ test('pasted cells go over the ones that are there, and the table grows', () => 
 });
 
 test('text from a spreadsheet becomes cells', () => {
-  const read = (text: string) => readTabs(text) && show({ ...table, rows: readTabs(text)! });
+  const read = (text: string) => readTabs(text) && show({ ...table, rows: sure(readTabs(text)) });
   expect(readTabs('just a text')).toBeUndefined();
   expect(read('a\tb\r\nc\td\r\n')).toBe('a,b/c,d');
   expect(read('a\t\n\tb')).toBe('a,/,b');

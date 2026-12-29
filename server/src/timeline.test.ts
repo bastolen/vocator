@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 
 import { addEvent } from './contact-events.ts';
+import type { Json } from './testing-json.ts';
 import { createTestDatabase, startVocator, type Send } from './testing.ts';
 
 const { db, drop } = await createTestDatabase();
@@ -34,7 +35,7 @@ async function change(id: string, json: object, send = admin) {
   expect((await send(`${address}/${id}`, { method: 'PATCH', json })).status).toBe(200);
 }
 
-async function events(id: string, query = '', send = admin): Promise<any[]> {
+async function events(id: string, query = '', send = admin): Promise<Json[]> {
   return (await (await send(`${address}/${id}/events${query}`)).json()).events;
 }
 

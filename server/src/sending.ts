@@ -31,6 +31,7 @@ import { withSources } from './old-fields.ts';
 import { linksToPages } from './personal-pages.ts';
 import type { Maker } from './plugin-blocks.ts';
 import { withRun } from './run-values.ts';
+import { sure } from './sure.ts';
 import { needsLine, withLine, type LineFor } from './unsubscribe-line.ts';
 import type { Line } from './unsubscribe-text.ts';
 import { refusalFor, type EmailKind } from './unsubscribing.ts';
@@ -190,7 +191,7 @@ export function createSending(options: Options) {
     const { source, once, address } = email;
     const added = await db.transaction().execute(async (transaction) => {
       if (source.type === 'form') {
-        await checkReplies(transaction, address!, once);
+        await checkReplies(transaction, sure(address), once);
       }
       return insert(transaction, email);
     });
@@ -201,7 +202,7 @@ export function createSending(options: Options) {
         return { id: added.id, status: 'waiting', problem: 'enough', fullUntil };
       }
     }
-    return resultOf(db, added ?? { once: once! });
+    return resultOf(db, added ?? { once: sure(once) });
   }
 
   async function insert(transaction: Kysely<Database>, { contactId, emailId, ...more }: NewEmail) {
@@ -238,7 +239,7 @@ export function createSending(options: Options) {
    * it. If they do, call `soon` after the transaction.
    */
   async function add(transaction: Kysely<Database>, email: NewEmail): Promise<SendResult> {
-    const { id } = (await insert(transaction, email))!;
+    const { id } = sure(await insert(transaction, email));
     const row = await transaction
       .selectFrom('sentEmails')
       .selectAll()
@@ -594,7 +595,7 @@ export function createSending(options: Options) {
     }
     // One that could not be made ready did not count yet.
     const tries = row.status === 'waiting' ? row.tries + 1 : row.tries;
-    const next = new Date(Date.now() + pauses[Math.min(tries, pauses.length) - 1]! * 60_000);
+    const next = new Date(Date.now() + sure(pauses[Math.min(tries, pauses.length) - 1]) * 60_000);
     const isOver = row.broadcastId
       ? tries > mostTries
       : next.getTime() > row.createdAt.getTime() + longest;

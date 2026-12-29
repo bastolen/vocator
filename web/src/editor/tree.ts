@@ -1,4 +1,5 @@
 import { layouts } from '../../../server/src/email-content.ts';
+import { sure } from '../sure.ts';
 
 /**
  * What changes when someone moves, adds or removes blocks. It is the same for an email and for a form,
@@ -67,11 +68,11 @@ function change<B extends Node>(
     }
     // `fits` keeps out what cannot be in here.
     if (isBox(block)) {
-      return { ...block, blocks: lists[0]! };
+      return { ...block, blocks: sure(lists[0]) };
     }
     return {
       ...block,
-      columns: columnsOf(block).map((one, index) => ({ ...one, blocks: lists[index]! })),
+      columns: columnsOf(block).map((one, index) => ({ ...one, blocks: sure(lists[index]) })),
     };
   });
   const same = inside.every((block, index) => block === blocks[index]);
@@ -86,7 +87,7 @@ const onlyOutside = ['section', 'pattern', 'step'];
  */
 export function fits(blocks: Node[], what: string | Node, { row, column }: Spot) {
   const types = typeof what === 'string' ? [what] : inOrder([what]).map(({ type }) => type);
-  const type = types[0]!;
+  const type = sure(types[0]);
   if (onlyOutside.includes(type)) {
     return row === undefined && column === undefined;
   }
@@ -96,7 +97,7 @@ export function fits(blocks: Node[], what: string | Node, { row, column }: Spot)
   if (row === undefined || !types.includes('cover')) {
     return true;
   }
-  return !pathTo(blocks, { id: row }).some(({ id }) => isCover(find(blocks, id)!.block));
+  return !pathTo(blocks, { id: row }).some(({ id }) => isCover(sure(find(blocks, id)).block));
 }
 
 /** Whether it fits in a column next to a block, or in a new column of a row. */
@@ -109,7 +110,7 @@ export function closestPlace<B extends Node>(
   what: string | NoInfer<B>,
   place: Place,
 ): Place {
-  const around = !fits(blocks, what, place) && find(blocks, place.row!);
+  const around = place.row !== undefined && !fits(blocks, what, place) && find(blocks, place.row);
   if (!around) {
     return place;
   }
@@ -130,7 +131,7 @@ export function find<B extends Node>(
 ): Found<B> | undefined {
   const index = blocks.findIndex((block) => block.id === id);
   if (index >= 0) {
-    return { block: blocks[index]!, place: { ...spot, index }, count: blocks.length };
+    return { block: sure(blocks[index]), place: { ...spot, index }, count: blocks.length };
   }
   for (const [list, spot] of blocks.flatMap((block) => listsIn(block))) {
     const found = find(list, id, spot);
@@ -170,14 +171,14 @@ const equal = <C extends object>(columns: C[]) =>
  */
 const tidy = <B extends Node>(blocks: B[], from: Place): B[] =>
   change(blocks, (list) =>
-    !has(list, from.row!)
+    from.row === undefined || !has(list, from.row)
       ? list
       : list.flatMap((block): B[] => {
           if (block.id !== from.row || !isRow(block)) {
             return [block];
           }
           const columns = columnsOf(block);
-          if (columns[from.column!]?.blocks.length) {
+          if (columns[sure(from.column)]?.blocks.length) {
             return [block];
           }
           const left = columns.filter((_, index) => index !== from.column);
@@ -274,11 +275,11 @@ export function closest(count: number, edge: number, share: number, now: number[
     Math.abs(at(widths, edge) - share) * 10 +
     // Of two that are as close, the one that moves the other edges the least.
     now.reduce((sum, _, other) => sum + Math.abs(at(widths, other) - at(now, other)), 0) / 10;
-  return layouts[count]!.toSorted((a, b) => distance(a) - distance(b))[0]!;
+  return sure(sure(layouts[count]).toSorted((a, b) => distance(a) - distance(b))[0]);
 }
 
 const listAt = <B extends Node>(blocks: B[], { row, column }: Spot): B[] =>
-  listsIn(find(blocks, row!)!.block).find(([, spot]) => spot.column === column)![0];
+  sure(listsIn(sure(find(blocks, sure(row))).block).find(([, spot]) => spot.column === column))[0];
 
 /** Where a block goes with the keyboard. Nothing when it cannot go there. */
 export function step<B extends Node>(
@@ -304,9 +305,9 @@ export function step<B extends Node>(
     const [below, above] = [list[index + 1], list[index - 1]];
     const canGo = (to?: B) => to && isBox(to) && fits(blocks, found.block, { row: to.id });
     if (canGo(below)) {
-      return { row: below!.id, index: 0 };
+      return { row: sure(below).id, index: 0 };
     }
-    return canGo(above) ? { row: above!.id, index: blocksOf(above!).length } : undefined;
+    return canGo(above) ? { row: sure(above).id, index: blocksOf(sure(above)).length } : undefined;
   }
   const around = row !== undefined && find(blocks, row);
   if (!around) {
@@ -345,7 +346,7 @@ export function rangeOf<B extends Node>(
     return;
   }
   if (from === to) {
-    for (const [list] of listsIn(blocks[from]!)) {
+    for (const [list] of listsIn(sure(blocks[from]))) {
       const inside = rangeOf(list, start, end);
       if (inside) {
         return inside;
@@ -354,8 +355,8 @@ export function rangeOf<B extends Node>(
   }
   return {
     blocks: blocks.slice(Math.min(from, to), Math.max(from, to) + 1),
-    start: blocks[from]!.id,
-    end: blocks[to]!.id,
+    start: sure(blocks[from]).id,
+    end: sure(blocks[to]).id,
   };
 }
 

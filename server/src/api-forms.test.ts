@@ -2,6 +2,7 @@ import { sql } from 'kysely';
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 
 import { formAfter, formTexts, type FormBlock, type FormContent } from './form-content.ts';
+import { sure } from './sure.ts';
 import {
   createTestDatabase,
   makeTestApp,
@@ -133,7 +134,7 @@ test('an entry goes to a contact, and the timeline names the app', async () => {
     ...{ page: 'https://www.example.com/courses', utm: { utm_source: 'news' } },
     app: { name: 'Website' },
   });
-  const { contactId } = entry!;
+  const { contactId } = sure(entry);
   expect(contactId).not.toBeNull();
   const events = await db.selectFrom('contactEvents').selectAll().execute();
   expect(events.find(({ kind }) => kind === 'form.sent')).toMatchObject({
@@ -161,7 +162,7 @@ test('an app cannot fill in a contact field more than the form does', async () =
 test('without the address of the visitor, the entry has the one of the server', async () => {
   const id = await publish([email]);
   await send(id, { email: 'eva@example.com' });
-  expect((await entriesOf(id))[0]!.address).toMatch(/127\.0\.0\.1|::1/);
+  expect(sure((await entriesOf(id))[0]).address).toMatch(/127\.0\.0\.1|::1/);
   expect((await send(id, { email: 'eva@example.com' }, { address: 'home' })).status).toBe(422);
 });
 

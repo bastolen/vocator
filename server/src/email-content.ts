@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { openCover } from './email-blocks/old-cover.ts';
 import { mostSelectors, scopeCss } from './email-css.ts';
 import { Colour, EmailStyle, Style } from './email-style.ts';
+import { sure } from './sure.ts';
 
 /**
  * What an email is made of: a subject, a line for the inbox and a list of blocks. It is stored as
@@ -194,7 +195,7 @@ const simple = [
       .array(z.array(Parts).min(1).max(tableLimits.columns))
       .min(1)
       .max(tableLimits.rows)
-      .refine((rows) => rows.every(({ length }) => length === rows[0]!.length)),
+      .refine((rows) => rows.every(({ length }) => length === sure(rows[0]).length)),
     /** The text align of each column. */
     aligns: z.array(align.unwrap()).max(tableLimits.columns).optional(),
     headerRow: z.literal(true).optional(),
@@ -281,7 +282,7 @@ const columnsOf = <Inside extends z.ZodType>(block: Inside) =>
       .array(z.object({ width: z.number(), style, blocks: z.array(block).max(500) }))
       .refine((columns) =>
         layouts[columns.length]?.some((widths) =>
-          widths.every((width, index) => width === columns[index]!.width),
+          widths.every((width, index) => width === sure(columns[index]).width),
         ),
       ),
   });
@@ -471,14 +472,14 @@ export function linkProblem(
     return known && !known.ids.has(whole) ? 'tag' : undefined;
   }
   const [start] = link.split(fieldInText, 1);
-  if (start !== link && !/^https?:\/\/[^\s/?#\\]+[/?#]/i.test(start!)) {
+  if (start !== link && !/^https?:\/\/[^\s/?#\\]+[/?#]/i.test(sure(start))) {
     return 'link-field';
   }
   const bare = withoutFields(link);
   if (bare.includes('{{')) {
     return 'tag';
   }
-  if (known && [...link.matchAll(fieldInText)].some(([, id]) => isMissing(id!, known))) {
+  if (known && [...link.matchAll(fieldInText)].some(([, id]) => isMissing(sure(id), known))) {
     return 'tag';
   }
   const isGood = /^(https?:\/\/[^\s/]\S*|mailto:[^\s@]+@\S+|tel:\+?\d[\d().-]*)$/i.test(bare);
@@ -560,7 +561,7 @@ const wrongTag = (parts: Part[], known?: KnownFields): WrongTag | undefined =>
 const wrongTagInCode = (code: string, known?: KnownFields): WrongTag | undefined =>
   [...code.matchAll(/\{\{\s*([a-z][\w:.-]*)\s*(?:\|[^{}]*)?\}\}/gi)]
     .map(([detail, id]): WrongTag | undefined =>
-      id!.includes(':') ? wrongField(id!, known) : { problem: 'tag', detail },
+      sure(id).includes(':') ? wrongField(sure(id), known) : { problem: 'tag', detail },
     )
     .find(Boolean);
 
@@ -616,7 +617,7 @@ function tagsInside(value: unknown): string[] {
   const { type, field, link } = value as Record<string, unknown>;
   return [
     ...(type === 'field' && typeof field === 'string' ? [field] : []),
-    ...(typeof link === 'string' ? [...link.matchAll(fieldInText)].map(([, id]) => id!) : []),
+    ...(typeof link === 'string' ? [...link.matchAll(fieldInText)].map(([, id]) => sure(id)) : []),
     ...Object.values(value).flatMap(tagsInside),
   ];
 }
@@ -738,10 +739,10 @@ export function nest(items: Item[]): Branch[] {
   for (const { text, level = 0 } of items) {
     open.length = Math.min(level + 1, open.length);
     const branch: Branch = { text, items: [] };
-    open.at(-1)!.push(branch);
+    sure(open.at(-1)).push(branch);
     open.push(branch.items);
   }
-  return open[0]!;
+  return sure(open[0]);
 }
 
 /** The number of the first item. A list that counts down ends with 1, unless someone chose a start. */

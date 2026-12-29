@@ -156,7 +156,8 @@ const plugin: ServerPlugin = async ({
     for (const contactId of contactIds) {
       const { rows } = await sql<{ greetings: number }>`
         select greetings from hello_contacts where contact_id = ${contactId}`.execute(db);
-      const { greetings } = rows[0]!;
+      // Greeting them just now made sure that there is one.
+      const greetings = rows[0]?.greetings ?? 0;
       const values = { greetings, at: new Date() };
       await startCampaigns(db, 'greeted', { contactId, once: `${contactId}:${greetings}`, values });
     }
@@ -164,11 +165,14 @@ const plugin: ServerPlugin = async ({
 
   // After someone sent a form. It only gets the forms where a colleague added this action.
   addFormAction('greet', async (db, { contactId, settings }) => {
+    if (!contactId) {
+      return;
+    }
     await sql`
       insert into hello_contacts (contact_id, greetings) values (${contactId}, 1)
       on conflict (contact_id) do update set greetings = hello_contacts.greetings + 1`.execute(db);
     await addContactEvent(db, {
-      ...{ contactId: contactId!, kind: 'greeted' },
+      ...{ contactId, kind: 'greeted' },
       ...(settings.note && { detail: settings.note }),
     });
   });

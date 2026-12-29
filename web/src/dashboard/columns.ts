@@ -1,4 +1,5 @@
 import type { Columns } from '../../../server/src/dashboard-layout.ts';
+import { sure } from '../sure.ts';
 
 /** Which column has a part, and at what place in it. */
 export function placeOf(columns: Columns, id: string) {
@@ -26,7 +27,7 @@ export function addPart(columns: Columns, id: string) {
 export function stepPart(columns: Columns, id: string, by: -1 | 1, wide: boolean) {
   const { column, index } = placeOf(columns, id);
   const next = index + by;
-  if (next >= 0 && next < columns[column]!.length) {
+  if (next >= 0 && next < sure(columns[column]).length) {
     return movePart(columns, id, column, next);
   }
   const other = columns[column + by];
@@ -40,5 +41,5 @@ export function stepPart(columns: Columns, id: string, by: -1 | 1, wide: boolean
 export function crossPart(columns: Columns, id: string) {
   const { column, index } = placeOf(columns, id);
   const to = 1 - column;
-  return movePart(columns, id, to, Math.min(index, columns[to]!.length));
+  return movePart(columns, id, to, Math.min(index, sure(columns[to]).length));
 }

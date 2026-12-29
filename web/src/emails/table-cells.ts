@@ -4,23 +4,27 @@ import {
   type Part,
   type Table,
 } from '../../../server/src/email-content.ts';
+import { sure } from '../sure.ts';
 import { isColor } from './look.ts';
 
 /** What changes in a table. It knows nothing of the screen, except for reading HTML. */
 
-export const columnsOf = ({ rows }: Table) => rows[0]!.length;
+export const columnsOf = ({ rows }: Table) => sure(rows[0]).length;
 
 function withAligns(table: Table, change: (aligns: NonNullable<Table['aligns']>) => void): Table {
   if (!table.aligns) {
     return table;
   }
-  const aligns = Array.from({ length: columnsOf(table) }, (_, at) => table.aligns![at] ?? 'start');
+  const aligns = Array.from(
+    { length: columnsOf(table) },
+    (_, at) => sure(table.aligns)[at] ?? 'start',
+  );
   change(aligns);
   return { ...table, aligns };
 }
 
 const move = <T>(all: T[], from: number, to: number) =>
-  all.toSpliced(from, 1).toSpliced(to, 0, all[from]!);
+  all.toSpliced(from, 1).toSpliced(to, 0, sure(all[from]));
 
 export const addRow = (table: Table, at: number): Table => ({
   ...table,
@@ -61,7 +65,7 @@ export const setAlign = (
 
 export const setCell = (table: Table, row: number, column: number, text: Part[]): Table => ({
   ...table,
-  rows: table.rows.with(row, table.rows[row]!.with(column, text)),
+  rows: table.rows.with(row, sure(table.rows[row]).with(column, text)),
 });
 
 /** Puts cells over the ones that are there. The table grows when it has to, up to its limits. */
@@ -94,13 +98,13 @@ export function readTabs(text: string): Part[][][] | undefined {
   let quoted = false;
   const letters = text.replace(/\r\n?/g, '\n').replace(/\n$/, '');
   for (let at = 0; at < letters.length; at++) {
-    const letter = letters[at]!;
-    const row = cells.at(-1)!;
+    const letter = sure(letters[at]);
+    const row = sure(cells.at(-1));
     if (quoted) {
       if (letter !== '"') {
         row[row.length - 1] += letter;
       } else if (letters[at + 1] === '"') {
-        row[row.length - 1] += letters[at++]!;
+        row[row.length - 1] += sure(letters[at++]);
       } else {
         quoted = false;
       }
@@ -130,7 +134,7 @@ export function readHtml(html: string): Part[][][] | undefined {
   const cells: Part[][][] = [...table.rows].slice(0, 1000).map(() => []);
   cells.forEach((row, at) => {
     let column = 0;
-    for (const cell of table.rows[at]!.cells) {
+    for (const cell of sure(table.rows[at]).cells) {
       // A cell from a row above can reach to here.
       while (row[column]) {
         column++;
@@ -168,7 +172,12 @@ function readParts(cell: Element): Part[] {
   /** Reads the text in a pasted cell with its look, and leaves out the rest of the HTML. */
   function read(node: Node, look: Look) {
     if (node.nodeType === Node.TEXT_NODE) {
-      return add(node.nodeValue!.replace(/[^\S\u00a0]+/g, ' ').replaceAll('\u00a0', ' '), look);
+      return add(
+        sure(node.nodeValue)
+          .replace(/[^\S\u00a0]+/g, ' ')
+          .replaceAll('\u00a0', ' '),
+        look,
+      );
     }
     if (!(node instanceof Element) || node.matches('style, script, template')) {
       return;
@@ -176,7 +185,7 @@ function readParts(cell: Element): Part[] {
     if (node.matches('br')) {
       return add('\n', look);
     }
-    if (node.matches('p, div, li') && parts.length && !parts.at(-1)!.text.endsWith('\n')) {
+    if (node.matches('p, div, li') && parts.length && !sure(parts.at(-1)).text.endsWith('\n')) {
       add('\n', look);
     }
     const { style } = node as HTMLElement;
@@ -185,7 +194,7 @@ function readParts(cell: Element): Part[] {
     const italic = style?.fontStyle
       ? style.fontStyle === 'italic'
       : node.matches('i, em') || look.italic;
-    const link = node.matches('a[href]') ? node.getAttribute('href')!.trim() : look.link;
+    const link = node.matches('a[href]') ? sure(node.getAttribute('href')).trim() : look.link;
     const line = style?.textDecorationLine || style?.textDecoration || '';
     const underline = line.includes('underline') || node.matches('u') || look.underline;
     const strike = line.includes('line-through') || node.matches('s, del, strike') || look.strike;

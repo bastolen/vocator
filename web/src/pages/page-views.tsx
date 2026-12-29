@@ -4,6 +4,7 @@ import { useApi } from '@vocator/plugin-kit/screen';
 import { Bars, Content, Section, Segmented, Stack, useLanguage, useWords } from '@vocator/ui-kit';
 
 import type { PageViews as Views } from '../../../server/src/page-views.ts';
+import { sure } from '../sure.ts';
 import { pageWords } from './words.ts';
 
 const periods = ['7', '30', '90'] as const;
@@ -43,13 +44,13 @@ export function PageViews({ id, published }: { id: string; published: boolean })
               <Stack>
                 <dl className="flex flex-wrap gap-x-12 gap-y-4">
                   {[
-                    [text.viewsToday, number(days.at(-1)!.views)],
+                    [text.viewsToday, number(sure(days.at(-1)).views)],
                     [text.viewsIn(number(days.length)), shown],
                     [text.viewsEver, number(total)],
                   ].map(([title, value]) => (
                     <div key={title} className="flex flex-col-reverse">
                       <dt className="text-small text-text-muted">{title}</dt>
-                      <dd className="font-heading m-0 text-[32px] leading-tight">{value}</dd>
+                      <dd className="m-0 font-display text-[32px] leading-tight">{value}</dd>
                     </div>
                   ))}
                 </dl>

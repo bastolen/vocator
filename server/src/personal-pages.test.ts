@@ -5,6 +5,7 @@ import type { Block, Content, Part } from './email-content.ts';
 import type { SendMail } from './mail.ts';
 import type { PageContent } from './page-content.ts';
 import { withCode } from './personal-pages.ts';
+import { sure } from './sure.ts';
 import { createTestDatabase, startVocator, type Send } from './testing.ts';
 
 const { db, drop } = await createTestDatabase();
@@ -110,7 +111,7 @@ async function person(more = {}) {
 
 const linksIn = (html: string) =>
   [...html.matchAll(/href="([^"]+)"/g)].map(([, link]) =>
-    link!.replaceAll('&#61;', '=').replaceAll('&amp;', '&'),
+    sure(link).replaceAll('&#61;', '=').replaceAll('&amp;', '&'),
   );
 
 async function sendTo(contactId: string, email: string) {
@@ -128,8 +129,8 @@ async function sendTo(contactId: string, email: string) {
   return {
     ...row,
     id: id as string,
-    links: linksIn(mails.at(-1)!.html),
-    text: mails.at(-1)!.text!,
+    links: linksIn(sure(mails.at(-1)).html),
+    text: sure(sure(mails.at(-1)).text),
   };
 }
 
@@ -189,7 +190,7 @@ test('someone who comes from an email sees their own details', async () => {
     'https://example.com/courses?utm_source=news',
   ]);
 
-  const personal = await open(goes[0]!);
+  const personal = await open(sure(goes[0]));
   const html = await personal.text();
   expect(html).toContain('&#60;b&#62;Ada&#60;/b&#62; ');
   expect(html).toContain('Clay &#38; fire');
@@ -223,7 +224,7 @@ test('it works without counting clicks, in the online version and at an old addr
   const link = `${site}/old-name?for=${pageCode}`;
   expect(links[0]).toBe(link);
   expect(text).toContain(link);
-  expect(linksIn(await textAt(links[1]!))).toContain(link);
+  expect(linksIn(await textAt(sure(links[1])))).toContain(link);
   const moved = await open(link);
   expect(moved.headers.get('Location')).toBe(`/new-name?for=${pageCode}`);
   expect(await textAt(`${site}/new-name?for=${pageCode}`)).toContain('Hi Ada!');
@@ -238,7 +239,7 @@ test('the home page can be personal too', async () => {
     await makeEmail([site], { clicks: false }),
   );
   expect(links[0]).toMatch(new RegExp(`\\?for=${pageCode}$`));
-  expect(await textAt(links[0]!)).toContain('Hi Ada!');
+  expect(await textAt(sure(links[0]))).toContain('Hi Ada!');
 });
 
 test('an old, an unknown and a wrong code give the page for everyone', async () => {

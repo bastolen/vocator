@@ -6,6 +6,8 @@ import {
   type Question,
   type WithOptions,
 } from '../../../server/src/form-content.ts';
+import type { Json } from '../../../server/src/testing-json.ts';
+import { sure } from '../sure.ts';
 import {
   changeOption,
   duplicate,
@@ -35,7 +37,7 @@ const never = () => false;
 
 test('every kind can be added, with a name that no other question has', () => {
   let blocks: FormBlock[] = [];
-  for (const type of kindGroups.flatMap(({ kinds }): readonly any[] => [...kinds, ...kinds])) {
+  for (const type of kindGroups.flatMap(({ kinds }): readonly Json[] => [...kinds, ...kinds])) {
     blocks = [...blocks, newBlock(type, newId(), blocks, formWords.en)];
   }
   const names = blocks.flatMap((block) => ('name' in block && block.name ? [block.name] : []));
@@ -74,7 +76,7 @@ test('a copy has its own names and fills no contact field', () => {
 });
 
 test('the value of an option follows its label, unless something knows that value', () => {
-  expect(changeOption(course, 0, { label: 'Wood' }, never).options[0]!.value).toBe('Wood');
+  expect(sure(changeOption(course, 0, { label: 'Wood' }, never).options[0]).value).toBe('Wood');
   const kept = changeOption(course, 0, { label: 'Wood' }, (value) => value === 'Clay');
   expect(kept.options[0]).toEqual({ label: 'Wood', value: 'Clay' });
 });
@@ -84,7 +86,7 @@ test('the default goes along with its option', () => {
   expect(changeOption(clay, 0, { value: 'x' }, never).default).toBe('x');
   expect(changeOption(clay, 1, { value: 'x' }, never).default).toBe('Clay');
   expect(removeOption(clay, 0).default).toBeUndefined();
-  expect(setOptions(clay, [course.options[1]!]).default).toBeUndefined();
+  expect(setOptions(clay, [sure(course.options[1])]).default).toBeUndefined();
   const both = { ...course, type: 'checkboxes', default: ['Clay', 'Paint'] } as WithOptions;
   expect(removeOption(both, 0).default).toEqual(['Paint']);
 });
@@ -117,8 +119,8 @@ test('in a copy of a group, a condition is about the question in that copy', () 
   };
   const copy = duplicate(group, [group], newId) as Extract<FormBlock, { type: 'section' }>;
   const [first, second] = copy.blocks;
-  expect(second).toMatchObject({ name: 'email_2', showIf: { rules: [{ on: first!.id }] } });
-  expect(first!.id).not.toBe('c');
+  expect(second).toMatchObject({ name: 'email_2', showIf: { rules: [{ on: sure(first).id }] } });
+  expect(sure(first).id).not.toBe('c');
 });
 
 test('a pasted list gives each line once, without dashes, and no more than fit', () => {

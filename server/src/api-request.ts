@@ -14,6 +14,7 @@ import type { Mail } from './mail.ts';
 import { createPluginBlocks, type PluginBlocks } from './plugin-blocks.ts';
 import type { PluginRules } from './rule-query.ts';
 import type { Sending } from './sending.ts';
+import { sure } from './sure.ts';
 
 /** Only to let TypeScript find the types of a request in its schemas. */
 export const apiRequest = <Params, Query, Body, Answer>(
@@ -143,7 +144,7 @@ export const apiTools = ({
     if (rows.length > pageSize) {
       values.set(
         'after',
-        Buffer.from(JSON.stringify(placeOf(shown.at(-1)!))).toString('base64url'),
+        Buffer.from(JSON.stringify(placeOf(sure(shown.at(-1))))).toString('base64url'),
       );
     }
     return {

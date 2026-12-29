@@ -4,7 +4,7 @@ import { useId, useState, type ReactNode } from 'react';
 import { IconButton, TipText } from './actions.tsx';
 import { cx } from './base.tsx';
 import { ColorField, type ThemeColor } from './color.tsx';
-import { box, edge, FieldFrame, type FieldProps } from './fields.tsx';
+import { box, edge, FieldFrame, type FieldProps } from './field-frame.tsx';
 import { useLanguage, useText } from './language.tsx';
 import { Menu } from './menus.tsx';
 import { SelectField } from './select.tsx';

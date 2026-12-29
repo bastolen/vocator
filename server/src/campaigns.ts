@@ -45,6 +45,7 @@ import { aboutRules } from './rule-access.ts';
 import { campaignSubjects, readSubjects, type PluginRules } from './rule-query.ts';
 import type { Subject } from './rules.ts';
 import type { Vault } from './secrets.ts';
+import { sure } from './sure.ts';
 import type { LineFor } from './unsubscribe-line.ts';
 
 declare module '@vocator/plugin-kit/server' {
@@ -489,7 +490,7 @@ export function campaignsRouter({
       }
     } else if (start.type === 'plugin') {
       if (!given) {
-        const detail = start.pluginName || start.start.split(':')[0]!;
+        const detail = start.pluginName || sure(start.start.split(':')[0]);
         problems.push({ at: 'start', problem: 'start-gone', detail });
       }
     } else if (start.type === 'form' && !start.form) {
@@ -599,7 +600,7 @@ export async function startSources(
   if (campaign?.draft.start.type === 'segment') {
     const nl = ['Naam van het segment', 'In het segment gekomen op'];
     const fields = segmentFields.map(({ id, title }, index) => ({
-      ...{ id, title, titles: { nl: nl[index]! }, sample: '' },
+      ...{ id, title, titles: { nl: sure(nl[index]) }, sample: '' },
     }));
     return [{ id: 'segment', title: 'Segment', titles: { nl: 'Segment' }, fields }];
   }

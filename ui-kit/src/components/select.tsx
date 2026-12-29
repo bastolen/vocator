@@ -2,9 +2,10 @@ import { CaretDownIcon, CheckIcon, MagnifyingGlassIcon } from '@phosphor-icons/r
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
 import { cx, Glyph } from './base.tsx';
-import { box, edge, FieldFrame, opens, searchBar, tall, type FieldProps } from './fields.tsx';
+import { box, edge, FieldFrame, opens, searchBar, tall, type FieldProps } from './field-frame.tsx';
 import { useText } from './language.tsx';
 import { activeOption, Floating, FoundCount, useActiveInView } from './menus.tsx';
+import { sure } from './sure.ts';
 
 /** One thing to choose in a `SelectField` or a `ChoiceField`. */
 export interface Option {
@@ -72,6 +73,7 @@ export function Options({
       {options.map((option, place) => {
         const index = from + place;
         return (
+          // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/interactive-supports-focus -- The focus stays in the field, which has the keys and says what is active.
           <div
             key={option.value}
             id={optionId(id, index)}
@@ -147,7 +149,7 @@ export function SelectField({
   const chosen = options.findIndex((option) => option.value === value);
   useActiveInView(open ? optionId(list, active) : undefined);
 
-  const show = () => document.getElementById(list)?.showPopover({ source: button.current! });
+  const show = () => document.getElementById(list)?.showPopover({ source: sure(button.current) });
   const hide = () => document.getElementById(list)?.hidePopover();
 
   function choose(option: Option | undefined) {
@@ -166,12 +168,12 @@ export function SelectField({
     const letters = before + letter.toLocaleLowerCase();
     typed.current = { letters, at: now };
     const same = [...letters].every((other) => other === letters[0]);
-    const wanted = same ? letters[0]! : letters;
+    const wanted = same ? sure(letters[0]) : letters;
     const from = open ? active : Math.max(0, chosen);
     const start = same ? from + 1 : from;
     const found = options
       .map((_, step) => (start + step) % options.length)
-      .find((index) => options[index]!.label.toLocaleLowerCase().startsWith(wanted));
+      .find((index) => sure(options[index]).label.toLocaleLowerCase().startsWith(wanted));
     if (found !== undefined) {
       setActive(found);
     }
@@ -225,7 +227,7 @@ export function SelectField({
     } else if (picks) {
       choose(options[active]);
     } else {
-      setActive(goal!);
+      setActive(sure(goal));
     }
   }
 
@@ -414,6 +416,7 @@ export function ChoiceField({
               />
             </div>
             {query && <FoundCount count={found.length} />}
+            {/* eslint-disable-next-line jsx-a11y/interactive-supports-focus -- The focus stays in the field, which has the keys and says what is active. */}
             <div
               id={list}
               role="listbox"

@@ -5,6 +5,7 @@ import { expect } from 'storybook/test';
 import { Button, IconTile, List, ListItem, NumberField, SidePanel, Switch } from '@vocator/ui-kit';
 
 import preview from '../.storybook/preview.tsx';
+import { sure } from '../src/components/sure.ts';
 
 /**
  * Lies next to a list or canvas, with what you can add to it or what you selected in it.
@@ -87,7 +88,7 @@ export const TabsWithKeyboard = WithTabs.extend({
   tags: ['!autodocs'],
   play: async ({ canvas, userEvent }) => {
     const [first, second] = canvas.getAllByRole('tab');
-    await userEvent.click(first!);
+    await userEvent.click(sure(first));
     await userEvent.keyboard(document.dir === 'rtl' ? '{ArrowLeft}' : '{ArrowRight}');
     await expect(second).toHaveFocus();
     await expect(second).toHaveAttribute('aria-selected', 'true');

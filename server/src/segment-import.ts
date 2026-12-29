@@ -7,6 +7,7 @@ import { notAllowed } from './permissions.ts';
 import { findClosed, noSegment, sensitiveSegments } from './rule-access.ts';
 import type { PluginRules } from './rule-query.ts';
 import { movedDetails } from './segment-uses.ts';
+import { sure } from './sure.ts';
 
 /**
  * The segment that everyone in an import goes to, if this person may add people to it. With `lock`,
@@ -16,18 +17,20 @@ export async function segmentToFill(
   db: Kysely<Database>,
   user: User,
   plugins: PluginRules,
-  id: string,
+  id: string | undefined,
   lock = false,
 ) {
   if (!user.may('segments.edit')) {
     throw notAllowed();
   }
-  const segment = await db
-    .selectFrom('segments')
-    .select(['id', 'name'])
-    .where('id', '=', id)
-    .$if(lock, (query) => query.forUpdate())
-    .executeTakeFirst();
+  const segment =
+    id &&
+    (await db
+      .selectFrom('segments')
+      .select(['id', 'name'])
+      .where('id', '=', id)
+      .$if(lock, (query) => query.forUpdate())
+      .executeTakeFirst());
   if (!segment) {
     throw noSegment();
   }
@@ -89,7 +92,7 @@ export async function addToSegment(
     select count(*)::int as joined, count(email)::int as with_email, count(phone)::int as with_phone,
       array_agg(contact_id) as contact_ids
     from added join people on people.id = contact_id`.execute(db);
-  const { joined, withEmail, withPhone, contactIds: added } = rows[0]!;
+  const { joined, withEmail, withPhone, contactIds: added } = sure(rows[0]);
   if (!added) {
     return 0;
   }

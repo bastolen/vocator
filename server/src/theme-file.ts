@@ -4,6 +4,7 @@ import { Content, isGoodLink, PatternContent, Words } from './email-content.ts';
 import { findCssMistake, type CssMistake } from './email-css.ts';
 import { standardFonts, Theme, themeColors } from './email-style.ts';
 import { remakeInTurn, type Remade } from './picture-file.ts';
+import { sure } from './sure.ts';
 import { readZip, ZipError, type ZipMistake } from './zip.ts';
 
 /**
@@ -115,7 +116,7 @@ export async function readTheme(zip: Buffer): Promise<ReadTheme> {
   }
 
   const readText = (file: string) => {
-    const bytes = files.get(file)!;
+    const bytes = sure(files.get(file));
     if (bytes.length > mostText) {
       problems.push({ problem: 'text-too-large', file, value: mostText / megabyte });
       return;
@@ -178,7 +179,7 @@ export async function readTheme(zip: Buffer): Promise<ReadTheme> {
     const name = file.replace(/^pictures\/|\.\w+$/g, '').slice(0, 200);
     made.set(file, { id: crypto.randomUUID(), name, ...picture });
   }
-  const idOf = (path: string) => made.get(path)!.id;
+  const idOf = (path: string) => sure(made.get(path)).id;
   return {
     theme,
     css,
@@ -484,5 +485,5 @@ function nameOf(file: string) {
     .replace(/^templates\/|\.json$/g, '')
     .replace(/[-_]+/g, ' ')
     .trim();
-  return words ? words[0]!.toUpperCase() + words.slice(1) : 'Template';
+  return words ? sure(words[0]).toUpperCase() + words.slice(1) : 'Template';
 }

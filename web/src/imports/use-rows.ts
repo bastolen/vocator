@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 
+import { useNewest } from '../use-newest.ts';
+
 /** A list that grows with the next part each time, because an import can have very many rows. */
 export function useRows<Row>(
   load: (before: Row[]) => Promise<{ rows: Row[]; more: boolean }>,
@@ -17,6 +19,7 @@ export function useRows<Row>(
       setState('failed');
     }
   }
-  useEffect(() => void add([]), [of]);
+  const start = useNewest(() => add([]));
+  useEffect(() => void start.current(), [of, start]);
   return { rows, more, state, showMore: () => void add(rows ?? []) };
 }

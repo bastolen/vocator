@@ -3,6 +3,8 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 import { cx } from './base.tsx';
 import { FoundCount, useActiveInView } from './menus.tsx';
 import { optionId, Options, type Option } from './select.tsx';
+import { sure } from './sure.ts';
+import { useNewest } from './use-newest.ts';
 
 export interface TypedListProps {
   id: string;
@@ -36,8 +38,9 @@ export function TypedList({
   const activeId = optionId(id, active);
   useActiveInView(activeId);
 
+  const find = useNewest(editor);
   useEffect(() => {
-    const element = editor();
+    const element = find.current();
     if (!element) {
       return;
     }
@@ -47,10 +50,10 @@ export function TypedList({
       element.removeAttribute('aria-controls');
       element.removeAttribute('aria-activedescendant');
     };
-  }, [activeId, id]);
+  }, [activeId, id, find]);
 
   useLayoutEffect(() => {
-    const element = list.current!;
+    const element = sure(list.current);
     element.showPopover();
     const place = () => {
       const box = at.getBoundingClientRect();
@@ -73,6 +76,7 @@ export function TypedList({
 
   return (
     <>
+      {/* eslint-disable-next-line jsx-a11y/interactive-supports-focus -- The focus stays in the field, which has the keys and says what is active. */}
       <div
         ref={list}
         id={id}

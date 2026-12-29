@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import type { Content } from './email-content.ts';
 import type { EmailPerson, EmailResults } from './email-results.ts';
 import type { SendMail } from './mail.ts';
+import { sure } from './sure.ts';
 import { createTestDatabase, startVocator, type Send } from './testing.ts';
 
 const { db, drop } = await createTestDatabase();
@@ -100,12 +101,12 @@ async function sendTo(contactId: string, email: string, { isNew = false } = {}) 
     const past = sql<Date>`now() - interval '1 hour'`;
     await db.updateTable('sentEmails').set({ startedAt: past }).where('id', '=', sent.id).execute();
   }
-  const { html, text } = mails.at(-1)!;
+  const { html, text } = sure(mails.at(-1));
   const inHtml = [...html.matchAll(/href="([^"]+)"/g)].map(([, link]) =>
-    link!.replaceAll('&#61;', '='),
+    sure(link).replaceAll('&#61;', '='),
   );
   return {
-    ...{ id: sent.id as string, html, text: text!, links: inHtml },
+    ...{ id: sent.id as string, html, text: sure(text), links: inHtml },
     followed: inHtml.filter((link) => link.includes('/r/')),
     picture: html.match(/src="([^"]+\.gif)"/)?.[1],
   };
@@ -144,8 +145,8 @@ test('a link goes through Vocator to the website, with the UTM tags and the deta
     [302, 'https://example.com/two?utm_source=news#part'],
     [302, 'https://example.com/for/a%20secret?utm_source=news'],
   ]);
-  expect(answers[0]!.headers.get('Referrer-Policy')).toBe('no-referrer');
-  expect(answers[0]!.headers.get('Cache-Control')).toContain('no-store');
+  expect(sure(answers[0]).headers.get('Referrer-Policy')).toBe('no-referrer');
+  expect(sure(answers[0]).headers.get('Cache-Control')).toContain('no-store');
   // The links of Vocator itself do not count.
   expect(all.filter((link) => /\/(v|unsubscribe)\//.test(link))).toHaveLength(2);
 });
@@ -154,26 +155,26 @@ test('an address that is not in an email leads nowhere', async () => {
   const { followed } = await sendTo(await person(), await makeEmail());
   const [link] = followed;
   const wrong = [
-    link!.replace(/\/1(\?|$)/, '/9$1'),
-    link!.replace(/\/1(\?|$)/, '/x$1'),
-    `${new URL(link!).origin}/r/${'a'.repeat(32)}/1`,
-    `${new URL(link!).origin}/r/example/1`,
+    sure(link).replace(/\/1(\?|$)/, '/9$1'),
+    sure(link).replace(/\/1(\?|$)/, '/x$1'),
+    `${new URL(sure(link)).origin}/r/${'a'.repeat(32)}/1`,
+    `${new URL(sure(link)).origin}/r/example/1`,
   ];
   for (const address of wrong) {
     const answer = await open(address);
     expect([answer.status, answer.headers.get('Location')]).toEqual([404, null]);
   }
   // A code that does not exist gives the same picture.
-  expect((await open(`${new URL(link!).origin}/r/${'a'.repeat(32)}.gif`)).status).toBe(200);
+  expect((await open(`${new URL(sure(link)).origin}/r/${'a'.repeat(32)}.gif`)).status).toBe(200);
 });
 
 test('a click counts, and marks the email as opened in the totals', async () => {
   const email = await makeEmail();
   const contact = await person();
   const { followed, picture } = await sendTo(contact, email);
-  await open(followed[0]!);
+  await open(sure(followed[0]));
   await settled();
-  await open(picture!);
+  await open(sure(picture));
   await settled();
   const { numbers, links: clicked, unit, points } = await resultsOf(email);
   expect(numbers).toEqual({
@@ -199,8 +200,8 @@ test('with only totals, nothing says who opened it', async () => {
   const [one, two] = [await person(), await person()];
   const first = await sendTo(one, email);
   await sendTo(two, email);
-  await open(first.picture!);
-  await open(first.picture!);
+  await open(sure(first.picture));
+  await open(sure(first.picture));
   await settled();
   const { numbers } = await resultsOf(email);
   expect([numbers.opened, numbers.opensOfPeople]).toEqual([1, false]);
@@ -212,7 +213,7 @@ test('with only totals, nothing says who opened it', async () => {
     .execute();
   expect(rows.every(({ openedAt }) => openedAt === null)).toBe(true);
   // The code of the picture is nowhere next to the person.
-  const code = first.picture!.match(/([\w-]{32})\.gif/)![1]!;
+  const code = sure(sure(sure(first.picture).match(/([\w-]{32})\.gif/))[1]);
   expect(JSON.stringify(rows)).not.toContain(code);
 });
 
@@ -220,8 +221,8 @@ test('per person, the timeline says when someone opened it for the first time', 
   const email = await makeEmail({ opens: 'person' });
   const contact = await person();
   const { picture } = await sendTo(contact, email);
-  await open(picture!);
-  await open(picture!);
+  await open(sure(picture));
+  await open(sure(picture));
   await settled();
   const { numbers } = await resultsOf(email);
   expect([numbers.opened, numbers.opensOfPeople]).toEqual([1, true]);
@@ -242,12 +243,12 @@ test('viewing it online is no open, but a click there counts', async () => {
   const email = await makeEmail({ opens: 'person' });
   const contact = await person();
   const { links: all } = await sendTo(contact, email);
-  const online = await open(all.find((link) => link.includes('/v/'))!);
+  const online = await open(sure(all.find((link) => link.includes('/v/'))));
   const html = await online.text();
   expect(html).not.toContain('.gif');
   await settled();
   expect((await resultsOf(email)).numbers).toMatchObject({ opened: 0, clicked: 0 });
-  await open(html.match(/href="([^"]+\/r\/[^"]+)"/)![1]!);
+  await open(sure(sure(html.match(/href="([^"]+\/r\/[^"]+)"/))[1]));
   await settled();
   expect((await resultsOf(email)).numbers).toMatchObject({ clicked: 1 });
 });
@@ -256,7 +257,7 @@ test('a click of a colleague who is logged in does not count', async () => {
   const email = await makeEmail();
   const contact = await person();
   const { followed } = await sendTo(contact, email);
-  const { pathname, search } = new URL(followed[0]!);
+  const { pathname, search } = new URL(sure(followed[0]));
   const answer = await viewer(pathname + search, {
     redirect: 'manual',
     headers: { 'User-Agent': browser },
@@ -278,11 +279,11 @@ test('programs that check links are not people', async () => {
   const email = await makeEmail();
   const contact = await person();
   const { followed, picture } = await sendTo(contact, email);
-  await open(followed[0]!, browser, { method: 'HEAD' });
+  await open(sure(followed[0]), browser, { method: 'HEAD' });
   // The same scanner looks at the page as a browser right after that.
-  await open(followed[0]!);
-  await open(followed[1]!, 'LinkScannerBot/1.0');
-  await open(picture!, 'curl/8');
+  await open(sure(followed[0]));
+  await open(sure(followed[1]), 'LinkScannerBot/1.0');
+  await open(sure(picture), 'curl/8');
   await settled();
   const { numbers, links: clicked } = await resultsOf(email);
   expect(numbers).toMatchObject({ clicked: 0, opened: 0 });
@@ -290,7 +291,7 @@ test('programs that check links are not people', async () => {
   expect(clicked).toEqual([]);
   const events = await timeline(contact);
   expect(events.map(({ kind }) => kind)).toEqual(['email.clicked', 'email.sent']);
-  expect(events[0]!.details.automatic).toBe(numbers.automatic);
+  expect(sure(events[0]).details.automatic).toBe(numbers.automatic);
 });
 
 test('many links at once were a program, also the first ones', async () => {
@@ -302,22 +303,22 @@ test('many links at once were a program, also the first ones', async () => {
   }
   await settled();
   expect((await resultsOf(email)).numbers).toMatchObject({ clicked: 0, opened: 0, automatic: 3 });
-  expect((await timeline(contact))[0]!.details).toMatchObject({ automatic: 3 });
+  expect(sure((await timeline(contact))[0]).details).toMatchObject({ automatic: 3 });
 });
 
 test('one weak sign is not enough', async () => {
   const email = await makeEmail();
   // Right after sending, but only one link.
   const quick = await sendTo(await person(), email, { isNew: true });
-  await open(quick.followed[0]!);
+  await open(sure(quick.followed[0]));
   // Two links, but long after sending.
   const two = await sendTo(await person(), email);
-  await open(two.followed[0]!);
-  await open(two.followed[1]!);
+  await open(sure(two.followed[0]));
+  await open(sure(two.followed[1]));
   // Both together.
   const both = await sendTo(await person(), email, { isNew: true });
-  await open(both.followed[0]!);
-  await open(both.followed[1]!);
+  await open(sure(both.followed[0]));
+  await open(sure(both.followed[1]));
   await settled();
   expect((await resultsOf(email)).numbers).toMatchObject({ clicked: 2, automatic: 2 });
 });
@@ -325,7 +326,7 @@ test('one weak sign is not enough', async () => {
 test('a double click is one click', async () => {
   const email = await makeEmail();
   const { followed } = await sendTo(await person(), email);
-  await Promise.all([open(followed[0]!), open(followed[0]!)]);
+  await Promise.all([open(sure(followed[0])), open(sure(followed[0]))]);
   await settled();
   expect((await resultsOf(email)).links).toEqual([{ link: links[0], people: 1, clicks: 1 }]);
 });
@@ -338,7 +339,7 @@ test('nobody can fill the database with one link', async () => {
     select ${id}, 1, 'https://example.com', now() - interval '1 hour' from generate_series(1, 200)`.execute(
     db,
   );
-  await open(followed[0]!);
+  await open(sure(followed[0]));
   await settled();
   expect((await resultsOf(email)).links[0]).toMatchObject({ clicks: 200 });
 });
@@ -347,17 +348,17 @@ test('the value of a sensitive field is nowhere in the results or the timeline',
   const email = await makeEmail();
   const contact = await person();
   const { followed } = await sendTo(contact, email);
-  await open(followed[2]!);
+  await open(sure(followed[2]));
   await settled();
   const { links: clicked } = await resultsOf(email);
-  expect(clicked[0]!.link).toBe(links[2]);
+  expect(sure(clicked[0]).link).toBe(links[2]);
   expect(JSON.stringify(await timeline(contact))).not.toMatch(/a.{1,3}secret/);
 });
 
 test('unsubscribing with the email is in the results, until someone takes it back', async () => {
   const email = await makeEmail();
   const { links: all } = await sendTo(await person(), email);
-  const page = all.find((link) => link.includes('/unsubscribe/'))!;
+  const page = sure(all.find((link) => link.includes('/unsubscribe/')));
   const post = (what: string) =>
     open(page, browser, { method: 'POST', body: new URLSearchParams({ do: what }) });
   await post('unsubscribe');
@@ -377,7 +378,7 @@ test('the list of people has only the contacts that someone may see', async () =
   const [mine, other] = [await person({ ownerId, firstName: 'Mine' }), await person()];
   await sendTo(mine, email);
   const { followed } = await sendTo(other, email);
-  await open(followed[0]!);
+  await open(sure(followed[0]));
   await settled();
   const list = async (query = '', from = admin) => {
     const response = await from(`/auth/api/emails/${email}/results/people${query}`);
@@ -434,7 +435,7 @@ test('the settings say how opens count, and whether a new email counts clicks', 
   // An email that was there already follows the choice for opens, and keeps its clicks.
   const sent = await sendTo(await person(), old);
   expect(sent.followed).toHaveLength(3);
-  await open(sent.picture!);
+  await open(sure(sent.picture));
   await settled();
   expect((await resultsOf(old)).numbers.opensOfPeople).toBe(true);
   expect((await viewer(path, { method: 'PUT', json: {} })).status).toBe(403);

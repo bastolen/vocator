@@ -14,6 +14,7 @@ import {
   type WithOptions,
 } from '../../../server/src/form-content.ts';
 import { isGroup as isRules, type RuleGroup } from '../../../server/src/rules.ts';
+import { sure } from '../sure.ts';
 import type { FormWords } from './words.ts';
 
 /** The blocks of a form: what someone can add, and what a new one starts with. */
@@ -57,7 +58,7 @@ const mapBlocks = (
         ...{ ...column, blocks: column.blocks.map(change) },
       }));
       const same = columns.every(({ blocks }, index) =>
-        blocks.every((leaf, at) => leaf === block.columns[index]!.blocks[at]),
+        blocks.every((leaf, at) => leaf === sure(block.columns[index]).blocks[at]),
       );
       return change(same ? block : { ...block, columns });
     }
@@ -206,7 +207,7 @@ export function duplicate(block: FormBlock, blocks: FormBlock[], newId: () => st
     return next as B;
   };
   const [copied] = mapBlocks([block], copy);
-  const [next] = mapBlocks([copied!], (block) =>
+  const [next] = mapBlocks([sure(copied)], (block) =>
     isConditional(block) && block.showIf
       ? {
           ...block,
@@ -214,7 +215,7 @@ export function duplicate(block: FormBlock, blocks: FormBlock[], newId: () => st
         }
       : block,
   );
-  return next!;
+  return sure(next);
 }
 
 /** The default goes along when the value of an option changes or goes away. */
@@ -236,9 +237,9 @@ export function changeOption(
   change: Partial<Option>,
   isKept: (value: string) => boolean,
 ): WithOptions {
-  const old = block.options[index]!;
+  const old = sure(block.options[index]);
   const follows = change.label !== undefined && old.value === old.label && !isKept(old.value);
-  const next = { ...old, ...change, ...(follows && { value: change.label! }) };
+  const next = { ...old, ...change, ...(follows && { value: sure(change.label) }) };
   const options = block.options.map((option, at) => (at === index ? next : option));
   // Of two options with the same value, the default is still the other one.
   const isAlone = block.options.filter(({ value }) => value === old.value).length === 1;
@@ -249,7 +250,7 @@ export function changeOption(
 }
 
 export function removeOption(block: WithOptions, index: number): WithOptions {
-  const { value } = block.options[index]!;
+  const { value } = sure(block.options[index]);
   const options = block.options.filter((_, at) => at !== index);
   const changed = { ...block, options };
   return options.some((option) => option.value === value) ? changed : withDefault(changed, value);

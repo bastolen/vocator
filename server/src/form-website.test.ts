@@ -7,6 +7,7 @@ import { formAfter, formTexts, type FormBlock, type FormContent } from './form-c
 import { ownHtmlOf } from './form-html.ts';
 import { frameAncestors, isAllowed, readWebsite } from './form-place.ts';
 import { lookOf, readable, vocatorLook } from './form-style.ts';
+import { sure } from './sure.ts';
 import { createTestDatabase, startVocator, type Send } from './testing.ts';
 
 const { db, drop } = await createTestDatabase();
@@ -143,6 +144,7 @@ test('the script gives the form to any website', async () => {
   expect(script.headers.get('Content-Type')).toContain('javascript');
   expect(script.headers.get('Cross-Origin-Resource-Policy')).toBe('cross-origin');
   const code = await script.text();
+  // eslint-disable-next-line @typescript-eslint/no-implied-eval -- Only checks that it is valid.
   expect(() => new Function(code)).not.toThrow();
 
   const response = await at(`/forms/${id}/script?email=ada@example.com`, {
@@ -299,7 +301,7 @@ test('turns own HTML on for a form, and writes that down once', async () => {
     .where('kind', '=', 'form.own-html')
     .execute();
   expect(found).toHaveLength(1);
-  expect(found[0]!.details).toMatchObject(json);
+  expect(sure(found[0]).details).toMatchObject(json);
   const other = await vocator.logInWithRole({ 'forms.view': 'all' });
   expect((await other(address, { method: 'PUT', json })).status).toBe(403);
 });

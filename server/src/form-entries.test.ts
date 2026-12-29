@@ -6,6 +6,8 @@ import type { Permissions } from '@vocator/plugin-kit/server';
 
 import { formAfter, formTexts, type FormBlock, type FormContent } from './form-content.ts';
 import { createSpamChecks, createVisits, networkOf, pageOf } from './form-visits.ts';
+import { sure } from './sure.ts';
+import type { Json } from './testing-json.ts';
 import { createTestDatabase, startVocator, testSecret, type Send } from './testing.ts';
 import { setContactable } from './unsubscribing.ts';
 
@@ -134,7 +136,7 @@ const entriesOf = (id: string) =>
 const contact = (address: string) =>
   db.selectFrom('contacts').selectAll().where('email', '=', address).executeTakeFirst();
 const eventsOf = async (id: string) =>
-  (await json(send(`/auth/api/contacts/${id}/events`))).events as any[];
+  (await json(send(`/auth/api/contacts/${id}/events`))).events as Json[];
 const search = (id: string, more = {}, by = send) =>
   json(by(`/auth/api/forms/${id}/entries/search`, { json: more }));
 
@@ -189,16 +191,16 @@ test('an entry adds a contact, and the next one changes it', async () => {
     ...{ labels: { course: 'Pottery for all' }, spam: null, problem: null },
     address: expect.stringMatching(/^198\.51\.100\./),
   });
-  const ada = (await contact('ada@example.com'))!;
-  expect(entry!.contactId).toBe(ada.id);
+  const ada = sure(await contact('ada@example.com'));
+  expect(sure(entry).contactId).toBe(ada.id);
   expect(ada).toMatchObject({ firstName: 'Ada', createdBy: null, ownerId: null });
   expect(ada.activeAt).not.toBeNull();
 
   // An empty answer replaces nothing, and a new one does.
   await post(id, { email: 'ada@example.com', first_name: '' });
-  expect((await contact('ada@example.com'))!.firstName).toBe('Ada');
+  expect(sure(await contact('ada@example.com')).firstName).toBe('Ada');
   await post(id, { email: 'ada@example.com', first_name: 'Augusta' });
-  expect((await contact('ada@example.com'))!.firstName).toBe('Augusta');
+  expect(sure(await contact('ada@example.com')).firstName).toBe('Augusta');
 
   const events = await eventsOf(ada.id);
   expect(events.map(({ kind }) => kind)).toEqual([
@@ -262,7 +264,7 @@ test('an answer that the contact field cannot take stays with the entry', async 
   const id = await publish([email, { ...course, field: 'level' } as FormBlock]);
   await post(id, { email: 'one@example.com', course: 'pottery' });
   await post(id, { email: 'one@example.com', course: 'drawing' });
-  expect((await contact('one@example.com'))!.fields).toEqual({ level: 'pottery' });
+  expect(sure(await contact('one@example.com')).fields).toEqual({ level: 'pottery' });
   expect((await entriesOf(id)).map(({ notKept }) => notKept)).toEqual([[], ['course']]);
   // A visitor cannot know that colleagues want this field to be filled in.
   await post(id, { email: 'two@example.com' });
@@ -278,13 +280,13 @@ test('consent keeps what someone agreed to', async () => {
   await post(id, { email: 'yes@example.com', news: 'yes' });
   await post(id, { email: 'no@example.com' });
   const [yes, no] = await entriesOf(id);
-  expect(yes!.consents).toEqual({
+  expect(sure(yes).consents).toEqual({
     news: {
       ...{ text: 'Send me news', linkText: 'Privacy' },
       ...{ link: 'https://example.com/privacy', checked: true },
     },
   });
-  expect([no!.answers.news, no!.consents]).toEqual([false, {}]);
+  expect([sure(no).answers.news, sure(no).consents]).toEqual([false, {}]);
 });
 
 test('the entry says which page it came from, without personal details', async () => {
@@ -394,7 +396,7 @@ test('people search and filter entries, but not in what they may not see', async
   const all = await vocator.logInWithRole({ ...rights, 'contacts.sensitive': 'all' });
   const emails = async (more: object, by = send) =>
     (await search(id, more, by)).entries.map(
-      ({ answers }: any) => answers.find(({ name }: any) => name === 'email').value,
+      ({ answers }: Json) => answers.find(({ name }: Json) => name === 'email').value,
     );
   expect(await emails({})).toEqual(['bob@example.com', 'ada@example.com']);
   expect(await emails({ query: 'ADA@' })).toEqual(['ada@example.com']);
@@ -405,7 +407,7 @@ test('people search and filter entries, but not in what they may not see', async
   expect(await emails({ query: 'wheel' })).toEqual([]);
   expect(await emails({ answers: { needs: 'wheelchair' } })).toEqual([]);
   expect(JSON.stringify(await search(id))).not.toContain('wheelchair');
-  const ada = (await contact('ada@example.com'))!;
+  const ada = sure(await contact('ada@example.com'));
   expect(JSON.stringify(await eventsOf(ada.id))).not.toContain('wheelchair');
   expect(ada.fields).toEqual({ health: 'wheelchair' });
 });
@@ -414,7 +416,7 @@ test('every route needs its permission, and a form keeps its entries safe', asyn
   const id = await publish([email]);
   await post(id, { email: 'ada@example.com' });
   const [entry] = await entriesOf(id);
-  const path = `/auth/api/forms/${id}/entries/${entry!.id}`;
+  const path = `/auth/api/forms/${id}/entries/${sure(entry).id}`;
   const builder = await vocator.logInWithRole({
     ...{ 'forms.view': 'all', 'forms.edit': 'all', 'forms.delete': 'all' },
   });
@@ -427,7 +429,7 @@ test('every route needs its permission, and a form keeps its entries safe', asyn
   // Without the permission for contacts, it only says that there is one.
   expect(await json(reader(path))).toMatchObject({ hasContact: true, contact: null });
   const listed = async (by: Send) =>
-    (await json(by('/auth/api/forms'))).find((form: any) => form.id === id).entries;
+    (await json(by('/auth/api/forms'))).find((form: Json) => form.id === id).entries;
   expect([await listed(builder), await listed(reader)]).toEqual([undefined, 1]);
 
   const refused = await builder(`/auth/api/forms/${id}`, { method: 'DELETE' });
@@ -441,7 +443,7 @@ test('every route needs its permission, and a form keeps its entries safe', asyn
 test('an entry goes along with its contact', async () => {
   const id = await publish([email]);
   await post(id, { email: 'gone@example.com' });
-  const gone = (await contact('gone@example.com'))!;
+  const gone = sure(await contact('gone@example.com'));
   await json(send(`/auth/api/contacts/${gone.id}`, { method: 'DELETE' }));
   expect(await entriesOf(id)).toEqual([]);
 });
@@ -467,14 +469,14 @@ test('only a box for marketing emails that someone ticks subscribes them again',
   const ticked = await publish([email, question({ ...news, marketing: true, checked: true })]);
   const address = 'back@example.com';
   await post(id, { email: address });
-  const { id: contactId } = (await contact(address))!;
+  const { id: contactId } = sure(await contact(address));
   await setContactable(db, contactId, 'unsubscribed');
   await post(id, { email: address });
   await post(other, { email: address, news: 'yes' });
   await post(ticked, { email: address, news: 'yes' });
-  expect((await contact(address))!.unsubscribedAt).toBeInstanceOf(Date);
+  expect(sure(await contact(address)).unsubscribedAt).toBeInstanceOf(Date);
   await post(id, { email: address, news: 'yes' });
-  expect((await contact(address))!.unsubscribedAt).toBe(null);
+  expect(sure(await contact(address)).unsubscribedAt).toBe(null);
   const event = await db
     .selectFrom('contactEvents')
     .select('details')

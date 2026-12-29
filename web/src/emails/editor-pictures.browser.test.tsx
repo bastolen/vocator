@@ -9,6 +9,7 @@ import { LanguageProvider, Page, Toasts } from '@vocator/ui-kit';
 
 import { textOf, type Block, type Content, type Leaf } from '../../../server/src/email-content.ts';
 import '../style.css';
+import { sure } from '../sure.ts';
 import { inOrder } from './blocks.ts';
 import { Editor } from './editor.tsx';
 
@@ -70,7 +71,7 @@ async function open(...start: Block[]) {
   };
   // News of the test before this one stays until someone closes it.
   await vi.waitFor(() => {
-    const news = document.querySelector('[aria-label=News]')!;
+    const news = sure(document.querySelector('[aria-label=News]'));
     for (const button of news.querySelectorAll('button')) {
       button.click();
     }
@@ -85,7 +86,7 @@ class FakeRequest {
   static sent: FakeRequest[] = [];
 
   static answer(status: number, response: object) {
-    const request = FakeRequest.sent.shift()!;
+    const request = sure(FakeRequest.sent.shift());
     Object.assign(request, { status, response });
     request.onload();
   }
@@ -137,7 +138,8 @@ const tell = () =>
     );
     return `${block.type}(${words.join('|')})`;
   });
-const go = (id: string) => document.querySelector<HTMLElement>(`[data-block="${id}"]`)!.focus();
+const go = (id: string) =>
+  sure(document.querySelector<HTMLElement>(`[data-block="${id}"]`)).focus();
 const press = (keys: string) => userEvent.keyboard(keys);
 
 const png = (name = 'cup.png') => new File(['x'], name, { type: 'image/png' });
@@ -152,17 +154,18 @@ const carry = (files: File[], words?: string) => {
   return data;
 };
 const paste = (files: File[], words?: string) =>
-  document.activeElement!.dispatchEvent(
+  sure(document.activeElement).dispatchEvent(
     new ClipboardEvent('paste', {
       ...{ clipboardData: carry(files, words), bubbles: true, cancelable: true },
     }),
   );
-const box = (id: string) => document.querySelector(`[data-block="${id}"]`)!.getBoundingClientRect();
+const box = (id: string) =>
+  sure(document.querySelector(`[data-block="${id}"]`)).getBoundingClientRect();
 function drag(type: string, files: File[], x: number, y: number) {
   const event = new DragEvent(type, {
     ...{ dataTransfer: carry(files), clientX: x, clientY: y, bubbles: true, cancelable: true },
   });
-  document.elementFromPoint(x, y)!.dispatchEvent(event);
+  sure(document.elementFromPoint(x, y)).dispatchEvent(event);
   return event;
 }
 const types = () => blocks.map(({ type }) => type);
@@ -179,9 +182,9 @@ test('a pasted picture gets a block after the text, and one Undo takes it away',
   paste([png()]);
   await vi.waitFor(() => expect(types()).toEqual(['text', 'image', 'text']));
   await vi.waitFor(() => expect(document.querySelector('[role=progressbar]')).toBeTruthy());
-  FakeRequest.sent[0]!.upload.onprogress({ loaded: 1, total: 2 });
+  sure(FakeRequest.sent[0]).upload.onprogress({ loaded: 1, total: 2 });
   await vi.waitFor(() =>
-    expect(document.querySelector('[role=progressbar]')!.ariaValueNow).toBe('50'),
+    expect(sure(document.querySelector('[role=progressbar]')).ariaValueNow).toBe('50'),
   );
   FakeRequest.answer(201, saved(one));
   await vi.waitFor(() => expect(pictures()).toEqual([one]));
@@ -216,7 +219,7 @@ test('several dropped files land in order where the line is, and upload one by o
   const at = [left + width / 2, top + 3] as const;
   expect(drag('dragover', [png()], ...at).defaultPrevented).toBe(true);
   await vi.waitFor(() => {
-    const line = document.querySelector('.fixed.inset-0 > span')!.getBoundingClientRect();
+    const line = sure(document.querySelector('.fixed.inset-0 > span')).getBoundingClientRect();
     expect(Math.abs(line.top - top)).toBeLessThan(4);
   });
   drag('drop', [png('1.png'), png('2.png')], ...at);
@@ -256,7 +259,7 @@ test('it says which files do not fit, and adds the others', async () => {
   });
   const files = [png(), large, new File(['x'], 'plan.pdf', { type: 'application/pdf' })];
   Object.defineProperty(event, 'dataTransfer', { value: { types: ['Files'], files } });
-  document.elementFromPoint(...at)!.dispatchEvent(event);
+  sure(document.elementFromPoint(...at)).dispatchEvent(event);
   await expect.element(page.getByText('2 files are not added')).toBeVisible();
   const why = /large\.png.*larger than 10 MB.*plan\.pdf.*not a JPEG/;
   await expect.element(page.getByText(why)).toBeVisible();
@@ -288,7 +291,7 @@ test('leaving the editor stops the upload', async () => {
   await vi.waitFor(() => expect(FakeRequest.sent).toHaveLength(1));
   const [request] = FakeRequest.sent;
   stop();
-  expect(request!.aborted).toBe(true);
+  expect(sure(request).aborted).toBe(true);
   expect(types()).toEqual(['text']);
 });
 
@@ -298,10 +301,10 @@ test('someone builds a cover with the keyboard, from only a title to more', asyn
     blocks: [{ ...heading('h', 'Only a title'), level: 1 } as Extract<Leaf, { type: 'heading' }>],
   };
   await open(cover, text('t', 'Below it'));
-  const at = (id: string) => document.querySelector<HTMLElement>(`[data-block="${id}"]`)!;
+  const at = (id: string) => sure(document.querySelector<HTMLElement>(`[data-block="${id}"]`));
   const inside = () => (blocks[0] as Extract<Leaf, { type: 'cover' }>).blocks;
   // The words have the colour of the cover, and nothing of it is an empty field for something else.
-  expect(getComputedStyle(at('h').querySelector('.tiptap')!).color).toBe('rgb(255, 255, 255)');
+  expect(getComputedStyle(sure(at('h').querySelector('.tiptap'))).color).toBe('rgb(255, 255, 255)');
   expect(at('k').querySelectorAll('.tiptap')).toHaveLength(1);
 
   at('k').focus();
@@ -317,11 +320,11 @@ test('someone builds a cover with the keyboard, from only a title to more', asyn
   at('h').focus();
   await userEvent.keyboard('{Delete}');
   await vi.waitFor(() => expect(inside().map(({ type }) => type)).toEqual(['text']));
-  at(inside()[0]!.id).focus();
+  at(sure(inside()[0]).id).focus();
   await userEvent.keyboard('{Delete}');
   // An empty cover has a button to add something, but not another cover.
   await vi.waitFor(() => expect(inside()).toEqual([]));
-  const add = at('k').querySelector<HTMLElement>('[data-row] button')!;
+  const add = sure(at('k').querySelector<HTMLElement>('[data-row] button'));
   add.click();
   await vi.waitFor(() => expect(document.querySelector('[role=menu]:popover-open')).toBeTruthy());
   const names = [...document.querySelectorAll('[role=menu]:popover-open [role=menuitem]')].map(

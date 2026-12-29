@@ -21,6 +21,7 @@ import { contactWords } from '../contacts/words.ts';
 import { Mark } from '../mark.tsx';
 import { useOpenOver } from '../over.ts';
 import { PartFrame, usePluginParts, type AddedPart } from '../plugin-parts.tsx';
+import { sure } from '../sure.ts';
 import { words } from '../words.ts';
 import { Arrangement, type PartInfo } from './arrange.tsx';
 import { coreParts } from './core-parts.tsx';
@@ -64,6 +65,7 @@ export function DashboardPage({ account }: { account: ReactNode }) {
       {text.arrange}
     </Button>
   );
+  const today = useToday();
   return (
     <AnswersContext value={answers}>
       <div data-surface="wine">
@@ -78,7 +80,7 @@ export function DashboardPage({ account }: { account: ReactNode }) {
           <Bar arrange={arrange} arranging={arranging} />
         ) : (
           <Page
-            title={useToday()}
+            title={today}
             surface="wine"
             actions={
               arrange && (
@@ -96,7 +98,7 @@ export function DashboardPage({ account }: { account: ReactNode }) {
             <>
               <Arrangement
                 {...{ infos, arranging, show }}
-                layout={layout!}
+                layout={sure(layout)}
                 onLayout={setSaved}
                 onDone={() => {
                   setArranging(false);
@@ -137,7 +139,7 @@ function PluginPart({ part }: { part: AddedPart<'dashboard.part'> }) {
 function useToday() {
   const { date, locale } = useLanguage();
   const today = date(new Date(), { weekday: 'long', day: 'numeric', month: 'long' });
-  return today[0]!.toLocaleUpperCase(locale) + today.slice(1);
+  return sure(today[0]).toLocaleUpperCase(locale) + today.slice(1);
 }
 
 /** The day, and who is new. It is the same for everyone who may see all contacts. */

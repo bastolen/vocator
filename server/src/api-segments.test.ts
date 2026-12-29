@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 
 import { updateAll } from './segment-updates.ts';
+import type { Json } from './testing-json.ts';
 import {
   createTestDatabase,
   makeTestApp,
@@ -16,8 +17,6 @@ let full: TestApp;
 let trusted: TestApp;
 /** May change segments, and not see contacts. */
 let editor: TestApp;
-type Json = Record<string, any>;
-
 beforeAll(async () => {
   vocator = await startVocator({ db });
   admin = await vocator.logInAsAdmin();

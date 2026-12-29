@@ -18,6 +18,7 @@ import { readFields } from './contact-fields.ts';
 import { addRule, changeRule, deleteRule, noRule, orderRules } from './duplicates-routes.ts';
 import { prepare } from './duplicates.ts';
 import { mostFields } from './match-kinds.ts';
+import { sure } from './sure.ts';
 
 const Id = z.object({ id: z.uuid().describe('The ID of the rule.') });
 
@@ -86,8 +87,8 @@ export const duplicateRuleRequests = (tools: ApiTools): Record<string, ApiReques
         .$if(position !== undefined, (query) =>
           query.where((row) =>
             row.or([
-              row('position', '>', position!),
-              row.and([row('position', '=', position!), row('id', '>', id!)]),
+              row('position', '>', sure(position)),
+              row.and([row('position', '=', sure(position)), row('id', '>', sure(id))]),
             ]),
           ),
         )

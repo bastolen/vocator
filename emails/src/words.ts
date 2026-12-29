@@ -1,3 +1,5 @@
+import { sure } from './sure.ts';
+
 /** What changed about how someone signs in. */
 export type SecurityEvent =
   | { kind: 'appOn' | 'appOff' | 'emailOn' | 'emailOff' | 'codesNew' | 'codeUsed' }
@@ -447,7 +449,7 @@ export const words: Record<string, Words> = { en, nl };
 
 /** The words for one event. */
 export function securityWords(language: string, event: SecurityEvent) {
-  const { subject, text } = words[language]!.security.events[event.kind];
+  const { subject, text } = sure(words[language]).security.events[event.kind];
   // TypeScript does not see that the words and the event are of the same kind.
   return { subject, text: (text as (event: SecurityEvent) => string)(event) };
 }

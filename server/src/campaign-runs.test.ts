@@ -10,6 +10,7 @@ import { formAfter, formTexts, type FormBlock } from './form-content.ts';
 import { createVisits } from './form-visits.ts';
 import type { Failure } from './mail.ts';
 import type { Rule } from './rules.ts';
+import { sure } from './sure.ts';
 import { createTestDatabase, startVocator, testSecret, type Send } from './testing.ts';
 
 const { db, drop } = await createTestDatabase();
@@ -196,13 +197,13 @@ test('a form starts the campaign, and the command does the steps', async () => {
   const [begun] = await runs(id);
   // The visitor did not wait for a step.
   expect(begun).toMatchObject({ step: 'wait', reason: null });
-  expect(begun!.dueAt!.getTime()).toBeGreaterThan(Date.now() + 59 * 60_000);
+  expect(sure(sure(begun).dueAt).getTime()).toBeGreaterThan(Date.now() + 59 * 60_000);
   expect(await run()).toBe(true);
   expect(mails).toEqual([]);
   await letTimePass();
   await run();
   expect(mails).toMatchObject([{ to, subject: 'About Pottery for all' }]);
-  expect(mails[0]!.text).toContain('It starts on 1 March 2027');
+  expect(sure(mails[0]).text).toContain('It starts on 1 March 2027');
   expect(await runs(id)).toMatchObject([{ step: null, reason: 'end' }]);
   expect(await did(id)).toEqual(['wait', 'email']);
   // Everything is done once.
@@ -466,7 +467,7 @@ test('someone who got enough marketing emails waits for the next one', async () 
   };
   expect(waiting).toMatchObject({ step: 'second', fullUntil: inDays(7), failed: false });
   // It looks more often, because the limit can change.
-  expect(waiting.dueAt!.getTime()).toBeLessThan(Date.now() + 61 * 60_000);
+  expect(sure(waiting.dueAt).getTime()).toBeLessThan(Date.now() + 61 * 60_000);
   const { steps } = await answer(admin(`${path}/${id}/results`));
   expect(steps.second).toMatchObject({ waiting: 1, full: 1 });
   // Nothing stays behind that `email:send` could send at another moment.
@@ -505,7 +506,7 @@ test('two campaigns at the same moment never send too many together', async () =
   await fillIn(form, { email: newPerson() });
   await run();
   expect(mails).toHaveLength(1);
-  const ended = await Promise.all(made.map(async ({ id }) => (await runs(id))[0]!.reason));
+  const ended = await Promise.all(made.map(async ({ id }) => sure((await runs(id))[0]).reason));
   expect(ended.toSorted()).toEqual(['end', null]);
   // Without a limit, the other one goes out the next time that it looks.
   const { limit: now } = await answer(admin('/auth/api/mail'));
@@ -524,7 +525,7 @@ test('an email that has to wait holds the run, and one that is refused does not'
   await run();
   const [waiting] = await runs(id);
   expect(waiting).toMatchObject({ step: 'email', failed: false });
-  expect(waiting!.dueAt!.getTime()).toBeGreaterThan(Date.now());
+  expect(sure(sure(waiting).dueAt).getTime()).toBeGreaterThan(Date.now());
   failure = undefined;
   await db
     .updateTable('sentEmails')
@@ -587,7 +588,7 @@ test('days and hours can be those of the contact', async () => {
     .execute();
   await fillIn(form, { email: to });
   await fillIn(form, { email: newPerson() });
-  const hours = (await runs(id)).map(({ dueAt }) => dueAt!.toISOString().slice(11, 16));
+  const hours = (await runs(id)).map(({ dueAt }) => sure(dueAt).toISOString().slice(11, 16));
   // Tokyo is always nine hours ahead. The other one has the time zone of Vocator.
   expect(hours).toEqual(['00:00', '09:00']);
 });
@@ -595,7 +596,7 @@ test('days and hours can be those of the contact', async () => {
 test('runs go along when contacts become one, and go away with the contact', async () => {
   const { id, form } = await start([step('wait', 'wait', hour)]);
   await fillIn(form, { email: newPerson() });
-  const { contactId } = (await runs(id))[0]!;
+  const { contactId } = sure((await runs(id))[0]);
   const other = await db
     .insertInto('contacts')
     .values({ email: newPerson() })
@@ -625,7 +626,7 @@ test('the timeline has one item for a run, and hides what a sensitive field give
   await fillIn(form, { email: newPerson() });
   await letTimePass();
   await run();
-  const { contactId } = (await runs(id))[0]!;
+  const { contactId } = sure((await runs(id))[0]);
   const read = async (send: Send) => {
     const { events, counts } = await answer(send(`/auth/api/contacts/${contactId}/events`));
     expect(counts.campaigns).toBe(1);
@@ -661,7 +662,7 @@ test('when two contacts become one, the run goes on for the one that stays', asy
   const contacts = await db
     .selectFrom('contacts')
     .select(['id', 'changedAt'])
-    .where('id', 'in', [started!.contactId, other])
+    .where('id', 'in', [sure(started).contactId, other])
     .execute();
   const json = { contacts, main: { email: other } };
   const { id: contactId } = await answer(admin('/auth/api/contacts/merge', { json }));
@@ -682,7 +683,9 @@ test('a split compares an answer with the contact, and looks at other campaigns'
   const isNot = await splits({ on: 'campaign', is: 'none', value: [other.id] });
   const through = await splits({ on: 'campaign-done', is: 'any', value: [other.id] });
   const at = async (...campaigns: { id: string }[]) =>
-    (await Promise.all(campaigns.map(async ({ id }) => (await runs(id)).at(-1)!.step))).join(' ');
+    (await Promise.all(campaigns.map(async ({ id }) => sure((await runs(id)).at(-1)).step))).join(
+      ' ',
+    );
 
   const [ada, bo] = [newPerson(), newPerson()];
   await fillIn(other.form, { email: ada });
@@ -780,7 +783,7 @@ test('waits can last longer by the time of the pause, and kept entries can be le
   await run();
   const after = await runs(id);
   expect(after).toHaveLength(1);
-  const longer = after[0]!.dueAt!.getTime() - before!.dueAt!.getTime();
+  const longer = sure(sure(after[0]).dueAt).getTime() - sure(sure(before).dueAt).getTime();
   expect(Math.round(longer / 60_000)).toBe(90);
   // Nothing starts later either.
   expect(await db.selectFrom('campaignKeptStarts').selectAll().execute()).toEqual([]);
@@ -831,8 +834,8 @@ test('someone tries a failed step again, skips it or ends the run', async () => 
   failure = undefined;
 
   const [first, second] = await runs(id);
-  await act(id, 'failed', { what: 'skip', which: { run: first!.id } });
-  await act(id, 'failed', { what: 'end', which: { run: second!.id } });
+  await act(id, 'failed', { what: 'skip', which: { run: sure(first).id } });
+  await act(id, 'failed', { what: 'end', which: { run: sure(second).id } });
   const which = { version: 1, step: 'email' };
   expect(await act(id, 'failed', { what: 'again', which })).toEqual({ runs: 1 });
   await run();
@@ -849,7 +852,7 @@ test('someone tries a failed step again, skips it or ends the run', async () => 
     'campaign.failed-ended',
     'campaign.failed-again',
   ]);
-  const { events } = await answer(admin(`/auth/api/contacts/${first!.contactId}/events`));
+  const { events } = await answer(admin(`/auth/api/contacts/${sure(first).contactId}/events`));
   const started = events.find(({ kind }: { kind: string }) => kind === 'campaign.started');
   expect(started.run.steps).toMatchObject([{ step: { id: 'email' }, skipped: true }]);
 });
@@ -886,7 +889,7 @@ test('a campaign pauses by itself when a step fails for many', async () => {
   await run();
   await run();
   expect(mails).toMatchObject([{ subject: 'The campaign Brochure follow-up is paused' }]);
-  expect(mails[0]!.text).toContain(`/auth/campaigns/${id}`);
+  expect(sure(mails[0]).text).toContain(`/auth/campaigns/${id}`);
   expect(await logged(id)).toContain('campaign.paused-itself');
   // Old failures do not pause it again.
   await act(id, 'continue', { waitLonger: false, startKept: true });

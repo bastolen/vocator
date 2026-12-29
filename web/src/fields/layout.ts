@@ -1,4 +1,5 @@
 import type { FieldGroup } from '../../../server/src/contact-field-groups.ts';
+import { sure } from '../sure.ts';
 
 /** Which group has a field, and at what place in it. */
 export function placeOf(groups: FieldGroup[], name: string) {
@@ -16,7 +17,7 @@ export const moveField = (groups: FieldGroup[], name: string, to: string, index:
 /** One place up or down. From the edge of a group it goes on in the next one. */
 export function stepField(groups: FieldGroup[], name: string, step: -1 | 1) {
   const { group, index } = placeOf(groups, name);
-  const here = groups[group]!;
+  const here = sure(groups[group]);
   const next = index + step;
   if (next >= 0 && next < here.fields.length) {
     return moveField(groups, name, here.id, next);
@@ -30,7 +31,7 @@ export function stepField(groups: FieldGroup[], name: string, step: -1 | 1) {
 
 /** `index` is the place between the other groups. */
 export function moveGroup(groups: FieldGroup[], id: string, index: number) {
-  const group = groups.find((group) => group.id === id)!;
+  const group = sure(groups.find((group) => group.id === id));
   return groups.filter((other) => other !== group).toSpliced(index, 0, group);
 }
 

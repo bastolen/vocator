@@ -4,6 +4,7 @@ import { expect } from 'storybook/test';
 import { Stack, Switch } from '@vocator/ui-kit';
 
 import preview from '../.storybook/preview.tsx';
+import { sure } from '../src/components/sure.ts';
 
 /**
  * Turns something on or off at once.
@@ -44,7 +45,7 @@ export const Examples = meta.story(function Example() {
 export const WithTheKeyboard = Examples.extend({
   tags: ['!autodocs'],
   play: async ({ canvas, userEvent }) => {
-    const first = canvas.getAllByRole('switch')[0]!;
+    const first = sure(canvas.getAllByRole('switch')[0]);
     const before =
       first.getAttribute('aria-checked') ?? String((first as HTMLInputElement).checked);
     first.focus();

@@ -6,6 +6,7 @@ import { page } from 'vitest/browser';
 import { LanguageProvider, Toasts } from '@vocator/ui-kit';
 
 import '../style.css';
+import { sure } from '../sure.ts';
 import { Contactable, StoppedNotice } from './contactable.tsx';
 import type { OneContact } from './use-contacts.ts';
 
@@ -81,7 +82,7 @@ test('subscribing someone again needs a reason', async () => {
   await page.getByRole('dialog').getByRole('textbox').fill('Asked by phone');
   await inDialog('Subscribe again').click();
   await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce());
-  expect(sent[0]!.body).toEqual({ way: 'subscribed', reason: 'Asked by phone' });
+  expect(sure(sent[0]).body).toEqual({ way: 'subscribed', reason: 'Asked by phone' });
 });
 
 test('a blocked contact can only be allowed again, by who may edit', async () => {

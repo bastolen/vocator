@@ -44,6 +44,7 @@ import {
 } from './duplicates.ts';
 import { fail } from './errors.ts';
 import type { FieldValue } from './field-types.ts';
+import { sure } from './sure.ts';
 
 const Details = Change.omit({ ownerId: true });
 
@@ -204,7 +205,9 @@ async function save(db: Kysely<Database>, given: NewContactDetails, tools: Tools
     await lockDuplicates(db);
     await lockFields(db);
     // Only a few parts, because a plugin can have changed very many. `duplicate:find` looks at the others.
-    for (let part = 0; part < 3 && (await checkChanged(db, ways)); part++) {}
+    for (let part = 0; part < 3 && (await checkChanged(db, ways)); part++) {
+      // The condition does the work.
+    }
   }
   const rules = known ?? (await readRules(db, ways));
   const finder = findIn(db);
@@ -224,9 +227,9 @@ async function save(db: Kysely<Database>, given: NewContactDetails, tools: Tools
     if (!others) {
       return { ...refused(problem, field), possibleDuplicates: candidates };
     }
-    const pairs = others.map((otherId) => ({ contactId: id!, otherId, reason: 'received' }));
+    const pairs = others.map((otherId) => ({ contactId: sure(id), otherId, reason: 'received' }));
     await showPairs(db, pairs);
-    return { ...refused(problem, field), id, possibleDuplicates: await duplicatesOf(db, id!) };
+    return { ...refused(problem, field), id, possibleDuplicates: await duplicatesOf(db, sure(id)) };
   }
 
   const { details, values, match } = decision;
@@ -471,7 +474,7 @@ async function findOne(
   const { externalId, email } = details;
   const one = async ({ id }: { id: string }, match: Match) => ({
     match,
-    contact: (await finder.byId(id))!,
+    contact: sure(await finder.byId(id)),
     candidates: [],
   });
   const several = (found: Comparable[], match: Match) => ({
@@ -509,7 +512,7 @@ async function findOne(
     // When the email address points to one of them too, it is clear who is meant.
     const both = found.filter((contact) => email && contact.email === email);
     if (found.length === 1 || both.length === 1) {
-      return one(both.length === 1 ? both[0]! : found[0]!, match);
+      return one(both.length === 1 ? sure(both[0]) : sure(found[0]), match);
     }
     return several(found, match);
   }
@@ -518,7 +521,7 @@ async function findOne(
     const all = await finder.byEmail(email);
     const found = all.filter((contact) => !haveOtherIds(details, contact));
     if (found.length === 1) {
-      return one(found[0]!, { by: 'email' });
+      return one(sure(found[0]), { by: 'email' });
     }
     if (found.length > 1) {
       // The newest one without an external ID was added for this address before.
@@ -533,9 +536,9 @@ async function findOne(
       continue;
     }
     const [first] = found;
-    const isClear = found.length === 1 && !haveOtherIds(details, first!);
+    const isClear = found.length === 1 && !haveOtherIds(details, sure(first));
     const match: Match = { by: 'rule', fields: rule.parts.map(({ name }) => name) };
-    return rule.action === 'update' && isClear ? one(first!, match) : several(found, match);
+    return rule.action === 'update' && isClear ? one(sure(first), match) : several(found, match);
   }
   return { candidates: [] };
 }

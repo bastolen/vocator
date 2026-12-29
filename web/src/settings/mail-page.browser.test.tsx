@@ -7,6 +7,7 @@ import { UserContext, type CurrentUser } from '@vocator/plugin-kit/screen';
 import { LanguageProvider, Toasts } from '@vocator/ui-kit';
 
 import '../style.css';
+import type { Json } from '../../../server/src/testing-json.ts';
 import { MailPage } from './mail-page.tsx';
 import { NewSenderPage, SenderPage } from './mail-sender-page.tsx';
 import { NewServicePage, ServicePage } from './mail-service-page.tsx';
@@ -41,7 +42,7 @@ function open(
     answer?: () => Response;
   },
 ) {
-  const asked: [string, string, any][] = [];
+  const asked: [string, string, Json][] = [];
   vi.spyOn(window, 'fetch').mockImplementation(async (url, init) => {
     const place = String(url).replace('/auth/api/mail', '');
     if (init?.method && init.method !== 'GET') {

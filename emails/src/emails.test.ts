@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 
 import { emails } from './index.tsx';
+import { sure } from './sure.ts';
 import { dark, light, wine } from './theme.ts';
 import { words, type SecurityEvent } from './words.ts';
 
@@ -21,7 +22,7 @@ test.each(Object.keys(words))(
       expect(email.html).toContain(`href="${link}"`);
       expect(email.text.split(link)).toHaveLength(2);
       expect(email.text).toContain('Ada');
-      expect(email.html).toContain(`cid:${email.attachments[0]!.cid}`);
+      expect(email.html).toContain(`cid:${sure(email.attachments[0]).cid}`);
     }
   },
 );
@@ -46,7 +47,7 @@ test.each(Object.keys(words))(
   'there is an email for every security event in %s',
   async (language) => {
     expect(events.map(({ kind }) => kind)).toEqual(
-      expect.arrayContaining(Object.keys(words[language]!.security.events)),
+      expect.arrayContaining(Object.keys(sure(words[language]).security.events)),
     );
     for (const event of events) {
       const about = { name: 'Ada', event, address: '203.0.113.7', link };
@@ -81,7 +82,7 @@ test.each(Object.keys(words))(
     const { subject, text, html } = await emails(language).test({ name: 'Ada' });
     expect(subject).toContain('Vocator');
     expect(text).toContain('Ada');
-    expect(text).toContain(words[language]!.test.next);
+    expect(text).toContain(sure(words[language]).test.next);
     expect(html).not.toContain('<a');
   },
 );

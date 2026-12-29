@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 
 import { runBackground } from './background-commands.ts';
+import { sure } from './sure.ts';
+import type { Json } from './testing-json.ts';
 import { startProvider } from './testing-provider.ts';
 import { createTestDatabase, startVocator, type Send } from './testing.ts';
 
@@ -47,7 +49,7 @@ const place = '/auth/api/mail/domain';
 const look = async (send: Send, sender = 'env') =>
   (await (await send(`${place}?sender=${sender}`)).json()).check;
 const partsOf = ({ parts }: { parts: { part: string }[] }) =>
-  Object.fromEntries(parts.map(({ part, ...rest }) => [part, rest])) as Record<string, any>;
+  Object.fromEntries(parts.map(({ part, ...rest }) => [part, rest])) as Record<string, Json>;
 
 test('with SMTP, Vocator looks in the DNS and asks for the name of the DKIM record', async () => {
   const { admin, vocator } = smtp;
@@ -148,7 +150,7 @@ test('two senders of one domain share a check, and another domain has its own', 
       .values({ name: '', address, service: null })
       .returning('id')
       .execute();
-    return row!.id;
+    return sure(row).id;
   };
   const [twin, other] = [await add('shop@mail.a.example'), await add('shop@b.example')];
   await look(admin);
@@ -207,7 +209,7 @@ test('Amazon SES tells which records are missing, also for the domain above', as
     '/v2/email/identities/mail.a.example',
     '/v2/email/identities/a.example',
   ]);
-  expect(got[0]!.headers.authorization).toContain('eu-west-1/ses/aws4_request');
+  expect(sure(got[0]).headers.authorization).toContain('eu-west-1/ses/aws4_request');
 });
 
 test('says it when Amazon knows only the address, or the key may not look', async () => {

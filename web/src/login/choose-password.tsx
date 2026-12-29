@@ -1,9 +1,10 @@
 import { ClockIcon } from '@phosphor-icons/react';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import { api, ApiError } from '@vocator/plugin-kit/screen';
 import { Avatar, Button, Failed, Field, NewPasswordField, Notice, useWords } from '@vocator/ui-kit';
 
+import { sure } from '../sure.ts';
 import { useTask } from '../use-task.ts';
 import { words } from '../words.ts';
 import { CodeStep, type SecondStep } from './code-step.tsx';
@@ -25,17 +26,24 @@ export function ChoosePassword() {
   const [person, setPerson] = useState<Person>();
   const [failure, setFailure] = useState<unknown>();
 
-  const load = () => {
-    setFailure(undefined);
-    api<Person>('/link', { json: { token } }).then(setPerson, setFailure);
-  };
-  useEffect(load, [token]);
+  const load = useCallback(
+    () => void api<Person>('/link', { json: { token } }).then(setPerson, setFailure),
+    [token],
+  );
+  useEffect(load, [load]);
 
   if (failure instanceof ApiError) {
     return <LinkExpired />;
   }
   if (failure) {
-    return <Failed onRetry={load} />;
+    return (
+      <Failed
+        onRetry={() => {
+          setFailure(undefined);
+          load();
+        }}
+      />
+    );
   }
   if (!person) {
     return null;
@@ -91,7 +99,7 @@ function PasswordForm({ token, person }: { token: string; person: Person }) {
           </div>
         )
       }
-      title={person.invited ? text.welcome(person.name.split(' ')[0]!) : text.newPasswordTitle}
+      title={person.invited ? text.welcome(sure(person.name.split(' ')[0])) : text.newPasswordTitle}
       intro={person.invited ? text.welcomeText : text.chooseNewText}
     >
       <form

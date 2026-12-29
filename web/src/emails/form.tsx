@@ -5,7 +5,7 @@ import { useApi, useUser } from '@vocator/plugin-kit/screen';
 import { Button, ChoiceField, TextLink, useWords } from '@vocator/ui-kit';
 
 import type { FormPlace } from '../../../server/src/email-content.ts';
-import { finalOf, Frame, type Tools } from './block.tsx';
+import { finalOf, Frame, type Tools } from './block-parts.tsx';
 import { boxCss, classesOf } from './look.ts';
 import { enter } from './media.tsx';
 import { emailWords } from './words.ts';

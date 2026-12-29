@@ -6,6 +6,7 @@ import { useLanguage } from '@vocator/ui-kit';
 import type { FieldGroup } from '../../../server/src/contact-field-groups.ts';
 import type { FieldRules, Option } from '../../../server/src/field-types.ts';
 import { readyFields } from '../../../server/src/ready-fields.ts';
+import { sure } from '../sure.ts';
 
 /** A field that people added themselves. */
 export interface ContactField extends FieldRules {
@@ -44,7 +45,7 @@ export function useFields() {
   const deleted = useTranslated(data?.deleted);
   // The same object until something changes, so a screen can tell new data from old.
   const translated = useMemo(
-    () => data && { ...data, fields: fields!, deleted: deleted! },
+    () => data && { ...data, fields: sure(fields), deleted: sure(deleted) },
     [data, fields, deleted],
   );
   return { ...answer, data: translated };

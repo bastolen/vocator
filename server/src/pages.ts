@@ -25,10 +25,11 @@ import { findMissingForms, formScript, formsPath } from './page-forms.ts';
 import { findPagePluginProblems, isOnlyForEmails, pluginPath } from './page-plugins.ts';
 import { renderPage, type MadePage } from './page-render.ts';
 import { countView, isPerson, readViews, recentViews } from './page-views.ts';
-import { findBlocks, readContent, withPatterns } from './patterns.ts';
+import { findBlocks, readContent, withPatterns } from './pattern-blocks.ts';
 import { codeName, personalIn, readForPage, readVisitor } from './personal-pages.ts';
 import { findGone, keepPagePictures, picturesOf } from './pictures.ts';
 import type { Maker, PluginBlocks } from './plugin-blocks.ts';
+import { sure } from './sure.ts';
 import { defaultTheme, themeOf } from './themes.ts';
 
 declare module '@vocator/plugin-kit/server' {
@@ -154,7 +155,7 @@ export function pagesRouter({ db, allow, maker, timeZone }: Options) {
     if (!page || (version && !page.made)) {
       throw noPage();
     }
-    const made = version ? page.made! : await makePage(db, page.draft, plugins);
+    const made = version ? sure(page.made) : await makePage(db, page.draft, plugins);
     const contactId = contact && (await visibleContact(db, contact, request.user));
     const person = contactId
       ? await readForPage(db, contactId, personalIn(made.html), { plugins, timeZone })
@@ -542,7 +543,7 @@ export function forSearchEngines(db: Kysely<Database>, publicUrl: string) {
     const lines = pages.map(
       (page) =>
         `<url><loc>${escape(site + pathOf(page))}</loc>` +
-        `<lastmod>${page.publishedAt!.toISOString()}</lastmod></url>`,
+        `<lastmod>${sure(page.publishedAt).toISOString()}</lastmod></url>`,
     );
     response
       .set('Cache-Control', 'no-cache')
@@ -737,7 +738,7 @@ export async function renewPages(
     .execute();
   const known = await readPageKnown(transaction, plugins.sources);
   for (const { id, published } of pages) {
-    const full = await withPatterns(transaction, published!);
+    const full = await withPatterns(transaction, sure(published));
     if (isOnlyForEmails(full.blocks, plugins, known)) {
       throw fail(
         409,

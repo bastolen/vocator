@@ -6,6 +6,7 @@ import { afterAll, expect, onTestFinished, test, vi } from 'vitest';
 import { createMail, openMailSettings, type Failure } from './mail.ts';
 import { createVault } from './secrets.ts';
 import { createSettings, type Env } from './settings.ts';
+import { sure } from './sure.ts';
 import { startMailServer } from './testing-mail-server.ts';
 import { createTestDatabase, testSecret } from './testing.ts';
 
@@ -164,7 +165,7 @@ test('an email comes back to the mailbox for bounces, with an id to find it by',
   const sent = got.join('\n');
   expect(sent).toContain('MAIL FROM:<bounces@example.com>');
   expect(sent).toContain('From: vocator@example.com');
-  const [, id] = sent.match(/X-Vocator-ID: (\S+)/i)!;
+  const [, id] = sure(sent.match(/X-Vocator-ID: (\S+)/i));
   expect(sent).toContain(`Message-ID: <${id}@example.com>`);
   expect(serviceId).toBe(`env:${id}`);
 
@@ -186,7 +187,7 @@ test('an email comes from its own sender, or else from the default for its kind'
       .values({ name: '', address, service: null })
       .returning('id')
       .execute();
-    return row!.id;
+    return sure(row).id;
   };
   const [news, shop] = [await add('news@example.com'), await add('shop@example.com')];
   const fromOf = async (choice: object) => {

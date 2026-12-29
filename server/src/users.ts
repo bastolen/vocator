@@ -13,6 +13,7 @@ import { emailTaken, fail, isLinked, isTaken } from './errors.ts';
 import type { Mail } from './mail.ts';
 import { adminOnly, covers, type RoleRights } from './permissions.ts';
 import { resetSteps } from './second-step.ts';
+import { sure } from './sure.ts';
 
 const Id = z.object({ id: z.uuid() });
 // Without `send`, the link is only for the administrator to pass on.
@@ -380,11 +381,10 @@ function explain(error: unknown): never {
 
 /** A first guess: `ruben.de-boer@…` becomes "Ruben De Boer". People correct it when they come in. */
 const nameFrom = (email: string) =>
-  email
-    .split('@')[0]!
+  sure(email.split('@')[0])
     .split(/[._-]+/)
     .filter(Boolean)
-    .map((word) => word[0]!.toUpperCase() + word.slice(1))
+    .map((word) => sure(word[0]).toUpperCase() + word.slice(1))
     .join(' ') || email;
 
 /** Makes someone an administrator, for the command line. Creates the user when needed. */

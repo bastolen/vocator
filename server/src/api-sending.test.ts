@@ -5,6 +5,7 @@ import { findApp } from './app-rights.ts';
 import { runBackground } from './background-commands.ts';
 import type { Content } from './email-content.ts';
 import type { Failure, SendMail } from './mail.ts';
+import { sure } from './sure.ts';
 import {
   createTestDatabase,
   makeTestApp,
@@ -132,7 +133,7 @@ test('an app sends an email with extra data, and sees what happened', async () =
   });
   expect(mails).toHaveLength(1);
   expect(mails[0]).toMatchObject({ subject: 'Order 1042' });
-  expect(mails[0]!.html).toContain('€ 49.95 &#60;b&#62;');
+  expect(sure(mails[0]).html).toContain('€ 49.95 &#60;b&#62;');
   const app = { name: 'Webshop' };
   expect(await eventsOf(eva)).toMatchObject([{ kind: 'email.sent', details: { app } }]);
   // Nothing stays that the email does not need.

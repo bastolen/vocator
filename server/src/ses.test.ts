@@ -2,6 +2,7 @@ import { expect, test, vi } from 'vitest';
 
 import { providerService } from './mail-providers.ts';
 import { ses, sign } from './ses.ts';
+import { sure } from './sure.ts';
 import { startProvider } from './testing-provider.ts';
 
 const service = providerService('ses', ses);
@@ -99,7 +100,7 @@ test('sends an email without tracking, and with a signature of exactly what it s
 test('answers go to another address than the sender', async () => {
   const { got } = await startProvider();
   await service.send(values, { ...mail, replyTo: 'info@bücher.example' });
-  expect(got[0]!.body.ReplyToAddresses).toEqual(['info@xn--bcher-kva.example']);
+  expect(sure(got[0]).body.ReplyToAddresses).toEqual(['info@xn--bcher-kva.example']);
 });
 
 test('without an answer it can have been sent, without a connection it was not', async () => {
@@ -124,7 +125,7 @@ test('writes names and domains that are not ASCII as email wants them', async ()
     from: { name, address: 'info@zoë.example' },
     to: 'ada@bücher.example',
   });
-  const { FromEmailAddress: from, Destination } = got[0]!.body;
+  const { FromEmailAddress: from, Destination } = sure(got[0]).body;
   expect(Destination.ToAddresses).toEqual(['ada@xn--bcher-kva.example']);
   expect(from).toMatch(/^[\x20-\x7e]+ <info@xn--zo-ija\.example>$/);
   const words = from.split(' <')[0].split(' ');
@@ -135,7 +136,7 @@ test('writes names and domains that are not ASCII as email wants them', async ()
   expect(read.join('')).toBe(name);
 
   await service.send(values, { ...mail, from: { name: 'A "B" \\', address: 'a@example.com' } });
-  expect(got[1]!.body.FromEmailAddress).toBe('"A \\"B\\" \\\\" <a@example.com>');
+  expect(sure(got[1]).body.FromEmailAddress).toBe('"A \\"B\\" \\\\" <a@example.com>');
 });
 
 const refusal = (status: number, kind: string, message = '') => ({

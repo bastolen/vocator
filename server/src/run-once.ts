@@ -3,6 +3,7 @@ import { sql, type Kysely } from 'kysely';
 import type { Database } from '@vocator/plugin-kit/server';
 
 import type { CommandName } from './commands.ts';
+import { sure } from './sure.ts';
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
@@ -25,7 +26,7 @@ export const runOnce = (
   db.connection().execute(async (connection) => {
     const { rows } = await sql<{ free: boolean }>`
       select pg_try_advisory_lock(${group}, hashtext(${command})) as free`.execute(connection);
-    if (!rows[0]!.free) {
+    if (!sure(rows[0]).free) {
       return 'busy';
     }
     let good = false;

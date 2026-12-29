@@ -29,6 +29,7 @@ import { InPageContext } from '../emails/in-page.ts';
 import { useMergeSources } from '../emails/merge-fields.ts';
 import { NotSaved, useLeave, useSay } from '../emails/not-saved.tsx';
 import { lastAddress } from '../list-address.ts';
+import { sure } from '../sure.ts';
 import { useTask } from '../use-task.ts';
 import { words } from '../words.ts';
 import { PageLink } from './address.tsx';
@@ -163,14 +164,14 @@ function ReadPage({ page, reload }: Props) {
         ) : (
           <PagePreview
             {...{ id, name }}
-            revision={isLive ? publishedRevision! : revision}
+            revision={isLive ? sure(publishedRevision) : revision}
             published={published && changed}
             which={isLive ? 'live' : 'draft'}
             onWhich={(version) => go('preview', version)}
           >
             {explained(
               explain(text, { published, changed, live: isLive }),
-              (isLive ? page.published! : page.draft).blocks,
+              (isLive ? sure(page.published) : page.draft).blocks,
             )}
           </PagePreview>
         )}
@@ -224,6 +225,7 @@ function EditPage({ page, reload }: Props) {
   const [aim, setAim] = useState<string>();
   useEffect(() => {
     if (aim && goTo(aim)) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- The field is only there after the draw before this.
       setAim(undefined);
     }
   }, [aim, tab]);
@@ -337,13 +339,13 @@ function EditPage({ page, reload }: Props) {
         {tab === 'preview' && (
           <PagePreview
             {...{ id, name, published }}
-            revision={isLive ? publishedRevision! : state.revision}
+            revision={isLive ? sure(publishedRevision) : state.revision}
             which={isLive ? 'live' : 'draft'}
             onWhich={(version) => show('preview', version)}
           >
             {explained(
               explain(text, { published, changed, live: isLive }),
-              (isLive ? page.published! : content).blocks,
+              (isLive ? sure(page.published) : content).blocks,
             )}
           </PagePreview>
         )}

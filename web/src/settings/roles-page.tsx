@@ -30,6 +30,7 @@ import {
   useWords,
 } from '@vocator/ui-kit';
 
+import { sure } from '../sure.ts';
 import { usePhone } from '../use-phone.ts';
 import { useRoleName } from '../use-role-name.ts';
 import { useTask } from '../use-task.ts';
@@ -109,7 +110,7 @@ export function RolePage() {
     <RoleDetail
       key={role.id}
       role={role}
-      groups={answer.data!.groups}
+      groups={sure(answer.data).groups}
       draft={drafts[role.id]}
       onDraft={(draft) => setDrafts({ ...drafts, [role.id]: draft })}
       reload={answer.reload}
@@ -347,7 +348,7 @@ function People({ names }: { names: string[] }) {
   if (!names.length) {
     return <span className="text-text-muted">{text.nobodyYet}</span>;
   }
-  const shown = names.slice(0, 3).map((name) => name.split(' ')[0]!);
+  const shown = names.slice(0, 3).map((name) => sure(name.split(' ')[0]));
   const rest = names.length - shown.length;
   if (rest) {
     shown.push(text.others(rest));
@@ -355,6 +356,7 @@ function People({ names }: { names: string[] }) {
   return (
     <span className="flex items-center gap-[5px]">
       {names.slice(0, 3).map((name, index) => (
+        // eslint-disable-next-line react/no-array-index-key -- The same one can be there twice, and it has no state.
         <Avatar key={index} name={name} size={28} />
       ))}
       <span className="ms-1 text-text-muted">

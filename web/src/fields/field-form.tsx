@@ -30,6 +30,7 @@ import type { FieldGroup } from '../../../server/src/contact-field-groups.ts';
 import { FieldName, FieldType, suggestName, type Option } from '../../../server/src/field-types.ts';
 import { FormScreen, useKeepTyped } from '../form-screen.tsx';
 import { useFieldTypes } from '../plugin-parts.tsx';
+import { sure } from '../sure.ts';
 import { useTask } from '../use-task.ts';
 import { words } from '../words.ts';
 import { useGroupTitle } from './groups.ts';
@@ -78,7 +79,7 @@ export function FieldForm({
     type: field?.type ?? ('text' as FieldType),
     pluginType: field?.pluginType ?? '',
     description: field?.description ?? '',
-    groupId: field?.groupId ?? groups[0]!.id,
+    groupId: field?.groupId ?? sure(groups[0]).id,
     least: String(field?.least ?? ''),
     most: String(field?.most ?? ''),
     maxLength: String(field?.maxLength ?? ''),

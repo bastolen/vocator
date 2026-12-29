@@ -9,7 +9,8 @@ import { Tiles, type TileGroup } from '../editor/tiles.tsx';
 import { findPatterns, PatternCards, PatternList } from '../patterns/choose-pattern.tsx';
 import type { Choice } from '../patterns/use-patterns.ts';
 import { patternWords } from '../patterns/words.ts';
-import { blockIcons } from './block.tsx';
+import { sure } from '../sure.ts';
+import { blockIcons } from './block-parts.tsx';
 import type { Added, NewKind, PluginKind } from './blocks.ts';
 import { matches } from './find.ts';
 import { useEditorWords, usePageBlocks } from './in-page.ts';
@@ -83,7 +84,7 @@ export function AddPanel({
     })),
     // Those of each plugin together, after the ones of Vocator.
     ...[...Map.groupBy(pluginKinds, ({ plugin }) => plugin)].map(([id, kinds]) => ({
-      ...{ id: `plugin ${id}`, title: kinds[0]!.pluginName },
+      ...{ id: `plugin ${id}`, title: sure(kinds[0]).pluginName },
       kinds: kinds.map((type) => ({ type, name: type.name, icon: iconOf(type) })),
     })),
   ]

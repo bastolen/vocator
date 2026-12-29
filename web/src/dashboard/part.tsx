@@ -40,6 +40,7 @@ export function Updated({
   }, []);
 
   function ageOf(moment: number) {
+    // eslint-disable-next-line react-hooks/purity -- Something else draws this again as time goes by.
     const minutes = Math.floor((Date.now() - moment) / 60_000);
     const ago = new Intl.RelativeTimeFormat(locale, { numeric: 'always' });
     if (minutes < 1) {

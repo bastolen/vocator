@@ -1,6 +1,7 @@
 import type { TextPart } from '@vocator/ui-kit';
 
 import { fieldInText, withoutFields } from '../../../server/src/email-content.ts';
+import { sure } from '../sure.ts';
 
 /** Finishes an address that someone typed without the start. */
 export const complete = (link: string) => {
@@ -20,7 +21,7 @@ export function partsOfLink(link: string): TextPart[] {
     if (index > end) {
       parts.push({ type: 'text', text: link.slice(end, index) });
     }
-    parts.push({ type: 'field', field: field!, fallback });
+    parts.push({ type: 'field', field: sure(field), fallback });
     end = index + all.length;
   }
   if (end < link.length) {

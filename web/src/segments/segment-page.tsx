@@ -26,6 +26,7 @@ import { areSame, type RuleGroup } from '../../../server/src/rules.ts';
 import { useNameOf } from '../contacts/use-contacts.ts';
 import { useKeepTyped } from '../form-screen.tsx';
 import { lastAddress } from '../list-address.ts';
+import { sure } from '../sure.ts';
 import { usePhone } from '../use-phone.ts';
 import { useTask } from '../use-task.ts';
 import { useWhen } from '../when.ts';
@@ -41,7 +42,7 @@ const list = '/segments';
 
 export function SegmentPage() {
   const { id } = useParams();
-  return <LoadedSegment key={id} id={id!} />;
+  return <LoadedSegment key={id} id={sure(id)} />;
 }
 
 function LoadedSegment({ id }: { id: string }) {

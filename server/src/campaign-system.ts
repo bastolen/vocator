@@ -46,6 +46,7 @@ export const writeAddress = (address: Text, values: Values) =>
 const writeHeader = (value: Text, values: Values) =>
   Buffer.from(
     write(value, values)
+      // eslint-disable-next-line no-control-regex -- These characters are what it takes out.
       .replace(/[\0-\x1f\x7f]+/g, ' ')
       .trim(),
   ).toString('latin1');
@@ -88,7 +89,7 @@ const hasContent = ({ method, content }: SystemSettings) => method !== 'GET' && 
 
 /** The name of the system has to be there without merge tags, so nobody else decides where data goes. */
 const isFixed = ([first, ...rest]: Text) =>
-  !rest.length || (first!.type === 'text' && /^\s*https?:\/\/[^/?#\\]+[/?#]/i.test(first!.text));
+  !rest.length || (first?.type === 'text' && /^\s*https?:\/\/[^/?#\\]+[/?#]/i.test(first.text));
 
 /** Everything that it uses of a contact and of what started the run. */
 export const tagsOfSystem = ({ address, headers, content }: SystemSettings) => [

@@ -3,7 +3,7 @@ import { useRef, useState, type KeyboardEvent } from 'react';
 import { cx, NumberField, useWords } from '@vocator/ui-kit';
 
 import { spacerHeight, type Leaf } from '../../../server/src/email-content.ts';
-import { finalOf, Frame, type Tools } from './block.tsx';
+import { finalOf, Frame, type Tools } from './block-parts.tsx';
 import { boxCss, classesOf } from './look.ts';
 import { emailWords } from './words.ts';
 
@@ -86,6 +86,7 @@ export function SpacerBlock({
           <span className="absolute inset-x-0" style={{ insetBlock: (height - 24) / 2 }} />
         )}
         {isChosen && (
+          // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Someone can move this one, with the pointer and the arrow keys.
           <span
             ref={edge}
             data-edge

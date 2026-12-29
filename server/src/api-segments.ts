@@ -22,6 +22,7 @@ import {
   NewSegment,
   openByHand,
 } from './segments.ts';
+import { sure } from './sure.ts';
 
 /** How many contacts an app can add or remove at once. */
 const mostAtOnce = 100;
@@ -138,7 +139,7 @@ export const segmentRequests = (tools: ApiTools): Record<string, ApiRequest> => 
     async run({ app, db, query: { after } }) {
       const [from] = readCursor(after, z.tuple([z.uuid()])) ?? [];
       const rows = await readSegments(db)
-        .$if(from !== undefined, (query) => query.where('id', '>', from!))
+        .$if(from !== undefined, (query) => query.where('id', '>', sure(from)))
         .orderBy('id')
         .limit(tools.pageSize + 1)
         .execute();
@@ -253,7 +254,7 @@ export const segmentRequests = (tools: ApiTools): Record<string, ApiRequest> => 
               and contact_id = contacts.id and included = ${show === 'added'}
           )`),
         )
-        .$if(from !== undefined, (query) => query.where('contacts.id', '>', from!))
+        .$if(from !== undefined, (query) => query.where('contacts.id', '>', sure(from)))
         .orderBy('contacts.id')
         .limit(tools.pageSize + 1)
         .execute();

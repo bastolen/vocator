@@ -5,6 +5,7 @@ import { Button, useWords } from '@vocator/ui-kit';
 
 import type { RuleGroup } from '../../../server/src/rules.ts';
 import { RulesDialog } from '../segments/rules-dialog.tsx';
+import { sure } from '../sure.ts';
 import { useSayWho } from './path-fields.tsx';
 import { campaignWords } from './words.ts';
 
@@ -48,7 +49,7 @@ export function RulesField({
         <p className="font-semibold">{label}</p>
         <p className="text-small text-text-muted">{hint}</p>
       </div>
-      <p className="wrap-anywhere">{has ? (say?.(rules!) ?? ' ') : none}</p>
+      <p className="wrap-anywhere">{has ? (say?.(sure(rules)) ?? ' ') : none}</p>
       <Button
         type="button"
         kind="second"

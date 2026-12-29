@@ -8,7 +8,9 @@ import { fill, fillHtml, fillSubject } from './email-render.ts';
 import { Theme } from './email-style.ts';
 import { findEmail, noEmail } from './emails.ts';
 import { finish } from './finished-html.ts';
-import { noPattern, readContent } from './patterns.ts';
+import { readContent } from './pattern-blocks.ts';
+import { noPattern } from './patterns.ts';
+import { sure } from './sure.ts';
 import { noTheme, startContent, themeOf } from './themes.ts';
 
 const Time = z.iso.datetime();
@@ -271,7 +273,7 @@ export const emailRequests = (tools: ApiTools): Record<string, ApiRequest> => ({
   }),
 });
 
-const idIn = (after: string | undefined) => readCursor(after, z.tuple([z.uuid()]))![0];
+const idIn = (after: string | undefined) => sure(readCursor(after, z.tuple([z.uuid()])))[0];
 
 const withTime = <Row extends { changedAt: Date }>({ changedAt, ...row }: Row) => ({
   ...row,

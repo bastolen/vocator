@@ -3,6 +3,7 @@ import { sql, type Kysely } from 'kysely';
 import type { Database } from '@vocator/plugin-kit/server';
 
 import type { CampaignStart } from './campaign-content.ts';
+import { sure } from './sure.ts';
 
 /**
  * Someone who joins a segment only gets a line in `campaign_kept_starts` here, so an update of a large
@@ -84,7 +85,7 @@ export async function countPresent(db: Kysely<Database>, campaignId: string, sta
   }
   const { rows } = await sql<{ count: number }>`
     select count(*)::int as count ${present(campaignId, now)}`.execute(db);
-  return rows[0]!.count;
+  return sure(rows[0]).count;
 }
 
 /**

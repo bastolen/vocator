@@ -2,7 +2,7 @@ import type { Editor } from '@tiptap/core';
 import { useState } from 'react';
 
 import type { Block, Item } from '../../../server/src/email-content.ts';
-import { TextButtons, type Tools } from './block.tsx';
+import { TextButtons, type Tools } from './block-parts.tsx';
 import { EditText, useTextEditor } from './rich-text.tsx';
 import type { Kind } from './text-doc.ts';
 

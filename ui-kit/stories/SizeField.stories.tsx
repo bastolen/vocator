@@ -4,6 +4,7 @@ import { expect } from 'storybook/test';
 import { SizeField, Stack, type Size } from '@vocator/ui-kit';
 
 import preview from '../.storybook/preview.tsx';
+import { sure } from '../src/components/sure.ts';
 
 /**
  * Picks a font size: S, M, L or XL out of the theme, or a number of your own.
@@ -48,17 +49,17 @@ export const OwnNumber = Examples.extend({
   tags: ['!autodocs'],
   play: async ({ canvas, userEvent }) => {
     const [first, , last] = canvas.getAllByRole('spinbutton', { name: 'Custom size px' });
-    await userEvent.type(first!, '18');
+    await userEvent.type(sure(first), '18');
     await expect(first).toHaveValue(18);
     await expect(canvas.getAllByRole('button', { name: 'M, 16 px' })[0]).toHaveAttribute(
       'aria-pressed',
       'false',
     );
-    await userEvent.clear(first!);
-    await userEvent.type(first!, '300');
+    await userEvent.clear(sure(first));
+    await userEvent.type(sure(first), '300');
     await userEvent.tab();
     await expect(first).toHaveValue(96);
-    await userEvent.type(last!, '{ArrowUp}');
+    await userEvent.type(sure(last), '{ArrowUp}');
     await expect(last).toHaveValue(21);
   },
 });

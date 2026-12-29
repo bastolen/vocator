@@ -12,6 +12,9 @@ import { flushSync } from 'react-dom';
 
 import { cx, IconButton } from '@vocator/ui-kit';
 
+import { sure } from './sure.ts';
+import { useNewest } from './use-newest.ts';
+
 interface Drag<What> {
   what: What;
   label: string;
@@ -37,7 +40,7 @@ interface Shown<What, Layout> extends Landing<Layout> {
 export const boxes = (within: ParentNode, what: string) =>
   [...within.querySelectorAll<HTMLElement>(`[data-${what}]`)].map((element) => ({
     element,
-    id: element.dataset[what]!,
+    id: sure(element.dataset[what]),
     box: element.getBoundingClientRect(),
   }));
 
@@ -114,17 +117,16 @@ export function useDrag<What, Layout>({
   const drag = useRef<Drag<What>>(undefined);
   const [shown, setShown] = useState<Shown<What, Layout>>();
   const [picked, setPicked] = useState<What>();
-  const now = useRef({ layout, look, onSave });
-  now.current = { layout, look, onSave };
+  const now = useNewest({ layout, look, onSave });
 
   useEffect(() => {
     let x = 0;
     let y = 0;
     let frame = 0;
     const update = () => {
-      const { what, label } = drag.current!;
+      const { what, label } = sure(drag.current);
       const { layout, look } = now.current;
-      setShown({ what, label, x, y, ...look(list.current!, layout, what, x, y) });
+      setShown({ what, label, x, y, ...look(sure(list.current), layout, what, x, y) });
     };
     /** Scrolls while someone holds something near the top or the bottom. */
     function scroll() {
@@ -171,7 +173,10 @@ export function useDrag<What, Layout>({
         return;
       }
       const { layout, look, onSave } = now.current;
-      onSave(look(list.current!, layout, held.what, event.clientX, event.clientY).next, held.what);
+      onSave(
+        look(sure(list.current), layout, held.what, event.clientX, event.clientY).next,
+        held.what,
+      );
     }
     const escape = (event: globalThis.KeyboardEvent) => event.key === 'Escape' && stop();
     addEventListener('pointermove', move);
@@ -185,7 +190,7 @@ export function useDrag<What, Layout>({
       removeEventListener('pointercancel', stop);
       removeEventListener('keydown', escape);
     };
-  }, []);
+  }, [now]);
 
   const isPicked = (what: What) => picked !== undefined && keyOf(picked) === keyOf(what);
 
@@ -198,13 +203,14 @@ export function useDrag<What, Layout>({
     }
   }
 
+  const focusNow = useNewest(focusOn);
   // In another group it is another element, which does not have the focus yet.
   useEffect(() => {
     if (!picked) {
       return;
     }
-    focusOn(picked);
-  }, [layout, picked]);
+    focusNow.current(picked);
+  }, [layout, picked, focusNow]);
 
   function putBack(what: What) {
     setPicked(undefined);

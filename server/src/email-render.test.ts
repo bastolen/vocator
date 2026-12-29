@@ -18,6 +18,7 @@ import {
   type Pieces,
 } from './email-render.ts';
 import { ownLook } from './email-style.ts';
+import { sure } from './sure.ts';
 
 const text = (text: string): Part => ({ type: 'text', text });
 const firstName = (fallback: string): Part => ({
@@ -354,7 +355,7 @@ test('a list has levels, a first number, and can count down', async () => {
     const block = { id: 'a', type: 'list' as const, items, ...list };
     const { html, plain } = await render(email([block], [text(subject)]));
     const page = fillHtml(html, {});
-    return { page, list: page.match(/<[ou]l[^]*<\/[ou]l>/)![0], plain: fill(plain, {}) };
+    return { page, list: sure(page.match(/<[ou]l[^]*<\/[ou]l>/))[0], plain: fill(plain, {}) };
   };
   const bullets = await show({});
   expect(bullets.list.replace(/ style="[^"]*"/g, '')).toBe(
@@ -420,7 +421,7 @@ test('UTM tags come behind every web link, also in code', async () => {
   const tags = 'utm_source=news%20%26%20more&utm_campaign=spring';
   const linksOf = (html: string) =>
     [...html.matchAll(/<a\b[^>]*?\shref="([^"]*)"/g)].map(([, link]) =>
-      link!.replaceAll('&#38;', '&'),
+      sure(link).replaceAll('&#38;', '&'),
     );
   const expected = [
     `https://example.com/?a=1&${tags}#top`,
@@ -568,7 +569,7 @@ test('the whole email has colors and a width', async () => {
   const made = fillHtml(html, {});
   expect(made).toContain('background-color:#f1e7ea');
   // Every section has the color of the content.
-  expect(made.match(/max-width:480px/g)!.length).toBeGreaterThanOrEqual(2);
+  expect(sure(made.match(/max-width:480px/g)).length).toBeGreaterThanOrEqual(2);
   expect(made.match(/background-color:#fffaf5;margin/g)).toHaveLength(2);
   expect(made).not.toContain('600px');
   // Only the background: the content stays white.
@@ -619,7 +620,7 @@ test('words have a line under or through them, and a color of the theme or their
     },
   ];
   const { html, plain } = await render(email(blocks));
-  const own = ownLook.colors.find(({ key }) => key === 'line')!.value;
+  const own = sure(ownLook.colors.find(({ key }) => key === 'line')).value;
   expect(fillHtml(html, {})).toContain(
     [
       '<span style="color:#00aa00"><strong><u>one</u></strong></span><s>two</s>',

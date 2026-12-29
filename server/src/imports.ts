@@ -297,7 +297,7 @@ export function importsRouter({ db, allow, sources, work, rules }: Options) {
     let isWaiting = true;
     const reading = orForget(id, () => readSource(id, source, user)).then(
       () => undefined,
-      async (error: { status?: number; code?: string }) => {
+      async (error: Error & { status?: number; code?: string }) => {
         const isOurs = error.status !== undefined;
         if (!isOurs) {
           console.error(`The import source ${key} failed.`, error);

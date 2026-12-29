@@ -19,6 +19,7 @@ import {
   useWords,
 } from '@vocator/ui-kit';
 
+import { sure } from '../sure.ts';
 import { useTask } from '../use-task.ts';
 import { words } from '../words.ts';
 import { nameOf, type MailData, type Server, type Service, type Titles } from './mail-data.ts';
@@ -63,7 +64,7 @@ export function ServicePage({ reloadSession }: { reloadSession: () => void }) {
   const [deletes, setDeletes] = useState(false);
   const mail = useApi<MailData>('/mail');
   const service = mail.data?.services.find((service) => service.id === id);
-  const name = service && nameOf(service, mail.data!.kinds, language);
+  const name = service && nameOf(service, sure(mail.data).kinds, language);
 
   return (
     <Page
@@ -76,7 +77,7 @@ export function ServicePage({ reloadSession }: { reloadSession: () => void }) {
           <Menu
             align="end"
             trigger={(open) => (
-              <IconButton {...open} icon={DotsThreeIcon} label={text.more(name!)} />
+              <IconButton {...open} icon={DotsThreeIcon} label={text.more(sure(name))} />
             )}
             items={[
               {
@@ -127,7 +128,7 @@ export function ServicePage({ reloadSession }: { reloadSession: () => void }) {
               {deletes && (
                 <DeleteService
                   service={service}
-                  name={name!}
+                  name={sure(name)}
                   isUsed={data.senders.some((sender) => sender.service === service.id)}
                   onClose={() => setDeletes(false)}
                 />
@@ -209,7 +210,7 @@ function Overview({ service, data }: { service: Service; data: MailData }) {
         ...(kind.fields
           ? kind.fields.map(({ key, title, titles, secret }) => ({
               name: titles?.[language] ?? title,
-              value: secret ? text.passwordSet : <Code>{(saved as Titles)[key]!}</Code>,
+              value: secret ? text.passwordSet : <Code>{(saved as Titles)[key] ?? ''}</Code>,
             }))
           : serverItems(saved as Server, text)),
       ]}

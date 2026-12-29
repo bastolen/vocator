@@ -2,6 +2,7 @@ import sharp from 'sharp';
 
 import { fail } from './errors.ts';
 import { pictureLimits } from './picture-limits.ts';
+import { sure } from './sure.ts';
 
 export const pictureTypes = { jpg: 'image/jpeg', png: 'image/png', gif: 'image/gif' };
 export type PictureType = keyof typeof pictureTypes;
@@ -165,7 +166,7 @@ function checkGif(file: Buffer) {
     }
     // Pieces that each begin with their length, until an empty one.
     while (file[at]) {
-      at += file[at]! + 1;
+      at += sure(file[at]) + 1;
     }
     at++;
   }

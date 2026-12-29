@@ -17,6 +17,7 @@ import {
   useWords,
 } from '@vocator/ui-kit';
 
+import { sure } from '../sure.ts';
 import { useTask } from '../use-task.ts';
 import { useWhen } from '../when.ts';
 import { words } from '../words.ts';
@@ -69,7 +70,7 @@ export function EmailRequests({ onApproved }: { onApproved: () => void }) {
           title={text.emailRequests}
           intro={data?.length ? text.emailRequestsIntro : undefined}
         >
-          {isGone && data!.length > 0 && <Notice title={text.requestGone} />}
+          {isGone && sure(data).length > 0 && <Notice title={text.requestGone} />}
           <Content
             {...requests}
             empty={

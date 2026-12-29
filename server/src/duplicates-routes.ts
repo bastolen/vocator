@@ -26,6 +26,7 @@ import { fail } from './errors.ts';
 import { mostAlike, mostFields, type RuleField } from './match-kinds.ts';
 import { notAllowed } from './permissions.ts';
 import { isRunning } from './run-once.ts';
+import { sure } from './sure.ts';
 
 export const RuleShape = z.object({
   fields: z
@@ -104,7 +105,7 @@ export function duplicatesRouter({ db, allow, ways, country, checkFew }: Options
     await checkRule(db, rule, user, ways);
     const { pairs, ...result } = await tryRule(
       db,
-      prepare(rule.fields, await readFields(db), ways, await country())!,
+      sure(prepare(rule.fields, await readFields(db), ways, await country())),
     );
     const ids = pairs.flat();
     const visible =
@@ -161,7 +162,7 @@ export function duplicatesRouter({ db, allow, ways, country, checkFew }: Options
       .where(mine('otherId'))
       .$if(contactId !== undefined, (query) =>
         query.where((row) =>
-          row.or([row('contactId', '=', contactId!), row('otherId', '=', contactId!)]),
+          row.or([row('contactId', '=', sure(contactId)), row('otherId', '=', sure(contactId))]),
         ),
       );
     const pairs = await found
@@ -231,8 +232,8 @@ export function duplicatesRouter({ db, allow, ways, country, checkFew }: Options
       const pair = await transaction
         .selectFrom('possibleDuplicates')
         .select('different')
-        .where('contactId', '=', contactId!)
-        .where('otherId', '=', otherId!)
+        .where('contactId', '=', sure(contactId))
+        .where('otherId', '=', sure(otherId))
         .executeTakeFirst();
       if (!pair) {
         throw noPair();
@@ -243,8 +244,8 @@ export function duplicatesRouter({ db, allow, ways, country, checkFew }: Options
       await transaction
         .updateTable('possibleDuplicates')
         .set({ different })
-        .where('contactId', '=', contactId!)
-        .where('otherId', '=', otherId!)
+        .where('contactId', '=', sure(contactId))
+        .where('otherId', '=', sure(otherId))
         .execute();
       for (const [id, otherId] of [ids, ids.toReversed()] as [string, string][]) {
         await addEvent(transaction, {
@@ -414,7 +415,7 @@ export function explain(reason: string, rules: SavedFields[]) {
     const rule = rules.find(({ id }) => id === about);
     return rule ? [{ kind, fields: rule.fields.map(({ name, match }) => ({ name, match })) }] : [];
   }
-  const name = kind === 'unique' ? about! : kind === 'externalId' ? 'external_id' : 'email';
+  const name = kind === 'unique' ? sure(about) : kind === 'externalId' ? 'external_id' : 'email';
   return [{ kind, fields: [{ name, match: 'exact' }] }];
 }
 
@@ -432,7 +433,7 @@ async function tryRule(db: Kysely<Database>, rule: Rule) {
       .selectFrom('contacts')
       .select(comparable)
       .where('known', '=', true)
-      .$if(last !== undefined, (query) => query.where('id', '<', last!))
+      .$if(last !== undefined, (query) => query.where('id', '<', sure(last)))
       .orderBy('id', 'desc')
       .limit(triedAtOnce)
       .execute()) as Comparable[];
@@ -463,15 +464,15 @@ async function tryRule(db: Kysely<Database>, rule: Rule) {
       await new Promise(setImmediate);
     }
     const near = new Set(
-      keys.get(id)!.flatMap((key) => {
-        const others = byKey.get(key)!;
+      sure(keys.get(id)).flatMap((key) => {
+        const others = sure(byKey.get(key));
         return others.length > mostWithKey ? [] : others;
       }),
     );
     near.delete(id);
     const found: string[] = [];
     for (const other of near) {
-      if (areSame(rule, contact, contacts.get(other)!)) {
+      if (areSame(rule, contact, sure(contacts.get(other)))) {
         found.push(other);
       }
       if (found.length > mostAlike) {
@@ -482,7 +483,7 @@ async function tryRule(db: Kysely<Database>, rule: Rule) {
       same.set(id, found);
     }
   }
-  const isCrowded = (id: string) => same.get(id)!.length > mostAlike;
+  const isCrowded = (id: string) => sure(same.get(id)).length > mostAlike;
   let matches = 0;
   let leftOut = 0;
   const pairs: [string, string][] = [];

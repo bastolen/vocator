@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll, expect, test, vi } from 'vitest';
 
 import type { Mail } from './mail.ts';
+import { sure } from './sure.ts';
 import {
   createTestDatabase,
   makeTestApp,
@@ -93,8 +94,8 @@ test('only the invited person gets the link', async () => {
     role: { id: editor, name: 'Editor' },
   });
   expect(sent).toMatchObject([{ to: 'noor@example.com' }]);
-  expect(sent[0]!.text).toContain('Staff list');
-  const link = /https?:\/\/\S+#(\S+)/.exec(sent[0]!.text)!;
+  expect(sure(sent[0]).text).toContain('Staff list');
+  const link = sure(/https?:\/\/\S+#(\S+)/.exec(sure(sent[0]).text));
   expect(JSON.stringify(answer.json)).not.toContain(link[1]);
   expect(await lastActivity(answer.json.id)).toMatchObject({
     ...{ kind: 'user.invited', userId: null, details: { app: 'Staff list', byEmail: true } },
@@ -157,7 +158,7 @@ test('changes a user, tells both addresses, and lets old links stop', async () =
   await vi.waitFor(() =>
     expect(sent.map(({ to }) => to).toSorted()).toEqual([email, next].toSorted()),
   );
-  expect(sent[0]!.text).toContain('Staff list');
+  expect(sure(sent[0]).text).toContain('Staff list');
   expect(await links()).toHaveLength(0);
   expect(await lastActivity(id)).toMatchObject({
     ...{ kind: 'user.changed', details: { email: [email, next], app: 'Staff list' } },
@@ -178,7 +179,7 @@ test('someone who is switched off is signed out', async () => {
   expect(
     await db.selectFrom('userSessions').select('id').where('userId', '=', id).execute(),
   ).toEqual([]);
-  expect((await lastActivity(id))!.kind).toBe('user.off');
+  expect(sure(await lastActivity(id)).kind).toBe('user.off');
 });
 
 test('after deleting a user, the timelines of their contacts name the app', async () => {
@@ -236,7 +237,7 @@ test('nobody can choose a role for an app that can do more than they can', async
   expect((await person(`/auth/api/apps/${id}`, change)).status).toBe(403);
   expect((await person(`/auth/api/apps/${id}/key`, { json: { oldKey: 'stop' } })).status).toBe(403);
   expect((await admin(`/auth/api/apps/${id}`, change)).status).toBe(200);
-  expect((await lastActivity(id))!.details).toMatchObject({ roles: ['Strong', ''] });
+  expect(sure(await lastActivity(id)).details).toMatchObject({ roles: ['Strong', ''] });
 });
 
 test('without email, an app cannot invite anyone', async () => {
@@ -247,7 +248,7 @@ test('without email, an app cannot invite anyone', async () => {
   const lonely = await makeTestApp(at, 'Lonely', all);
   const before = await other.db.selectFrom('users').select('id').execute();
   expect(
-    await refusal(lonely('POST', '/users', { email: address(), roleId: before[0]!.id })),
+    await refusal(lonely('POST', '/users', { email: address(), roleId: sure(before[0]).id })),
   ).toEqual([409, 'cannot-email']);
   quiet.stop();
   await other.drop();

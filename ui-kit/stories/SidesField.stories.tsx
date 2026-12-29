@@ -4,6 +4,7 @@ import { expect } from 'storybook/test';
 import { SidesField, Stack, type Sides } from '@vocator/ui-kit';
 
 import preview from '../.storybook/preview.tsx';
+import { sure } from '../src/components/sure.ts';
 
 /**
  * The space on four sides, such as the padding of a block.
@@ -46,12 +47,12 @@ export const Examples = meta.story(function Example() {
 export const LinkedAndNot = Examples.extend({
   tags: ['!autodocs'],
   play: async ({ canvas, userEvent }) => {
-    const top = canvas.getAllByRole('spinbutton', { name: 'Top px' })[0]!;
-    const bottom = canvas.getAllByRole('spinbutton', { name: 'Bottom px' })[0]!;
+    const top = sure(canvas.getAllByRole('spinbutton', { name: 'Top px' })[0]);
+    const bottom = sure(canvas.getAllByRole('spinbutton', { name: 'Bottom px' })[0]);
     await userEvent.clear(top);
     await userEvent.type(top, '20');
     await expect(bottom).toHaveValue(20);
-    const link = canvas.getAllByRole('button', { name: 'Same on all sides' })[0]!;
+    const link = sure(canvas.getAllByRole('button', { name: 'Same on all sides' })[0]);
     await userEvent.click(link);
     await userEvent.clear(top);
     await userEvent.type(top, '21');

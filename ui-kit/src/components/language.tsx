@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from 'react';
 
+import { sure } from './sure.ts';
 import { words, type Words } from './words.ts';
 
 const key = 'vocator-language';
@@ -77,7 +78,7 @@ export function LanguageProvider({
 }) {
   const [choice, setChoice] = useState(() => stored() ?? 'device');
   const value = useMemo(() => {
-    const device = navigator.languages.map((name) => name.split('-')[0]!).find(known) ?? 'en';
+    const device = navigator.languages.map((name) => sure(name.split('-')[0])).find(known) ?? 'en';
     const language = fixed ?? known(choice) ?? device;
     // The device also knows the country, such as `nl-BE`. An example looks the same everywhere.
     const locale = fixed

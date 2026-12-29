@@ -88,11 +88,9 @@ export function PictureDialog({
   // The last page can be gone after deleting.
   const total = list.data?.total ?? 0;
   const lastPage = Math.max(1, Math.ceil(total / picturesPerPage));
-  useEffect(() => {
-    if (list.data && page > lastPage) {
-      setPage(lastPage);
-    }
-  }, [list.data, page, lastPage]);
+  if (list.data && page > lastPage) {
+    setPage(lastPage);
+  }
 
   return (
     <>

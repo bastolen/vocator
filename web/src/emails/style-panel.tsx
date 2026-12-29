@@ -41,6 +41,7 @@ import {
   type Style,
   type Styled,
 } from '../../../server/src/email-style.ts';
+import { sure } from '../sure.ts';
 import { useEditorWords, useInPage } from './in-page.ts';
 import { mergeStyle, type Look } from './look.ts';
 import { styleWords } from './style-words.ts';
@@ -179,8 +180,8 @@ function named(look: Look, value: string | undefined, use: 'words' | 'behind' | 
   return usual.find((key) => same.includes(key)) ?? same[0] ?? value;
 }
 const namedBorder = (look: Look, border: Final['border']) =>
-  border && { ...border, color: named(look, border.color, 'line')! };
-const useOf = (key: string) => (/background/i.test(key) ? 'behind' : 'words');
+  border && { ...border, color: sure(named(look, border.color, 'line')) };
+const purposeOf = (key: string) => (/background/i.test(key) ? 'behind' : 'words');
 
 /** The style of a block, a column or a group: what someone can choose, and what applies now. */
 export function StylePanel({
@@ -239,10 +240,10 @@ export function StylePanel({
           <ColorField
             {...{ label, hint, colors }}
             value={chosen[key]}
-            inherited={named(look, now[key], useOf(key))}
+            inherited={named(look, now[key], purposeOf(key))}
             warning={
               key === 'color' || (key === 'linkColor' && now.linkColor)
-                ? warn(now[key]!, behind, now)
+                ? warn(sure(now[key]), behind, now)
                 : undefined
             }
             onChange={set}
@@ -541,9 +542,9 @@ export function Align({
           value={value}
           onChange={onChange}
           options={[
-            { value: left!, label: aligns.left, icon: TextAlignLeftIcon },
+            { value: sure(left), label: aligns.left, icon: TextAlignLeftIcon },
             { value: 'center', label: aligns.center, icon: TextAlignCenterIcon },
-            { value: right!, label: aligns.right, icon: TextAlignRightIcon },
+            { value: sure(right), label: aligns.right, icon: TextAlignRightIcon },
           ]}
         />
       </div>
@@ -576,7 +577,7 @@ function Font({
     ...look.fonts.map(({ key, name }) => ({ value: key, label: name })),
     ...Object.entries(standardFonts).map(([value, { name }]) => ({ value, label: name })),
   ];
-  const first = now.split(',')[0]!.replaceAll("'", '');
+  const first = sure(now.split(',')[0]).replaceAll("'", '');
   return (
     <SelectField
       label={label}

@@ -49,14 +49,15 @@ export function ImportsPage() {
   // Someone who leaves this page does not want the file any more.
   const sending = useRef<AbortController>(undefined);
   useEffect(() => () => sending.current?.abort(), []);
+  const isSending = progress !== undefined;
   useEffect(() => {
-    if (progress === undefined) {
+    if (!isSending) {
       return;
     }
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
     addEventListener('beforeunload', warn);
     return () => removeEventListener('beforeunload', warn);
-  }, [progress === undefined]);
+  }, [isSending]);
 
   const { data, reload } = answer;
   const isBusy = data?.imports.some(isWorking);
@@ -66,7 +67,7 @@ export function ImportsPage() {
     }
     const timer = setTimeout(reload, 3000);
     return () => clearTimeout(timer);
-  }, [data, reload]);
+  }, [data, isBusy, reload]);
 
   const begin = (send: () => Promise<{ id: string }>) =>
     run(async () => {

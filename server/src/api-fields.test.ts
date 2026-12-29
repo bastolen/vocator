@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 
+import type { Json } from './testing-json.ts';
 import { createTestDatabase, makeTestApp, startVocator, type TestApp } from './testing.ts';
 
 const { db, drop } = await createTestDatabase();
@@ -7,8 +8,6 @@ let vocator: Awaited<ReturnType<typeof startVocator>>;
 let full: TestApp;
 let trusted: TestApp;
 let reader: TestApp;
-type Json = Record<string, any>;
-
 beforeAll(async () => {
   vocator = await startVocator({ db });
   await vocator.logInAsAdmin();

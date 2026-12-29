@@ -6,6 +6,8 @@ import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 import type { Permissions } from '@vocator/plugin-kit/server';
 
 import { forgetTokens, isReturnAddress } from './oauth.ts';
+import { sure } from './sure.ts';
+import type { Json } from './testing-json.ts';
 import { createTestDatabase, password, startVocator, type Send } from './testing.ts';
 
 const { db, drop } = await createTestDatabase();
@@ -50,7 +52,7 @@ const ask = (app: MadeApp, more: Record<string, string> = {}) =>
 
 async function post(send: Send, path: string, json: unknown) {
   const response = await send(`/auth/api${path}`, { json });
-  return { status: response.status, json: (await response.json()) as Record<string, any> };
+  return { status: response.status, json: (await response.json()) as Record<string, Json> };
 }
 
 /** Sends a form without cookies, as a server does. */
@@ -62,7 +64,7 @@ async function form(what: string, body: Record<string, string>, headers = {}) {
   });
   return {
     ...{ status: response.status, headers: response.headers },
-    json: (await response.json()) as Record<string, any>,
+    json: (await response.json()) as Record<string, Json>,
   };
 }
 const mine = (app: MadeApp) => ({
@@ -77,7 +79,7 @@ async function allow(send: Send, app: MadeApp, more?: Record<string, string>) {
   const { json } = await post(send, '/connect/answer', { query: asked.json.query, allow: true });
   const url = new URL(json.url);
   expect(url.searchParams.get('state')).toBe('mine');
-  return url.searchParams.get('code')!;
+  return sure(url.searchParams.get('code'));
 }
 const trade = (app: MadeApp, code: string, more = {}) =>
   form('token', {
@@ -98,7 +100,7 @@ async function api(token: string, path = '/app', body?: unknown, headers = {}, m
     ...(body !== undefined && { method, body: JSON.stringify(body) }),
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', ...headers },
   });
-  return { status: response.status, json: (await response.json()) as Record<string, any> };
+  return { status: response.status, json: (await response.json()) as Record<string, Json> };
 }
 
 const who = async (send: Send) =>
@@ -256,11 +258,11 @@ test('an app never does more than the user, and what they may do now counts', as
   const seen = async () =>
     (await api(token, '/contacts')).json.data.map(({ email }: { email: string }) => email);
   expect(await seen()).toEqual(['own@example.com']);
-  expect((await api(token, `/contacts/${own!.id}`)).status).toBe(200);
+  expect((await api(token, `/contacts/${sure(own).id}`)).status).toBe(200);
   for (const path of ['', '/timeline', '/notes', '/possible-duplicates']) {
-    expect((await api(token, `/contacts/${other!.id}${path}`)).json.code).toBe('no-contact');
+    expect((await api(token, `/contacts/${sure(other).id}${path}`)).json.code).toBe('no-contact');
   }
-  expect((await api(token, `/contacts/${other!.id}/notes`, { text: 'Hi' })).status).toBe(404);
+  expect((await api(token, `/contacts/${sure(other).id}/notes`, { text: 'Hi' })).status).toBe(404);
   const find = await api(token, '/contacts/find', { email: 'other@example.com' });
   expect(find.json).toEqual({ data: [] });
   const nobody = await api(token, '/contacts/find', { externalId: 'nobody' });
@@ -269,15 +271,15 @@ test('an app never does more than the user, and what they may do now counts', as
     ['PATCH', { firstName: 'X' }],
     ['DELETE', {}],
   ] as const) {
-    expect((await api(token, `/contacts/${other!.id}`, body, {}, method)).status).toBe(404);
+    expect((await api(token, `/contacts/${sure(other).id}`, body, {}, method)).status).toBe(404);
   }
-  const change = await api(token, `/contacts/${own!.id}`, { lastName: 'Smit' }, {}, 'PATCH');
+  const change = await api(token, `/contacts/${sure(own).id}`, { lastName: 'Smit' }, {}, 'PATCH');
   expect(change.status).toBe(200);
-  const note = await api(token, `/contacts/${own!.id}/notes`, { text: 'Hi' });
+  const note = await api(token, `/contacts/${sure(own).id}/notes`, { text: 'Hi' });
   expect(note.status).toBe(201);
-  const path = `/contacts/${own!.id}/notes/${note.json.id}`;
+  const path = `/contacts/${sure(own).id}/notes/${note.json.id}`;
   expect((await api(token, path, { text: 'Ho' }, {}, 'PATCH')).status).toBe(200);
-  expect((await api(token, `/contacts/${own!.id}/notes`)).json.data).toHaveLength(1);
+  expect((await api(token, `/contacts/${sure(own).id}/notes`)).json.data).toHaveLength(1);
   for (const path of ['/imports', '/tags']) {
     expect((await api(token, path)).status).toBe(200);
   }
@@ -290,15 +292,15 @@ test('an app never does more than the user, and what they may do now counts', as
   });
   expect(saved.json.results).toMatchObject([
     { status: 'refused', problem: 'contact-not-yours' },
-    { status: 'updated', id: own!.id },
+    { status: 'updated', id: sure(own).id },
     { status: 'added' },
   ]);
-  expect(JSON.stringify(saved.json)).not.toContain(other!.id);
+  expect(JSON.stringify(saved.json)).not.toContain(sure(other).id);
   // A new contact is theirs, or they would not see it.
   expect(await seen()).toEqual(['own@example.com', 'new@example.com']);
 
   // The timeline names both.
-  const timeline = await api(token, `/contacts/${own!.id}/timeline`);
+  const timeline = await api(token, `/contacts/${sure(own).id}/timeline`);
   expect(timeline.json.data[0].by).toEqual({ type: 'app', name: `App ${count}`, user: noor.name });
 
   await db
@@ -380,7 +382,7 @@ test('disconnecting stops an app right away, for that person only', async () => 
     ...['app.connected', 'app.connected', 'app.disconnected'],
     ...['app.connected', 'app.disconnected', 'app.disconnected'],
   ]);
-  expect(entries.at(-1)!.details).toEqual({ user: sam.name });
+  expect(sure(entries.at(-1)).details).toEqual({ user: sam.name });
 });
 
 test('someone who is switched off or deleted has no apps any more', async () => {
@@ -450,7 +452,7 @@ test('a system without a user gets a token with its secret', async () => {
   expect((await api(json.access_token)).json).toMatchObject({ id: app.id, user: null });
   expect((await api(json.access_token, '/contacts')).status).toBe(200);
   // The secret itself is no key for the API.
-  expect((await api(app.key!)).json.code).toBe('key-unknown');
+  expect((await api(sure(app.key))).json.code).toBe('key-unknown');
   const { send } = await person({});
   expect((await post(send, '/connect', { query: ask(app) })).json.code).toBe('connect-no-app');
   const forUser = await makeApp();

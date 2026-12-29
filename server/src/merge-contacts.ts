@@ -22,6 +22,7 @@ import { fail } from './errors.ts';
 import { notAllowed } from './permissions.ts';
 import type { PluginRules } from './rule-query.ts';
 import { lockSegmentsOf, mergeSegments } from './segment-merge.ts';
+import { sure } from './sure.ts';
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
@@ -87,7 +88,7 @@ export function mergeRouter({ db, allow, ways, movers, rules }: Options) {
         }
         const both = [older, newer] as const;
         for (const { id, changedAt } of both) {
-          const before = seen.find((contact) => contact.id === id)!;
+          const before = sure(seen.find((contact) => contact.id === id));
           if (before.changedAt.getTime() !== changedAt.getTime()) {
             throw changed();
           }
@@ -99,13 +100,13 @@ export function mergeRouter({ db, allow, ways, movers, rules }: Options) {
           if (JSON.stringify(one) === JSON.stringify(other)) {
             return { stays: one };
           }
-          if (chosen !== undefined && chosen !== older!.id && chosen !== newer!.id) {
+          if (chosen !== undefined && chosen !== sure(older).id && chosen !== sure(newer).id) {
             throw noContact();
           }
           if (!chosen && !isEmpty(one) && !isEmpty(other)) {
             throw noChoice();
           }
-          const isOne = chosen ? chosen === older!.id : !isEmpty(one);
+          const isOne = chosen ? chosen === sure(older).id : !isEmpty(one);
           const [stays, goes] = isOne ? [one, other] : [other, one];
           return isEmpty(goes) ? { stays } : { stays, goes };
         }
@@ -160,7 +161,7 @@ export function mergeRouter({ db, allow, ways, movers, rules }: Options) {
             happened.main[name] = [before, after];
           }
           if (other !== null && other !== after) {
-            notKept.main![name] = other;
+            sure(notKept.main)[name] = other;
           }
         }
         if (stays.ownerId !== owner.stays) {
@@ -183,7 +184,7 @@ export function mergeRouter({ db, allow, ways, movers, rules }: Options) {
             happened.fields[name] = sensitive ? null : [before, after];
           }
           if (other !== null && !isSame(other)) {
-            notKept.fields![name] = sensitive ? null : other;
+            sure(notKept.fields)[name] = sensitive ? null : other;
           }
         }
 

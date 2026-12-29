@@ -25,6 +25,7 @@ import {
   type Question,
 } from '../../../server/src/form-content.ts';
 import { ErrorBoundary } from '../error-boundary.tsx';
+import { sure } from '../sure.ts';
 import type { FormTools } from './form-block.tsx';
 import { MoreDialog } from './more-dialog.tsx';
 import { OptionsSummary } from './options.tsx';
@@ -362,8 +363,8 @@ function FieldChoice({ block, tools }: Props) {
   // It stays there to see, also when the field is gone or cannot hold this any more.
   const isOther = block.field && !options.some(({ value }) => value === block.field);
   const other = isOther && {
-    value: block.field!,
-    label: chosen ? text.fieldOther(chosen.title) : text.fieldGone(block.field!),
+    value: sure(block.field),
+    label: chosen ? text.fieldOther(chosen.title) : text.fieldGone(sure(block.field)),
   };
   const isConsent = block.type === 'consent';
   const isMarketing = isConsent && block.marketing;

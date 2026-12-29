@@ -14,6 +14,7 @@ import {
   type Group,
   type Styled,
 } from './email-style.ts';
+import { sure } from './sure.ts';
 
 const theme: Theme = {
   ...ownLook,
@@ -39,7 +40,7 @@ test('the closest choice wins, for everything that a group passes on', () => {
   };
   for (const key of passedOn) {
     const final = (value: unknown) =>
-      key === 'font' ? standardFonts[value as string]!.stack : value;
+      key === 'font' ? sure(standardFonts[value as string]).stack : value;
     // One more step each time, so every step wins from all before it.
     for (let last = 0; last <= steps.length; last++) {
       const at = (step: number): Style | undefined =>
@@ -91,7 +92,7 @@ test('a red column does not make a button red, and a heading keeps its size', ()
   const button = resolve(theme, undefined, groups, { type: 'button' });
   expect(button).toMatchObject({
     ...{ color: '#ffffff', background: '#7a1f45', fontSize: 17, lineHeight: 1.2, align: 'end' },
-    font: standardFonts.georgia!.stack,
+    font: sure(standardFonts.georgia).stack,
   });
   // Also when the whole email is red, or bigger.
   expect(resolve(theme, { ...style, width: undefined }, [], { type: 'button' })).toMatchObject({
@@ -99,7 +100,7 @@ test('a red column does not make a button red, and a heading keeps its size', ()
   });
   const heading = resolve(theme, undefined, groups, { type: 'heading', level: 3 });
   expect(heading).toMatchObject({ color: '#ff0000', fontSize: 20, lineHeight: 1.4, align: 'end' });
-  expect(heading.font).toBe(standardFonts.georgia!.stack);
+  expect(heading.font).toBe(sure(standardFonts.georgia).stack);
   // What is chosen on the block itself always counts.
   const own = { color: '#00ff00', fontSize: 11 };
   for (const type of ['button', 'heading', 'text']) {
@@ -126,10 +127,10 @@ test('headings and buttons of the email come before what the email says about al
     resolve(theme, email, groups, { type: 'heading', level });
   expect(heading(2)).toMatchObject({ color: '#000002', fontSize: 32, uppercase: true, bold: true });
   expect(heading(1)).toMatchObject({ color: '#000001', fontSize: 28 });
-  expect(heading(1).font).toBe(standardFonts.verdana!.stack);
+  expect(heading(1).font).toBe(sure(standardFonts.verdana).stack);
   expect(heading(2, [{ kind: 'column', style: { color: '#000003' } }]).color).toBe('#000003');
   const button = resolve(theme, email, [], { type: 'button' });
-  expect(button).toMatchObject({ background: '#f4ead8', font: standardFonts.tahoma!.stack });
+  expect(button).toMatchObject({ background: '#f4ead8', font: sure(standardFonts.tahoma).stack });
   expect(originOf(theme, email, [], { type: 'button' }, 'background')).toBe('email');
 });
 
@@ -170,8 +171,8 @@ test('a name that the theme does not know counts as not chosen', () => {
   const email: EmailStyle = { color: '#0000ff' };
   const block = { type: 'text', style: unknown };
   const final = resolve(theme, email, [{ kind: 'column', style: unknown }], block);
-  expect(final).toMatchObject({ color: '#0000ff', font: standardFonts.arial!.stack });
-  expect(final.border!.color).toBe('#d9d9d9');
+  expect(final).toMatchObject({ color: '#0000ff', font: sure(standardFonts.arial).stack });
+  expect(sure(final.border).color).toBe('#d9d9d9');
   expect(final).not.toHaveProperty('background');
   expect(originOf(theme, email, [], block, 'color')).toBe('email');
   // Names that every object has are no fonts or colours.
@@ -233,7 +234,7 @@ test('values that are not one are refused', () => {
     expect(good(style), JSON.stringify(style)).toBe(false);
   }
   const { error } = Style.safeParse({ css: 'a { color: red }\n@import "x";' });
-  expect(error!.issues[0]).toMatchObject({
+  expect(sure(error).issues[0]).toMatchObject({
     ...{ path: ['css'], message: 'Line 2: @import', params: { line: 2, problem: 'load' } },
   });
   expect(EmailStyle.safeParse({ width: 600, headings: { 7: {} } }).data).toEqual({

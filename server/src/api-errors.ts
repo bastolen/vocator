@@ -347,14 +347,20 @@ export const refuse = (code: ApiErrorCode, more: More = {}) =>
 
 export const errorPage = 'https://docs.vocator.app/api/errors/';
 
+/** What an error can say when a request refuses something, with `refuse`, `fail` or in another way. */
+type Refusal = More & { status: number; title?: string; code?: string; message: string };
+
+const isRefusal = (error: unknown): error is Refusal => {
+  const { status } = (error ?? {}) as Partial<Refusal>;
+  return status !== undefined && status >= 400 && status < 500;
+};
+
 /** Sends an error as in RFC 9457, and gives what to write in the log. */
-export function sendProblem(response: Response, error: any): { status: number; code: string } {
+export function sendProblem(response: Response, error: unknown): { status: number; code: string } {
   // A request of Vocator or a plugin can refuse with `fail`, or with an error of its own.
-  const isRefusal = error?.status >= 400 && error.status < 500;
-  const { status, title, code, message, wait, errors, allow } = isRefusal
-    ? error
-    : refuse('server-error');
-  if (!isRefusal) {
+  const refusal: Refusal = isRefusal(error) ? error : refuse('server-error');
+  const { status, title, code, message, wait, errors, allow } = refusal;
+  if (refusal !== error) {
     console.error(error);
   }
   const shownCode: string = code ?? 'refused';

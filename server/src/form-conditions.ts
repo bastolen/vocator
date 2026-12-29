@@ -19,6 +19,7 @@ import {
   type RuleGroup,
   type Subject,
 } from './rules.ts';
+import { sure } from './sure.ts';
 
 /**
  * Decides which blocks of a form are there, by the answers to earlier questions. The browser of a
@@ -107,12 +108,15 @@ export const isGoodCondition = (condition: RuleGroup, subjects: Subject[]) =>
     }
     const field = comparedWith(rule);
     if (field) {
-      return subjects.some(({ on, kind }) => on === field && kind === subject!.kind);
+      return subjects.some(({ on, kind }) => on === field && kind === sure(subject).kind);
     }
-    if (!['choice', 'choices', 'campaign'].includes(subject!.kind) || !Array.isArray(rule.value)) {
+    if (
+      !['choice', 'choices', 'campaign'].includes(sure(subject).kind) ||
+      !Array.isArray(rule.value)
+    ) {
       return true;
     }
-    const known = new Set(subject!.options.map(({ value }) => value));
+    const known = new Set(sure(subject).options.map(({ value }) => value));
     return (rule.value as string[]).every((value) => known.has(value));
   });
 

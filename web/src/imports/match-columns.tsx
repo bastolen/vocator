@@ -32,6 +32,8 @@ import {
 import { dutch } from '../fields/use-fields.ts';
 import { MakeSegment } from '../segments/new-segment.tsx';
 import { segmentWords } from '../segments/words.ts';
+import { sure } from '../sure.ts';
+import { useNewest } from '../use-newest.ts';
 import { useTask } from '../use-task.ts';
 import { words } from '../words.ts';
 import { guessDates, looksLikeTitles, matchColumns } from './match.ts';
@@ -77,7 +79,7 @@ export function MatchColumns({
     if (settings) {
       return settings.columns;
     }
-    const first = titles ? sample[0]! : [];
+    const first = titles ? sure(sample[0]) : [];
     return matchColumns(
       Array.from({ length: one.columns }, (_, index) => first[index] ?? ''),
       targets,
@@ -103,7 +105,7 @@ export function MatchColumns({
   );
   const dates = chosenDates ?? guessDates(rows, dateColumns);
   const titleOf = (index: number) =>
-    (titles && sample[0]![index]?.trim()) || text.column(number(index + 1));
+    (titles && sure(sample[0])[index]?.trim()) || text.column(number(index + 1));
   // Each field takes one column, so the one that had it before gets nothing.
   const choose = (index: number, value: string | null) =>
     setColumns((before) =>
@@ -113,13 +115,16 @@ export function MatchColumns({
     );
 
   const isLoaded = adding?.name && about.fields.some(({ name }) => name === adding.name);
+  const now = useNewest({ adding, choose });
   useEffect(() => {
-    if (!isLoaded) {
+    const { adding, choose } = now.current;
+    if (!isLoaded || !adding) {
       return;
     }
-    choose(adding!.index, `field:${adding!.name}`);
+    choose(adding.index, `field:${adding.name}`);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- The new field first has to be loaded.
     setAdding(undefined);
-  }, [isLoaded]);
+  }, [isLoaded, now]);
 
   const options = useMemo(
     () => [
@@ -136,6 +141,7 @@ export function MatchColumns({
       ),
       ...stops.map(({ value, title }) => ({ value, label: title, group: own.emails })),
     ],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- The others follow from these two.
     [about, text],
   );
 
@@ -191,6 +197,7 @@ export function MatchColumns({
                   ];
                   return (
                     <li
+                      // eslint-disable-next-line react/no-array-index-key -- Its place is what makes it this one.
                       key={index}
                       className="grid items-center gap-x-6 gap-y-2 py-3 sm:grid-cols-2"
                     >
@@ -297,7 +304,7 @@ export function MatchColumns({
       )}
       {adding && !adding.name && (
         <FieldForm
-          title={titles ? sample[0]![adding.index]?.trim() : undefined}
+          title={titles ? sure(sample[0])[adding.index]?.trim() : undefined}
           groups={about.groups}
           onClose={() => setAdding(undefined)}
           onSaved={(name) => {

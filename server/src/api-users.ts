@@ -9,6 +9,7 @@ import { apiRequest, Page, pageOf, readCursor, type ApiTools } from './api-reque
 import { Email, hasNoPassword, Name } from './auth.ts';
 import { byApp } from './by.ts';
 import { covers } from './permissions.ts';
+import { sure } from './sure.ts';
 import { changeUser, deleteUser, inviteUser, noUser, type MayManage } from './users.ts';
 
 const Time = z.iso.datetime();
@@ -74,7 +75,7 @@ export const userRequests = (tools: ApiTools): Record<string, ApiRequest> => ({
     async run({ db, query: { after } }) {
       const [from] = readCursor(after, z.tuple([z.uuid()])) ?? [];
       const rows = await readUsers(db)
-        .$if(from !== undefined, (query) => query.where('users.id', '>', from!))
+        .$if(from !== undefined, (query) => query.where('users.id', '>', sure(from)))
         .limit(tools.pageSize + 1)
         .execute();
       return tools.page(rows, '/users', {}, ({ id }) => [id], toUser);
@@ -178,7 +179,7 @@ export const userRequests = (tools: ApiTools): Record<string, ApiRequest> => ({
       const rows = await db
         .selectFrom('roles')
         .select(['id', 'name', 'description', 'admin', 'permissions'])
-        .$if(from !== undefined, (query) => query.where('id', '>', from!))
+        .$if(from !== undefined, (query) => query.where('id', '>', sure(from)))
         .orderBy('id')
         .limit(tools.pageSize + 1)
         .execute();
@@ -226,7 +227,7 @@ async function findRole(db: Kysely<Database>, id: string) {
 }
 
 /** For a person, this is about their own role. An app has none. */
-function explain(error: { code?: string }): never {
+function explain(error: Error & { code?: string }): never {
   throw error.code === 'role-too-high' ? refuse('role-not-chosen') : error;
 }
 

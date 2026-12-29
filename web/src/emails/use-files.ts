@@ -1,4 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
+
+import { sure } from '../sure.ts';
+import { useNewest } from '../use-newest.ts';
 
 /** Files that someone drags from the computer or pastes. The browser has its own events for these. */
 
@@ -27,8 +30,7 @@ export function useFiles(on: {
   /** Says whether it did something with them. */
   onPaste: (files: File[], target: HTMLElement) => boolean;
 }) {
-  const now = useRef(on);
-  now.current = on;
+  const now = useNewest(on);
   useEffect(() => {
     function drag(event: DragEvent) {
       const { dataTransfer: data, clientX: x, clientY: y } = event;
@@ -64,7 +66,7 @@ export function useFiles(on: {
       }
       const files = pastedFiles({
         files: event.clipboardData.files,
-        getData: (type) => event.clipboardData!.getData(type),
+        getData: (type) => sure(event.clipboardData).getData(type),
       });
       if (!files.length || !now.current.onPaste(files, target)) {
         return;
@@ -86,5 +88,5 @@ export function useFiles(on: {
       removeEventListener('dragleave', leave, early);
       removeEventListener('paste', paste, early);
     };
-  }, []);
+  }, [now]);
 }

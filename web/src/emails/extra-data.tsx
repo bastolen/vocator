@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { Button, Field, IconButton, Section, useWords } from '@vocator/ui-kit';
 
 import { mostExtraData, type ExtraData as Row } from '../../../server/src/email-content.ts';
+import { sure } from '../sure.ts';
 import { emailWords } from './words.ts';
 
 /** What an app can send along with the email. Each row gives a merge tag. */
@@ -41,6 +42,7 @@ export function ExtraData({ data, onChange }: { data: Row[]; onChange: (data: Ro
         {rows.map(({ name, example }, index) => (
           <div
             // Rows have nothing of their own that stays the same while someone types.
+            // eslint-disable-next-line react/no-array-index-key -- A row has nothing of its own that stays the same while someone types.
             key={index}
             role="group"
             aria-label={name || text.newExtraData}
@@ -104,8 +106,8 @@ export function ExtraData({ data, onChange }: { data: Row[]; onChange: (data: Ro
 
 /** Whether a row above has this name. */
 const isTwice = (rows: Row[], index: number) =>
-  rows.findIndex(({ name }) => name && name === rows[index]!.name) < index &&
-  Boolean(rows[index]!.name);
+  rows.findIndex(({ name }) => name && name === sure(rows[index]).name) < index &&
+  Boolean(sure(rows[index]).name);
 
 /** Only what can be in a merge tag, while someone types. */
 const toName = (typed: string) =>

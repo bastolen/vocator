@@ -4,7 +4,15 @@ import {
   ListChecksIcon,
   SlidersHorizontalIcon,
 } from '@phosphor-icons/react';
-import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import {
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+  type Ref,
+} from 'react';
 import { flushSync } from 'react-dom';
 
 import {
@@ -49,6 +57,8 @@ import { newId } from '../emails/draft.ts';
 import { typeAtEnd } from '../emails/rich-text.tsx';
 import { useDrag, type Dragged, type Target } from '../emails/use-drag.ts';
 import { emailWords } from '../emails/words.ts';
+import { sure } from '../sure.ts';
+import { useNewest } from '../use-newest.ts';
 import { useRoom } from '../use-room.ts';
 import { words } from '../words.ts';
 import { duplicate, followOptions, isColumns, newBlock, type FormAdded } from './blocks.ts';
@@ -83,7 +93,7 @@ export function FormEditor({
   problems: FormProblem[];
   say: (problem: FormProblem) => string;
   /** Gets what brings someone to a problem in the list above the form. */
-  go: { current: (at: string) => void };
+  go: Ref<(at: string) => void>;
 }) {
   const text = useWords(formWords);
   const frame = useWords(emailWords);
@@ -115,17 +125,19 @@ export function FormEditor({
   const nameOfKind = useNameOfKind();
   const { iconOf } = usePluginQuestions();
   const path = pathTo(blocks, selected);
-  const chosen = path.length ? inOrder(blocks).find(({ id }) => id === path.at(-1)!.id) : undefined;
+  const chosen = path.length
+    ? inOrder(blocks).find(({ id }) => id === sure(path.at(-1)).id)
+    : undefined;
   const column = path.at(-1)?.column;
 
   function barRoom(): Around {
-    const box = free.current!.getBoundingClientRect();
-    const { left, right, top, bottom } = scroller.current!.getBoundingClientRect();
+    const box = sure(free.current).getBoundingClientRect();
+    const { left, right, top, bottom } = sure(scroller.current).getBoundingClientRect();
     // Without a scrollbar of its own, the form is as far in view as the window goes.
     const view = room
       ? { left, right, top, bottom }
       : { left, right, top: Math.max(top, 0), bottom: Math.min(bottom, innerHeight) };
-    return { view, middle: middle.current!.getBoundingClientRect(), row: box };
+    return { view, middle: sure(middle.current).getBoundingClientRect(), row: box };
   }
 
   function select(next?: Step) {
@@ -158,7 +170,10 @@ export function FormEditor({
     const isMessage = messages.some((key) => field === `texts-${key}`);
     goTo(field.startsWith('action-') ? 'actions' : isMessage ? 'messages' : field);
   }
-  go.current = (at) => void (/^(texts|after|action)-/.test(at) ? openSettings(at) : goTo(at));
+  useImperativeHandle(
+    go,
+    () => (at) => void (/^(texts|after|action)-/.test(at) ? openSettings(at) : goTo(at)),
+  );
 
   /** The form itself is everywhere where no question is. */
   function press(event: MouseEvent) {
@@ -335,15 +350,14 @@ export function FormEditor({
   };
 
   // The toast stays while someone goes on writing, so it needs what is there by then.
-  const putBack = useRef((_block: FormBlock, _place: Place) => {});
-  putBack.current = (block, place) => {
+  const putBack = useNewest((block: FormBlock, place: Place) => {
     if (find(now.current, block.id)) {
       return;
     }
     const row = place.row !== undefined && find(now.current, place.row);
     const at = row ? place : { index: Math.min(place.index, blocks.length) };
     show(insert(now.current, block, at), block.id);
-  };
+  });
 
   function takeStep(way: 'undo' | 'redo') {
     const last = selected?.id;
@@ -367,8 +381,7 @@ export function FormEditor({
   }
 
   // Without this, the browser would undo in the text of a question, and Tiptap does not know that.
-  const stepFromNowhere = useRef(takeStep);
-  stepFromNowhere.current = takeStep;
+  const stepFromNowhere = useNewest(takeStep);
   useEffect(() => {
     function press(event: globalThis.KeyboardEvent) {
       const way = event.target === document.body && stepOf(event);
@@ -394,7 +407,7 @@ export function FormEditor({
     }
     addEventListener('keydown', press);
     return () => removeEventListener('keydown', press);
-  }, [desk]);
+  }, [desk, stepFromNowhere]);
 
   /**
    * The keys of the paper: undo, the arrows between blocks, and Escape to what is around a block.
@@ -462,6 +475,7 @@ export function FormEditor({
   );
 
   return (
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- The keys come from what is inside it.
     <section aria-label={text.questions} onKeyDown={keys} className="flex flex-col gap-4">
       <p role="status" className="sr-only">
         {news}
@@ -484,6 +498,7 @@ export function FormEditor({
         />
         <div
           ref={middle}
+          role="presentation"
           onMouseDown={press}
           className="@container/email relative flex min-w-0 grow flex-col self-stretch"
         >
@@ -572,7 +587,7 @@ export function FormEditor({
                 step,
                 name:
                   step.column === undefined
-                    ? nameOfKind(find(blocks, step.id)!.block)
+                    ? nameOfKind(sure(find(blocks, step.id)).block)
                     : frame.columnAt(number(step.column + 1)),
               })),
             ]}
@@ -606,7 +621,7 @@ export function FormEditor({
                     select(
                       tab === 'form'
                         ? undefined
-                        : (selected ?? pathTo(blocks, last).at(-1) ?? { id: blocks[0]!.id }),
+                        : (selected ?? pathTo(blocks, last).at(-1) ?? { id: sure(blocks[0]).id }),
                     ),
                 }
               : undefined
@@ -616,7 +631,9 @@ export function FormEditor({
         >
           <div ref={setSide} className="empty:hidden" />
           {!chosen && !sheet && (
-            <div onKeyDown={(event) => event.key === 'Escape' && focus()}>{settings}</div>
+            <div role="presentation" onKeyDown={(event) => event.key === 'Escape' && focus()}>
+              {settings}
+            </div>
           )}
         </SidePanel>
       </div>

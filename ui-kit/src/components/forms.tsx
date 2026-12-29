@@ -10,7 +10,7 @@ import {
 
 import { Button, IconButton } from './actions.tsx';
 import { cx, Glyph, IconTile, type Icon } from './base.tsx';
-import { box, edge, FieldFrame, type FieldProps, type Labelled } from './fields.tsx';
+import { box, edge, FieldFrame, type FieldProps, type Labelled } from './field-frame.tsx';
 import { useLanguage, useText } from './language.tsx';
 import { Menu } from './menus.tsx';
 
@@ -232,6 +232,7 @@ export function PreviewCards<T extends string>({
       <div className="flex flex-col gap-5">
         {groups.map(({ title, options }, index) => (
           <div
+            // eslint-disable-next-line react/no-array-index-key -- Its place is what makes it this one.
             key={index}
             {...(title && { role: 'group', 'aria-labelledby': `${name}-${index}` })}
             className="flex flex-col gap-2"

@@ -12,6 +12,7 @@ import {
 } from '../email-render.ts';
 import { contrast, mix, ownLook } from '../email-style.ts';
 import { iconColour } from '../social-icons.ts';
+import { sure } from '../sure.ts';
 
 const text = (text: string, look = {}): Part => ({ type: 'text', text, ...look });
 const firstName: Part = { type: 'field', field: 'contact:first_name', fallback: 'friend' };
@@ -46,7 +47,7 @@ const table: Block = {
 
 test('a table has headers that a screen reader understands', async () => {
   const { page, plain } = await show(email(table));
-  const [made] = page.match(/<table[^>]*>\s*<thead>[^]*?<\/table>/)!;
+  const [made] = sure(page.match(/<table[^>]*>\s*<thead>[^]*?<\/table>/));
   expect(made).not.toMatch(/^<table[^>]*role=/);
   expect(made.match(/<th scope="col"/g)).toHaveLength(2);
   expect(made).not.toContain('scope="row"');

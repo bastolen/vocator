@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 
 import type { CampaignStep } from './campaign-content.ts';
 import type { RuleGroup } from './rules.ts';
+import { sure } from './sure.ts';
 import { createTestDatabase, startVocator, type Send } from './testing.ts';
 
 const { db, drop } = await createTestDatabase();
@@ -208,12 +209,12 @@ test('a rule that nothing knows now stops nobody else, and holds the next step',
   const { content } = await db
     .selectFrom('campaignVersions')
     .select('content')
-    .where('id', '=', liveVersion!)
+    .where('id', '=', sure(liveVersion))
     .executeTakeFirstOrThrow();
   await db
     .updateTable('campaignVersions')
     .set({ content: { ...content, exits: broken } as never })
-    .where('id', '=', liveVersion!)
+    .where('id', '=', sure(liveVersion))
     .execute();
   await db
     .updateTable('campaignRuns')

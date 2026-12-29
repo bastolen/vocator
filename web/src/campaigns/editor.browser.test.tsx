@@ -13,6 +13,8 @@ import type {
 } from '../../../server/src/campaign-content.ts';
 import type { CampaignChoices } from '../../../server/src/campaigns.ts';
 import '../style.css';
+import type { Json } from '../../../server/src/testing-json.ts';
+import { sure } from '../sure.ts';
 import { CampaignPage } from './campaign-page.tsx';
 import { CampaignsPage } from './campaigns-page.tsx';
 
@@ -274,7 +276,7 @@ async function open({
     if (String(path).endsWith('/test')) {
       const body = JSON.parse(String(request?.body));
       asked.push(body);
-      return Response.json(options.answers!(body));
+      return Response.json(sure(options.answers)(body));
     }
     if (String(path).endsWith('/campaigns/secrets')) {
       asked.push(JSON.parse(String(request?.body)));
@@ -359,12 +361,12 @@ async function open({
   return router;
 }
 
-const at = (id: string) => document.querySelector<HTMLElement>(`[data-step="${id}"]`)!;
+const at = (id: string) => sure(document.querySelector<HTMLElement>(`[data-step="${id}"]`));
 /** The steps from the first to the last. Only the first letters of one with a new id. */
 const order = () =>
   [...document.querySelectorAll<HTMLElement>('[data-step]')]
     .slice(1)
-    .map(({ dataset }) => (dataset.step!.length > 10 ? 'new' : dataset.step));
+    .map(({ dataset }) => (sure(dataset.step).length > 10 ? 'new' : dataset.step));
 const focused = () => (document.activeElement as HTMLElement).dataset.step;
 
 test('the canvas shows each step, with when it happens', async () => {
@@ -372,7 +374,7 @@ test('the canvas shows each step, with when it happens', async () => {
   const field = { for: 'field', field: 'entry:start', days: 3, side: 'before', time: '09:00' };
   await open({
     steps: [
-      { ...usual[0]!, when: { type: 'after', amount: 2, unit: 'days', only } },
+      { ...sure(usual[0]), when: { type: 'after', amount: 2, unit: 'days', only } },
       { id: 'two', type: 'wait', settings: field },
       { id: 'three', type: 'email', name: 'The last one', settings: {} },
     ],
@@ -466,7 +468,7 @@ test('a copied step can be pasted in another campaign', async () => {
   await userEvent.keyboard('{Control>}v{/Control}');
   expect(order()).toEqual(['new']);
   await vi.waitFor(() => expect(saved?.steps).toMatchObject([{ type: 'wait', settings: day }]));
-  expect(saved!.steps[0]!.id).not.toBe('two');
+  expect(sure(sure(saved).steps[0]).id).not.toBe('two');
 });
 
 test('the settings of a wait change with what it waits for', async () => {
@@ -511,7 +513,7 @@ test('Check says what is missing, and brings someone there', async () => {
 test('on a phone it is a list, with the same steps', async () => {
   await open({ size: [390, 844] });
   const [first, second] = [at('one'), at('two')].map((step) => step.getBoundingClientRect());
-  expect(second!.top).toBeGreaterThan(first!.bottom);
+  expect(sure(second).top).toBeGreaterThan(sure(first).bottom);
   await page.getByRole('button', { name: 'Canvas' }).click();
   await vi.waitFor(() =>
     expect(at('two').getBoundingClientRect().left).toBeGreaterThan(
@@ -535,8 +537,8 @@ test('the paths of a split are below each other, and the arrow keys go to them',
   await open({ steps: paths });
   await expect.element(page.getByText('Yes', { exact: true })).toBeVisible();
   const [a, c] = ['a', 'c'].map((id) => at(id).getBoundingClientRect());
-  expect(c!.top).toBeGreaterThan(a!.bottom);
-  expect(a!.left).toBeGreaterThan(at('split').getBoundingClientRect().right);
+  expect(sure(c).top).toBeGreaterThan(sure(a).bottom);
+  expect(sure(a).left).toBeGreaterThan(at('split').getBoundingClientRect().right);
   at('split').focus();
   const go = async (key: string) => {
     await userEvent.keyboard(key);
@@ -562,7 +564,7 @@ test('from right to left, the lines go to the paths on the left', async () => {
   const split = at('split').getBoundingClientRect();
   await vi.waitFor(() => {
     const lines = [...document.querySelectorAll('[data-canvas] path[d^=M]')].filter(
-      (line) => line.closest('svg')!.parentElement!.dataset.canvas !== undefined,
+      (line) => sure(sure(line.closest('svg')).parentElement).dataset.canvas !== undefined,
     );
     expect(lines).toHaveLength(2);
     for (const line of lines) {
@@ -578,10 +580,9 @@ test('a new split takes what comes after it along on its first path', async () =
   await page.getByRole('menuitem', { name: 'Split at random' }).click();
   await expect.element(page.getByText('Path 1, 50%')).toBeVisible();
   await vi.waitFor(() => expect(saved?.steps).toHaveLength(2));
-  expect(saved!.steps[1]!.paths!.map(({ steps }) => steps.map(({ id }) => id))).toEqual([
-    ['two', 'three'],
-    [],
-  ]);
+  expect(
+    sure(sure(sure(saved).steps[1]).paths).map(({ steps }) => steps.map(({ id }) => id)),
+  ).toEqual([['two', 'three'], []]);
   // Three paths are as even as they can be.
   await page.getByRole('button', { name: 'Add a path' }).click();
   await expect.element(page.getByText('Path 1, 34%')).toBeVisible();
@@ -625,7 +626,7 @@ test('a path goes on at a step of another path, and then that step stands after 
   await page.getByRole('dialog').getByRole('button', { name: /^Step/ }).click();
   await page.getByRole('option').nth(1).click();
   await page.getByRole('button', { name: 'Save' }).click();
-  await vi.waitFor(() => expect(saved?.steps[1]!.paths![1]!.to).toBe('b'));
+  await vi.waitFor(() => expect(sure(sure(sure(saved?.steps[1]).paths)[1]).to).toBe('b'));
   const button = page.getByRole('button', { name: /Goes on at/ });
   await vi.waitFor(() =>
     expect(at('b').getBoundingClientRect().left).toBeGreaterThan(
@@ -634,12 +635,12 @@ test('a path goes on at a step of another path, and then that step stands after 
   );
   await button.click();
   await page.getByRole('button', { name: 'End the path here' }).click();
-  await vi.waitFor(() => expect(saved?.steps[1]!.paths![1]!.to).toBeUndefined());
+  await vi.waitFor(() => expect(sure(sure(sure(saved?.steps[1]).paths)[1]).to).toBeUndefined());
 });
 
 test('someone drags a step to another path, also in an empty one', async () => {
   const steps = structuredClone(paths);
-  steps[1]!.paths![1]!.steps = [];
+  sure(sure(sure(steps[1]).paths)[1]).steps = [];
   await open({ steps });
   const plus = page.getByRole('button', { name: /Add a step on the path .*No/ }).element();
   const { left, top } = plus.getBoundingClientRect();
@@ -656,7 +657,7 @@ test('nothing comes after a split, and the list shows its paths too', async () =
   // Up from the first place of a path is the end of the path before it.
   await userEvent.keyboard('{Alt>}{ArrowUp}{/Alt}');
   expect(order()).toEqual(['wait', 'split', 'a', 'b', 'c']);
-  await vi.waitFor(() => expect(saved?.steps[1]!.paths![0]!.steps).toHaveLength(3));
+  await vi.waitFor(() => expect(sure(sure(sure(saved?.steps[1]).paths)[0]).steps).toHaveLength(3));
   at('wait').focus();
   await userEvent.keyboard('{Control>}c{/Control}');
   at('split').focus();
@@ -780,7 +781,7 @@ test('someone chooses who leaves early, changes it, and takes it away again', as
   await open();
   at('start').click();
   const group = page.getByRole('group', { name: 'Who leaves early' });
-  const said = () => group.element().textContent!.replace(/[\u2068\u2069“”]/g, '');
+  const said = () => sure(group.element().textContent).replace(/[\u2068\u2069“”]/g, '');
   await vi.waitFor(() => expect(said()).toContain('Nobody'));
   await group.getByRole('button', { name: 'Choose who' }).click();
   const dialog = page.getByRole('dialog', { name: 'Who leaves early' });
@@ -906,11 +907,11 @@ test('rules can be about another campaign, and compare an answer with the contac
     { on: 'campaign', is: 'any', value: [summer] },
     { on: 'entry:start', is: 'same', value: 'contact:birthdate' },
   ];
-  const [wait, split] = structuredClone(paths) as [CampaignStep, any];
+  const [wait, split] = structuredClone(paths) as [CampaignStep, Json];
   split.settings.paths[0].rules.rules = rules;
   await open({ steps: [wait, split] });
   await page.elementLocator(at('split')).click();
-  const said = () => document.body.textContent!.replace(/[\u2068\u2069]/g, '');
+  const said = () => sure(document.body.textContent).replace(/[\u2068\u2069]/g, '');
   await vi.waitFor(() =>
     expect(said()).toContain(
       'Now in campaign one of Summer school and First lesson is the same as Birthdate of the contact',
@@ -922,7 +923,7 @@ test('rules can be about another campaign, and compare an answer with the contac
   await page.getByRole('option', { name: 'is not the same as' }).click();
   await dialog.getByRole('button', { name: 'Save' }).click();
   await vi.waitFor(() => {
-    const { paths } = saved!.steps[1]!.settings as { paths: any[] };
+    const { paths } = sure(sure(saved).steps[1]).settings as { paths: Json[] };
     expect(paths[0].rules.rules).toEqual([rules[0], { ...rules[1], is: 'differs' }]);
   });
 });
@@ -1020,7 +1021,7 @@ async function startTest() {
 test('someone tests a campaign with one person, and presses a button instead of waiting', async () => {
   const start = { entry: '2026-12-01T10:00:00Z' };
   await open({
-    steps: [usual[0]!, usual[1]!, random],
+    steps: [sure(usual[0]), sure(usual[1]), random],
     answers({ at, path }) {
       if (!at) {
         return { start, next: { step: 'one', at: '2026-12-02T10:00:00Z' } };
@@ -1058,7 +1059,7 @@ test('someone tests a campaign with one person, and presses a button instead of 
   await expect.element(page.getByText('The contact would get this email now.')).toBeVisible();
   await button('Show the email').click();
   await expect.element(page.getByText('Hello Ada')).toBeVisible();
-  expect(document.querySelector('iframe')!.src).toContain('/test/email?contact=ada');
+  expect(sure(document.querySelector('iframe')).src).toContain('/test/email?contact=ada');
   await says(/Wait: 1 day.*waits here until 3 December 2026/);
   await button('Go on without waiting').click();
   await says(/Next: .*Split at random/);
@@ -1105,7 +1106,7 @@ test('the steps that change something say what they do', async () => {
       act('again', 'start', {}),
     ],
   });
-  const says = (id: string) => at(id).textContent!.replace(/[\u2068\u2069]/g, '');
+  const says = (id: string) => sure(at(id).textContent).replace(/[\u2068\u2069]/g, '');
   expect(says('fields')).toContain('First name');
   expect(says('tags')).toContain('Add tags: Pupil');
   expect(says('owner')).toContain('Bo and Mila in turn');
@@ -1130,7 +1131,7 @@ test('a number can go up, and a text cannot', async () => {
   await page.getByRole('option', { name: 'Add or subtract' }).click();
   await page.getByLabelText(/^Amount/).fill('-2');
   await vi.waitFor(() =>
-    expect(saved?.steps[0]!.settings).toEqual({
+    expect(sure(saved?.steps[0]).settings).toEqual({
       changes: [{ field: 'visits', how: 'add', amount: -2 }],
     }),
   );
@@ -1144,7 +1145,7 @@ test('steps can follow after leaving another campaign, and not after leaving thi
   await userEvent.click(at('one'));
   await page.getByRole('combobox', { name: /Which campaign/ }).click();
   await page.getByRole('option', { name: 'This campaign' }).click();
-  await vi.waitFor(() => expect(saved?.steps[0]!.settings).toEqual({}));
+  await vi.waitFor(() => expect(sure(saved?.steps[0]).settings).toEqual({}));
 });
 
 test('deleting a contact warns in the step, on the canvas and before it goes live', async () => {
@@ -1180,7 +1181,7 @@ test('a system gets data, and a secret value only stays as a number', async () =
   await expect.element(page.getByText('The value is saved.')).toBeVisible();
   expect(asked).toEqual([{ value: 'Bearer abc', address }]);
   await vi.waitFor(() =>
-    expect(saved?.steps[0]!.settings).toEqual({
+    expect(sure(saved?.steps[0]).settings).toEqual({
       ...{ method: 'POST', format: 'json', address },
       headers: [{ name: 'Authorization', value: [], secret }],
       content: [
@@ -1208,7 +1209,7 @@ test('a text field takes merge tags', async () => {
   await page.getByRole('textbox', { name: 'Value' }).click();
   await userEvent.keyboard('Hi {{{{contact:first_name}}');
   await vi.waitFor(() =>
-    expect(saved?.steps[0]!.settings).toMatchObject({
+    expect(sure(saved?.steps[0]).settings).toMatchObject({
       changes: [
         {
           ...{ field: 'level', how: 'text' },
@@ -1225,7 +1226,9 @@ test('the cursor stays where someone types a note', async () => {
   await page.getByRole('textbox', { name: 'Note' }).click();
   await userEvent.keyboard('Hello there');
   await vi.waitFor(() =>
-    expect(saved?.steps[0]!.settings).toEqual({ text: [{ type: 'text', text: 'Hello there' }] }),
+    expect(sure(saved?.steps[0]).settings).toEqual({
+      text: [{ type: 'text', text: 'Hello there' }],
+    }),
   );
 });
 
@@ -1244,7 +1247,7 @@ test('someone turns the route for suspected spam on, and off again', async () =>
   await vi.waitFor(() => expect(saved).toMatchObject({ steps: usual, spam: [] }));
   await page.getByRole('switch', { name: 'Route for suspected spam' }).click();
   await vi.waitFor(() => expect(saved).not.toHaveProperty('spam'));
-  expect(saved!.steps).toEqual(usual);
+  expect(sure(saved).steps).toEqual(usual);
 });
 
 test('steps on the route go away with it, until someone undoes that', async () => {
@@ -1335,7 +1338,7 @@ test('a split on an email asks what someone did, and with which link', async () 
 });
 
 test('without an email before it, a split on an email says so', async () => {
-  await open({ steps: [response[1]!, response[2]!] });
+  await open({ steps: [sure(response[1]), sure(response[2])] });
   at('three').click();
   await expect.element(page.getByText(/^Add a step with an email before this one/)).toBeVisible();
 });

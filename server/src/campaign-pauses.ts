@@ -4,10 +4,11 @@ import { emails } from '@vocator/emails';
 import type { Database } from '@vocator/plugin-kit/server';
 
 import { record } from './activity.ts';
-import { endRuns } from './campaign-runs.ts';
+import { endRuns } from './campaign-ends.ts';
 import { holdSegment, startPresent } from './campaign-segments.ts';
 import type { Mail } from './mail.ts';
 import { findPeople } from './notice-people.ts';
+import { sure } from './sure.ts';
 
 /** At which step a campaign paused by itself. */
 export interface PauseReason {
@@ -155,7 +156,7 @@ export async function changeWhatIsDue(db: Kysely<Database>) {
         .execute();
       await startPresent(transaction, id, campaign.content.start);
       if (plannedEndOlder) {
-        await endRuns(transaction, id, 'new-version', plannedVersion!);
+        await endRuns(transaction, id, 'new-version', sure(plannedVersion));
       }
       const subject = { id, name };
       await record(transaction, {

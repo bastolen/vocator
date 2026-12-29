@@ -25,6 +25,7 @@ import { exactly } from './exactly.ts';
 import type { FieldValue } from './field-types.ts';
 import { findIn, saveContact } from './save-contact.ts';
 import type { SegmentMove } from './segment-uses.ts';
+import { sure } from './sure.ts';
 import { Note, visibleKinds, withoutHidden } from './timeline.ts';
 import { setContactable } from './unsubscribing.ts';
 
@@ -279,7 +280,7 @@ export const contactRequests = (tools: ApiTools): Record<string, ApiRequest> => 
         : externalId && (await findIn(db).byExternalId(externalId)).map(({ id }) => id);
       const rows = await readContacts(db, app)
         .$if(Boolean(ids), (query) => query.where(sql<boolean>`contacts.id = any(${ids}::uuid[])`))
-        .$if(email !== undefined, (query) => query.where('contacts.email', '=', email!))
+        .$if(email !== undefined, (query) => query.where('contacts.email', '=', sure(email)))
         .orderBy('contacts.id')
         .limit(tools.pageSize)
         .execute();
@@ -425,7 +426,7 @@ export const contactRequests = (tools: ApiTools): Record<string, ApiRequest> => 
       const rows = ids.length
         ? await readContacts(db, app)
             .where('contacts.id', 'in', ids)
-            .$if(from !== undefined, (query) => query.where('contacts.id', '>', from!))
+            .$if(from !== undefined, (query) => query.where('contacts.id', '>', sure(from)))
             .orderBy('contacts.id')
             .limit(tools.pageSize + 1)
             .execute()
@@ -820,7 +821,9 @@ export async function saveAll(
   await lockDuplicates(db);
   await lockFields(db);
   // Only a few parts, because a plugin can have changed very many. `duplicate:find` looks at the others.
-  for (let part = 0; part < 3 && (await checkChanged(db, ways)); part++) {}
+  for (let part = 0; part < 3 && (await checkChanged(db, ways)); part++) {
+    // The condition does the work.
+  }
   const known = await readRules(db, ways);
   const results: Result[] = [];
   const refused = (problem: ApiErrorCode, field?: string): Result => ({
@@ -845,7 +848,7 @@ export async function saveAll(
     const { status, id, problem, field, possibleDuplicates } = saved;
     if (status !== 'refused') {
       if (unsubscribed) {
-        await setContactable(db, id!, 'unsubscribed', because(app, unsubscribedReason));
+        await setContactable(db, sure(id), 'unsubscribed', because(app, unsubscribedReason));
       }
       results.push({ status, id });
     } else if (problem === 'import-id-unknown') {

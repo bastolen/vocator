@@ -19,6 +19,7 @@ import {
   type Style,
   type Theme,
 } from '../../../server/src/email-style.ts';
+import { sure } from '../sure.ts';
 import { find, inOrder, isColumns, isGroup, partsOf, pathTo, type Step } from './blocks.ts';
 
 /** How the editor shows an email. The values are the same as in email-render.ts. */
@@ -50,7 +51,7 @@ export const groupsOf = (blocks: Block[], step: Step): Group[] =>
   pathTo(blocks, step)
     .slice(0, -1)
     .map(({ id, column }) => {
-      const { block } = find(blocks, id)!;
+      const { block } = sure(find(blocks, id));
       if (block.type === 'cover') {
         return { kind: 'cover', style: block.style, align: block.align };
       }

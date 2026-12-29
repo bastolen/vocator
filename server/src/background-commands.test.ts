@@ -6,6 +6,7 @@ import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import { runBackground, type BackgroundName } from './background-commands.ts';
 import { connect } from './database.ts';
 import { isRunning, runOnce } from './run-once.ts';
+import { sure } from './sure.ts';
 import { createTestDatabase, startVocator, type Send } from './testing.ts';
 
 const { db, url, drop } = await createTestDatabase();
@@ -93,7 +94,7 @@ test.each(['bulk-change:run', 'duplicate:find', 'cleanup:run'] as const)(
     // Enough to do that they are busy at the same time.
     await add(2000, '06 5550 1234');
     const all = await Promise.all([run(name), run(name, elsewhere)]);
-    const refused = all.filter(({ log }) => log[0]!.includes('is busy already'));
+    const refused = all.filter(({ log }) => sure(log[0]).includes('is busy already'));
     expect(refused).toHaveLength(1);
   },
 );

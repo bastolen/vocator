@@ -11,6 +11,7 @@ import { stylesOf } from './form-page.ts';
 import type { FormLook } from './form-style.ts';
 import { formPageHeaders } from './headers.ts';
 import { exampleCode } from './merge-sources.ts';
+import { sure } from './sure.ts';
 import { defaultTheme, formLookOf } from './themes.ts';
 import { setContactable } from './unsubscribing.ts';
 
@@ -66,7 +67,7 @@ export function unsubscribeRouter(db: Kysely<Database>) {
     async (request, response) => {
       const language = languageOf(request);
       response.set(formPageHeaders).type('html');
-      const found = await find(request.params.code!);
+      const found = await find(sure(request.params.code));
       if (!found) {
         return void response.status(404).send(await page(language, 'gone'));
       }

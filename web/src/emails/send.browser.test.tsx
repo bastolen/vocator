@@ -7,6 +7,8 @@ import { UserContext, type CurrentUser } from '@vocator/plugin-kit/screen';
 import { LanguageProvider } from '@vocator/ui-kit';
 
 import '../style.css';
+import type { Json } from '../../../server/src/testing-json.ts';
+import { sure } from '../sure.ts';
 import type { Email } from './draft.ts';
 import { Send } from './send.tsx';
 import type { Broadcast } from './use-broadcasts.ts';
@@ -42,11 +44,11 @@ interface Options {
   versions?: { number: number }[];
   may?: (permission: string) => boolean;
   /** What a request that changes something gives. */
-  answer?: (path: string, body: any) => object;
+  answer?: (path: string, body: Json) => object;
 }
 
 function open({ broadcasts = [], count, versions, may = () => true, answer }: Options = {}) {
-  const sent: { path: string; body: any }[] = [];
+  const sent: { path: string; body: Json }[] = [];
   const list = broadcasts.map((one) => ({ ...base, ...one }));
   vi.spyOn(window, 'fetch').mockImplementation(async (input, init) => {
     const path = String(input).replace('/auth/api', '');
@@ -103,7 +105,7 @@ test('it shows how many people get it and why others do not, and sends after a q
   const sent = open({ count: { people: 1169, skipped, isEstimate: false } });
   await choose('Readers');
   await expect.element(page.getByText('1,169 people get it')).toBeVisible();
-  const reason = (name: string) => page.getByText(name).element().parentElement!.textContent;
+  const reason = (name: string) => sure(page.getByText(name).element().parentElement).textContent;
   expect(reason('Unsubscribed')).toBe('Unsubscribed30');
   expect(reason('Without an email address')).toBe('Without an email address1');
 

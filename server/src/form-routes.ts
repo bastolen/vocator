@@ -31,6 +31,7 @@ import { vocatorLook } from './form-style.ts';
 import { findSpam, secondsSince, type SpamChecks, type Visits } from './form-visits.ts';
 import { isPerson } from './page-views.ts';
 import { mediaPath } from './pictures.ts';
+import { sure } from './sure.ts';
 import { formLookOf } from './themes.ts';
 
 interface Options {
@@ -237,7 +238,7 @@ export function publicFormsRouter(options: Options) {
       const fields = fieldsOf(published);
       const answers = Object.fromEntries(
         Object.entries(read.answers).filter(
-          ([name]) => fields[name] === undefined || open!.includes(fields[name]),
+          ([name]) => fields[name] === undefined || sure(open).includes(fields[name]),
         ),
       );
       const found = await spamChecks.find({

@@ -9,6 +9,7 @@ import {
   type Item,
   type Part,
 } from '../../../server/src/email-content.ts';
+import { sure } from '../sure.ts';
 import type { Piece } from './blocks.ts';
 
 /** Turns the lines of a block into what Tiptap shows, and back. There, a merge tag is a tag. */
@@ -119,7 +120,7 @@ function fromInline(nodes: JSONContent[] = [], fields: MergeFieldName[]): Part[]
         // Half of a tag can be bold. Then the whole tag looks as it starts.
         if (at === tag.start) {
           const { field, fallback } = tag;
-          parts.push({ type: 'field', field: field!, fallback, ...look });
+          parts.push({ type: 'field', field: sure(field), fallback, ...look });
         }
         at = Math.min(end, tag.end);
         if (at === tag.end) {

@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { api } from '@vocator/plugin-kit/screen';
 import { toast, useLanguage, useWords } from '@vocator/ui-kit';
 
+import { useNewest } from '../use-newest.ts';
 import { useExplain, useQuickTask } from '../use-task.ts';
 import { bulkWords } from './bulk-words.ts';
 import type { Search } from './use-contacts.ts';
@@ -62,20 +63,22 @@ export function useSelection(search: Search, onPage: string[]) {
 function useBulkCount(target: Target, kind: BulkKind | 'export') {
   const wanted = JSON.stringify({ target, kind });
   const [round, setRound] = useState(0);
-  const [answer, setAnswer] = useState<{ total?: number; failed?: unknown }>({});
+  const [answer, setAnswer] = useState<{ of?: string; total?: number; failed?: unknown }>({});
+  /** Which count this is, so an answer to an older one does not show. */
+  const of = `${round} ${wanted}`;
   useEffect(() => {
     const stop = new AbortController();
-    setAnswer({});
     api<{ total: number }>('/contacts/bulk/count', {
       json: JSON.parse(wanted),
       signal: stop.signal,
     }).then(
-      ({ total }) => !stop.signal.aborted && setAnswer({ total }),
-      (failed) => !stop.signal.aborted && setAnswer({ failed }),
+      ({ total }) => !stop.signal.aborted && setAnswer({ of, total }),
+      (failed) => !stop.signal.aborted && setAnswer({ of, failed }),
     );
     return () => stop.abort();
-  }, [wanted, round]);
-  return { ...answer, again: () => setRound((round) => round + 1) };
+  }, [wanted, of]);
+  const { total, failed } = answer.of === of ? answer : {};
+  return { total, failed, again: () => setRound((round) => round + 1) };
 }
 
 /** Says how many contacts it is for, which can be fewer than someone selected. */
@@ -106,8 +109,7 @@ export function useBulkChanges(onChanged: () => void) {
   const { number } = useLanguage();
   const quickly = useQuickTask();
   const [busy, setBusy] = useState<BulkChange[]>([]);
-  const now = useRef({ busy, tell, onChanged });
-  now.current = { busy, tell, onChanged };
+  const now = useNewest({ busy, tell, onChanged });
 
   /** Says how it ended. */
   function tell({ kind, changed, problem }: BulkChange) {
@@ -143,6 +145,7 @@ export function useBulkChanges(onChanged: () => void) {
     return () => void (here = false);
   }, []);
 
+  const takeNow = useNewest(take);
   const ids = busy.map(({ id }) => id).join();
   useEffect(() => {
     if (!ids) {
@@ -159,17 +162,17 @@ export function useBulkChanges(onChanged: () => void) {
         }
         // It can have ended by the button in the meantime.
         if (change && now.current.busy.some((known) => known.id === id)) {
-          take(change);
+          takeNow.current(change);
         }
       }
-      timer = setTimeout(look, 1000);
+      timer = setTimeout(() => void look(), 1000);
     }
-    timer = setTimeout(look, 1000);
+    timer = setTimeout(() => void look(), 1000);
     return () => {
       here = false;
       clearTimeout(timer);
     };
-  }, [ids]);
+  }, [ids, now, takeNow]);
 
   return {
     busy,

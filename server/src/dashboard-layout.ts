@@ -3,6 +3,7 @@ import type { Kysely, Transaction } from 'kysely';
 import type { Database, User } from '@vocator/plugin-kit/server';
 
 import { fail } from './errors.ts';
+import { sure } from './sure.ts';
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
@@ -111,11 +112,13 @@ const change = (db: Kysely<Database>, userId: string, make: (saved?: Saved) => S
 export function withHidden(saved: Columns, next: Columns, visible: string[]): Columns {
   return next.map((column, side) => {
     const all = [...column];
-    saved[side]!.forEach((id, index) => {
+    sure(saved[side]).forEach((id, index) => {
       if (visible.includes(id)) {
         return;
       }
-      const above = saved[side]!.slice(0, index).findLast((other) => all.includes(other));
+      const above = sure(saved[side])
+        .slice(0, index)
+        .findLast((other) => all.includes(other));
       all.splice(above === undefined ? 0 : all.indexOf(above) + 1, 0, id);
     });
     return all;

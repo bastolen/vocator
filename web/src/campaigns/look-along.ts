@@ -1,5 +1,6 @@
 import type { Place } from '../editor/tree.ts';
 import type { Drop, look } from '../emails/use-drag.ts';
+import { sure } from '../sure.ts';
 
 /** A place on the canvas, such as `/0` on the first line and `split/1/0` on a path. */
 export const placeKey = ({ row = '', column = 0, index }: Place) =>
@@ -31,7 +32,7 @@ export const lookAlong: typeof look = (canvas, _steps, _drag, x, y): Drop | unde
   const height = 100;
   const { element, middle, line } = closest;
   return {
-    to: toPlace(element.dataset.place!),
+    to: toPlace(sure(element.dataset.place)),
     line: { left: middle - 2, top: line - height / 2, width: 4, height },
   };
 };

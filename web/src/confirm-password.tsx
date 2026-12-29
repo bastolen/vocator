@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api, setAskPassword, useUser, type Reason } from '@vocator/plugin-kit/screen';
 import { Button, Dialog, PasswordField, useWords } from '@vocator/ui-kit';
 
+import { sure } from './sure.ts';
 import { useTask, useWait } from './use-task.ts';
 import { words } from './words.ts';
 
@@ -53,7 +54,7 @@ export function ConfirmPassword() {
       onSubmit={confirm}
       icon={LockSimpleIcon}
       tone="wine"
-      title={text.stillYou(user.name.split(' ')[0]!)}
+      title={text.stillYou(sure(user.name.split(' ')[0]))}
       intro={text.stillYouText(reason?.text ?? text.goOnWithThis)}
       actions={
         <>

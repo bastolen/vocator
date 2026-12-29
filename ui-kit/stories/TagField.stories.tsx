@@ -4,6 +4,7 @@ import { expect } from 'storybook/test';
 import { Stack, TagField } from '@vocator/ui-kit';
 
 import preview from '../.storybook/preview.tsx';
+import { sure } from '../src/components/sure.ts';
 
 /**
  * Takes several short values: tags, addresses or people.
@@ -37,7 +38,7 @@ export const Examples = meta.story(function Example() {
 export const SaysWhatChanged = Examples.extend({
   tags: ['!autodocs'],
   play: async ({ canvas, userEvent }) => {
-    const field = canvas.getAllByRole('textbox')[0]!;
+    const field = sure(canvas.getAllByRole('textbox')[0]);
     await userEvent.type(field, 'winter{Enter}');
     await expect(canvas.getAllByRole('status')[0]).toHaveTextContent('winter added');
     await userEvent.click(canvas.getByRole('button', { name: 'Remove winter' }));
@@ -67,7 +68,7 @@ export const ChoosesASuggestion = Suggestions.extend({
     await userEvent.keyboard('{ArrowDown}{ArrowDown}');
     await expect(field).toHaveAttribute(
       'aria-activedescendant',
-      canvas.getAllByRole('option')[1]!.id,
+      sure(canvas.getAllByRole('option')[1]).id,
     );
     await userEvent.keyboard('{Enter}');
     await expect(canvas.getByText('Screen printing')).toBeVisible();

@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 
 import { providerService } from './mail-providers.ts';
 import { mailjet } from './mailjet.ts';
+import { sure } from './sure.ts';
 import { startProvider } from './testing-provider.ts';
 
 const service = providerService('mailjet', mailjet);
@@ -25,8 +26,8 @@ test('sends an email without tracking', async () => {
   });
   expect(got).toHaveLength(2);
   const [first, second] = got.map(({ body }) => body.Messages);
-  expect(got[0]!.url).toBe('https://api.mailjet.com/v3.1/send');
-  expect(got[0]!.headers.authorization).toBe(
+  expect(sure(got[0]).url).toBe('https://api.mailjet.com/v3.1/send');
+  expect(sure(got[0]).headers.authorization).toBe(
     `Basic ${Buffer.from(`${values.key}:${values.secret}`).toString('base64')}`,
   );
   expect(first).toEqual([
@@ -50,7 +51,7 @@ test('sends an email without tracking', async () => {
 test('answers go to another address than the sender', async () => {
   const { got } = await startProvider({ body: { Messages: [{ Status: 'success' }] } });
   await service.send(values, { ...mail, replyTo: 'answers@example.com' });
-  expect(got[0]!.body.Messages[0].ReplyTo).toEqual({ Email: 'answers@example.com' });
+  expect(sure(got[0]).body.Messages[0].ReplyTo).toEqual({ Email: 'answers@example.com' });
 });
 
 const inEmail = (StatusCode: number, ErrorCode: string, status = StatusCode) => ({
@@ -95,7 +96,7 @@ test('finds an account in the United States, and only looks there for an unknown
 });
 
 const read = (body: unknown) =>
-  mailjet.reports!.read(values, { headers: {}, body: JSON.stringify(body) });
+  sure(mailjet.reports).read(values, { headers: {}, body: JSON.stringify(body) });
 
 test('reads one report, and many at once', async () => {
   const time = 1_800_000_000;
@@ -137,7 +138,7 @@ test('turns on its reports, and leaves those of something else alone', async () 
   const { got } = await startProvider(({ url }) =>
     url.includes('?') ? { body: { Data: there } } : { status: 201 },
   );
-  await mailjet.reports!.turnOn!(values, address);
+  await sure(sure(mailjet.reports).turnOn)(values, address);
   const path = 'https://api.mailjet.com/v3/REST/eventcallbackurl';
   const sent = got.slice(1).map(({ url, body }) => [url, body.EventType, body.Url]);
   expect(sent).toEqual([
@@ -146,7 +147,7 @@ test('turns on its reports, and leaves those of something else alone', async () 
   ]);
   there = [{ ...old, Url: 'https://other.example/mailjet' }];
   got.length = 0;
-  await expect(mailjet.reports!.turnOn!(values, address)).rejects.toMatchObject({
+  await expect(sure(sure(mailjet.reports).turnOn)(values, address)).rejects.toMatchObject({
     problem: 'taken',
   });
   expect(got).toHaveLength(1);

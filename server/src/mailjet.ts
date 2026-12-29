@@ -75,7 +75,7 @@ export const mailjet: MailProvider<'key' | 'secret'> = {
         break;
       }
     }
-    throw refusal;
+    throw refusal ?? problem('refused', 'Mailjet: no answer');
   },
 
   reports: {

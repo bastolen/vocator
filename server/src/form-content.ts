@@ -9,6 +9,7 @@ import {
   type Option,
 } from './field-types.ts';
 import { allRules, mostRules, Rules } from './rules.ts';
+import { sure } from './sure.ts';
 
 /**
  * What a form is made of: a list of blocks, and the texts that people get to see around them. A block
@@ -149,7 +150,7 @@ const Columns = z.object({
     .array(z.object({ width: z.number(), blocks: z.array(Leaf).max(formLimits.blocks) }))
     .refine((columns) =>
       layouts[columns.length]?.some((widths) =>
-        widths.every((width, index) => width === columns[index]!.width),
+        widths.every((width, index) => width === sure(columns[index]).width),
       ),
     ),
 });

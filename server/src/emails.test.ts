@@ -6,6 +6,7 @@ import type { Email } from '@vocator/emails';
 import { connect, migrate } from './database.ts';
 import { newContent, type Content } from './email-content.ts';
 import { migrations } from './migrations/index.ts';
+import { sure } from './sure.ts';
 import { createTestDatabase, startVocator, type Send } from './testing.ts';
 
 const { db, url, drop } = await createTestDatabase();
@@ -96,10 +97,12 @@ async function expectRefused(answer: Promise<Response>, status: number, code: st
 
 const count = async (table: 'emails' | 'emailVersions' | 'activity') =>
   Number(
-    (await db
-      .selectFrom(table)
-      .select((row) => row.fn.countAll().as('n'))
-      .executeTakeFirst())!.n,
+    sure(
+      await db
+        .selectFrom(table)
+        .select((row) => row.fn.countAll().as('n'))
+        .executeTakeFirst(),
+    ).n,
   );
 
 test('every route needs its permission', async () => {
@@ -116,7 +119,11 @@ test('every route needs its permission', async () => {
     ['emails.edit', `${path}/${id}`, put(save)],
     ['emails.edit', `${path}/${id}/copy`, { json: { name: 'X' } }],
     ['emails.edit', `${path}/${id}/publish`, { json: { revision } }],
-    ['emails.edit', `${path}/${id}/put-back`, { json: { revision, version: versions[0]!.id } }],
+    [
+      'emails.edit',
+      `${path}/${id}/put-back`,
+      { json: { revision, version: sure(versions[0]).id } },
+    ],
     ['emails.edit', `${path}/${id}/test`, { json: { to: 'x@example.com' } }],
     ['emails.delete', `${path}/${id}`, remove],
   ];
@@ -206,7 +213,7 @@ test('of two people who save at once only one succeeds, and the other hears it',
   const winners = answers.flatMap(({ status }, index) => (status === 200 ? [`${index}`] : []));
   expect(winners).toHaveLength(1);
   expect((await read(id)).name).toBe(winners[0]);
-  const loser = answers.find(({ status }) => status !== 200)!;
+  const loser = sure(answers.find(({ status }) => status !== 200));
   await expectRefused(Promise.resolve(loser), 409, 'draft-changed');
 });
 
@@ -263,7 +270,7 @@ test('versions count on without a gap or a double, also when many people publish
 
 test('a version never changes, also not in the database', async () => {
   const { id, versions } = await published('One');
-  const version = versions[0]!.id;
+  const version = sure(versions[0]).id;
   const row = () =>
     db.selectFrom('emailVersions').selectAll().where('id', '=', version).executeTakeFirst();
   const before = await row();
@@ -328,8 +335,8 @@ test('an old version becomes the draft again', async () => {
   const putBack = (version: string, revision: string) =>
     send(`${path}/${id}/put-back`, { json: { version, revision } });
   const { revision } = await read(id);
-  expect((await putBack(one!, revision)).status).toBe(200);
-  await expectRefused(putBack(one!, revision), 409, 'draft-changed');
+  expect((await putBack(sure(one), revision)).status).toBe(200);
+  await expectRefused(putBack(sure(one), revision), 409, 'draft-changed');
   let email = await read(id);
   expect(email.draft).toEqual(content('One'));
   expect((await (await publish(id, email.revision)).json()).number).toBe(3);
@@ -343,9 +350,9 @@ test('an old version becomes the draft again', async () => {
   expect(email.publishedRevision).toBe(email.revision);
 
   const other = await published('Other');
-  await expectRefused(putBack(other.versions[0]!.id, email.revision), 404, 'no-version');
+  await expectRefused(putBack(sure(other.versions[0]).id, email.revision), 404, 'no-version');
   await expectRefused(
-    send(`${path}/${id}/preview?version=${other.versions[0]!.id}`),
+    send(`${path}/${id}/preview?version=${sure(other.versions[0]).id}`),
     404,
     'no-version',
   );
@@ -387,14 +394,14 @@ test('a test goes to one address, with the words of the sample person', async ()
   await db.deleteFrom('activity').execute();
   const ask = (json: object) => send(`${path}/${id}/test`, { json });
   expect((await ask({ to: ' Bo@Example.com ' })).status).toBe(200);
-  expect((await ask({ to: 'bo@example.com', version: versions[0]!.id })).status).toBe(200);
+  expect((await ask({ to: 'bo@example.com', version: sure(versions[0]).id })).status).toBe(200);
   const words = (text: string) => text.split('\n\n---')[0];
   expect(mails.map(({ to, subject, text }) => [to, subject, words(text)])).toEqual([
     ['bo@example.com', '[Test] Two', 'Two for Noor\n\nGo: https://example.com'],
     ['bo@example.com', '[Test] One', 'One for Noor\n\nGo: https://example.com'],
   ]);
-  expect(mails[0]!.html).toContain('Two for Noor');
-  expect(mails[0]!.html).toContain('/unsubscribe/example');
+  expect(sure(mails[0]).html).toContain('Two for Noor');
+  expect(sure(mails[0]).html).toContain('/unsubscribe/example');
   for (const to of ['a@example.com, b@example.com', 'a@example.com\nBcc: b@example.com', 'a', '']) {
     await expectRefused(ask({ to }), 400, 'check-input');
   }

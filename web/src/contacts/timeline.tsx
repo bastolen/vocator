@@ -61,6 +61,7 @@ import { ShownValue } from '../fields/field-value.tsx';
 import type { ContactField } from '../fields/use-fields.ts';
 import { ShownAnswer, useTitleOf } from '../forms/shown-answer.tsx';
 import { useContactEventTypes } from '../plugin-parts.tsx';
+import { sure } from '../sure.ts';
 import { useWhen } from '../when.ts';
 import { words } from '../words.ts';
 import { DeleteNote, NoteForm } from './note-dialogs.tsx';
@@ -101,7 +102,7 @@ export function ContactTimeline({
   const [opened, setOpened] = useState<string[]>([]);
   const [said, setSaid] = useState('');
   const items = itemsOf(data?.events ?? []).map((events) => ({
-    ...{ at: events[0]!.at, item: toItem(events) },
+    ...{ at: sure(events[0]).at, item: toItem(events) },
   }));
   const foldable = items.filter(({ item }) => canOpen(item)).map(({ item }) => item.id);
   const allOpen = foldable.every((id) => opened.includes(id));
@@ -245,14 +246,14 @@ export function ContactTimeline({
       {open?.kind === 'email' && (
         <SentEmailDialog
           contactId={contact.id}
-          sent={open.event!.details.email!.sent!}
+          sent={sure(sure(sure(open.event).details.email).sent)}
           onClose={close}
         />
       )}
       {open?.kind === 'delete' && (
         <DeleteNote
           {...dialog}
-          noteId={open.event!.id}
+          noteId={sure(open.event).id}
           onDone={() => {
             close();
             timeline.reload();
@@ -329,7 +330,7 @@ function useItem(
    * The title, icon and details for one event, or for several of the same kind that show as one.
    */
   function shape(events: ContactEvent[]): Omit<TimelineEvent, 'id' | 'time' | 'why' | 'actions'> {
-    const event = events[0]!;
+    const event = sure(events[0]);
     const { kind, details, note, changedAt } = event;
     const other = isolate(event.other || details.merged || text.anotherContact);
     if (kind === 'segment.joined' || kind === 'segment.left') {
@@ -337,13 +338,14 @@ function useItem(
       const names = events.map(({ details }) => details.segment ?? '');
       const icon = FunnelSimpleIcon;
       if (names.length === 1) {
-        return { icon, title: (isJoined ? text.joined : text.left)(isolate(names[0]!)) };
+        return { icon, title: (isJoined ? text.joined : text.left)(isolate(sure(names[0]))) };
       }
       return {
         ...{ icon, title: (isJoined ? text.joinedMany : text.leftMany)(number(names.length)) },
         detail: (
           <Tags>
             {names.map((name, index) => (
+              // eslint-disable-next-line react/no-array-index-key -- The same one can be there twice, and it has no state.
               <Tag key={index} wrap>
                 {name}
               </Tag>
@@ -455,7 +457,10 @@ function useItem(
     if (kind === 'campaign.started') {
       const { run } = event;
       return {
-        ...{ title: ofCampaign.startedRun(isolate(details.campaign!.name)), icon: FlowArrowIcon },
+        ...{
+          title: ofCampaign.startedRun(isolate(sure(details.campaign).name)),
+          icon: FlowArrowIcon,
+        },
         detail: run && runState(run, ofCampaign),
         ...(run && {
           fold: {
@@ -522,7 +527,7 @@ function useItem(
           names.length === 0
             ? text.changed
             : names.length === 1
-              ? text.oneChanged(isolate(names[0]!))
+              ? text.oneChanged(isolate(sure(names[0])))
               : text.manyChanged(names.length, number(names.length)),
         ...{ icon: PencilSimpleIcon, ...changed(event, names.length === 1) },
       };
@@ -536,7 +541,7 @@ function useItem(
     return {
       // A plugin that was removed took its words along.
       title: plugin
-        ? plugin.title.replace(/\{(who|what)\}/g, (_, place: string) => places[place]!)
+        ? plugin.title.replace(/\{(who|what)\}/g, (_, place: string) => sure(places[place]))
         : text.pluginGone,
       detail: stack(
         !plugin && what && <bdi>{what}</bdi>,
@@ -547,7 +552,7 @@ function useItem(
   }
 
   return (events: ContactEvent[]): TimelineEvent => {
-    const event = events[0]!;
+    const event = sure(events[0]);
     const { title, ...rest } = shape(events);
     const items = [
       ...(event.mayEdit
@@ -813,6 +818,7 @@ function stack(...lines: ReactNode[]) {
   return shown.length ? (
     <span className="flex flex-col gap-1">
       {shown.map((line, index) => (
+        // eslint-disable-next-line react/no-array-index-key -- The same one can be there twice, and it has no state.
         <span key={index}>{line}</span>
       ))}
     </span>

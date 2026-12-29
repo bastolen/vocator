@@ -9,6 +9,7 @@ import { readPageKnown } from './merge-sources.ts';
 import { readPerson } from './merge-values.ts';
 import { addressProblem } from './page-content.ts';
 import type { PluginBlocks } from './plugin-blocks.ts';
+import { sure } from './sure.ts';
 
 /**
  * Landing pages with merge tags. Someone who opens one from an email sees their own details, and
@@ -38,8 +39,8 @@ export const personalIn = (html: Pieces) => [
 
 /** Puts the code behind the address, before what comes after a `#`. */
 export function withCode(address: string, code: string) {
-  const [, page, place = ''] = address.match(/^([^#]*)(#.*)?$/s)!;
-  return `${page}${page!.includes('?') ? '&' : '?'}${codeName}=${code}${place}`;
+  const [, page, place = ''] = sure(address.match(/^([^#]*)(#.*)?$/s));
+  return `${page}${sure(page).includes('?') ? '&' : '?'}${codeName}=${code}${place}`;
 }
 
 /** The address of a landing page behind the domain, empty for the home page. */

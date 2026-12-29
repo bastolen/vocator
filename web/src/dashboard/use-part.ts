@@ -1,13 +1,15 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 
 import { api, ApiError } from '@vocator/plugin-kit/screen';
+import type { Unchecked } from '@vocator/plugin-kit/screen';
 
 import type { DashboardAnswer } from '../../../server/src/dashboard.ts';
+import { useNewest } from '../use-newest.ts';
 
 /** After this many seconds, coming back to the page counts again. The server has the same number. */
 const staysNew = 5 * 60;
 
-type Answers = Map<string, DashboardAnswer<any> & { at: number }>;
+type Answers = Map<string, DashboardAnswer<Unchecked> & { at: number }>;
 /** What the page got before, because a part that moves to the other column starts again. */
 export const AnswersContext = createContext<Answers>(new Map());
 
@@ -22,8 +24,7 @@ export function usePart<Data>(id: string) {
   );
   const [error, setError] = useState<unknown>();
   const [busy, setBusy] = useState(false);
-  const latest = useRef(answer);
-  latest.current = answer;
+  const latest = useNewest(answer);
   const isOpen = useRef(false);
   const isBusy = useRef(false);
   const path = `/dashboard/parts/${encodeURIComponent(id)}`;
@@ -68,6 +69,7 @@ export function usePart<Data>(id: string) {
 
   useEffect(() => {
     isOpen.current = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- It shows that it is busy from the start.
     void ask(async () => {
       if ((await get()).old) {
         await get({ force: false });
@@ -87,7 +89,7 @@ export function usePart<Data>(id: string) {
       isOpen.current = false;
       document.removeEventListener('visibilitychange', comeBack);
     };
-  }, [ask, get]);
+  }, [ask, get, latest]);
 
   const refresh = useCallback(() => ask(async () => void (await get({ force: true }))), [ask, get]);
 

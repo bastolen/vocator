@@ -6,6 +6,7 @@ import type { Kysely } from 'kysely';
 import type { Database } from '@vocator/plugin-kit/server';
 
 import type { Encrypted } from './settings.ts';
+import { sure } from './sure.ts';
 
 /**
  * Reads SECRET: one secret, or several with their versions, such as `2:new,1:old`. The first one is
@@ -33,7 +34,7 @@ export type Vault = ReturnType<typeof createVault>;
 /** Encrypts with SECRET what may not be readable in a copy of the database. */
 export function createVault(secret: string) {
   const secrets = readSecrets(secret);
-  const newest = secrets[0]!.version;
+  const newest = sure(secrets[0]).version;
   const key = {
     keys: new Map(secrets.map(({ version, value }) => [version, value])),
     currentVersion: newest,
@@ -57,7 +58,7 @@ export function createSigner(secret: string, purpose: string) {
   return {
     sign(value: unknown) {
       const text = Buffer.from(JSON.stringify(value)).toString('base64url');
-      return `${text}.${sign(keys[0]!, text).toString('base64url')}`;
+      return `${text}.${sign(sure(keys[0]), text).toString('base64url')}`;
     },
     /** What was signed, also with an older secret, or nothing when it is not right. */
     read(signed: string): unknown {
@@ -79,7 +80,7 @@ const encrypted = ['secret', 'newSecret', 'backupCodes'] as const;
  * needs a secret that is not there stays as it is, for when someone puts that secret back. Vocator
  * then says so, also when a different secret has the same version.
  */
-export async function useNewestSecret(db: Kysely<Database>, vault: Vault) {
+export async function encryptAgain(db: Kysely<Database>, vault: Vault) {
   await renewSettings(db, vault);
   await renewCampaignSecrets(db, vault);
   const rows = await db

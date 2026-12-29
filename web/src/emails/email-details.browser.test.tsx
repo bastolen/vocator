@@ -8,6 +8,8 @@ import { LanguageProvider } from '@vocator/ui-kit';
 
 import type { Content } from '../../../server/src/email-content.ts';
 import '../style.css';
+import type { Json } from '../../../server/src/testing-json.ts';
+import { sure } from '../sure.ts';
 import { EmailPage } from './email-page.tsx';
 import { NewEmail } from './new-email.tsx';
 
@@ -56,7 +58,7 @@ const themes = {
 let visits = 0;
 function open(screen: 'page' | 'new', change: Partial<typeof email> = {}) {
   const id = `email-${++visits}`;
-  const sent: { method: string; url: string; body: any }[] = [];
+  const sent: { method: string; url: string; body: Json }[] = [];
   vi.spyOn(window, 'fetch').mockImplementation(async (input, init) => {
     const url = String(input);
     const method = init?.method ?? 'GET';
@@ -69,7 +71,7 @@ function open(screen: 'page' | 'new', change: Partial<typeof email> = {}) {
       return Response.json([{ id: 'f', name: 'Brochure', entries: 1 }]);
     }
     if (method !== 'GET') {
-      sent.push({ method, url, body: JSON.parse(String(init!.body)) });
+      sent.push({ method, url, body: JSON.parse(String(sure(init).body)) });
       return Response.json({ id: 'made', problems: [] });
     }
     if (url.includes('/inbox?')) {
@@ -137,8 +139,8 @@ test('without a sender it says what to do', async () => {
 
 test('chooses another sender, which the inbox shows, or goes back to the default', async () => {
   const [school] = email.senders;
-  const shop = { ...school!, id: 'shop', name: 'The Shop', address: 'shop@school.example' };
-  const sent = open('page', { senders: [school!, shop] });
+  const shop = { ...sure(school), id: 'shop', name: 'The Shop', address: 'shop@school.example' };
+  const sent = open('page', { senders: [sure(school), shop] });
   const choose = async (name: string) => {
     await page.getByRole('combobox', { name: 'Sender' }).click();
     await page.getByRole('option', { name, exact: true }).click();
@@ -208,7 +210,7 @@ test('a new email starts with the default theme, and shows the templates of a th
     page
       .getByRole('radio')
       .elements()
-      .map((radio) => radio.closest('label')!.textContent)
+      .map((radio) => sure(radio.closest('label')).textContent)
       .filter((title) => !/^(Marketing|Service) email/.test(title));
   expect(titles()).toEqual([
     ...['Empty', 'NewsletterFrom the theme'],
@@ -268,8 +270,8 @@ test('under Advanced, an email can count opens and clicks in its own way', async
   await page.getByRole('combobox', { name: 'Opens' }).click();
   await page.getByRole('option', { name: 'Only totals (default)' }).click();
   await page.getByRole('checkbox', { name: /^Follow clicks/ }).click();
-  await expect.poll(() => Object.keys(saved(sent)!.body.content)).not.toContain('clicks');
-  expect(Object.keys(saved(sent)!.body.content)).not.toContain('opens');
+  await expect.poll(() => Object.keys(sure(saved(sent)).body.content)).not.toContain('clicks');
+  expect(Object.keys(sure(saved(sent)).body.content)).not.toContain('opens');
 });
 
 test('extra data gives merge tags, and shows its example in the inbox', async () => {
@@ -292,9 +294,9 @@ test('extra data gives merge tags, and shows its example in the inbox', async ()
   await page.getByRole('button', { name: 'Add extra data' }).click();
   await userEvent.keyboard('order_number');
   await expect.element(page.getByText('There is already extra data with this name.')).toBeVisible();
-  expect(saved(sent)!.body.content.data).toEqual(data);
+  expect(sure(saved(sent)).body.content.data).toEqual(data);
   await page.getByRole('button', { name: 'Delete order_number' }).last().click();
   await page.getByRole('button', { name: 'Delete order_number' }).click();
   await expect.element(page.getByRole('button', { name: 'Add extra data' })).toHaveFocus();
-  await expect.poll(() => Object.keys(saved(sent)!.body.content)).not.toContain('data');
+  await expect.poll(() => Object.keys(sure(saved(sent)).body.content)).not.toContain('data');
 });

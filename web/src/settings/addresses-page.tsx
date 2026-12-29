@@ -415,14 +415,15 @@ function useSeen(header: string, connection: string) {
       return;
     }
     let current = true;
-    const timer = setTimeout(async () => {
+    async function look() {
       const answer = await api<{ address: string | null }>(`/addresses/seen/${header}`).catch(
         () => undefined,
       );
       if (current && answer) {
         setSeen({ header, ...answer });
       }
-    }, 300);
+    }
+    const timer = setTimeout(() => void look(), 300);
     return () => {
       current = false;
       clearTimeout(timer);

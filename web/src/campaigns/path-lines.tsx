@@ -1,5 +1,8 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 
+import { sure } from '../sure.ts';
+import { useNewest } from '../use-newest.ts';
+
 /** A line on the canvas, from the end of one element to the start of another. */
 export interface Way {
   from: string;
@@ -28,12 +31,11 @@ const findIn = (canvas: HTMLElement, name: string) =>
 export function PathLines({ ways }: { ways: Way[] }) {
   const own = useRef<SVGSVGElement>(null);
   const [drawn, setDrawn] = useState<Drawn[]>([]);
-  const now = useRef(ways);
-  now.current = ways;
+  const now = useNewest(ways);
   const shape = JSON.stringify(ways);
 
   useLayoutEffect(() => {
-    const element = own.current!.parentElement!;
+    const element = sure(sure(own.current).parentElement);
     function draw() {
       const ways = now.current;
       const rtl = getComputedStyle(element).direction === 'rtl';
@@ -66,7 +68,7 @@ export function PathLines({ ways }: { ways: Way[] }) {
             continue;
           }
           // The line in front of it gets longer.
-          const line = target.point.closest('li')!.firstElementChild as HTMLElement;
+          const line = sure(target.point.closest('li')).firstElementChild as HTMLElement;
           line.style.width = `${line.offsetWidth + missing}px`;
           line.dataset.moved = '';
           moves = true;
@@ -90,7 +92,7 @@ export function PathLines({ ways }: { ways: Way[] }) {
     const observer = new ResizeObserver(draw);
     observer.observe(element);
     return () => observer.disconnect();
-  }, [shape]);
+  }, [shape, now]);
 
   return (
     <svg

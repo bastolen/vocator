@@ -44,6 +44,7 @@ import { fieldWords } from '../fields/words.ts';
 import { lastAddress } from '../list-address.ts';
 import { PartFrame, usePluginParts } from '../plugin-parts.tsx';
 import { ContactSegments } from '../segments/contact-segments.tsx';
+import { sure } from '../sure.ts';
 import { useWide } from '../use-phone.ts';
 import { useQuickTask } from '../use-task.ts';
 import { words } from '../words.ts';
@@ -68,7 +69,7 @@ import { contactWords } from './words.ts';
 
 export function ContactPage({ canEmail }: { canEmail: boolean }) {
   const { id } = useParams();
-  return <LoadedContact key={id} id={id!} canEmail={canEmail} />;
+  return <LoadedContact key={id} id={sure(id)} canEmail={canEmail} />;
 }
 
 function LoadedContact({ id, canEmail }: { id: string; canEmail: boolean }) {
@@ -399,7 +400,7 @@ function FieldTabs({ contact, about }: { contact: OneContact; about?: AboutConta
     <Details
       items={[
         ...(group?.fields ?? []).map(({ name, custom }) =>
-          custom ? customLine(custom, contact, about!) : standardLine(name),
+          custom ? customLine(custom, contact, sure(about)) : standardLine(name),
         ),
         ...(group === groups[0] ? facts : []),
       ]}
@@ -414,7 +415,7 @@ function FieldTabs({ contact, about }: { contact: OneContact; about?: AboutConta
         edge
         more
         label={text.details}
-        value={group!.id}
+        value={sure(group).id}
         onChange={setOpen}
         tabs={groups.map((group) => ({ id: group.id, title: groupTitle(group) }))}
       >
@@ -472,10 +473,12 @@ function OwnerCard({ contact, about, change }: CardProps) {
       value={ownerId ?? ''}
       options={[
         { value: '', label: text.noOwner },
-        ...[...(known ? [] : [{ id: ownerId, name: owner! }]), ...owners].map(({ id, name }) => ({
-          ...{ value: id, label: name },
-          before: <Avatar name={name} size={24} />,
-        })),
+        ...[...(known ? [] : [{ id: ownerId, name: sure(owner) }]), ...owners].map(
+          ({ id, name }) => ({
+            ...{ value: id, label: name },
+            before: <Avatar name={name} size={24} />,
+          }),
+        ),
       ]}
       onChange={(value) => value !== (ownerId ?? '') && void change({ ownerId: value || null })}
     />

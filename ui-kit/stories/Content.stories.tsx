@@ -32,10 +32,10 @@ const meta = preview.meta({
   component: Content,
 });
 
-const states = ['loading', 'failed', 'no-access', 'empty', 'ready'] as const;
+type State = 'loading' | 'failed' | 'no-access' | 'empty' | 'ready';
 
 export const Examples = meta.story(function Example() {
-  const [state, setState] = useState<(typeof states)[number]>('ready');
+  const [state, setState] = useState<State>('ready');
   return (
     <Stack gap="large">
       <Segmented

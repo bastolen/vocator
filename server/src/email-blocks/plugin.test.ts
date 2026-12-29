@@ -14,12 +14,14 @@ import {
   toMjml,
 } from '../email-render.ts';
 import { createPluginBlocks } from '../plugin-blocks.ts';
+import { sure } from '../sure.ts';
+import type { Json } from '../testing-json.ts';
 
 const plugins = createPluginBlocks();
 const media = { publicUrl: 'https://vocator.test', pictures: new Map(), plugins };
 
 /** Adds a block of a plugin, and gives an email with it. */
-function made(block: Partial<EmailBlock<any>>, more: Partial<PluginBlock> = {}): PluginBlock {
+function made(block: Partial<EmailBlock<Json>>, more: Partial<PluginBlock> = {}): PluginBlock {
   const key = `b${crypto.randomUUID()}`;
   plugins.add('test', key, {
     settings: { parse: (value) => value },
@@ -149,7 +151,7 @@ test.each([
     },
     'No text',
   ],
-] as [string, Partial<EmailBlock<any>>, string][])(
+] as [string, Partial<EmailBlock<Json>>, string][])(
   'a plugin that %s only loses its own block',
   async (_name, broken, message) => {
     silent();
@@ -159,7 +161,7 @@ test.each([
       lines: [{ text: [{ type: 'text', text: 'Hi' }] }],
     };
     const content = email(made(broken), text);
-    const [id] = [content.blocks[0]!.id];
+    const [id] = [sure(content.blocks[0]).id];
     expect(await findPluginProblems(content, plugins)).toEqual([
       { at: id, problem: 'broken', detail: expect.stringContaining(message) },
     ]);

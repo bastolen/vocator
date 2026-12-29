@@ -4,6 +4,7 @@ import { expect, waitFor } from 'storybook/test';
 import { Tabs } from '@vocator/ui-kit';
 
 import preview from '../.storybook/preview.tsx';
+import { sure } from '../src/components/sure.ts';
 
 /**
  * Parts of one thing, such as a contact's activity, details and emails.
@@ -45,10 +46,10 @@ export const ArrowKeys = Examples.extend({
   play: async ({ canvas, userEvent }) => {
     const forward = document.dir === 'rtl' ? '{ArrowLeft}' : '{ArrowRight}';
     const tabs = canvas.getAllByRole('tab');
-    await userEvent.click(tabs[0]!);
+    await userEvent.click(sure(tabs[0]));
     await userEvent.keyboard(forward);
     await expect(tabs[1]).toHaveAttribute('aria-selected', 'true');
-    await userEvent.click(tabs.at(-1)!);
+    await userEvent.click(sure(tabs.at(-1)));
     await userEvent.keyboard(forward);
     await expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
   },

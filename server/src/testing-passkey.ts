@@ -1,5 +1,7 @@
 import { createHash, generateKeyPairSync, randomBytes, sign } from 'node:crypto';
 
+import { sure } from './sure.ts';
+
 const sha256 = (data: string | Buffer) => createHash('sha256').update(data).digest();
 
 /** The few kinds of CBOR that a passkey needs. */
@@ -43,8 +45,8 @@ export function makePasskey(origin: string) {
           [1, 2],
           [3, -7],
           [-1, 1],
-          [-2, Buffer.from(x!, 'base64url')],
-          [-3, Buffer.from(y!, 'base64url')],
+          [-2, Buffer.from(sure(x), 'base64url')],
+          [-3, Buffer.from(sure(y), 'base64url')],
         ]),
       );
       const size = Buffer.from([0, id.length]);

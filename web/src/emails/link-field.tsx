@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useState } from 'react';
 
 import { useMergeFields } from '@vocator/plugin-kit/screen';
 import { MergeTextField } from '@vocator/ui-kit';
@@ -24,19 +24,19 @@ export function LinkField({
 }) {
   const fields = useMergeFields();
   /** The same parts as long as nobody else changes the address, so the cursor stays. */
-  const last = useRef({ link: value, parts: partsOfLink(value) });
-  if (last.current.link !== value) {
-    last.current = { link: value, parts: partsOfLink(value) };
+  const [last, setLast] = useState(() => ({ link: value, parts: partsOfLink(value) }));
+  if (last.link !== value) {
+    setLast({ link: value, parts: partsOfLink(value) });
   }
   const field = (
     <MergeTextField
       {...props}
       compact
       fields={fields}
-      value={last.current.parts}
+      value={last.parts}
       onChange={(parts) => {
         const link = linkOf(parts).slice(0, 2000);
-        last.current = { link, parts };
+        setLast({ link, parts });
         onChange(link);
       }}
       onBlur={() => {

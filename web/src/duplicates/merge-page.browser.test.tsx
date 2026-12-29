@@ -7,6 +7,8 @@ import { UserContext, type CurrentUser } from '@vocator/plugin-kit/screen';
 import { LanguageProvider } from '@vocator/ui-kit';
 
 import '../style.css';
+import type { Json } from '../../../server/src/testing-json.ts';
+import { sure } from '../sure.ts';
 import { MergePage } from './merge-page.tsx';
 
 const user = { may: () => true } as unknown as CurrentUser;
@@ -31,9 +33,9 @@ afterEach(() => stop());
 
 async function open(answer = () => Response.json({ id: 'one' })) {
   await page.viewport(1280, 900);
-  const sent: any[] = [];
+  const sent: Json[] = [];
   vi.spyOn(window, 'fetch').mockImplementation(async (url, options) => {
-    const last = String(url).split('/').at(-1)!;
+    const last = sure(String(url).split('/').at(-1));
     if (last === 'about') {
       return Response.json(about);
     }
@@ -121,7 +123,7 @@ test('when a contact changed in the meantime, someone can look again', async () 
 });
 
 test('two people with the same name can be told apart', async () => {
-  Object.assign(contacts.two!, { lastName: 'Bakker' });
+  Object.assign(sure(contacts.two), { lastName: 'Bakker' });
   await open();
   await expect
     .element(page.getByRole('link', { name: 'Joris Bakker (one@example.com)' }))
@@ -129,5 +131,5 @@ test('two people with the same name can be told apart', async () => {
   await button('Merge contacts').click();
   const question = page.getByRole('dialog').getByText(/two@example.com.* and .*one@example.com/);
   await expect.element(question).toBeVisible();
-  Object.assign(contacts.two!, { lastName: null });
+  Object.assign(sure(contacts.two), { lastName: null });
 });

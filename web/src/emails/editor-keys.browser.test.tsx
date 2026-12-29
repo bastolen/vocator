@@ -9,6 +9,7 @@ import { LanguageProvider, Page } from '@vocator/ui-kit';
 
 import { textOf, type Block, type Content, type Leaf } from '../../../server/src/email-content.ts';
 import '../style.css';
+import { sure } from '../sure.ts';
 import { inOrder } from './blocks.ts';
 import { Editor } from './editor.tsx';
 
@@ -88,10 +89,12 @@ const where = () => {
   const { activeElement: at } = document;
   const id = at?.closest<HTMLElement>('[data-block]')?.dataset.block;
   return (
-    id && (at!.matches('.tiptap') ? `${id} text` : at!.matches('[data-block]') ? id : `${id} …`)
+    id &&
+    (sure(at).matches('.tiptap') ? `${id} text` : sure(at).matches('[data-block]') ? id : `${id} …`)
   );
 };
-const go = (id: string) => document.querySelector<HTMLElement>(`[data-block="${id}"]`)!.focus();
+const go = (id: string) =>
+  sure(document.querySelector<HTMLElement>(`[data-block="${id}"]`)).focus();
 const press = (keys: string) => userEvent.keyboard(keys);
 const options = () => [...document.querySelectorAll('[role=option]')].map((one) => one.textContent);
 
@@ -140,7 +143,7 @@ test('Alt+F10 goes to the toolbar, and Escape back to where someone was', async 
       await press('{Enter}');
     }
     await press('{Alt>}{F10}{/Alt}');
-    expect(document.activeElement!.closest('[role=toolbar]')).toBeTruthy();
+    expect(sure(document.activeElement).closest('[role=toolbar]')).toBeTruthy();
     await press('{Escape}');
     expect(where()).toBe(from);
   }
@@ -152,11 +155,9 @@ test('Alt+F10 goes to the toolbar, and Escape back to where someone was', async 
 test('a selected block says what the keys do', async () => {
   await open(text('a', 'One'), { id: 'b', type: 'line' });
   const hint = (id: string) =>
-    document
-      .querySelector(`[data-block="${id}"]`)!
-      .getAttribute('aria-describedby')!
+    sure(sure(document.querySelector(`[data-block="${id}"]`)).getAttribute('aria-describedby'))
       .split(' ')
-      .map((id) => document.getElementById(id)!.textContent)
+      .map((id) => sure(document.getElementById(id)).textContent)
       .join(' ');
   expect(hint('a')).toBe('Press Enter to type. Press Alt+F10 for the toolbar.');
   expect(hint('b')).toBe('Press Alt+F10 for the toolbar.');
@@ -233,7 +234,7 @@ test('the keys for the search go there, and Escape goes back', async () => {
   await open(text('a', 'One'));
   go('a');
   await press('{Control>}/{/Control}');
-  expect(document.activeElement!.matches('[data-search]')).toBe(true);
+  expect(sure(document.activeElement).matches('[data-search]')).toBe(true);
   await press('{Escape}');
   expect(where()).toBe('a');
 });
@@ -251,7 +252,7 @@ test('a word or a line back also takes away an empty block, once for every press
   go('b');
   await press('{Enter}');
   const held = { key: 'Backspace', altKey: true, repeat: true, bubbles: true, cancelable: true };
-  document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', held));
+  sure(document.activeElement).dispatchEvent(new KeyboardEvent('keydown', held));
   await new Promise((done) => setTimeout(done, 50));
   expect(tell()).toEqual(['text(One)', 'text()']);
 });

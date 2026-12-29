@@ -21,6 +21,7 @@ import {
 import { mostActions, type FormAction } from '../../../server/src/form-content.ts';
 import type { FormResultDays } from '../../../server/src/form-counts.ts';
 import type { FormUse } from '../../../server/src/page-forms.ts';
+import { sure } from '../sure.ts';
 import { useWide } from '../use-phone.ts';
 import { useTask } from '../use-task.ts';
 import { words } from '../words.ts';
@@ -70,7 +71,7 @@ function Actions({
   function change(next: FormAction[]) {
     const at = actions.findIndex(({ id }) => !next.some((other) => other.id === id));
     const removed = actions[at];
-    onActions!(() => next);
+    sure(onActions)(() => next);
     if (!removed) {
       return;
     }
@@ -80,7 +81,7 @@ function Actions({
         label: text.undo,
         onClick: () => {
           undone.close();
-          onActions!((now) =>
+          sure(onActions)((now) =>
             now.length < mostActions && !now.some(({ id }) => id === removed.id)
               ? now.toSpliced(at, 0, removed)
               : now,
@@ -251,7 +252,7 @@ function Results({ id, published }: { id: string; published: boolean }) {
                   {numbers.map(([title, count, detail]) => (
                     <div key={title} className="flex flex-col">
                       <dt className="order-2 text-small text-text-muted">{title}</dt>
-                      <dd className="font-heading m-0 text-[32px] leading-tight">
+                      <dd className="m-0 font-display text-[32px] leading-tight">
                         {number(count)}
                       </dd>
                       {detail && (

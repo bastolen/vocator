@@ -6,6 +6,7 @@ import type { CampaignStart, EventType } from './campaign-content.ts';
 import { eventFieldsOf, type EventField } from './campaign-event-fields.ts';
 import type { Given } from './campaign-plugin-starts.ts';
 import type { FieldValue } from './field-types.ts';
+import { sure } from './sure.ts';
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
@@ -185,7 +186,7 @@ export async function lastEvent(
 export function givenWith(fields: EventField[], values: Record<string, FieldValue>): Given {
   const types = Object.fromEntries(fields.map(({ title, type }) => [title, type]));
   const fitting = Object.entries(values).flatMap(([name, value]) => {
-    const type = Object.hasOwn(types, name) ? types[name]! : typeOfValue(value);
+    const type = Object.hasOwn(types, name) ? sure(types[name]) : typeOfValue(value);
     const fits = asType(value, type);
     return fits === undefined ? [] : [[name, fits, type] as const];
   });

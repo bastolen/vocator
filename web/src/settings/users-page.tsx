@@ -39,6 +39,7 @@ import {
 } from '@vocator/ui-kit';
 
 import { appWords } from '../apps/words.ts';
+import { sure } from '../sure.ts';
 import { usePhone } from '../use-phone.ts';
 import { useRoleName } from '../use-role-name.ts';
 import { useQuickTask, useTask } from '../use-task.ts';
@@ -77,7 +78,7 @@ interface NewLink {
 /** What a dialog on this screen is about. */
 type Task = { kind: 'invite' } | { kind: 'change' | 'reset' | 'delete'; user: User };
 
-const firstName = (user: User) => user.name.split(' ')[0]!;
+const firstName = (user: User) => sure(user.name.split(' ')[0]);
 
 /** The users of Vocator, with their role, their access and the links to log in. */
 export function UsersPage({
@@ -110,7 +111,7 @@ export function UsersPage({
 
   const changeRole = (user: User, roleId: string) =>
     quickly(async () => {
-      const role = roleName(roles.find(({ id }) => id === roleId)!);
+      const role = roleName(sure(roles.find(({ id }) => id === roleId)));
       const reason = text.reasonRole(firstName(user), role);
       await put(user, { roleId }, text.changeTheRole, reason);
       users.reload();
@@ -499,12 +500,12 @@ function InviteDialog({
   async function invite(send: boolean) {
     const action = send ? text.sendInvitation : text.copyLink;
     const reason = { text: text.reasonInvite(email), action };
-    let made: NewLink;
+    let made = undefined as NewLink | undefined;
     const work = async () => {
       made = await api<NewLink>('/users', { json: { email, roleId, send }, reason });
     };
     if (await run(work)) {
-      onInvited(made!, email, send);
+      onInvited(sure(made), email, send);
     }
   }
 
@@ -524,7 +525,7 @@ function InviteDialog({
               icon={LinkSimpleIcon}
               className="sm:me-auto"
               onClick={(event) => {
-                if (event.currentTarget.form!.reportValidity()) {
+                if (sure(event.currentTarget.form).reportValidity()) {
                   void invite(false);
                 }
               }}

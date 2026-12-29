@@ -1,10 +1,12 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { useUser, type FieldTypes, type PartPlaces, type Parts } from '@vocator/plugin-kit/screen';
 import { Loading, Notice, useLanguage, useWords } from '@vocator/ui-kit';
 
 import type { Plugin } from './app.tsx';
 import { ErrorBoundary } from './error-boundary.tsx';
+import { sure } from './sure.ts';
+import { useNewest } from './use-newest.ts';
 import { words } from './words.ts';
 
 /** A part that a plugin adds to a page. */
@@ -50,19 +52,20 @@ export function PluginPartsProvider({
         return;
       }
       started.add(id);
-      import(/* @vite-ignore */ screen!).then(
+      import(/* @vite-ignore */ sure(screen)).then(
         ({ parts = {}, fieldTypes = {} }) =>
           setLoaded((all) => ({ ...all, [id]: { parts, fieldTypes } })),
         () => setLoaded((all) => ({ ...all, [id]: 'failed' })),
       );
     };
   });
+  const known = useMemo(() => ({ plugins, loaded, load }), [plugins, loaded, load]);
   return (
-    <PartsContext value={{ plugins, loaded, load }}>
+    <PartsContext value={known}>
       {plugins
         .filter(({ id, style }) => style && id in loaded)
         .map(({ id, style }) => (
-          <link key={id} rel="stylesheet" href={style!} precedence="default" />
+          <link key={id} rel="stylesheet" href={sure(style)} precedence="default" />
         ))}
       {children}
     </PartsContext>
@@ -85,7 +88,8 @@ export function usePluginParts<Place extends keyof PartPlaces>(place: Place): Ad
     .filter(({ parts }) => parts.length)
     .toSorted((one, other) => one.plugin.title.localeCompare(other.plugin.title));
   const ids = here.map(({ plugin }) => plugin.id).join();
-  useEffect(() => here.forEach(({ plugin }) => load(plugin)), [ids]);
+  const now = useNewest({ here, load });
+  useEffect(() => now.current.here.forEach(({ plugin }) => now.current.load(plugin)), [ids, now]);
 
   return here.flatMap(({ plugin, parts }) =>
     parts.map(({ key, title, titles, description, descriptions }) => {

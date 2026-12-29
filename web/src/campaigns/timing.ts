@@ -5,6 +5,7 @@ import type {
   WaitSettings,
   When,
 } from '../../../server/src/campaign-content.ts';
+import { sure } from '../sure.ts';
 import { campaignWords, type CampaignWords } from './words.ts';
 
 /** Says when a step happens, such as "After 2 days, Mon to Fri, 09:00 to 17:00". */
@@ -38,13 +39,15 @@ function onlyIn(at: Language, only?: Only) {
   }
   const text = wordsOf(at);
   const { days, from, to } = only;
-  const isRow = days.length > 2 && days.at(-1)! - days[0]! === days.length - 1;
+  const [first = 0] = days;
+  const last = days.at(-1) ?? first;
+  const isRow = days.length > 2 && last - first === days.length - 1;
   const names = days.map((day) => weekday(at.locale, day));
   return [
     // Every day is as good as none of them.
     ...(days.length === 7 || !days.length
       ? []
-      : [isRow ? text.range(names[0]!, names.at(-1)!) : names.join(', ')]),
+      : [isRow ? text.range(sure(names[0]), sure(names.at(-1))) : names.join(', ')]),
     ...(from && to ? [text.range(from, to)] : []),
   ];
 }

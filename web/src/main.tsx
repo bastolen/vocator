@@ -10,6 +10,7 @@ import { App } from './app.tsx';
 import { LoginApp } from './login/app.tsx';
 import { isWorkspace } from './session.tsx';
 import './style.css';
+import { sure } from './sure.ts';
 
 // Everything for users is under /auth, so all other addresses are free for something else.
 // With `basename`, a link to /settings goes to /auth/settings, also in a plugin.
@@ -32,7 +33,7 @@ const router = createBrowserRouter(
   { basename: loggedIn ? basename : undefined },
 );
 
-createRoot(document.getElementById('root')!).render(
+createRoot(sure(document.getElementById('root'))).render(
   <StrictMode>
     <LanguageProvider>
       <RouterProvider router={router} />

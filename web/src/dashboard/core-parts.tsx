@@ -39,6 +39,7 @@ import type { Attention } from '../../../server/src/dashboard.ts';
 import { appOf, campaignOf, isolate, useSentence } from '../activity-sentence.ts';
 import { useImportResult } from '../imports/use-imports.ts';
 import { importWords } from '../imports/words.ts';
+import { sure } from '../sure.ts';
 import { usePhone } from '../use-phone.ts';
 import { useWhen } from '../when.ts';
 import { Part } from './part.tsx';
@@ -79,10 +80,12 @@ function Filled({ text, values = {} }: { text: string; values?: AttentionRow['va
       return number(value);
     }
     if (typeof value === 'string') {
+      // eslint-disable-next-line react/no-array-index-key -- The same one can be there twice, and it has no state.
       return <bdi key={index}>{value}</bdi>;
     }
     if ('code' in value) {
       return (
+        // eslint-disable-next-line react/no-array-index-key -- The same one can be there twice, and it has no state.
         <code key={index} dir="ltr" className="font-mono">
           {value.code}
         </code>
@@ -109,6 +112,7 @@ function AttentionPart() {
                 const action = row.actions?.[language] ?? row.action;
                 return (
                   <ListItem
+                    // eslint-disable-next-line react/no-array-index-key -- The same one can be there twice, and it has no state.
                     key={index}
                     before={<IconTile icon={icons[icon] ?? WarningIcon} tone={tones[level]} />}
                     title={
@@ -155,7 +159,7 @@ function SegmentsPart() {
     if (!first) {
       return;
     }
-    const change = number(people - first.people!, { signDisplay: 'exceptZero' });
+    const change = number(people - sure(first.people), { signDisplay: 'exceptZero' });
     if (first === points[0]) {
       return text.inDays(change);
     }

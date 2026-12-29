@@ -33,6 +33,7 @@ import { useMergeSources } from '../emails/merge-fields.ts';
 import { ValueField } from '../fields/field-value.tsx';
 import { useFields, type ContactField } from '../fields/use-fields.ts';
 import { actionWords as formWords } from '../forms/action-words.ts';
+import { sure } from '../sure.ts';
 import { actionWords } from './action-words.ts';
 import { useCampaign, type OwnTools } from './context.ts';
 import { campaignWords } from './words.ts';
@@ -126,6 +127,7 @@ export function ChangeFields({ settings: { changes }, onChange }: Props<FieldsSe
         {shown.map((change, index) => {
           const field = fields.find(({ name }) => name === change.field);
           return (
+            // eslint-disable-next-line react/no-array-index-key -- A row has nothing of its own that stays the same while someone types.
             <li key={index} className="flex flex-col gap-4 rounded-control bg-surface-tint p-4">
               <div className="flex items-end gap-2">
                 <div className="min-w-0 grow">
@@ -135,10 +137,10 @@ export function ChangeFields({ settings: { changes }, onChange }: Props<FieldsSe
                     options={fields.map(({ name, title }) => ({ value: name, label: title }))}
                     value={field ? change.field : ''}
                     onChange={(name) => {
-                      const next = fields.find((field) => field.name === name)!;
+                      const next = sure(fields.find((field) => field.name === name));
                       // Another field can have another type, so the value of the last one goes.
                       const how =
-                        waysFor(next).find((way) => way === change.how) ?? waysFor(next)[0]!;
+                        waysFor(next).find((way) => way === change.how) ?? sure(waysFor(next)[0]);
                       put(index, changeOf(name, how));
                     }}
                   />

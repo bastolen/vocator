@@ -2,6 +2,7 @@ import { useLanguage, useWords } from '@vocator/ui-kit';
 
 import { activityWords } from './activity-words.ts';
 import { isStandard, useGroupTitle, useStandardTitle } from './fields/groups.ts';
+import { sure } from './sure.ts';
 import { words } from './words.ts';
 
 /** Keeps a name from mixing up the direction of the sentence around it, as `<bdi>` does. */
@@ -63,6 +64,6 @@ export function useSentence() {
     }
     const places: Record<string, string> = { who: userName ? who : 'Vocator', what };
     const sentence = plugin.sentences[language] ?? plugin.sentence;
-    return sentence.replace(/\{(who|what)\}/g, (_, place: string) => places[place]!);
+    return sentence.replace(/\{(who|what)\}/g, (_, place: string) => sure(places[place]));
   };
 }

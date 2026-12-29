@@ -20,7 +20,8 @@ import {
   type Network,
   type Social,
 } from '../../../server/src/email-content.ts';
-import { finalOf, Frame, type Tools } from './block.tsx';
+import { sure } from '../sure.ts';
+import { finalOf, Frame, type Tools } from './block-parts.tsx';
 import { LinkField } from './link-field.tsx';
 import { boxCss, classesOf, textCss } from './look.ts';
 import { enter } from './media.tsx';
@@ -45,11 +46,11 @@ export function SocialBlock({
   const { size, gap, toName } = sizesOf(block);
   const hasError = tools.errorOf(block.id).length > 0;
   const final = finalOf(block, tools);
-  const src = (network: Network) => iconPath(network, final.background!);
+  const src = (network: Network) => iconPath(network, sure(final.background));
 
   const put = (links: Social['links']) => tools.change({ ...block, links }, '');
   const write = (index: number, change: Partial<Social['links'][number]>) =>
-    tools.change({ ...block, links: links.with(index, { ...links[index]!, ...change }) });
+    tools.change({ ...block, links: links.with(index, { ...sure(links[index]), ...change }) });
   /** After the menu, or a button that went away, gave the focus back. */
   const focus = (index: number, what: string) =>
     requestAnimationFrame(() => {
@@ -65,7 +66,7 @@ export function SocialBlock({
     focus(links.length, '[role=textbox]');
   }
   function move(from: number, by: number) {
-    put(links.toSpliced(from, 1).toSpliced(from + by, 0, links[from]!));
+    put(links.toSpliced(from, 1).toSpliced(from + by, 0, sure(links[from])));
     focus(
       from + by,
       by < 0 ? 'button:not(:disabled)' : 'button:nth-of-type(2):not(:disabled), button',
@@ -92,6 +93,7 @@ export function SocialBlock({
                 const title = `${number(index + 1)}. ${text.networks[network]}`;
                 const wrong = hasError ? linkProblem(link.trim()) : undefined;
                 return (
+                  // eslint-disable-next-line react/no-array-index-key -- A row has nothing of its own that stays the same while someone types.
                   <li key={index}>
                     <div role="group" aria-label={title} className="flex flex-col gap-3">
                       <div className="flex items-center">
@@ -187,6 +189,7 @@ export function SocialBlock({
           >
             {links.map(({ network, name }, index) => (
               <li
+                // eslint-disable-next-line react/no-array-index-key -- A row has nothing of its own that stays the same while someone types.
                 key={index}
                 className="flex items-center py-1"
                 style={{ marginInline: gap / 2, gap: toName }}

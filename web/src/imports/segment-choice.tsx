@@ -4,6 +4,7 @@ import { useApi } from '@vocator/plugin-kit/screen';
 import { ChoiceField, useWords } from '@vocator/ui-kit';
 
 import type { SegmentRow } from '../segments/use-segments.ts';
+import { useNewest } from '../use-newest.ts';
 import { importWords } from './words.ts';
 
 const newSegment = 'new';
@@ -21,12 +22,13 @@ export function SegmentChoice({
 }) {
   const text = useWords(importWords);
   const { data = [], reload } = useApi<SegmentRow[]>('/segments');
+  const now = useNewest({ data, reload });
   useEffect(() => {
     // Someone just made it.
-    if (value && !data.some(({ id }) => id === value)) {
-      reload();
+    if (value && !now.current.data.some(({ id }) => id === value)) {
+      now.current.reload();
     }
-  }, [value]);
+  }, [value, now]);
   return (
     <ChoiceField
       label={text.segment}

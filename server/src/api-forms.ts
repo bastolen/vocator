@@ -21,6 +21,7 @@ import { openFields, showAnswers } from './form-entries.ts';
 import type { PluginQuestions } from './form-questions.ts';
 import { picturesOf } from './form-routes.ts';
 import { pageOf as pageOfVisit } from './form-visits.ts';
+import { sure } from './sure.ts';
 
 const Time = z.iso.datetime();
 const Id = z.object({ id: z.uuid().describe('The ID of the form.') });
@@ -271,7 +272,7 @@ export const formRequests = (tools: ApiTools): Record<string, ApiRequest> => {
       async run({ db, query: { after } }) {
         const from = readCursor(after, z.tuple([z.uuid()]));
         const rows = await readForms(db)
-          .$if(from !== undefined, (query) => query.where('id', '>', from![0]))
+          .$if(from !== undefined, (query) => query.where('id', '>', sure(from)[0]))
           .orderBy('id')
           .limit(tools.pageSize + 1)
           .execute();
@@ -327,12 +328,12 @@ export const formRequests = (tools: ApiTools): Record<string, ApiRequest> => {
         const form = await findForm(db, id);
         const read = readGiven(form.published, body.answers, questions);
         const visit = { form: id, id: crypto.randomUUID(), ...pageOfVisit(body.page) };
-        const entry = await entries!.keep(db, form, visit, read, {
+        const entry = await sure(entries).keep(db, form, visit, read, {
           ...{ address: body.address ?? address, spam: [] },
           app: { id: app.id, name: app.name },
         });
-        afterwards(() => entries!.follow(id, entry!.id, visit, []));
-        return { id: entry!.id, after: shownAfter(form.published.after) };
+        afterwards(() => sure(entries).follow(id, sure(entry).id, visit, []));
+        return { id: sure(entry).id, after: shownAfter(form.published.after) };
       },
     }),
 
@@ -363,9 +364,9 @@ export const formRequests = (tools: ApiTools): Record<string, ApiRequest> => {
         }
         const rows = await readEntries(db, id)
           .where('spam', spam === 'true' ? 'is not' : 'is', null)
-          .$if(from !== undefined, (query) => query.where('formEntries.id', '>', from![0]))
+          .$if(from !== undefined, (query) => query.where('formEntries.id', '>', sure(from)[0]))
           .$if(since !== undefined, (query) =>
-            query.where('formEntries.createdAt', '>=', new Date(since!)),
+            query.where('formEntries.createdAt', '>=', new Date(sure(since))),
           )
           .orderBy('formEntries.id')
           .limit(tools.pageSize + 1)
@@ -496,7 +497,7 @@ function stepsOf(
     if (block.type === 'step') {
       steps.push({ showIf: checksOf(block), blocks: [] });
     } else {
-      steps.at(-1)!.blocks.push(block);
+      sure(steps.at(-1)).blocks.push(block);
     }
   }
   return steps.map(({ showIf, blocks }) => ({ showIf, blocks: show<Block>(blocks) }));
@@ -597,7 +598,7 @@ async function shownEntries(db: Kysely<Database>, app: ApiApp, rows: EntryRow[])
     const seen = answers.filter(({ value }) => value !== null);
     return {
       ...{ id, createdAt: createdAt.toISOString(), app, spam: spam !== null, address, page, utm },
-      answers: Object.fromEntries(seen.map(({ name, value }) => [name, value!])),
+      answers: Object.fromEntries(seen.map(({ name, value }) => [name, sure(value)])),
       labels: Object.fromEntries(seen.flatMap(({ name, label }) => (label ? [[name, label]] : []))),
       consents: Object.fromEntries(
         seen.flatMap(({ name, consent }) => (consent ? [[name, consent]] : [])),

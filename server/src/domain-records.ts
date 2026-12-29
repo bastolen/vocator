@@ -1,6 +1,7 @@
 import type { DnsRecord, DomainPart } from '@vocator/plugin-kit/server';
 
 import type { FindTxt } from './dns.ts';
+import { sure } from './sure.ts';
 
 /** Inboxes stop with a mistake after so many. */
 const mostLookups = 10;
@@ -36,7 +37,7 @@ async function countLookups(record: string, findTxt: FindTxt): Promise<number> {
   let count = 0;
   const open = [record];
   while (open.length && count <= mostLookups) {
-    for (const term of open.pop()!.split(/\s+/).slice(1)) {
+    for (const term of sure(open.pop()).split(/\s+/).slice(1)) {
       const [, other] = term.match(/^(?:[+?~-]?include:|redirect=)(.+)$/i) ?? [];
       if (other || /^[+?~-]?(a|mx|ptr|exists)([:/]|$)/i.test(term)) {
         count++;
@@ -95,7 +96,7 @@ export async function checkDkim(name: string, findTxt: FindTxt): Promise<DomainP
     return { state: 'wrong', why: 'missing', name };
   }
   const tags = readTags(found);
-  const key = Buffer.from(tags.get('p')!.replace(/\s/g, ''), 'base64');
+  const key = Buffer.from(sure(tags.get('p')).replace(/\s/g, ''), 'base64');
   if (!key.length) {
     return { state: 'wrong', why: 'empty', name, found };
   }

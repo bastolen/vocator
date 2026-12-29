@@ -8,6 +8,7 @@ import { LanguageProvider, Toasts } from '@vocator/ui-kit';
 
 import type { FieldGroup } from '../../../server/src/contact-field-groups.ts';
 import '../style.css';
+import { sure } from '../sure.ts';
 import { FieldsPage } from './fields-page.tsx';
 
 const user = { may: () => true } as unknown as CurrentUser;
@@ -86,10 +87,12 @@ const handle = (title: string) => page.getByRole('button', { name: `Move \u2068$
 /** Holds the first and moves it over the second, a bit below the middle. */
 function drag(from: string, to: string) {
   const middle = (selector: string) => {
-    const { left, top, width, height } = document.querySelector(selector)!.getBoundingClientRect();
+    const { left, top, width, height } = sure(
+      document.querySelector(selector),
+    ).getBoundingClientRect();
     return { clientX: left + width / 2, clientY: top + height / 2 + 4 };
   };
-  const element = document.querySelector(from)!;
+  const element = sure(document.querySelector(from));
   const send = (type: string, at: object) =>
     element.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 7, ...at }));
   send('pointerdown', middle(from));

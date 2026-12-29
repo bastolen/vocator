@@ -1,4 +1,5 @@
 import type { CampaignStep } from './campaign-content.ts';
+import { sure } from './sure.ts';
 
 /**
  * How the steps of a campaign follow each other. A step with `paths`, such as a split, is always the
@@ -61,7 +62,7 @@ export function reachable(from: string, ways: Map<string, string[]>) {
   const found = new Set<string>();
   const open = [from];
   while (open.length) {
-    for (const id of ways.get(open.pop()!) ?? []) {
+    for (const id of ways.get(sure(open.pop())) ?? []) {
       if (found.has(id)) {
         continue;
       }
@@ -85,7 +86,7 @@ export function hasNoCircles(steps: CampaignStep[]) {
       return false;
     }
     above.add(id);
-    const fine = ways.get(id)!.every(isFine);
+    const fine = sure(ways.get(id)).every(isFine);
     above.delete(id);
     done.add(id);
     return fine;

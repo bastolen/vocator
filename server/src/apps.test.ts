@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeAll, expect, test, vi } from 'vitest';
 
 import { hashKey, makeKey } from './app-keys.ts';
 import type { Mail } from './mail.ts';
+import { sure } from './sure.ts';
 import { createTestDatabase, startVocator, type Send } from './testing.ts';
 
 const { db, drop } = await createTestDatabase();
@@ -378,7 +379,7 @@ test('the maker gets an email 14 days and 1 day before the end, each once', asyn
       subject: expect.stringContaining(json.name),
     }),
   ]);
-  expect(sent[0]!.text).toContain(`${vocator.publicUrl}/auth/settings/api/${id}`);
+  expect(sure(sent[0]).text).toContain(`${vocator.publicUrl}/auth/settings/api/${id}`);
   await endsIn(0.5);
   await tellAboutApps();
   expect(sent).toHaveLength(2);

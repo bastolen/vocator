@@ -2,7 +2,7 @@ import { useWords } from '@vocator/ui-kit';
 
 import type { Image } from '../../../server/src/email-content.ts';
 import { PictureField } from '../pictures/picture-field.tsx';
-import { finalOf, Frame, type Tools } from './block.tsx';
+import { finalOf, Frame, type Tools } from './block-parts.tsx';
 import { LinkField } from './link-field.tsx';
 import { mediaWords } from './media-words.ts';
 import { PictureLook, enter, NoPicture, Uploading } from './media.tsx';

@@ -95,6 +95,7 @@ export function Dialog({
   );
 
   return (
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Escape closes it
     <dialog
       ref={dialog}
       data-surface="white"
