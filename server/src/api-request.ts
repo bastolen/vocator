@@ -2,6 +2,7 @@ import type { ApiRequest } from '@vocator/plugin-kit/server'
 import { z } from 'zod'
 import { refuse } from './api-errors.ts'
 import type { Auth } from './auth.ts'
+import type { CampaignRuns } from './campaign-runs.ts'
 import type { FieldTypes } from './contact-fields.ts'
 import type { PluginWays } from './duplicates.ts'
 import type { EntryWork } from './form-entries.ts'
@@ -74,6 +75,7 @@ export const apiTools = ({
   plugins = createPluginBlocks(),
   questions = createPluginQuestions(),
   entries,
+  campaigns,
   activityDays = 31,
   auth,
   mail,
@@ -94,6 +96,8 @@ export const apiTools = ({
   questions?: PluginQuestions
   /** For what people send with a form. */
   entries?: EntryWork
+  /** For starting campaigns. */
+  campaigns?: Pick<CampaignRuns, 'startWithApp'>
   /** After how many days an entry of the activity log is not shown any more. */
   activityDays?: number
   /** For the emails to users. */
@@ -103,7 +107,7 @@ export const apiTools = ({
   broadcasts?: Broadcasts
 }) => ({
   ...{ fieldTypes, ways, rules, country, checkFew, activityDays, pageSize, auth, mail, sending, broadcasts },
-  ...{ questions, entries },
+  ...{ questions, entries, campaigns },
   maker: { publicUrl, plugins },
   /** Makes an answer of rows, of which there is one more than fits when there is a next page. */
   page<Row, Item>(

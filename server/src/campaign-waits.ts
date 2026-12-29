@@ -84,7 +84,8 @@ function isSame(same: Same[] = [], values: RawBuilder<unknown>): Condition {
         ? (standard[name] ?? sql`contacts.fields -> ${name}`)
         : source === 'entry'
           ? sql`run.context -> 'entry' -> 'answers' -> ${name}`
-          : sql`run.context -> 'given' -> 'values' -> ${name}`
+          : // Of a plugin or of another system.
+            sql`run.context -> 'given' -> 'values' -> ${name}`
     return sql`${text(sql`(${values} -> ${value})`)} = ${text(sql`(${own})`)}`
   })
   return all.length ? sql`(${sql.join(all, sql` and `)})` : sql`true`

@@ -25,7 +25,7 @@ import {
   tellAboutPauses,
 } from './campaign-pauses.ts'
 import { createWaits, keepEvent } from './campaign-waits.ts'
-import { addEvent } from './contact-events.ts'
+import { addEvent, type AppName } from './contact-events.ts'
 import { fail } from './errors.ts'
 import type { PluginRules } from './rule-query.ts'
 import type { FieldType, FieldValue } from './field-types.ts'
@@ -49,6 +49,8 @@ export interface Context {
   /** The segment that someone joined, as it was called then, and when that was. */
   segment?: { id: string; name: string; joined: string }
   given?: Given
+  /** The app that started it through the API. */
+  app?: AppName
   /** When campaigns started each other before this run, so that does not go on forever. */
   chain?: string[]
 }
@@ -64,6 +66,8 @@ export type StartResult = HandResult | 'not-live' | 'circle'
  * that someone ended because a step did not work. */
 export type EndReason =
   | 'end' | 'leave' | 'exit' | 'not-spam' | 'left-segment' | 'stopped' | 'new-version' | 'failed'
+  /** An app ended it through the API. */
+  | 'app'
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
@@ -355,6 +359,32 @@ export function createCampaignRuns({ db, steps, starts, rules, timeZone, mail, p
     return results
   }
 
+  /** Starts one campaign for a contact, for an app. It says why when no run started. */
+  async function startWithApp(
+    db: Kysely<Database>,
+    campaignId: string,
+    { contactId, given, app, userId }: { contactId: string; given?: Given; app: AppName; userId?: string },
+  ): Promise<{ result: Exclude<StartResult, 'circle'>; run?: string }> {
+    const campaign = await liveNow(db).where('campaigns.id', '=', campaignId).executeTakeFirst()
+    if (!campaign) return { result: 'not-live' }
+    const { pausedAt, ...live } = campaign
+    const once = `app:${crypto.randomUUID()}`
+    const start = { contactId, context: { ...(given && { given }), app }, once, userId }
+    if (pausedAt) {
+      await keep(db, campaignId, start)
+      return { result: 'kept' }
+    }
+    const result = (await startOne(db, live, start)) ?? 'before'
+    if (result !== 'started') return { result }
+    const { id } = await db
+      .selectFrom('campaignRuns')
+      .select('id')
+      .where('campaignId', '=', campaignId)
+      .where('once', '=', once)
+      .executeTakeFirstOrThrow()
+    return { result, run: id }
+  }
+
   const keep = (db: Kysely<Database>, campaignId: string, start: Start) =>
     db
       .insertInto('campaignKeptStarts')
@@ -446,10 +476,11 @@ export function createCampaignRuns({ db, steps, starts, rules, timeZone, mail, p
     const details = {
       campaign: { id: campaignId, name, run: run.id },
       ...(context.entry && { form: { ...context.entry.form, entry: context.entry.id } }),
-      ...(context.given && {
+      ...(context.given?.title && {
         began: { title: context.given.title, titles: context.given.titles },
       }),
       ...(from && { by: { id: from.id, name: from.name } }),
+      ...(context.app && { app: context.app }),
       ...(context.segment && { joined: { id: context.segment.id, name: context.segment.name } }),
     }
     const by = userId ?? undefined
@@ -645,6 +676,7 @@ export function createCampaignRuns({ db, steps, starts, rules, timeZone, mail, p
     endSpam,
     startWithPlugin,
     startByHand,
+    startWithApp,
     momentFor: dueAt,
     findExit: exits.findExit,
 
@@ -741,7 +773,7 @@ const fits = ({ entry, segment, given }: Context, start: CampaignStart) =>
 
 /** What the steps can use of the start, by the names in merge tags. */
 export const valuesOf = ({ entry, segment, given }: Context) => ({
-  ...prefixed('start', given?.values ?? {}),
+  ...prefixed(given?.start === 'event' ? 'event' : 'start', given?.values ?? {}),
   ...prefixed('entry', entry?.answers ?? {}),
   ...(segment && { 'segment:name': segment.name, 'segment:joined': segment.joined }),
 })

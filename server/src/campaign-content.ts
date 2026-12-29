@@ -130,7 +130,7 @@ export const ResponseSettings = z.object({
 export type ResponseSettings = z.infer<typeof ResponseSettings>
 
 /** The answer to `value` has to be the same as `as`, such as `entry:course` or `contact:city`. */
-const Same = z.object({ value: Words(200), as: z.string().max(200).regex(/^(entry|start|contact):/) })
+const Same = z.object({ value: Words(200), as: z.string().max(200).regex(/^(entry|start|event|contact):/) })
 export type Same = z.infer<typeof Same>
 const same = { same: z.array(Same).max(5).optional() }
 
@@ -324,6 +324,9 @@ const again = {
   /** While a contact is in it, a new start does nothing. */
   single: z.literal(true).optional(),
 }
+export const eventTypes = ['text', 'number', 'date', 'date-time', 'yes-no'] as const
+export type EventType = (typeof eventTypes)[number]
+
 const Start = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('form'),
@@ -347,6 +350,17 @@ const Start = z.discriminatedUnion('type', [
     start: z.string().max(200).regex(/^[\w.-]+:[\w-]+$/),
     /** To say which one is missing. */
     pluginName: Words(200).optional(),
+    ...again,
+  }),
+  z.object({
+    /** Another system starts it for a contact, through the API. */
+    type: z.literal('event'),
+    /** Names that someone typed, or that have another type than Vocator thought. */
+    types: z
+      .array(z.object({ name: z.string().regex(/^[\w.-]{1,150}$/), type: z.enum(eventTypes) }))
+      .max(300)
+      .refine((all) => new Set(all.map(({ name }) => name)).size === all.length)
+      .optional(),
     ...again,
   }),
 ])

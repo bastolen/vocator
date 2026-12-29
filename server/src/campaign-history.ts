@@ -1,6 +1,7 @@
 import type { Database, User } from '@vocator/plugin-kit/server'
 import type { Kysely } from 'kysely'
-import { formOf, type CampaignContent, type CampaignStep } from './campaign-content.ts'
+import type { EventName } from './campaign-event-fields.ts'
+import { formOf, type EventType, type CampaignContent, type CampaignStep } from './campaign-content.ts'
 import { allSteps } from './campaign-paths.ts'
 import { rulesOf } from './campaign-waits.ts'
 import type { Context, EndReason, StepDetails } from './campaign-runs.ts'
@@ -24,6 +25,8 @@ export interface RunShown {
   campaign: string
   version: number
   form?: string
+  /** What another system could send with the start. */
+  names?: EventName[]
   endedAt: Date | null
   reason: EndReason | null
   /** The rules that ended it early. */
@@ -68,6 +71,11 @@ export async function readRuns(
     const steps = new Map(allSteps(content.steps).map((step) => [step.id, step]))
     shown.set(id, {
       ...{ campaign: campaignId, version: number, form: formOf(content.start) },
+      ...(context.given?.start === 'event' && {
+        names: Object.entries(context.given.types).map(([name, type]) => ({
+          ...{ name, type: type as EventType },
+        })),
+      }),
       ...{ endedAt: run.endedAt, reason: run.reason, failed: run.failed },
       ...(run.reason === 'exit' && exitOf(content, run.exitRule, (rules) => isClosed(rules, context))),
       isAtEnd: !run.endedAt && !now,

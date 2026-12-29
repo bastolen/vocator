@@ -247,6 +247,24 @@ Nothing comes with such a start. An email shows the default text of a merge tag,
 last path. Someone who went through the campaign before, or who is still in it, does not start when the campaign does not
 allow that. Vocator says so.
 
+### Another system
+
+A shop or a booking system can start the campaign for a contact, [through the API](../api/campaigns.md). Next to the canvas you
+get the address, and an example to copy for whoever builds it.
+
+The steps can use everything that the other system sends, such as the number of an order. Vocator learns which values there are from
+the requests, so they are in the list after the first one. The campaign does not have to be live for that. Before the first request
+you can also:
+
+- **Paste an example** in JSON. Vocator only reads which values are in it.
+- **Add a name** by hand, such as `order.number`.
+
+Next to each value you see an example from the last request, and its type. Choose another type when Vocator has it wrong, for example
+when an order number is a text. You need to be allowed to see the contact of that request to see the examples.
+
+When a value is missing or of another type, an email shows the default text, someone takes the last path of a split, and a wait
+for that value holds nobody.
+
 ### Something in a plugin
 
 [Plugins](../plugins/campaign-starts.md) can add other ways to start, such as an order in a webshop.

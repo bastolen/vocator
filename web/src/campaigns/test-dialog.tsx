@@ -24,11 +24,12 @@ import { useSayWho } from './path-fields.tsx'
 import { describe, pathTitles, useStepKinds } from './steps.tsx'
 import { actionWords } from './action-words.ts'
 import { isAboutOther } from './wait-steps.ts'
+import { eventWords } from './event-words.ts'
 import { campaignWords } from './words.ts'
 
 /** As the browser gets it. */
 type Answer = Omit<TestAnswer, 'start' | 'next'> & {
-  start: { entry?: string; isEmpty?: true }
+  start: { entry?: string; event?: string; isEmpty?: true }
   next?: { step: string; at: string; isHidden?: true }
 }
 interface Row {
@@ -54,6 +55,7 @@ export function TestDialog({
   onClose: () => void
 }) {
   const text = useWords(campaignWords)
+  const event = useWords(eventWords)
   const { inTest } = useWords(actionWords)
   const own = useWords(words)
   const { date } = useLanguage()
@@ -208,6 +210,11 @@ export function TestDialog({
           {start === 'form' && (
             <p className="text-text-muted">
               {answer.start.entry ? text.testEntry(moment(answer.start.entry)) : text.testNoEntry}
+            </p>
+          )}
+          {start === 'event' && (
+            <p className="text-text-muted">
+              {answer.start.event ? event.test(moment(answer.start.event)) : event.testEmpty}
             </p>
           )}
           {start === 'plugin' && <p className="text-text-muted">{text.testNoStart}</p>}

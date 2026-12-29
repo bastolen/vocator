@@ -33,6 +33,8 @@ import { ExitRules } from './exit-rules.tsx'
 import { startFields, startId, StartWith, useStartLook } from './start-choice.tsx'
 import { useStepKinds } from './steps.tsx'
 import { WhenFields } from './time-fields.tsx'
+import { EventAddress, EventData } from './event-start.tsx'
+import { eventWords } from './event-words.ts'
 import { campaignWords } from './words.ts'
 
 /** Next to the canvas, or in a dialog on a phone. */
@@ -133,6 +135,7 @@ export function StartPanel({
   const [wasOpen] = useState(Boolean(spam))
   const text = useWords(campaignWords)
   const { may } = useUser()
+  const event = useWords(eventWords)
   const isSegment = start.type === 'segment'
   const { language } = useLanguage()
   const { icon, title, name } = useStartLook(start, choices)
@@ -143,6 +146,7 @@ export function StartPanel({
   return (
     <Panel {...panel} title={title} icon={icon}>
       <Problems problems={problems} />
+      {start.type === 'event' && <EventAddress start={start} event={choices.event} />}
       <Fields mayEdit={mayEdit}>
         <StartWith
           {...{ start, choices, onChange }}
@@ -166,7 +170,13 @@ export function StartPanel({
         )}
         <Switch
           label={text.startAgain}
-          hint={isSegment ? text.joinAgainHint : text.startAgainHint}
+          hint={
+            isSegment
+              ? text.joinAgainHint
+              : start.type === 'event'
+                ? event.startAgainHint
+                : text.startAgainHint
+          }
           on={!start.once}
           onChange={(on) => onChange({ ...start, once: on ? undefined : true, single: undefined })}
         />
@@ -191,7 +201,9 @@ export function StartPanel({
           </More>
         )}
       </Fields>
-      {name !== undefined && (
+      {start.type === 'event' ? (
+        <EventData {...{ start, onChange, mayEdit }} event={choices.event} />
+      ) : name !== undefined && (
         <>
           {start.type !== 'plugin' && may(permission) && (
             <Button kind="second" size="small" to={address} className="self-start">

@@ -273,12 +273,12 @@ export interface ActivityKind {
  *
  *   "exportFormats": [{ "key": "json", "title": "JSON", "extension": "json" }]
  *
- * It can add a source of merge tags, for what emails can fill in. This one is `{{event:title}}`. With
+ * It can add a source of merge tags, for what emails can fill in. This one is `{{workshop:title}}`. With
  * `"pages": true`, landing pages can use it too:
  *
  *   "mergeSources": [{
- *     "key": "event", "title": "Event", "titles": { "nl": "Evenement" },
- *     "fields": [{ "name": "title", "title": "Event title", "sample": "Wheel throwing" }]
+ *     "key": "workshop", "title": "Workshop", "titles": { "nl": "Workshop" },
+ *     "fields": [{ "name": "title", "title": "Workshop title", "sample": "Wheel throwing" }]
  *   }]
  *
  * It can add rules for segments. The type is one of a contact field, but not several choices:
@@ -951,8 +951,8 @@ function findExportFormatMistake({ exportFormats = [], permissions = [] }: Manif
 }
 
 function findSourceMistake({ mergeSources = [] }: Manifest) {
-  // What comes with the start of a campaign has the last three of these.
-  const keys = new Set(['contact', 'email', 'data', 'entry', 'segment', 'start'])
+  // What comes with the start of a campaign has the last four.
+  const keys = new Set(['contact', 'email', 'data', 'entry', 'segment', 'start', 'event'])
   for (const { key, title, pages, fields } of mergeSources) {
     if (typeof key !== 'string' || !/^[a-z][a-z0-9-]{0,59}$/.test(key)) {
       return `"${key}" cannot be the key of a source of merge tags.`

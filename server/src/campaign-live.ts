@@ -3,8 +3,10 @@ import type { Request, Router } from 'express'
 import { sql, type Kysely } from 'kysely'
 import { z } from 'zod'
 import type { Kind } from './activity.ts'
+import { byPerson } from './by.ts'
 import { addFailureRoutes } from './campaign-failures.ts'
 import { stepsOf, type CampaignContent, type CampaignProblem } from './campaign-content.ts'
+import { countRuns, findToChange, goOn, pause, type Counted } from './campaign-control.ts'
 import { noPause, noPlan, type PauseReason } from './campaign-pauses.ts'
 import { addResultRoutes } from './campaign-results.ts'
 import { endRuns, type CampaignRuns } from './campaign-runs.ts'
@@ -29,7 +31,7 @@ const Live = z.object({
   /** After this, nobody new starts. */
   until: Moment.optional(),
 })
-const Continue = z.object({
+export const Continue = z.object({
   /** Whether the waits last longer by the time of the pause. Otherwise, those that ended go on now. */
   waitLonger: z.boolean(),
   /** Whether what was kept during the pause still starts a run. */
@@ -103,7 +105,7 @@ export type WriteCampaign = (
 interface Options {
   db: Kysely<Database>
   allow: PluginContext['allow']
-  problemsOf: (content: CampaignContent) => Promise<CampaignProblem[]>
+  problemsOf: (id: string, content: CampaignContent) => Promise<CampaignProblem[]>
   usesOf: (content: CampaignContent) => CampaignUse[]
   write: WriteCampaign
   timeZone: () => Promise<string>
@@ -122,7 +124,7 @@ export function addLiveRoutes(router: Router, options: Options) {
     const { revision, endOlder, at, until } = Live.parse(request.body)
     const { user } = request
     const { draft: checked } = await find(db, id)
-    if ((await problemsOf(checked)).length) {
+    if ((await problemsOf(id, checked)).length) {
       throw fail(409, 'Something is still missing in this campaign.', 'campaign-problems')
     }
     const live = await db
@@ -207,58 +209,16 @@ export function addLiveRoutes(router: Router, options: Options) {
 
   router.post('/:id/pause', allow('campaigns.run'), async (request, response) => {
     const { id } = Id.parse(request.params)
-    await db.transaction().execute(async (transaction) => {
-      const { name, liveVersion, pausedAt } = await findToChange(transaction, id)
-      if (pausedAt) return
-      const [counts] = await countRuns(transaction, id)
-      if (!liveVersion && !counts?.runsNow) {
-        throw fail(409, 'Nothing happens in this campaign.', 'campaign-not-live')
-      }
-      await transaction
-        .updateTable('campaigns')
-        .set({ pausedAt: sql`now()`, pausedBy: request.user.id })
-        .where('id', '=', id)
-        .execute()
-      await write(transaction, request, 'campaign.paused', { id, name })
-    })
+    await db.transaction().execute((transaction) => pause(transaction, id, byPerson(request)))
     response.json({ id })
   })
 
   router.post('/:id/continue', allow('campaigns.run'), async (request, response) => {
     const { id } = Id.parse(request.params)
-    const { waitLonger, startKept } = Continue.parse(request.body)
-    await db.transaction().execute(async (transaction) => {
-      const { name, pausedAt } = await findToChange(transaction, id)
-      if (!pausedAt) return
-      const longer = (column: 'due_at' | 'failing_since') =>
-        sql<Date>`${sql.ref(column)} + (now() - ${pausedAt}::timestamptz)`
-      await transaction
-        .updateTable('campaignRuns')
-        // Trying again for a day does not count the pause either.
-        .set({ failingSince: longer('failing_since') })
-        .$if(waitLonger, (query) =>
-          query.set({
-            dueAt: sql`case when due_at > ${pausedAt}::timestamptz then ${longer('due_at')} else due_at end`,
-          }),
-        )
-        .where('campaignId', '=', id)
-        .where('endedAt', 'is', null)
-        .execute()
-      if (!startKept) {
-        await transaction
-          .deleteFrom('campaignKeptStarts')
-          .where('campaignId', '=', id)
-          // Who joined a segment right before the pause would have started too.
-          .where('at', '>', pausedAt)
-          .execute()
-      }
-      await transaction
-        .updateTable('campaigns')
-        .set({ ...noPause, continuedAt: sql`now()` })
-        .where('id', '=', id)
-        .execute()
-      await write(transaction, request, 'campaign.continued', { id, name })
-    })
+    const choices = Continue.parse(request.body)
+    await db
+      .transaction()
+      .execute((transaction) => goOn(transaction, id, choices, byPerson(request)))
     response.json({ id })
   })
 
@@ -356,18 +316,6 @@ const find = async (db: Kysely<Database>, id: string) => {
   return campaign
 }
 
-/** Nobody else changes it until the end of the transaction. */
-const findToChange = async (transaction: Kysely<Database>, id: string) => {
-  const campaign = await transaction
-    .selectFrom('campaigns')
-    .select(['name', 'liveVersion', 'plannedVersion', 'pausedAt'])
-    .where('id', '=', id)
-    .forUpdate()
-    .executeTakeFirst()
-  if (!campaign) throw noCampaign()
-  return campaign
-}
-
 /** Nobody was in this version, unless a form was sent right after its moment. Then it stays. */
 async function removePlan(transaction: Kysely<Database>, id: string, version: string) {
   // The draft can be another one than the version that stays live.
@@ -388,22 +336,6 @@ async function removePlan(transaction: Kysely<Database>, id: string, version: st
     .executeTakeFirstOrThrow()
   if (!isUsed) await transaction.deleteFrom('campaignVersions').where('id', '=', version).execute()
   return { number }
-}
-
-type Counted = RunCounts & { version: string | null }
-
-/** Counts the runs of a campaign together, or for each version. */
-async function countRuns(db: Kysely<Database>, id: string, by?: 'version') {
-  const { rows } = await sql<Counted>`
-    select ${by ? sql`version_id` : sql`null`} as version,
-      count(contact_id)::int as runs, count(distinct contact_id)::int as people,
-      count(*) filter (where ended_at is null)::int as runs_now,
-      count(distinct contact_id) filter (where ended_at is null)::int as people_now,
-      count(*) filter (where ended_at is null and failed)::int as failed,
-      count(entry_id)::int as spam,
-      count(entry_id) filter (where ended_at is null)::int as spam_now
-    from campaign_runs where campaign_id = ${id} group by 1`.execute(db)
-  return rows
 }
 
 /** Nobody knows any more who the runs of deleted contacts were, so each of those counts as a person. */

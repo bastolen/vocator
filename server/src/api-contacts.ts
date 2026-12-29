@@ -90,7 +90,7 @@ const reason = z
   .max(500)
   .optional()
   .describe('Why, for in the timeline. Needed for `false`.')
-const Sent = Details.extend({
+export const SentContact = Details.extend({
   unsubscribed: z
     .literal(true)
     .optional()
@@ -113,7 +113,7 @@ const SentContacts: ApiSchema<{ contacts: Record<string, unknown>[] }> = {
     validate: z.strictObject({
       contacts: z.array(z.record(z.string(), z.unknown())).min(1).max(mostAtOnce),
     })['~standard'].validate,
-    jsonSchema: z.strictObject({ contacts: z.array(Sent).min(1).max(mostAtOnce) })['~standard']
+    jsonSchema: z.strictObject({ contacts: z.array(SentContact).min(1).max(mostAtOnce) })['~standard']
       .jsonSchema,
   },
 }
@@ -725,7 +725,7 @@ const because = ({ id, name, user }: ApiApp, reason?: string) => ({
 })
 
 /** Saves each contact on its own, in one transaction. */
-async function saveAll(
+export async function saveAll(
   db: Kysely<Database>,
   contacts: Record<string, unknown>[],
   app: ApiApp,
@@ -741,7 +741,7 @@ async function saveAll(
     ...{ status: 'refused', problem, field, detail: refuse(problem).message },
   })
   for (const contact of contacts) {
-    const parsed = Sent.safeParse(contact)
+    const parsed = SentContact.safeParse(contact)
     if (!parsed.success) {
       const [issue] = parsed.error.issues
       const keys = issue?.code === 'unrecognized_keys' ? issue.keys.slice(0, 1) : []
