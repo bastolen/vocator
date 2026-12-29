@@ -326,6 +326,34 @@ script** in its **Details**. Its views then still count.
 While website tracking is on, landing pages follow the same rules as your websites about what does not count. With **Wait
 for the website**, a landing page counts nothing until a script on it allows that.
 
+### A tag manager on landing pages
+
+Landing pages can load Google Tag Manager or another tag manager. Your cookie bar can then ask for permission on the
+landing page itself.
+
+A tag manager can load any script, and a script can do everything that its address may do. So this only works when landing
+pages have an address of their own, where nobody can sign in to Vocator:
+
+1. Choose a domain that you do not use yet, such as `pages.example.com`, and
+   [point it at Vocator](../install/domain.md#an-address-for-landing-pages).
+2. As an administrator, go to **Settings**, **Websites**. Fill in the domain under **Address of landing pages** and
+   save it. Vocator first checks that it answers there. After that, landing pages open at the new address, and links to the
+   old one go there by themselves.
+3. Paste the code under **Code of your tag manager**. Google Tag Manager gives you two pieces. Only use the first one, for
+   the `<head>`.
+
+The code then goes on every landing page. When you do not want it on a page, switch off **Load the tag manager** in its
+**Details**. A page that someone opens with their [personal link](pages.md#personal-pages) never gets it, because the
+scripts could read the details of that person.
+
+A cookie bar in the tag manager says what someone chose with `vo('mode', …)`, as [on your website](#pass-on-permission).
+The function `vo` is already there when the tag manager starts. The script is there too, so do not add it again.
+
+:::caution
+The code runs for every visitor of your landing pages. Only administrators can change it, and the
+[activity log](activity.md) shows when that happened.
+:::
+
 ## In `.env`
 
 Each setting can also be in `.env` on the server. See [Settings](../install/settings.md). What is there cannot be changed

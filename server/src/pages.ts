@@ -9,7 +9,13 @@ import { Words, type KnownFields, type Person, type Problem } from './email-cont
 import { escape, fillHtml, type Pieces } from './email-render.ts';
 import { fail, isTaken } from './errors.ts';
 import { lockHtml } from './finished-html.ts';
-import { pageHeaders, pagePreviewHeaders, personalHeaders, type PageNeeds } from './headers.ts';
+import {
+  pageHeaders,
+  pagePreviewHeaders,
+  personalHeaders,
+  taggedHeaders,
+  type PageNeeds,
+} from './headers.ts';
 import { readPageKnown } from './merge-sources.ts';
 import { visibleContact } from './merge-values.ts';
 import {
@@ -24,6 +30,7 @@ import {
 import { findMissingForms, formScript, formsPath } from './page-forms.ts';
 import { findPagePluginProblems, isOnlyForEmails, pluginPath } from './page-plugins.ts';
 import { renderPage, type MadePage } from './page-render.ts';
+import type { PageSite } from './page-site.ts';
 import { countView, isPerson, readViews, recentViews } from './page-views.ts';
 import { findBlocks, readContent, withPatterns } from './pattern-blocks.ts';
 import { codeName, personalIn, readForPage, readVisitor } from './personal-pages.ts';
@@ -92,13 +99,14 @@ interface Options {
   db: Kysely<Database>;
   allow: PluginContext['allow'];
   maker: Maker;
+  pageSite: PageSite;
   /** For which day a view counts. */
   timeZone: () => Promise<string>;
 }
 
 /** The routes to work on landing pages, at `/auth/api/pages`. */
-export function pagesRouter({ db, allow, maker, timeZone }: Options) {
-  const { publicUrl, plugins } = maker;
+export function pagesRouter({ db, allow, maker, pageSite, timeZone }: Options) {
+  const { plugins } = maker;
   const router = Router();
 
   router.get('/', allow('pages.view'), async (_request, response) => {
@@ -113,7 +121,7 @@ export function pagesRouter({ db, allow, maker, timeZone }: Options) {
       .orderBy((row) => row.fn('lower', ['pages.name']))
       .orderBy('pages.id')
       .execute();
-    response.json({ pages, publicUrl });
+    response.json({ pages, publicUrl: (await pageSite.current()).address });
   });
 
   router.post('/', allow('pages.edit'), async (request, response) => {
@@ -142,7 +150,9 @@ export function pagesRouter({ db, allow, maker, timeZone }: Options) {
       throw noPage();
     }
     const draft = await readContent(db, page.draft);
-    response.json({ ...page, draft, publicUrl, problems: await problemsOf(db, draft, plugins) });
+    const { address: publicUrl, tagCode } = await pageSite.current();
+    const problems = await problemsOf(db, draft, plugins);
+    response.json({ ...page, draft, publicUrl, hasTagCode: Boolean(tagCode), problems });
   });
 
   /** The page as visitors get it, or as it will be, for in a frame. */
@@ -163,11 +173,11 @@ export function pagesRouter({ db, allow, maker, timeZone }: Options) {
       ? await readForPage(db, contactId, personalIn(made.html), { plugins, timeZone })
       : {};
     // Without this, a link would open inside the frame.
-    const shown = fillPage(made.html, publicUrl, page, person)
+    const shown = fillPage(made.html, (await pageSite.current()).address, page, person)
       .replace('<head>', '<head>\n<base target="_blank">')
       // Someone can try a form here, and Vocator does not save what they send.
       .replaceAll(' data-vocator-form="', ' data-preview data-vocator-form="');
-    const headers = pagePreviewHeaders(needsOf(made, maker));
+    const headers = pagePreviewHeaders(needsOf(made, maker, maker.publicUrl));
     response.set(headers).type('html').send(shown);
   });
 
@@ -452,12 +462,17 @@ export function pagesRouter({ db, allow, maker, timeZone }: Options) {
   return router;
 }
 
+interface PageTools {
+  pageSite: PageSite;
+  timeZone: () => Promise<string>;
+  tracker: Tracker;
+}
+
 /** Sends the landing page at an address, to everyone. The HTML is there already. */
 export function publicPages(
   db: Kysely<Database>,
   maker: Maker,
-  timeZone: () => Promise<string>,
-  tracker: Tracker,
+  { pageSite, timeZone, tracker }: PageTools,
 ): RequestHandler {
   const { publicUrl, plugins } = maker;
   return async (request, response, next) => {
@@ -472,11 +487,18 @@ export function publicPages(
       .selectFrom('pages')
       .select(['id', 'address', 'isHome', 'made'])
       .select(sql<boolean>`published -> 'untracked' is not null`.as('untracked'))
+      .select(sql<boolean>`published -> 'untagged' is not null`.as('untagged'))
       .where((is) => (address ? is('address', '=', address) : is('isHome', '=', true)))
       .executeTakeFirst();
     if (page) {
       if (!page.made) {
         return next();
+      }
+      const { address: site, isApart, tagCode } = await pageSite.current();
+      if (isApart && !(await pageSite.isHere(request))) {
+        // The address can change in the settings, so a browser may not remember this.
+        response.set({ 'Cache-Control': 'no-cache', 'Referrer-Policy': 'no-referrer' });
+        return response.redirect(302, site + request.originalUrl);
       }
       const { html, styles } = page.made;
       const code = request.query[codeName];
@@ -486,14 +508,24 @@ export function publicPages(
         return {};
       });
       const { counts, script } = await tracker.forPage(request, response, page.untracked);
-      const needs = needsOf(page.made, maker);
-      const shown = fillPage(html, publicUrl, page, person);
+      const needs = needsOf(page.made, maker, site);
+      const shown = fillPage(html, site, page, person);
+      // With a personal link, a page can have the details of someone, and every script could read them.
+      const tags = page.untagged || code !== undefined ? undefined : tagCode;
+      const added = [
+        ...(tags ? [openVo] : []),
+        ...(script ? [script] : []),
+        ...(tags ? [tags] : []),
+      ];
       response
-        .set(pageHeaders(styles, script ? withTracking(needs, publicUrl) : needs))
+        .set(pageHeaders(styles, script ? withTracking(needs, { publicUrl, site }) : needs))
+        .set(tags ? taggedHeaders(publicUrl) : {})
         .set(code === undefined ? {} : personalHeaders)
         .type('html')
         // The first one is the real one, because text in the page is escaped.
-        .send(script ? shown.replace('</head>', () => `${script}\n</head>`) : shown);
+        .send(
+          added.length ? shown.replace('</head>', () => [...added, '</head>'].join('\n')) : shown,
+        );
       // After the answer, so nobody waits for it and a mistake does not take the page away.
       if (counts && isPerson(request)) {
         try {
@@ -523,21 +555,25 @@ export function publicPages(
   };
 }
 
-const siteOf = (publicUrl: string) => publicUrl.replace(/\/+$/, '');
+/** So a tag manager can already use `vo` before the script is there. */
+const openVo =
+  '<script>window.vo = window.vo || function () { (vo.q = vo.q || []).push(arguments) }</script>';
+
 /** The home page has two addresses. Search engines hear that the bare domain is the one to show. */
 const pathOf = ({ address, isHome }: { address: string; isHome: boolean }) =>
   isHome ? '/' : `/${address}`;
 
 /** What search engines ask for: which addresses there are, and which they can skip. */
-export function forSearchEngines(db: Kysely<Database>, publicUrl: string) {
+export function forSearchEngines(db: Kysely<Database>, pageSite: PageSite) {
   const router = Router();
-  const site = siteOf(publicUrl);
 
-  router.get('/robots.txt', (_request, response) => {
+  router.get('/robots.txt', async (_request, response) => {
+    const { address: site } = await pageSite.current();
     response.type('text').send(`User-agent: *\nDisallow: /auth\n\nSitemap: ${site}/sitemap.xml\n`);
   });
 
   router.get('/sitemap.xml', async (_request, response) => {
+    const { address: site } = await pageSite.current();
     const pages = await db
       .selectFrom('pages')
       .select(['address', 'isHome', 'publishedAt'])
@@ -585,9 +621,10 @@ const nothingHere = {
 const keepNotFound = 60_000;
 
 /** Tells a visitor that nothing is at an address, in the look of the default theme. */
-export function notFoundPage(db: Kysely<Database>, publicUrl: string): RequestHandler {
+export function notFoundPage(db: Kysely<Database>, pageSite: PageSite): RequestHandler {
   const kept = new Map<string, { until: number; made: Promise<MadePage> }>();
   async function make(language: keyof typeof nothingHere) {
+    const { address: site } = await pageSite.current();
     const { title, text, home } = nothingHere[language];
     const homePage = await db
       .selectFrom('pages')
@@ -606,7 +643,7 @@ export function notFoundPage(db: Kysely<Database>, publicUrl: string): RequestHa
           ? [
               {
                 ...{ id: 'home', type: 'button' as const, text: words(home) },
-                ...{ link: `${siteOf(publicUrl)}/`, align: 'start' as const },
+                ...{ link: `${site}/`, align: 'start' as const },
               },
             ]
           : []),
@@ -627,7 +664,7 @@ export function notFoundPage(db: Kysely<Database>, publicUrl: string): RequestHa
       .set(pageHeaders(styles, { scripts: [], data: [], frames: [] }))
       .vary('Accept-Language')
       .type('html')
-      .send(fillPage(html, publicUrl, { address: '', isHome: true }));
+      .send(fillPage(html, (await pageSite.current()).address, { address: '', isHome: true }));
   };
 }
 
@@ -637,11 +674,12 @@ export function notFoundPage(db: Kysely<Database>, publicUrl: string): RequestHa
  */
 function needsOf(
   { plugins: names = [], forms }: MadePage,
-  { publicUrl, plugins }: Maker,
+  { plugins }: Maker,
+  site: string,
 ): PageNeeds {
   const known = names.flatMap((name) => plugins.findPage(name) ?? []);
   const all = (list: string[]) => [...new Set(list)];
-  const { origin } = new URL(publicUrl);
+  const { origin } = new URL(site);
   return {
     scripts: all([
       ...(forms ? [origin + formScript] : []),
@@ -659,23 +697,28 @@ function needsOf(
   };
 }
 
-/** The script of website tracking, which sends views to its own address. */
-function withTracking({ scripts, data, frames }: PageNeeds, publicUrl: string): PageNeeds {
-  const address = new URL(scriptPath, publicUrl).href;
-  return { scripts: [...scripts, address], data: [...data, address], frames };
+/** The script of website tracking, which always sends views to the address of Vocator itself. */
+function withTracking(
+  { scripts, data, frames }: PageNeeds,
+  { publicUrl, site }: { publicUrl: string; site: string },
+): PageNeeds {
+  return {
+    scripts: [...scripts, new URL(scriptPath, site).href],
+    data: [...data, new URL(scriptPath, publicUrl).href],
+    frames,
+  };
 }
 
 /**
- * Fills in what someone only knows at a visit. The address of Vocator can change. Without a person,
+ * Fills in what someone only knows at a visit. The address of the landing pages can change. Without a person,
  * it has the words for an empty field.
  */
 function fillPage(
   html: Pieces,
-  publicUrl: string,
+  site: string,
   page: { address: string; isHome: boolean },
   person: Person = {},
 ) {
-  const site = siteOf(publicUrl);
   return fillHtml(html, { ...person, 'page:site': site, 'page:url': site + pathOf(page) });
 }
 

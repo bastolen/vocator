@@ -9,6 +9,7 @@ import type { Finished } from './finished-html.ts';
 import { readPageKnown } from './merge-sources.ts';
 import { readPerson } from './merge-values.ts';
 import { addressProblem } from './page-content.ts';
+import type { PageSite } from './page-site.ts';
 import type { PluginBlocks } from './plugin-blocks.ts';
 
 /**
@@ -38,12 +39,12 @@ export const personalIn = (html: Pieces) => [
 ];
 
 /** The address of a landing page behind the domain, empty for the home page. */
-function pageIn(link: string, publicUrl: string) {
+async function pageIn(link: string, pageSite: PageSite) {
   if (!URL.canParse(link)) {
     return;
   }
   const { origin, pathname } = new URL(link);
-  if (origin !== new URL(publicUrl).origin) {
+  if (!(await pageSite.isOwn(origin))) {
     return;
   }
   const address = pathname.replace(/^\/|\/+$/g, '').toLowerCase();
@@ -51,13 +52,14 @@ function pageIn(link: string, publicUrl: string) {
 }
 
 /** Finds the links that go to a published page with merge tags, also with its old address. */
-async function findPersonal(db: Kysely<Database>, publicUrl: string, links: string[]) {
-  const pages = new Map(
-    links.flatMap((link) => {
-      const address = pageIn(link, publicUrl);
-      return address === undefined ? [] : [[link, address] as const];
-    }),
-  );
+async function findPersonal(db: Kysely<Database>, pageSite: PageSite, links: string[]) {
+  const pages = new Map<string, string>();
+  for (const link of links) {
+    const address = await pageIn(link, pageSite);
+    if (address !== undefined) {
+      pages.set(link, address);
+    }
+  }
   if (!pages.size) {
     return new Set<string>();
   }
@@ -88,14 +90,14 @@ async function findPersonal(db: Kysely<Database>, publicUrl: string, links: stri
 /** Gives the address of one link the code, when it goes to a page with merge tags. */
 export async function toPersonalPage(
   db: Kysely<Database>,
-  publicUrl: string,
+  pageSite: PageSite,
   address: string,
   code: string | null,
 ) {
   if (!code) {
     return address;
   }
-  return (await findPersonal(db, publicUrl, [address])).has(address)
+  return (await findPersonal(db, pageSite, [address])).has(address)
     ? withCode(address, codeName, code)
     : address;
 }
@@ -103,12 +105,12 @@ export async function toPersonalPage(
 /** The same for all links in an email that do not go through Vocator. */
 export async function linksToPages(
   db: Kysely<Database>,
-  publicUrl: string,
+  pageSite: PageSite,
   { html, plain }: Finished,
   { person, code }: { person: Person; code: string | null },
 ) {
   const links = linksIn({ html, plain }).map((link) => addressOf(link, person));
-  const personal = code ? await findPersonal(db, publicUrl, links) : new Set<string>();
+  const personal = code ? await findPersonal(db, pageSite, links) : new Set<string>();
   return (link: WebLink) => {
     const address = addressOf(link, person);
     return code && personal.has(address) ? withCode(address, codeName, code) : address;

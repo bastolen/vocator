@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 import express, {
+  Router,
   type ErrorRequestHandler,
   type Request,
   type RequestHandler,
@@ -92,6 +93,7 @@ import { mergeSourcesRouter } from './merge-sources.ts';
 import { connectRouter, oauthPlaces, tokenRouter } from './oauth.ts';
 import { sendOutgoing } from './outgoing.ts';
 import { pluginPath } from './page-plugins.ts';
+import { checkPath, openPageSite } from './page-site.ts';
 import { forSearchEngines, notFoundPage, pagesRouter, publicPages } from './pages.ts';
 import { patternsRouter } from './patterns.ts';
 import { adminOnly, createAllow, listPermissions } from './permissions.ts';
@@ -238,6 +240,7 @@ export async function createApp({
   const timeZone = openTimeZone(settings);
   const formWebsites = openFormWebsites(settings);
   const allowedHosts = openAllowedHosts(settings);
+  const pageSite = openPageSite(settings, { publicUrl, secret });
   const tracking = openTracking(settings);
   const pace = openPace(settings);
   const following = openFollowing(settings);
@@ -258,16 +261,36 @@ export async function createApp({
   }
   app.use(securityHeaders(publicUrl, webDir));
 
+  // Before the landing pages get an address of their own, Vocator checks that it is behind it.
+  app.get(checkPath, (request, response) => {
+    response.set('Cache-Control', 'no-store').type('text').send(pageSite.prove(request));
+  });
+  /**
+   * What there is at the address that is only for landing pages. A tag manager can load any script
+   * there, so nobody can sign in, and there are no screens and no data. Something new for visitors has
+   * to be added here too.
+   */
+  const forVisitors = Router();
+  app.use(async (request, response, next) => {
+    if (await pageSite.isHere(request)) {
+      return forVisitors(request, response, next);
+    }
+    next();
+  });
+
   // Something new outside these that needs the address of the visitor has to be added here.
   const addresses = createAddresses(db, env);
   app.use(['/auth', '/api', '/e', scriptPath], addresses.findVisitor);
+  forVisitors.use(addresses.findVisitor);
   // Before everything under /auth, so there is no way around it.
   app.use('/auth', addresses.keepOut);
 
   // The pictures in emails. Everyone who gets an email has to see them, from any address.
-  app.use('/media', mediaRouter());
+  const media = mediaRouter();
+  app.use('/media', media);
+  forVisitors.use('/media', media);
   // An email in the browser, for who got it. Only the link in that email leads there.
-  app.use('/v', viewRouter(db, publicUrl));
+  app.use('/v', viewRouter(db, publicUrl, pageSite));
   /** Whether someone is logged in here. */
   const isColleague = async (request: Request, response: Response) =>
     Boolean(request.headers.cookie && (await auth.findUser(request, response)).user);
@@ -278,13 +301,14 @@ export async function createApp({
   app.use('/unsubscribe', unsubscribeRouter(db));
   // The script for websites, and the views that it sends. Every visitor has to get it, from any address.
   const tracker = createTracker({
-    ...{ db, publicUrl, isColleague, devices, movers, finding: { fieldTypes, ways } },
+    ...{ db, publicUrl, pageSite, isColleague, devices, movers, finding: { fieldTypes, ways } },
     ...{ settings: tracking, timeZone: timeZone.current },
   });
   app.use(scriptPath, tracker.router);
+  forVisitors.use(scriptPath, tracker.router);
   // Where the links in emails go, which count clicks.
   const emailClicks = createEmailClicks({
-    ...{ db, publicUrl, isColleague, devices, forLink: tracker.forLink },
+    ...{ db, pageSite, isColleague, devices, forLink: tracker.forLink },
     patience: clickPatience,
   });
   app.use('/r', emailClicks.router);
@@ -453,7 +477,7 @@ export async function createApp({
   api.use('/emails', emailResultsRouter({ db, allow, timeZone: zone }));
   const pacer = createPacer(db, pace.current);
   const sending = createSending({
-    ...{ db, maker, mail, timeZone: zone, lineFor, pacer, bounces },
+    ...{ db, maker, pageSite, mail, timeZone: zone, lineFor, pacer, bounces },
     ...{ following: following.current, limit: limit.today },
   });
   const broadcasts = createBroadcasts({
@@ -494,14 +518,13 @@ export async function createApp({
   api.use('/forms', entriesRouter({ db, allow, work: entries, confirmChanges, timeZone: zone }));
   // For visitors of websites, so everyone can open what is under /e, from any address.
   const visits = createVisits(secret);
-  app.use(
-    '/e',
-    publicFormsRouter({
-      ...{ db, visits, counts, questions, spamChecks, websites: formWebsites.current, publicUrl },
-      ...{ work: entries, findBrowser: tracker.findBrowser },
-    }),
-  );
-  api.use('/pages', pagesRouter({ db, allow, maker, timeZone: zone }));
+  const publicForms = publicFormsRouter({
+    ...{ db, visits, counts, questions, spamChecks, websites: formWebsites.current, pageSite },
+    ...{ work: entries, findBrowser: tracker.findBrowser },
+  });
+  app.use('/e', publicForms);
+  forVisitors.use('/e', publicForms);
+  api.use('/pages', pagesRouter({ db, allow, maker, pageSite, timeZone: zone }));
   api.use(
     '/campaigns',
     campaignsRouter({
@@ -533,7 +556,7 @@ export async function createApp({
   api.use('/dashboard', dashboard.router);
   // Plugins start later, and add their requests then.
   const publicApi = createPublicApi({
-    ...{ db, groups, publicUrl, fieldTypes, ways, rules },
+    ...{ db, groups, publicUrl, pageSite, fieldTypes, ways, rules },
     ...{ country: country.current, checkFew: checkNow, plugins: maker.plugins, activityDays },
     ...{ auth, mail, sending, broadcasts, questions, entries, campaigns },
   });
@@ -551,7 +574,7 @@ export async function createApp({
   );
   api.use(
     '/tracking',
-    trackingRouter({ db, allow, publicUrl, tracking, timeZone: zone, confirmChanges }),
+    trackingRouter({ db, allow, publicUrl, pageSite, tracking, timeZone: zone, confirmChanges }),
   );
   api.use(
     '/mail',
@@ -1014,7 +1037,9 @@ export async function createApp({
     if (pageDir && !error) {
       const open = (response: Response) =>
         void response.set({ 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-cache' });
-      app.use(pluginPath(id), express.static(pageDir, { index: false, setHeaders: open }));
+      const pageFiles = express.static(pageDir, { index: false, setHeaders: open });
+      app.use(pluginPath(id), pageFiles);
+      forVisitors.use(pluginPath(id), pageFiles);
     }
     plugins.push({
       packageName,
@@ -1059,10 +1084,14 @@ export async function createApp({
   );
   app.use(express.static(webDir, { index: false }));
   // The landing pages. Everyone may see them, from any IP address.
-  app.use(forSearchEngines(db, publicUrl));
-  app.use(addresses.findVisitor, publicPages(db, maker, zone, tracker));
+  const searchEngines = forSearchEngines(db, pageSite);
+  const landingPages = publicPages(db, maker, { pageSite, timeZone: zone, tracker });
+  const notFound = notFoundPage(db, pageSite);
+  forVisitors.use(searchEngines, landingPages, notFound);
+  app.use(searchEngines);
+  app.use(addresses.findVisitor, landingPages);
   // What is left after this is a screen, and the browser decides which one to show.
-  app.use(createRedirects(auth, setup, notFoundPage(db, publicUrl)));
+  app.use(createRedirects(auth, setup, notFound));
 
   app.use((request, response) => {
     if (isPage(request)) {

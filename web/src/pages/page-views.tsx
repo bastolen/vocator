@@ -9,7 +9,7 @@ import { pageWords } from './words.ts';
 
 const periods = ['7', '30', '90'] as const;
 
-/** How often visitors got the page. Vocator does not know who they were. */
+/** How often visitors got the page, and how many of them agreed that Vocator follows them. */
 export function PageViews({ id, published }: { id: string; published: boolean }) {
   const text = useWords(pageWords);
   const { number, date } = useLanguage();
@@ -38,7 +38,7 @@ export function PageViews({ id, published }: { id: string; published: boolean })
           />
         </div>
         <Content {...views}>
-          {({ days, total }) => {
+          {({ days, total, agreed }) => {
             const shown = number(days.reduce((sum, { views }) => sum + views, 0));
             return (
               <Stack>
@@ -47,6 +47,7 @@ export function PageViews({ id, published }: { id: string; published: boolean })
                     [text.viewsToday, number(sure(days.at(-1)).views)],
                     [text.viewsIn(number(days.length)), shown],
                     [text.viewsEver, number(total)],
+                    [text.agreedIn(number(days.length)), number(agreed)],
                   ].map(([title, value]) => (
                     <div key={title} className="flex flex-col-reverse">
                       <dt className="text-small text-text-muted">{title}</dt>

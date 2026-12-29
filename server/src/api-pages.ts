@@ -37,10 +37,9 @@ const example = {
 
 /** What other systems can read of landing pages. */
 export const pageRequests = (tools: ApiTools): Record<string, ApiRequest> => {
-  const { publicUrl } = tools.maker;
-  const shown = ({ publishedAt, changedAt, published, ...page }: Row) => ({
+  const shown = (site: string, { publishedAt, changedAt, published, ...page }: Row) => ({
     ...page,
-    url: published ? `${publicUrl}/${page.address}` : null,
+    url: published ? `${site}/${page.address}` : null,
     status: published ? ('published' as const) : ('draft' as const),
     publishedAt: published ? (publishedAt?.toISOString() ?? null) : null,
     changedAt: changedAt.toISOString(),
@@ -63,7 +62,9 @@ export const pageRequests = (tools: ApiTools): Record<string, ApiRequest> => {
           )
           .limit(tools.pageSize + 1)
           .execute();
-        return tools.page(rows, '/pages', { status }, ({ id }) => [id], shown);
+        const site = await tools.pagesAddress();
+        const toItem = (row: Row) => shown(site, row);
+        return tools.page(rows, '/pages', { status }, ({ id }) => [id], toItem);
       },
     }),
 
@@ -79,7 +80,7 @@ export const pageRequests = (tools: ApiTools): Record<string, ApiRequest> => {
         if (!page) {
           throw noPage();
         }
-        return shown(page);
+        return shown(await tools.pagesAddress(), page);
       },
     }),
   };

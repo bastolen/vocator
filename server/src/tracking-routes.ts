@@ -7,6 +7,8 @@ import { z } from 'zod';
 import type { Database, PluginContext } from '@vocator/plugin-kit/server';
 
 import { record, type Kind } from './activity.ts';
+import { fail } from './errors.ts';
+import type { PageSite } from './page-site.ts';
 import { today } from './page-views.ts';
 import { notAllowed } from './permissions.ts';
 import { inEnv } from './settings.ts';
@@ -48,6 +50,7 @@ const Change = z.object({
 });
 /** Before the rules, so a wrong IP address gets an answer that the screen can translate. */
 const Typed = z.object({ ignored: z.object({ value: z.string() }).optional() });
+const OneValue = z.object({ value: z.string(), version: z.int() });
 type Key = keyof typeof trackingRules;
 const keys = Object.keys(trackingRules) as Key[];
 
@@ -67,6 +70,16 @@ export type TrackingData = Record<Exclude<Key, 'ignored' | 'mode'>, TrackingSett
   ignored?: TrackingSetting;
   /** Whether there is a key to sign who a customer is. Only for administrators. */
   key?: { isThere: boolean; inEnv: boolean };
+  /** Where the landing pages are, and the tag manager on them. */
+  pages: {
+    /** The address of the screens. */
+    publicUrl: string;
+    /** Whether landing pages have another one, which a tag manager needs. */
+    isApart: boolean;
+    address: TrackingSetting;
+    /** Only for administrators, who can change it. */
+    tagCode?: TrackingSetting;
+  };
   /** Where websites get the script. */
   script: string;
   /** The websites that sent a view, the last one first. `working` is for one in the last day. */
@@ -83,6 +96,7 @@ interface Options {
   db: Kysely<Database>;
   allow: PluginContext['allow'];
   publicUrl: string;
+  pageSite: PageSite;
   tracking: TrackingSettings;
   timeZone: () => Promise<string>;
   /** Asks for the password again when that was a while ago. */
@@ -94,14 +108,22 @@ export function trackingRouter({
   db,
   allow,
   publicUrl,
+  pageSite,
   tracking,
   timeZone,
   confirmChanges,
 }: Options) {
   const { groups, key: signingKey } = tracking;
+  const { groups: site } = pageSite;
   const router = Router();
 
   const textOf = (now: Tracking, key: Key) => write(now[key]);
+
+  const shownOf = async (group: (typeof site)[keyof typeof site]) => {
+    const { version } = await group.saved();
+    const { value = '' } = (await group.read()) ?? {};
+    return { value, version, inEnv: Boolean(group.env) };
+  };
 
   router.get('/', allow('general.view'), async ({ user }, response) => {
     const now = await tracking.read();
@@ -125,25 +147,93 @@ export function trackingRouter({
       isThere: Boolean(await signingKey.read()),
       inEnv: Boolean(signingKey.env),
     };
-    response.json({ ...Object.fromEntries(found), script, seen, ...(key && { key }) });
+    const pages = {
+      publicUrl,
+      isApart: (await pageSite.current()).isApart,
+      address: await shownOf(site.address),
+      // Only for who can change it.
+      tagCode: user.admin ? await shownOf(site.tagCode) : undefined,
+    };
+    response.json({ ...Object.fromEntries(found), script, seen, pages, ...(key && { key }) });
   });
 
-  /** Who has the key can say who a visitor is, so only administrators make one. */
   const onlyAdmins: RequestHandler = ({ user }, _response, next) => {
     if (!user.admin) {
       throw notAllowed();
     }
-    if (signingKey.env) {
-      throw inEnv();
-    }
     next();
   };
+  const notInEnv: (group: { env?: unknown }) => RequestHandler =
+    (group) => (_request, _response, next) => {
+      if (group.env) {
+        throw inEnv();
+      }
+      next();
+    };
 
-  // The only time that anyone sees it.
+  router.put(
+    '/pages-address',
+    allow('signed-in'),
+    onlyAdmins,
+    notInEnv(site.address),
+    confirmChanges,
+    async (request, response) => {
+      const { user, ip, body } = request;
+      const { value: typed, version } = OneValue.parse(body);
+      const value = pageSite.readAddress(typed);
+      const { value: from = '' } = (await site.address.saved()).values ?? {};
+      if (value && value !== from) {
+        await pageSite.check(value, request);
+      }
+      await db.transaction().execute(async (transaction) => {
+        await site.address.save(transaction, { value }, version);
+        if (from !== value) {
+          const details = { from, to: value };
+          await record(transaction, {
+            ...{ kind: 'pages.address', userId: user.id, address: ip, details },
+          });
+        }
+      });
+      pageSite.forget();
+      response.json({});
+    },
+  );
+
+  // Its scripts run for every visitor of a landing page.
+  router.put(
+    '/tag-manager',
+    allow('signed-in'),
+    onlyAdmins,
+    notInEnv(site.tagCode),
+    confirmChanges,
+    async ({ user, ip, body }, response) => {
+      const { value: typed, version } = OneValue.parse(body);
+      const value = typed.trim();
+      if (value && !(await pageSite.current()).isApart) {
+        throw fail(409, 'Landing pages need an address of their own first.', 'pages-not-apart');
+      }
+      const { value: from = '' } = (await site.tagCode.saved()).values ?? {};
+      await db.transaction().execute(async (transaction) => {
+        await site.tagCode.save(transaction, { value }, version);
+        if (from !== value) {
+          await record(transaction, {
+            kind: value ? 'pages.tag-manager' : 'pages.tag-manager-deleted',
+            ...{ userId: user.id, address: ip },
+          });
+        }
+      });
+      pageSite.forget();
+      response.json({});
+    },
+  );
+
+  // Who has the key can say who a visitor is, so only administrators make one. This is the only time
+  // that anyone sees it.
   router.post(
     '/key',
     allow('signed-in'),
     onlyAdmins,
+    notInEnv(signingKey),
     confirmChanges,
     async ({ user, ip }, response) => {
       const value = randomBytes(32).toString('base64url');
@@ -159,6 +249,7 @@ export function trackingRouter({
     '/key',
     allow('signed-in'),
     onlyAdmins,
+    notInEnv(signingKey),
     confirmChanges,
     async ({ user, ip }, response) => {
       await db.transaction().execute(async (transaction) => {

@@ -24,14 +24,14 @@ import { pageWords } from './words.ts';
 
 /** Everything about a page that is not on the page itself. */
 export function PageSettings({
-  page: { id, address, publicUrl },
+  page: { id, address, publicUrl, hasTagCode },
   published,
-  content: { title, description, language, picture, hidden, untracked },
+  content: { title, description, language, picture, hidden, untracked, untagged },
   errorOf,
   onChange,
   onMoved,
 }: {
-  page: { id: string; address: string; publicUrl: string };
+  page: { id: string; address: string; publicUrl: string; hasTagCode: boolean };
   published: boolean;
   content: PageContent;
   errorOf: (at: string) => string | undefined;
@@ -124,6 +124,14 @@ export function PageSettings({
           on={!untracked}
           onChange={(on) => onChange({ untracked: on ? undefined : true })}
         />
+        {(hasTagCode || untagged) && (
+          <Switch
+            label={text.loadsTags}
+            hint={text.loadsTagsHint}
+            on={!untagged}
+            onChange={(on) => onChange({ untagged: on ? undefined : true })}
+          />
+        )}
       </Section>
       {moving && (
         <AddressDialog

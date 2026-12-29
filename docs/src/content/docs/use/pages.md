@@ -81,6 +81,8 @@ hyphens. With a slash you put a page below another name, such as `courses/potter
 Every address can be used once. Vocator needs some addresses itself, such as `auth`, `api` and `media`, and says so when
 you choose one of those.
 
+Landing pages can also have [a domain of their own](website-tracking.md#a-tag-manager-on-landing-pages).
+
 You can change the address later with **Change address**. That happens right away, also when the page is published. The
 old address redirects to the new one, until another page takes it.
 
@@ -88,15 +90,16 @@ old address redirects to the new one, until another page takes it.
 
 The tab **Details** comes first. At the top it shows the [views](#views) of the page. Below them are the settings:
 
-| Setting                      | What it does                                                                                                 |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| **Title**                    | Shows in the browser tab and in search engines. You need one to publish                                      |
-| **Address**                  | Where people find the page                                                                                   |
-| **Language**                 | The language of the text. Screen readers and search engines use it. A new page starts with your own language |
-| **Description**              | One or two sentences that search engines and social media can show                                           |
-| **Picture for sharing**      | Social media show it with a link to the page. 1200 × 630 pixels fits well                                    |
-| **Hide from search engines** | Asks search engines not to show the page. Everyone with the address can still open it                        |
-| **Load the tracking script** | Puts the script of [website tracking](website-tracking.md#landing-pages) on the page while that is on        |
+| Setting                      | What it does                                                                                                                                       |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Title**                    | Shows in the browser tab and in search engines. You need one to publish                                                                            |
+| **Address**                  | Where people find the page                                                                                                                         |
+| **Language**                 | The language of the text. Screen readers and search engines use it. A new page starts with your own language                                       |
+| **Description**              | One or two sentences that search engines and social media can show                                                                                 |
+| **Picture for sharing**      | Social media show it with a link to the page. 1200 × 630 pixels fits well                                                                          |
+| **Hide from search engines** | Asks search engines not to show the page. Everyone with the address can still open it                                                              |
+| **Load the tracking script** | Puts the script of [website tracking](website-tracking.md#landing-pages) on the page while that is on                                              |
+| **Load the tag manager**     | Puts the [tag manager](website-tracking.md#a-tag-manager-on-landing-pages) of the settings on the page. Only there when an administrator added one |
 
 ## Preview
 
@@ -134,6 +137,10 @@ views, and not people:
   [website tracking](website-tracking.md#what-counts) is on.
 - Search engines and other programs that say what they are do not count. The preview does not count either.
 - A day starts at midnight in the [time zone](segments.md#time-zone) of Vocator.
+
+**Visitors who agreed** is about people. It says how many visitors in that period agreed that Vocator
+[follows them](website-tracking.md#follow-visitors), and each of them counts once. It stays at zero while website tracking
+is off.
 
 A copy of a page starts at zero. When you delete a page, its views go away too.
 

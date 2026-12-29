@@ -11,6 +11,7 @@ import type { PluginWays } from './duplicates.ts';
 import type { EntryWork } from './form-entries.ts';
 import { createPluginQuestions, type PluginQuestions } from './form-questions.ts';
 import type { Mail } from './mail.ts';
+import type { PageSite } from './page-site.ts';
 import { createPluginBlocks, type PluginBlocks } from './plugin-blocks.ts';
 import type { PluginRules } from './rule-query.ts';
 import type { Sending } from './sending.ts';
@@ -86,8 +87,11 @@ export const apiTools = ({
   mail,
   sending,
   broadcasts,
+  pageSite,
 }: {
   publicUrl?: string;
+  /** Where visitors find the landing pages. Without it, that is `publicUrl`. */
+  pageSite?: PageSite;
   fieldTypes?: FieldTypes;
   ways?: PluginWays;
   rules?: PluginRules;
@@ -126,6 +130,8 @@ export const apiTools = ({
   },
   ...{ questions, entries, campaigns },
   maker: { publicUrl, plugins },
+  /** Where visitors find the landing pages. */
+  pagesAddress: async () => (await pageSite?.current())?.address ?? publicUrl,
   /** Makes an answer of rows, of which there is one more than fits when there is a next page. */
   page<Row, Item>(
     rows: Row[],

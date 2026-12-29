@@ -51,6 +51,9 @@ const readable: Record<string, string | null> = {
   TRACKING_DOWNLOADS: 'websites',
   TRACKING_SEARCHES: 'websites',
   TRACKING_SEARCH_WORDS: 'websites',
+  PAGES_URL: 'websites',
+  // Every visitor of a landing page can read it too.
+  PAGES_TAG_MANAGER: 'websites',
 };
 
 /** They are not settings that something opens, so nothing else knows their names. */

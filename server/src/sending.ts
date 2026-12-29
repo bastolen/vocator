@@ -28,6 +28,7 @@ import type { Failure, Mail } from './mail.ts';
 import { linksFor, unsubscribeAddress } from './merge-sources.ts';
 import { readPerson } from './merge-values.ts';
 import { withSources } from './old-fields.ts';
+import type { PageSite } from './page-site.ts';
 import { linksToPages } from './personal-pages.ts';
 import type { Maker } from './plugin-blocks.ts';
 import { withRun } from './run-values.ts';
@@ -144,6 +145,7 @@ export const isStuck = sql<boolean>`(
 interface Options {
   db: Kysely<Database>;
   maker: Maker;
+  pageSite: PageSite;
   mail: Mail;
   timeZone: () => Promise<string>;
   /** The line to unsubscribe, in the language of the contact. */
@@ -181,7 +183,8 @@ export type Sending = ReturnType<typeof createSending>;
  * parts of Vocator that do it by themselves.
  */
 export function createSending(options: Options) {
-  const { db, maker, mail, timeZone, lineFor, pacer, following, limit, bounces } = options;
+  const { db, maker, mail, timeZone, lineFor, pacer, following, limit, bounces, pageSite } =
+    options;
   const checks: Check[] = [];
   const listeners: Told[] = [];
   const { publicUrl, plugins } = maker;
@@ -487,7 +490,7 @@ export function createSending(options: Options) {
     const pageCode = randomBytes(24).toString('base64url');
     const linkTo = clicks
       ? followedLink(publicUrl, code, openCode)
-      : await linksToPages(transaction, publicUrl, { html, plain }, { person, code: pageCode });
+      : await linksToPages(transaction, pageSite, { html, plain }, { person, code: pageCode });
     const page = opens === 'off' ? html : withPixel(html, publicUrl, openCode ?? code);
     await transaction
       .updateTable('sentEmails')

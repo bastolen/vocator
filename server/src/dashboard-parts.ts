@@ -67,6 +67,20 @@ export interface DashboardActivity {
   words: Pick<ActivityKind, 'sentence' | 'sentences'> | null;
 }
 
+/** The views of websites and landing pages together, without who looked. */
+export interface DashboardViews {
+  days: { day: string; views: number }[];
+  /** The most viewed ones in these days. */
+  pages: {
+    id: string;
+    /** Empty for a landing page. */
+    website: string | null;
+    address: string;
+    title: string;
+    views: number;
+  }[];
+}
+
 export interface DashboardEntry {
   id: string;
   at: string;
@@ -141,6 +155,32 @@ async function sends({ db, timeZone }: LoadTools): Promise<DashboardSends> {
     .orderBy(sql`1`)
     .execute();
   return { days: days.filter(({ day }) => all.includes(day)) };
+}
+
+async function views({ db, timeZone }: LoadTools): Promise<DashboardViews> {
+  const all = lastDays(timeZone);
+  const from = sure(all[0]);
+  const { rows } = await sql<DashboardViews['days'][number]>`
+    select to_char(day, 'YYYY-MM-DD') as day, sum(views)::int as views
+    from (
+      select day, views from website_page_views where day >= ${from}::date
+      union all
+      select day, views from page_views where day >= ${from}::date
+    ) counted
+    group by day`.execute(db);
+  const { rows: pages } = await sql<DashboardViews['pages'][number]>`
+    select id, website, address, title, views from (
+      select id, website, address, title, sum(views)::int as views
+      from website_pages join website_page_views on page_id = id
+      where day >= ${from}::date group by id
+      union all
+      select id, null, '/' || case when is_home then '' else address end, name, sum(views)::int
+      from pages join page_views on page_id = id
+      where day >= ${from}::date group by id
+    ) every_page
+    order by views desc, website nulls first, address limit ${mostRows}`.execute(db);
+  const byDay = new Map(rows.map(({ day, views }) => [day, views]));
+  return { days: all.map((day) => ({ day, views: byDay.get(day) ?? 0 })), pages };
 }
 
 /** Only from what `segment:update` counted, so it never looks for the people themselves. */
@@ -572,6 +612,7 @@ export const coreParts = (activityDays: number, plugins: Plugin[]): Source[] => 
   { id: 'sends', version: '1', permission: 'emails.view', load: sends },
   { id: 'segments', version: '1', permission: 'segments.view', load: segments },
   { id: 'campaigns', version: '1', permission: 'campaigns.view', load: liveCampaigns },
+  { id: 'views', version: '1', permission: 'pages.view', load: views },
   {
     // What is in it is the same for everyone who can import, as on the page.
     ...{ id: 'imports', version: '1', permission: 'contacts.edit', reach: false },

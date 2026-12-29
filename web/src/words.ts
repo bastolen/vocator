@@ -277,6 +277,10 @@ const en = {
       'With this choice, Vocator would see you at an address that is not on the list, so you could not open it any more.',
     'changed-meanwhile':
       'Someone else changed this in the meantime. Look at what is there now and try again.',
+    'pages-not-here':
+      'Vocator does not answer at this address yet. Point the domain at the same server, let your web server pass on its name, and try again.',
+    'pages-in-use': 'You are using Vocator at this address yourself. Choose another domain.',
+    'pages-not-apart': 'Landing pages need an address of their own first.',
     'set-in-env': 'This is set in the .env file on the server, so change it there.',
     'smtp-url':
       'This is not an SMTP URL. It looks like smtp://name:password@smtp.example.com:587. Write a ?, # or / in the password as %3F, %23 or %2F.',
@@ -1242,6 +1246,10 @@ const nl: typeof en = {
       'Met deze keuze ziet Vocator je op een adres dat niet op de lijst staat. Dan kun je Vocator niet meer openen.',
     'changed-meanwhile':
       'Iemand anders heeft dit intussen gewijzigd. Bekijk wat er nu staat en probeer het opnieuw.',
+    'pages-not-here':
+      'Vocator antwoordt nog niet op dit adres. Laat het domein naar dezelfde server verwijzen, laat je webserver de naam ervan doorgeven en probeer het opnieuw.',
+    'pages-in-use': 'Je gebruikt Vocator zelf op dit adres. Kies een ander domein.',
+    'pages-not-apart': 'Landingspagina’s hebben eerst een eigen adres nodig.',
     'set-in-env': 'Dit staat in het bestand .env op de server. Wijzig het daar.',
     'smtp-url':
       'Dit is geen SMTP-URL. Die ziet eruit als smtp://naam:wachtwoord@smtp.example.com:587. Schrijf een ?, # of / in het wachtwoord als %3F, %23 of %2F.',

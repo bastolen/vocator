@@ -75,6 +75,36 @@ const en = {
   copyKey: 'Copy key',
   keyDone: 'I have copied the key',
   reasonKey: 'Someone with this key can say who a visitor is.',
+  landingPages: 'Landing pages',
+  landingPagesIntro:
+    'With an address of their own, landing pages can load a tag manager, which can also ask visitors for permission.',
+  landingPagesHow: 'How to set this up',
+  pagesAddress: 'Address of landing pages',
+  pagesAddressHint: (host: string) =>
+    `Another domain than ${host}, such as pages.example.com. Point it at this Vocator first. Old links keep working. Leave it empty to use ${host}.`,
+  saveAddress: 'Save address',
+  reasonAddress: 'This moves all landing pages to another address.',
+  addressProblems: {
+    'not-address':
+      'Fill in an address without anything behind it, such as https://pages.example.com.',
+    'same-address':
+      'This is the domain where people sign in to Vocator. Choose another one, such as pages.example.com.',
+    'needs-https': 'The address has to start with https://.',
+  },
+  tagManager: 'Code of your tag manager',
+  tagManagerHint:
+    'Goes in the head of every landing page, except where you switch it off, or when someone opens a page with a personal link. Leave it empty for none.',
+  tagManagerClosed: 'A tag manager needs that address first',
+  tagManagerClosedText:
+    'It can load any script. At the address of Vocator itself, such a script could do everything that a colleague who is signed in may do.',
+  saveCode: 'Save code',
+  reasonTagCode: 'This code runs for every visitor of your landing pages.',
+  tagCodeProblems: {
+    'no-script': 'Paste the whole code, from <script> up to and including </script>.',
+    'body-code':
+      'Paste only the code for the head. Leave out the part with <noscript>, which is for the body.',
+    'too-long': 'This is too long for the code of a tag manager.',
+  },
   badNumber: (least: string, most: string) => `Fill in a number from ${least} to ${most}.`,
   views: 'Views of your websites',
   viewsIntro: 'One person can count more than once. Each landing page shows its own views.',
@@ -160,6 +190,35 @@ const nl: typeof en = {
   copyKey: 'Sleutel kopiëren',
   keyDone: 'Ik heb de sleutel gekopieerd',
   reasonKey: 'Wie deze sleutel heeft, kan zeggen wie een bezoeker is.',
+  landingPages: 'Landingspagina’s',
+  landingPagesIntro:
+    'Met een eigen adres kunnen landingspagina’s een tagmanager laden, die bezoekers ook om toestemming kan vragen.',
+  landingPagesHow: 'Hoe je dit instelt',
+  pagesAddress: 'Adres van landingspagina’s',
+  pagesAddressHint: (host) =>
+    `Een ander domein dan ${host}, zoals pages.example.com. Laat dat eerst naar deze Vocator verwijzen. Oude links blijven werken. Laat het leeg om ${host} te gebruiken.`,
+  saveAddress: 'Adres opslaan',
+  reasonAddress: 'Hiermee verhuizen alle landingspagina’s naar een ander adres.',
+  addressProblems: {
+    'not-address': 'Vul een adres in zonder iets erachter, zoals https://pages.example.com.',
+    'same-address':
+      'Dit is het domein waar mensen inloggen bij Vocator. Kies een ander, zoals pages.example.com.',
+    'needs-https': 'Het adres moet beginnen met https://.',
+  },
+  tagManager: 'Code van je tagmanager',
+  tagManagerHint:
+    'Komt in de head van elke landingspagina, behalve waar je die uitzet, of als iemand een pagina opent met een persoonlijke link. Laat het leeg voor geen tagmanager.',
+  tagManagerClosed: 'Een tagmanager heeft eerst dat adres nodig',
+  tagManagerClosedText:
+    'Die kan elk script laden. Op het adres van Vocator zelf zou zo’n script alles kunnen doen wat een ingelogde collega mag.',
+  saveCode: 'Code opslaan',
+  reasonTagCode: 'Deze code draait bij elke bezoeker van je landingspagina’s.',
+  tagCodeProblems: {
+    'no-script': 'Plak de hele code, van <script> tot en met </script>.',
+    'body-code':
+      'Plak alleen de code voor de head. Laat het deel met <noscript> weg, want dat is voor de body.',
+    'too-long': 'Dit is te lang voor de code van een tagmanager.',
+  },
   badNumber: (least, most) => `Vul een getal in van ${least} tot en met ${most}.`,
   views: 'Weergaven van je websites',
   viewsIntro:

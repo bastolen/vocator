@@ -12,6 +12,7 @@ import type { Devices } from './devices.ts';
 import { readWebsite } from './form-place.ts';
 import { campaign, networkOf } from './form-visits.ts';
 import type { Movers } from './merge-contacts.ts';
+import type { PageSite } from './page-site.ts';
 import { countView, isBrowser, today } from './page-views.ts';
 import { isCode } from './personal-pages.ts';
 import { findSigned, readSigned, type FindTools } from './signed-in.ts';
@@ -69,6 +70,8 @@ interface ScriptSettings {
   notices: Record<Noticed, boolean>;
   /** The websites where someone stays the same visitor. */
   websites: string[];
+  /** Where the landing pages are, which can be another address than the one of the script. */
+  pages: string;
   /** What the code from an email or another website is called in the address. */
   code: string;
 }
@@ -201,6 +204,8 @@ function createLimit() {
 interface Options {
   db: Kysely<Database>;
   publicUrl: string;
+  /** The landing pages can have an address of their own. */
+  pageSite: PageSite;
   settings: TrackingSettings;
   devices: Devices;
   movers: Movers;
@@ -215,6 +220,7 @@ export type Tracker = ReturnType<typeof createTracker>;
 export function createTracker({
   db,
   publicUrl,
+  pageSite,
   settings,
   devices,
   movers,
@@ -240,6 +246,7 @@ export function createTracker({
       boolean
     >;
     const address = new URL(scriptPath, publicUrl).href;
+    const { address: pages } = await pageSite.current();
     response
       .set({
         // Short, because a website should soon notice another setting.
@@ -247,7 +254,9 @@ export function createTracker({
         'Cross-Origin-Resource-Policy': 'cross-origin',
       })
       .type('js')
-      .send(writeScript({ on, mode, address, cookies, notices, websites, code: visitorCode }));
+      .send(
+        writeScript({ on, mode, address, cookies, notices, websites, pages, code: visitorCode }),
+      );
   });
 
   // The script sends it as plain text, so a browser does not ask first whether that is allowed.
@@ -264,7 +273,7 @@ export function createTracker({
     }
     const tracking = await settings.current();
     const website = readWebsite(origin);
-    const isOwn = origin === own.origin;
+    const isOwn = await pageSite.isOwn(origin);
     const sent = readJson(request.body);
     const { data: message } = Message.safeParse(sent);
     const network = networkOf(request.ip) ?? '';
@@ -365,7 +374,13 @@ export function createTracker({
       const place = website ?? own.host;
       const isFollowed = await follow(db, {
         ...{ code, website: place, isLanding: isOwn, agreed: message.agreed, event },
-        page: view && { address, title, source: sourceOf(view.source, place), utm: view.utm },
+        page: view && {
+          address,
+          title,
+          pageId: page?.id,
+          source: sourceOf(view.source, place),
+          utm: view.utm,
+        },
         ...{ devices, request, hasTouch: message.touch, movers, from: view?.code },
         mayAdd: () => mayAddVisitor(network, mostNewVisitors),
       });
@@ -456,7 +471,7 @@ export function createTracker({
       const website = readWebsite(address);
       const hasScript =
         on &&
-        (origin === own.origin
+        ((await pageSite.isOwn(origin))
           ? await findOwn(pathOf(pathname) ?? pathname)
           : website && isTracked(websites, website));
       return hasScript ? withVisitor(db, address, person) : address;

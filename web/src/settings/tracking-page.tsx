@@ -42,6 +42,7 @@ import { words } from '../words.ts';
 import { SettingsPage } from './settings-pages.tsx';
 import { codeFor } from './tracking-code.ts';
 import { SignedIn } from './tracking-key.tsx';
+import { LandingPages } from './tracking-landing.tsx';
 import { trackingWords } from './tracking-words.ts';
 
 const envNames = {
@@ -103,6 +104,7 @@ export function TrackingPage() {
                 </Section>
                 <Seen seen={data.seen} />
                 <SignedIn data={data} reload={tracking.reload} />
+                <LandingPages pages={data.pages} reload={tracking.reload} />
               </Stack>
               <Settings data={data} reload={tracking.reload} />
             </div>

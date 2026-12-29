@@ -16,6 +16,7 @@ import { previewHeaders, viewHeaders } from './headers.ts';
 import type { Mail } from './mail.ts';
 import { exampleCode, linksFor } from './merge-sources.ts';
 import { hidden, hideSensitive } from './merge-values.ts';
+import type { PageSite } from './page-site.ts';
 import { linksToPages } from './personal-pages.ts';
 import { fieldsOfRun } from './run-values.ts';
 import type { Sending } from './sending.ts';
@@ -144,7 +145,7 @@ export function sentEmailsRouter({ db, allow, mail, sending, publicUrl }: Option
  * Emails in a browser, for who got them, at `/v/<code>`. The code is the only thing that someone needs,
  * so nothing may pass it on or remember the page.
  */
-export function viewRouter(db: Kysely<Database>, publicUrl: string) {
+export function viewRouter(db: Kysely<Database>, publicUrl: string, pageSite: PageSite) {
   const router = Router();
 
   router.get('/:code', async (request, response) => {
@@ -163,7 +164,7 @@ export function viewRouter(db: Kysely<Database>, publicUrl: string) {
     const made = shown(found);
     const linkTo = found.followsClicks
       ? followedLink(publicUrl, code)
-      : await linksToPages(db, publicUrl, made, { person, code: pageCode });
+      : await linksToPages(db, pageSite, made, { person, code: pageCode });
     response.send(fillHtml(made.html, person, linkTo));
   });
 

@@ -59,7 +59,16 @@ const run = (settings: object = {}, data: Record<string, string> = {}) => {
   const cookies = { visitor: 'vocator_visitor', choice: 'vocator_choice' };
   const notices = { bottom: true, links: true, downloads: true, searches: true };
   const all = JSON.stringify({
-    ...{ on: true, mode: 'count', address: receiver, cookies, notices, code: 'vo', websites: [] },
+    ...{
+      on: true,
+      mode: 'count',
+      address: receiver,
+      pages: receiver,
+      cookies,
+      notices,
+      code: 'vo',
+      websites: [],
+    },
     ...settings,
   });
   script.textContent = `(() => { const settings = ${all}\n${source}\n})()`;
