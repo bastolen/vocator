@@ -4,7 +4,7 @@ import { sql, type Kysely } from 'kysely'
 import { z } from 'zod'
 import type { Kind } from './activity.ts'
 import { addFailureRoutes } from './campaign-failures.ts'
-import type { CampaignContent, CampaignProblem } from './campaign-content.ts'
+import { stepsOf, type CampaignContent, type CampaignProblem } from './campaign-content.ts'
 import { noPause, noPlan, type PauseReason } from './campaign-pauses.ts'
 import { endRuns, type CampaignRuns } from './campaign-runs.ts'
 import { countPresent, holdSegment, startPresent } from './campaign-segments.ts'
@@ -39,12 +39,17 @@ const Stop = z.object({ endRuns: z.boolean() })
 
 /** How many runs went through it, how many are in it now, and how many people those are. */
 export interface RunCounts {
+  /** Without those of suspected spam. */
   runs: number
   people: number
   runsNow: number
   peopleNow: number
   /** How many of those stay at a step that does not work. */
   failed: number
+  /** On the route of suspected spam, which has no contacts. */
+  spam: number
+  /** How many of `runsNow` are on that route. */
+  spamNow: number
 }
 
 export interface VersionRow extends RunCounts {
@@ -124,7 +129,7 @@ export function addLiveRoutes(router: Router, options: Options) {
       .select('content')
       .where('campaigns.id', '=', id)
       .executeTakeFirst()
-    await checkSteps(db, user, checked.steps, live?.content.steps ?? [], rules)
+    await checkSteps(db, user, stepsOf(checked), live ? stepsOf(live.content) : [], rules)
     const zone = await timeZone()
     const now = new Date()
     const toDate = (moment?: z.infer<typeof Moment>) =>
@@ -389,10 +394,12 @@ type Counted = RunCounts & { version: string | null }
 async function countRuns(db: Kysely<Database>, id: string, by?: 'version') {
   const { rows } = await sql<Counted>`
     select ${by ? sql`version_id` : sql`null`} as version,
-      count(*)::int as runs, count(distinct contact_id)::int as people,
+      count(contact_id)::int as runs, count(distinct contact_id)::int as people,
       count(*) filter (where ended_at is null)::int as runs_now,
       count(distinct contact_id) filter (where ended_at is null)::int as people_now,
-      count(*) filter (where ended_at is null and failed)::int as failed
+      count(*) filter (where ended_at is null and failed)::int as failed,
+      count(entry_id)::int as spam,
+      count(entry_id) filter (where ended_at is null)::int as spam_now
     from campaign_runs where campaign_id = ${id} group by 1`.execute(db)
   return rows
 }
@@ -404,6 +411,8 @@ const withGone = (row: Counted | undefined, gone: number): RunCounts => ({
   runsNow: row?.runsNow ?? 0,
   peopleNow: row?.peopleNow ?? 0,
   failed: row?.failed ?? 0,
+  spam: row?.spam ?? 0,
+  spamNow: row?.spamNow ?? 0,
 })
 
 /** Whether it is live, and how many are in it. */

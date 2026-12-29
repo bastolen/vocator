@@ -146,6 +146,21 @@ test('suspected spam says why, and can become a normal entry', async () => {
   )
 })
 
+test('with a campaign, someone chooses what happens there', async () => {
+  const campaigns = { starts: true, hasRun: true }
+  await open('/forms/f/entries/e1', { entry: { spam: ['trap'], campaigns } })
+  await userEvent.click(button('Not spam'))
+  await userEvent.click(page.getByRole('switch', { name: 'End the route for suspected spam' }))
+  await userEvent.click(page.getByRole('dialog').getByRole('button', { name: 'Not spam' }))
+  await vi.waitFor(() =>
+    expect(asked).toHaveBeenCalledWith(
+      'POST',
+      expect.stringMatching(/e1\/not-spam$/),
+      { startsCampaigns: true, endsSpam: false },
+    ),
+  )
+})
+
 test('someone who may only look cannot delete it or say that it is not spam', async () => {
   await open('/forms/f/entries/e1', {
     ...{ entry: { spam: ['fast'] }, may: (key) => key.endsWith('.view') },

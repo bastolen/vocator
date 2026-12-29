@@ -37,6 +37,8 @@ interface Open {
   timeZone: string
   /** What a rule about the answers of the form can be about. */
   answers: EntrySubject[]
+  /** On the route of suspected spam, which has no contact. */
+  isSpam?: boolean
 }
 export const CampaignContext = createContext<Open | undefined>(undefined)
 

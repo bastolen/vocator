@@ -20,8 +20,9 @@ import {
   useLanguage,
   useWords,
   type Icon,
+  More,
 } from '@vocator/ui-kit'
-import { Component, type ReactNode } from 'react'
+import { Component, type ReactNode, useState } from 'react'
 import type { CampaignStart, CampaignStep } from '../../../server/src/campaign-content.ts'
 import type { CampaignChoices } from '../../../server/src/campaigns.ts'
 import { usePhone } from '../use-phone.ts'
@@ -109,6 +110,8 @@ export function StartPanel({
   onChange,
   onStay,
   onExits,
+  spam,
+  onSpam,
   problems,
   mayEdit,
   ...panel
@@ -122,7 +125,12 @@ export function StartPanel({
   onExits: (exits?: RuleGroup) => void
   choices: CampaignChoices
   onChange: (start: CampaignStart) => void
+  /** Whether suspected spam has a route of its own. Nothing when there is no form. */
+  spam?: boolean
+  onSpam: (on: boolean) => void
 }) {
+  // It does not open or close by itself while someone is busy in it.
+  const [wasOpen] = useState(Boolean(spam))
   const text = useWords(campaignWords)
   const { may } = useUser()
   const isSegment = start.type === 'segment'
@@ -177,6 +185,11 @@ export function StartPanel({
           onChange={(on) => onStay(on ? undefined : true)}
         />
         <ExitRules exits={exits} onChange={onExits} />
+        {spam !== undefined && (
+          <More title={text.advanced} open={wasOpen} flush>
+            <Switch label={text.spamRoute} hint={text.spamRouteHint} on={spam} onChange={onSpam} />
+          </More>
+        )}
       </Fields>
       {name !== undefined && (
         <>

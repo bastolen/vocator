@@ -189,6 +189,25 @@ export function emails(acceptLanguage?: string | null) {
       })
     },
 
+    /** From a campaign, about an entry that looks like spam. */
+    spamMessage(about: {
+      name?: string
+      form: string
+      campaign: string
+      message: string
+      link?: string
+    }) {
+      const { name, form, campaign, message, link } = about
+      const { subject, text: body, button } = text.spamMessage
+      const title = subject(form, campaign)
+      const lines = message.split(/\n+/).filter((line) => line.trim())
+      return make(title, {
+        ...{ title, button, surprise: text.campaignMessage.surprise, link },
+        preview: lines[0] ?? body(form),
+        paragraphs: [...(name ? [text.hello(name)] : []), ...lines, body(form)],
+      })
+    },
+
     /** Something about signing in changed. `link` goes to the page where people can look at it. */
     security(about: { name: string; event: SecurityEvent; address?: string; link: string }) {
       const { name, event, address, link } = about

@@ -85,11 +85,14 @@ export async function readPerson(
   /** What is about to change, by the name of the field. */
   changed: Record<string, FieldValue | null> = {},
 ): Promise<Person> {
-  const contact = await db
-    .selectFrom('contacts')
-    .select(['firstName', 'lastName', 'email', 'phone', 'externalId', 'fields'])
-    .where('id', '=', contactId)
-    .executeTakeFirstOrThrow()
+  // Suspected spam has no contact.
+  const contact = contactId
+    ? await db
+        .selectFrom('contacts')
+        .select(['firstName', 'lastName', 'email', 'phone', 'externalId', 'fields'])
+        .where('id', '=', contactId)
+        .executeTakeFirstOrThrow()
+    : { firstName: '', lastName: '', email: null, phone: null, externalId: null, fields: {} as Record<string, unknown> }
   const all: Record<string, string | null | undefined> = {
     'contact:first_name': contact.firstName,
     'contact:last_name': contact.lastName,
@@ -113,7 +116,8 @@ export async function readPerson(
   const sources = new Set(used.map((id) => id.split(':')[0]!))
   for (const source of sources) {
     const read = values.get(source)
-    if (!read) continue
+    // The others are about a contact.
+    if (!read || (!contactId && source !== 'entry')) continue
     const found = await within(patience ?? 10_000, read(db, contactId)).catch((error) => {
       if (!patience) throw error
       console.error(`The merge tags of "${source}" could not be filled in.`, error)

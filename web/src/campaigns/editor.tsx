@@ -17,6 +17,7 @@ import {
 import {
   useEffect,
   useImperativeHandle,
+  useMemo,
   useRef,
   useState,
   type KeyboardEvent,
@@ -30,6 +31,7 @@ import {
   type CampaignProblem,
   type CampaignStart,
   type CampaignStep,
+  worksForSpam,
 } from '../../../server/src/campaign-content.ts'
 import type { RuleGroup } from '../../../server/src/rules.ts'
 import { allSteps, endsHere } from '../../../server/src/campaign-paths.ts'
@@ -41,12 +43,14 @@ import { newId } from '../emails/draft.ts'
 import { useDrag } from '../emails/use-drag.ts'
 import { usePhone } from '../use-phone.ts'
 import { useRoom } from '../use-room.ts'
-import { useCampaign } from './context.ts'
+import { CampaignContext, useCampaign } from './context.ts'
 import {
   again,
   changeStep,
   fits,
+  hasRoutes,
   insert,
+  isForSpam,
   isFull,
   join,
   keepStep,
@@ -58,7 +62,11 @@ import {
   placeBeside,
   placeOf,
   remove as without,
+  routesOf,
+  startId,
+  stepsIn,
   targetsOf,
+  treeOf,
   withPaths,
 } from './editing.ts'
 import { JoinDialog } from './join-dialog.tsx'
@@ -109,7 +117,6 @@ interface Shown {
   problem?: string
 }
 
-const startId = 'start'
 const isolate = (name: string) => `\u2068${name}\u2069`
 const endKey = (row: string, column: number) => `${row}-${column}`
 const elementOf = (id: string) => document.querySelector<HTMLElement>(`[data-step="${id}"]`)
@@ -127,7 +134,8 @@ export function CampaignEditor({
 }: Props) {
   const text = useWords(campaignWords)
   const { number, language, locale } = useLanguage()
-  const { tools } = useCampaign()
+  const campaign = useCampaign()
+  const { tools } = campaign
   const phone = usePhone()
   const kinds = useStepKinds()
   const say = useSay()
@@ -138,11 +146,12 @@ export function CampaignEditor({
   /** The path for which someone chooses where it goes on. */
   const [joining, setJoining] = useState<{ row: string; column: number }>()
   const scroller = useRef<HTMLDivElement>(null)
-  const { start, stay, exits, steps } = content
+  const { start, stay, exits } = content
+  const steps = treeOf(content)
   const history = useHistory<CampaignStep, Made>(
     { start, stay, exits, blocks: steps },
     ({ start, stay, exits, blocks }) =>
-      onChange({ format: 1, start, stay, exits, steps: blocks }),
+      onChange({ format: 1, start, stay, exits, ...routesOf(blocks) }),
   )
   const { canUndo, canRedo } = history
   useEffect(() => onSteps({ undo: canUndo, redo: canRedo }), [canUndo, canRedo])
@@ -151,7 +160,10 @@ export function CampaignEditor({
   const nameOf = (step: CampaignStep) => isolate(describeStep(step).title)
   const problemsOf = (id: string) => problems.filter(({ at }) => at === id).map(say)
   const look = useStartLook(start, choices)
-  const every = allSteps(steps)
+  const every = stepsIn(steps)
+  const isSplit = hasRoutes(steps)
+  /** Where the normal route begins. */
+  const main = isSplit ? { row: startId, column: 0 } : {}
   const shownOf = (step: CampaignStep): Shown => {
     const { detail, ...shown } = describeStep(step)
     return {
@@ -167,10 +179,12 @@ export function CampaignEditor({
   }
   /** In the order of the list. */
   const all = [startId, ...every.map(({ id }) => id)]
-  const stepAt = (id?: string) => allSteps(history.now.current).find((step) => step.id === id)
-  const titlesOf = (step: CampaignStep) => pathTitles(step, kinds, tools, text.pathAt)
+  const stepAt = (id?: string) => stepsIn(history.now.current).find((step) => step.id === id)
+  const titlesOf = (step: CampaignStep) =>
+    step.id === startId ? text.routes : pathTitles(step, kinds, tools, text.pathAt)
   /** What the path of a place is called, or nothing on the first line. */
   const pathOf = ({ row, column = 0 }: Omit<Place, 'index'>) => {
+    if (row === startId) return isolate(text.routes[column]!)
     const split = stepAt(row)
     return split && isolate(titlesOf(split)[column]!)
   }
@@ -209,11 +223,18 @@ export function CampaignEditor({
     flushSync(() => history.set(next))
   }
   const noFit = () => void toast({ kind: 'info', title: text.noFit, detail: text.noFitText })
+  /** Says so when a step needs a contact, on the route of suspected spam. */
+  function needsContact(step: CampaignStep, place: Place) {
+    if (!isForSpam(history.now.current, place) || allSteps([step]).every(worksForSpam)) return false
+    toast({ kind: 'info', title: text.noFit, detail: text.noContactText })
+    return true
+  }
   function add(step: CampaignStep, place: Place, inside = false) {
     const { current } = history.now
     if (isFull(current)) {
       return void toast({ kind: 'info', title: text.full(number(campaignLimits.steps)) })
     }
+    if (needsContact(step, place)) return
     const next = insert(current, place, step)
     if (next === current) return noFit()
     put(next)
@@ -228,6 +249,7 @@ export function CampaignEditor({
     if (!place) return
     const { current } = history.now
     const from = placeOf(current, id)!
+    if (needsContact(stepAt(id)!, place)) return
     const next = moveTo(current, id, place)
     if (next === current) {
       const isSame = from.row === place.row && from.column === place.column
@@ -236,11 +258,11 @@ export function CampaignEditor({
     }
     put(next)
     const [path, name] = [pathOf(place), nameOf(stepAt(id)!)]
-    const at = allSteps(next).findIndex((step) => step.id === id)
+    const at = stepsIn(next).findIndex((step) => step.id === id)
     setNews(
       path
         ? text.movedOn(name, path)
-        : text.moved(name, number(at + 1), number(allSteps(next).length)),
+        : text.moved(name, number(at + 1), number(stepsIn(next).length)),
     )
     if (!phone) focus(id)
   }
@@ -300,6 +322,25 @@ export function CampaignEditor({
       },
     })
   }
+  /** The route of suspected spam. Without it, spam starts nothing. */
+  function setSpam(on: boolean) {
+    const { current } = history.now
+    const { steps, spam = [] } = routesOf(current)
+    put(treeOf({ steps, spam: on ? [] : undefined }))
+    setNews(on ? text.spamAdded : text.spamRemoved)
+    const count = allSteps(spam).length
+    if (on || !count) return
+    const after = history.now.current
+    toast({
+      title: text.pathGone(isolate(text.routes[1]!), count, number(count)),
+      action: {
+        label: text.undo,
+        onClick: () => {
+          if (history.now.current === after) takeStep('undo')
+        },
+      },
+    })
+  }
   function goOnAt(path: { row: string; column: number }, to?: string) {
     setJoining(undefined)
     put(join(history.now.current, path, to))
@@ -321,7 +362,9 @@ export function CampaignEditor({
 
   useImperativeHandle(handle, () => ({
     go(at) {
-      if (at === 'steps') document.querySelector<HTMLElement>('[data-name="steps"]')?.focus()
+      if (at === 'steps' || at === 'spam') {
+        document.querySelector<HTMLElement>(`[data-name="${at}"]`)?.focus()
+      }
       else if (isThere(at)) show(at, true)
     },
     undo: () => takeStep('undo'),
@@ -360,11 +403,11 @@ export function CampaignEditor({
     }
     const index = all.indexOf(id)
     const step = stepAt(id)
-    const place = step ? placeOf(steps, id)! : { index: -1 }
+    const place = step ? placeOf(steps, id)! : { ...main, index: -1 }
     const after = { ...place, index: place.index + 1 }
     const isUpDown = event.key === 'ArrowDown' || event.key === 'ArrowUp'
     /** On the canvas, up and down go to the path above or below. In the list, all is one line. */
-    const across = isWide && isUpDown && every.some(({ paths }) => paths)
+    const across = isWide && isUpDown && allSteps(steps).some(({ paths }) => paths)
     const rtl = getComputedStyle(target).direction === 'rtl'
     const forward =
       event.key === 'ArrowDown'
@@ -421,11 +464,12 @@ export function CampaignEditor({
 
   /** Everything that can come at this place. */
   const choicesAt = (place: Place, isEnd: boolean): MenuItem[] => {
+    const isSpam = isForSpam(steps, place)
     const kept = keptStep()
     const { row, column = 0 } = place
     const mayJoin = isEnd && row && targetsOf(steps, place).length > 0
     return [
-      ...kinds.choices.map((kind) => ({
+      ...kinds.choices.filter((kind) => !isSpam || worksForSpam(kind)).map((kind) => ({
         ...{ label: kind.title, icon: kind.icon },
         onSelect: () => add(newStep(kind, tools, newId()), place, true),
       })),
@@ -461,7 +505,13 @@ export function CampaignEditor({
             between={!end}
             // Only the one after the step that has the focus, so Tab does not stop at all of them.
             tabIndex={end || before === tabbable ? 0 : -1}
-            data-name={end && !place.row ? 'steps' : undefined}
+            data-name={
+              !end || (place.row && place.row !== startId)
+                ? undefined
+                : place.column
+                  ? 'spam'
+                  : 'steps'
+            }
             aria-label={
               end
                 ? path
@@ -498,13 +548,23 @@ export function CampaignEditor({
 
   const step = every.find(({ id }) => id === open)
   const common = { mayEdit, onClose: close, problems: open ? problemsOf(open) : [] }
-  const panel = (className: string) =>
+  /** Suspected spam has no contact, so only the answers of the form are there. */
+  const forSpam = useMemo(
+    () => ({
+      ...{ ...campaign, isSpam: true },
+      tools: { ...tools, fields: tools.fields.filter(({ id }) => id.startsWith('entry:')) },
+    }),
+    [campaign, tools],
+  )
+  const panelFor = (className: string) =>
     open === startId ? (
       <StartPanel
         {...{ ...common, className, start, stay, exits, choices }}
         onChange={(start) => history.save({ start }, '')}
         onStay={(stay) => history.save({ stay }, '')}
         onExits={(exits) => history.save({ exits }, '')}
+        spam={start.type === 'form' ? isSplit : undefined}
+        onSpam={setSpam}
       />
     ) : (
       step && (
@@ -536,6 +596,9 @@ export function CampaignEditor({
         />
       )
     )
+  const isOnSpam = step && isForSpam(steps, placeOf(steps, step.id)!)
+  const panel = (className: string) =>
+    isOnSpam ? <CampaignContext value={forSpam}>{panelFor(className)}</CampaignContext> : panelFor(className)
 
   const props = ({ id, title, problem }: Shown) => ({
     ...{ problem, selected: id === open, 'data-step': id },
@@ -575,7 +638,7 @@ export function CampaignEditor({
   )
   /** The start of the campaign is in the same list as the first steps. */
   const itemsOf = (list: CampaignStep[], row?: string): (CampaignStep | undefined)[] =>
-    row ? list : [undefined, ...list]
+    row || isSplit ? list : [undefined, ...list]
 
   /** The steps below each other, with every path a bit further in. */
   function rows(list: CampaignStep[], at: Omit<Place, 'index'>, to?: string) {
@@ -602,18 +665,19 @@ export function CampaignEditor({
         {at.row && line({ ...at, index: 0 }, at.row)}
         <ol aria-label={at.row ? undefined : text.steps} className="flex min-w-0 grow flex-col">
           {items.map((step, n) => {
-            const one = step ? shownOf(step) : first
+            const isStart = !step || step.id === startId
+            const one = isStart ? first : shownOf(step)
             const index = at.row ? n + 1 : n
             return (
               <li key={one.id} className="flex flex-col">
                 <ListStep
                   {...one}
                   {...props(one)}
-                  place={step ? number(all.indexOf(step.id)) : 0}
+                  place={isStart ? 0 : number(all.indexOf(step.id))}
                 />
                 {step?.paths ? (
                   <ul
-                    aria-label={text.pathsOf(nameOf(step))}
+                    aria-label={text.pathsOf(isStart ? isolate(first.title) : nameOf(step))}
                     className="ms-7 flex flex-col gap-4 border-s-2 border-control-border/60 ps-4 pt-4 max-sm:ps-3"
                   >
                     {step.paths.map(({ id, steps, to }, column) => (
@@ -652,7 +716,7 @@ export function CampaignEditor({
     )
   }
 
-  const ways: Way[] = every.flatMap(({ id: row, paths = [] }) =>
+  const ways: Way[] = allSteps(steps).flatMap(({ id: row, paths = [] }) =>
     paths.flatMap(({ steps, to }, column): Way[] => {
       const point = endKey(row, column)
       const joins = to && !steps.at(-1)?.paths
@@ -685,12 +749,13 @@ export function CampaignEditor({
           className={cx('flex shrink-0 items-center', !list.length && at.row && 'hidden')}
         >
           {itemsOf(list, at.row).map((step, n) => {
-            const one = step ? shownOf(step) : first
+            const isStart = !step || step.id === startId
+            const one = isStart ? first : shownOf(step)
             // The start is the first one, but no step.
             const index = at.row ? n : n - 1
             return (
               <li key={one.id} className="flex items-center">
-                {step && between(index, list[index - 1]?.id ?? at.row ?? startId)}
+                {!isStart && between(index, list[index - 1]?.id ?? at.row ?? startId)}
                 <span data-point={one.id} className="flex shrink-0">
                   {one.tile ? (
                     <StepTile {...picked(one)} {...props(one)} />
@@ -700,7 +765,7 @@ export function CampaignEditor({
                 </span>
                 {step?.paths && (
                   <ul
-                    aria-label={text.pathsOf(nameOf(step))}
+                    aria-label={text.pathsOf(isStart ? isolate(first.title) : nameOf(step))}
                     className="ms-14 flex shrink-0 flex-col gap-8"
                   >
                     {step.paths.map(({ id, steps, to }, column) => (
@@ -771,7 +836,7 @@ export function CampaignEditor({
                   : place
                     ? { ...place, index: place.index + 1 }
                     : open === startId
-                      ? { index: 0 }
+                      ? { ...main, index: 0 }
                       : endPlace(steps)
                 add(newStep(kind, tools, newId()), next)
               }}
@@ -793,9 +858,12 @@ export function CampaignEditor({
 }
 
 /** The end of the first line, or the first path that is still empty when it ends with a split. */
-function endPlace(steps: CampaignStep[]): Place {
+function endPlace(tree: CampaignStep[]): Place {
+  const { steps } = routesOf(tree)
   const last = steps.at(-1)
-  if (!last?.paths) return { index: steps.length }
+  if (!last?.paths) {
+    return { ...(hasRoutes(tree) && { row: startId, column: 0 }), index: steps.length }
+  }
   for (const { id: row, paths = [] } of allSteps(steps)) {
     const column = paths.findIndex(({ steps, to }) => !steps.length && !to)
     if (column >= 0) return { row, column, index: 0 }

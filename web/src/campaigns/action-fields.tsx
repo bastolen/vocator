@@ -50,8 +50,12 @@ const without = (tags: string[], others: string[]) =>
 
 /** What can be filled in here. The links of an email have no use outside of one. */
 function useSources() {
-  const { fields } = useMergeSources({ campaign: useCampaign().id })
-  return useMemo(() => fields.filter(({ id }) => !id.startsWith('email:')), [fields])
+  const { id, isSpam } = useCampaign()
+  const { fields } = useMergeSources({ campaign: id })
+  return useMemo(
+    () => fields.filter(({ id }) => (isSpam ? id.startsWith('entry:') : !id.startsWith('email:'))),
+    [fields, isSpam],
+  )
 }
 
 /** Every field that a step can change, with the names that each contact has in front. */
@@ -375,12 +379,13 @@ export function NoteFields({ settings, onChange }: Props<NoteSettings>) {
 export function ColleagueFields({ settings, onChange, tools }: Props<ColleagueSettings>) {
   const text = useWords(actionWords)
   const { to, user = '', address = '', language } = settings
+  const { isSpam } = useCampaign()
   return (
     <>
       <SelectField
         label={text.to}
         hint={to === 'owner' ? text.ownerHint : to === 'address' ? text.addressHint : undefined}
-        options={pick(text.tos)}
+        options={pick(text.tos).filter(({ value }) => !isSpam || value !== 'owner' || to === value)}
         value={to}
         onChange={(to) => onChange({ to: to as ColleagueSettings['to'] })}
       />

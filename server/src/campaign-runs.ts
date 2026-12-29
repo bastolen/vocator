@@ -62,7 +62,7 @@ export type StartResult = HandResult | 'not-live' | 'circle'
 /** Why a run ended: at the end of a path, at a step, or because someone stopped it. `failed` is for one
  * that someone ended because a step did not work. */
 export type EndReason =
-  | 'end' | 'leave' | 'exit' | 'left-segment' | 'stopped' | 'new-version' | 'failed'
+  | 'end' | 'leave' | 'exit' | 'not-spam' | 'left-segment' | 'stopped' | 'new-version' | 'failed'
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
@@ -82,7 +82,9 @@ declare module '@vocator/plugin-kit/server' {
     campaignKeptStarts: {
       id: Generated<string>
       campaignId: string
-      contactId: string
+      contactId: string | null
+      /** Only for suspected spam, which has no contact. */
+      entryId: Generated<string | null>
       context: Context
       once: string
       userId: string | null
@@ -92,7 +94,9 @@ declare module '@vocator/plugin-kit/server' {
       id: Generated<string>
       campaignId: string
       versionId: string
-      contactId: string
+      contactId: string | null
+      /** Only for suspected spam, which has no contact. */
+      entryId: Generated<string | null>
       context: Context
       once: string | null
       startedAt: Generated<Date>
@@ -148,8 +152,12 @@ export interface StepResult {
   ) => Promise<Pick<StepResult, 'leave' | 'details'> | void>
 }
 
-/** What the steps of Vocator know about a run. Those of plugins get a part of it. */
+/**
+ * What the steps of Vocator know about a run. Those of plugins get a part of it. On the route of
+ * suspected spam there is no contact, so `contactId` is empty there.
+ */
 export interface RunTools extends RunOfPlugin {
+  isSpam: boolean
   /** The id of the step. */
   step: string
   run: string
@@ -222,17 +230,19 @@ export function createCampaignRuns({ db, steps, starts, rules, timeZone, mail, p
   async function dueAt(
     db: Kysely<Database>,
     step: CampaignStep,
-    contactId: string,
+    contactId: string | null,
     context: Context,
     from = new Date(),
   ) {
     const time = timeOf(step)
     if (!time) return from
-    const contact = await db
-      .selectFrom('contacts')
-      .select('fields')
-      .where('id', '=', contactId)
-      .executeTakeFirstOrThrow()
+    const contact = contactId
+      ? await db
+          .selectFrom('contacts')
+          .select('fields')
+          .where('id', '=', contactId)
+          .executeTakeFirstOrThrow()
+      : { fields: {} }
     const values: Record<string, unknown> = {
       ...prefixed('contact', contact.fields),
       ...valuesOf(context),
@@ -249,6 +259,53 @@ export function createCampaignRuns({ db, steps, starts, rules, timeZone, mail, p
    */
   const startWithForm = (db: Kysely<Database>, form: string, start: Start) =>
     startAll(db, sql`content #>> '{start,form}' = ${form}`, start)
+
+  /** The same for suspected spam. It starts only the campaigns that have a route for it. */
+  async function startWithSpam(db: Kysely<Database>, form: string, context: Context) {
+    const start = { entryId: context.entry!.id, context, once: `spam:${context.entry!.id}` }
+    const campaigns = await liveNow(db)
+      .where(sql<SqlBool>`content #>> '{start,form}' = ${form} and content ? 'spam'`)
+      .orderBy('campaigns.id')
+      .execute()
+    for (const { pausedAt, ...campaign } of campaigns) {
+      if (!pausedAt) await startSpam(db, campaign, start)
+      else {
+        await db
+          .insertInto('campaignKeptStarts')
+          .values({ campaignId: campaign.id, contactId: null, ...start })
+          .onConflict((conflict) => conflict.doNothing())
+          .execute()
+      }
+    }
+  }
+
+  async function startSpam(
+    db: Kysely<Database>,
+    { id: campaignId, versionId, content }: { id: string; versionId: string; content: CampaignContent },
+    { entryId, context, once }: { entryId: string; context: Context; once: string },
+  ) {
+    const [first] = content.spam ?? []
+    if (!first) return
+    await db
+      .insertInto('campaignRuns')
+      .values({
+        ...{ campaignId, versionId, contactId: null, entryId, context, once },
+        ...{ step: first.id, dueAt: await dueAt(db, first, null, context) },
+      })
+      .onConflict((conflict) => conflict.columns(['campaignId', 'once']).doNothing())
+      .execute()
+  }
+
+  /** Someone said that an entry is not spam, so it leaves the route for that. */
+  async function endSpam(db: Kysely<Database>, entryId: string) {
+    await db.deleteFrom('campaignKeptStarts').where('entryId', '=', entryId).execute()
+    await db
+      .updateTable('campaignRuns')
+      .set({ endedAt: sql`clock_timestamp()`, reason: 'not-spam', dueAt: null })
+      .where('entryId', '=', entryId)
+      .where('endedAt', 'is', null)
+      .execute()
+  }
 
   /** The same for something that happened in a plugin, such as `shop:ordered`. */
   async function startWithPlugin(
@@ -331,10 +388,13 @@ export function createCampaignRuns({ db, steps, starts, rules, timeZone, mail, p
         const kept = await transaction
           .deleteFrom('campaignKeptStarts')
           .where('id', '=', id)
-          .returning(['contactId', 'context', 'once', 'userId'])
+          .returning(['contactId', 'entryId', 'context', 'once', 'userId'])
           .executeTakeFirst()
         if (!kept || !fits(kept.context, content.start)) return
-        await startOne(transaction, { id: campaignId, name, versionId, content }, kept)
+        const { contactId, entryId, ...start } = kept
+        const campaign = { id: campaignId, name, versionId, content }
+        if (entryId) await startSpam(transaction, campaign, { entryId, ...start })
+        else await startOne(transaction, campaign, { contactId: contactId!, ...start })
       })
     }
   }
@@ -460,7 +520,8 @@ export function createCampaignRuns({ db, steps, starts, rules, timeZone, mail, p
         return 'later'
       }
       const result = await steps.run(step, {
-        ...{ db, run: id, step: at, contactId, context, key: `${id}:${at}` },
+        ...{ db, run: id, step: at, context, key: `${id}:${at}` },
+        ...{ contactId: contactId ?? '', isSpam: contactId === null },
         campaign: { id: campaignId, name },
         values: valuesOf(context),
         startNext: (db, contactId, campaign) => startNext(db, run, contactId, campaign),
@@ -482,16 +543,18 @@ export function createCampaignRuns({ db, steps, starts, rules, timeZone, mail, p
     }
   }
 
-  async function allowedAt(step: CampaignStep, contactId: string) {
+  async function allowedAt(step: CampaignStep, contactId: string | null) {
     const time = timeOf(step)
     const now = new Date()
     if (!time?.only) return now
-    const contact = await db
-      .selectFrom('contacts')
-      .select('fields')
-      .where('id', '=', contactId)
-      .executeTakeFirst()
-    return nextAllowed(now, time.only, await zoneOf(contact?.fields ?? {}, time.ownZone))
+    const contact =
+      contactId &&
+      (await db
+        .selectFrom('contacts')
+        .select('fields')
+        .where('id', '=', contactId)
+        .executeTakeFirst())
+    return nextAllowed(now, time.only, await zoneOf((contact && contact.fields) || {}, time.ownZone))
   }
 
   /** Only while it is still at this step, because someone can have ended the run meanwhile. */
@@ -521,6 +584,7 @@ export function createCampaignRuns({ db, steps, starts, rules, timeZone, mail, p
           .where('id', '=', run.id)
           .executeTakeFirst()
         if (!known) throw new RunGone()
+        if (!known.contactId) throw new CannotGoOn('This step needs a contact.')
         // Before the run, because whoever deletes or merges a contact also takes that one first.
         changed = await change(transaction, known.contactId)
       }
@@ -537,7 +601,7 @@ export function createCampaignRuns({ db, steps, starts, rules, timeZone, mail, p
       if (!now) return
       const reason: EndReason | undefined = leave
         ? 'leave'
-        : following || content.stay
+        : following || (content.stay && run.contactId)
           ? undefined
           : 'end'
       await isStill(transaction, run)
@@ -573,6 +637,8 @@ export function createCampaignRuns({ db, steps, starts, rules, timeZone, mail, p
 
   return {
     startWithForm,
+    startWithSpam,
+    endSpam,
     startWithPlugin,
     startByHand,
     momentFor: dueAt,
@@ -612,7 +678,7 @@ export function createCampaignRuns({ db, steps, starts, rules, timeZone, mail, p
             .select('content')
             .where('id', '=', run.versionId)
             .executeTakeFirstOrThrow()
-          version = { content, ways: waysOf(content.steps) }
+          version = { content, ways: new Map([...waysOf(content.steps), ...waysOf(content.spam ?? [])]) }
           known.set(run.versionId, version)
         }
         counts[await advance(run, version.ways, version.content)]++

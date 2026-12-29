@@ -171,7 +171,24 @@ Everyone who sends the form starts. When you choose another form that does not h
 step gets a mark.
 
 The answers stay as they were when this person sent the form, also when the contact changes after that. An entry that
-looks like [spam](form-entries.md) starts nothing.
+looks like [spam](form-entries.md#spam) starts nothing, unless it has a route of its own.
+
+### Suspected spam
+
+Switch on **Route for suspected spam** under **Advanced**, next to the start. A second path then begins at the start. Use it,
+for example, to ask a colleague to look at an entry that may be real.
+
+Suspected spam has no contact, so this route only has steps that work without one:
+
+- **Wait**. It can also wait for a date in the form.
+- **Split on data**, with rules about the answers of the form.
+- **Tell a colleague**. The email has a link to the entry for a colleague who may see entries. It cannot go to the owner of the contact.
+
+The route never joins the normal one. Who leaves early and how often someone can start do not count for it, and a test does not
+go through it. The numbers of the campaign show suspected spam apart.
+
+When someone says that the entry is [not spam](form-entries.md#spam), they choose whether it starts the normal route, and
+whether the route for suspected spam ends. Vocator deletes suspected spam after 30 days, and then its run ends too.
 
 ### A segment
 

@@ -270,6 +270,19 @@ const en = {
   endHere: 'End the path here',
   joined: (path: string, step: string) => `The path ${path} goes on at ${step}`,
   ends: (path: string) => `The path ${path} ends here`,
+  noContactText:
+    'Suspected spam has no contact. On its route you can use Wait, Split on data and Tell a colleague.',
+  /** The two paths from the start of a form. */
+  routes: ['Normal entries', 'Suspected spam'],
+  advanced: 'Advanced',
+  spamRoute: 'Route for suspected spam',
+  spamRouteHint:
+    'Entries that look like spam then take their own path from the start. Without this, they start nothing.',
+  spamAdded: 'Suspected spam has a path from the start now.',
+  spamRemoved: 'Suspected spam starts nothing now.',
+  atSpam: (problem: string) => `Suspected spam: ${problem}`,
+  splitSpamText:
+    'An entry takes the first path that fits. Suspected spam has no contact, so the rules are about the answers.',
   noFit: 'This does not fit here',
   noFitText:
     'Nothing can come after a split on the same line, and a path cannot go back to an earlier step.',
@@ -429,6 +442,8 @@ const en = {
   runs: (count: number, shown: string) => (count === 1 ? '1 run' : `${shown} runs`),
   byPeople: (count: number, shown: string) => (count === 1 ? 'by 1 person' : `by ${shown} people`),
   inProgress: (shown: string) => `${shown} in progress`,
+  spamRuns: 'suspected spam',
+  spamEntry: 'Suspected spam',
   counts: (runs: string, now: string) => `${runs}, ${now}`,
   runsBy: (count: number, people: string) => `${count === 1 ? 'run' : 'runs'}, ${people}`,
   now: 'in progress',
@@ -466,6 +481,7 @@ const en = {
     'left-segment': 'Ended, because this person left the segment',
     exit: 'Left early, by a rule of the campaign',
     stopped: 'Ended, because someone stopped the campaign',
+    'not-spam': 'Ended, because it is not spam',
     'new-version': 'Ended, because a new version went live',
     gaveUp: 'Ended by someone, at a step that did not work',
   },
@@ -755,6 +771,18 @@ const nl: CampaignWords = {
   endHere: 'Het pad hier laten eindigen',
   joined: (path, step) => `Het pad ${path} gaat verder bij ${step}`,
   ends: (path) => `Het pad ${path} eindigt hier`,
+  noContactText:
+    'Vermoedelijke spam heeft geen contact. Op die route kun je Wachten, Splitsen op gegevens en Een collega inlichten gebruiken.',
+  routes: ['Gewone inzendingen', 'Vermoedelijke spam'],
+  advanced: 'Geavanceerd',
+  spamRoute: 'Route voor vermoedelijke spam',
+  spamRouteHint:
+    'Inzendingen die op spam lijken, nemen dan hun eigen pad vanaf het begin. Zonder dit starten ze niets.',
+  spamAdded: 'Vermoedelijke spam heeft nu een pad vanaf het begin.',
+  spamRemoved: 'Vermoedelijke spam start nu niets.',
+  atSpam: (problem) => `Vermoedelijke spam: ${problem}`,
+  splitSpamText:
+    'Een inzending neemt het eerste pad dat past. Vermoedelijke spam heeft geen contact, dus de regels gaan over de antwoorden.',
   noFit: 'Dit past hier niet',
   noFitText:
     'Na een splitsing kan er niets op dezelfde lijn komen, en een pad kan niet terug naar een eerdere stap.',
@@ -917,6 +945,8 @@ const nl: CampaignWords = {
   runs: (count, shown) => (count === 1 ? '1 doorloop' : `${shown} doorlopen`),
   byPeople: (count, shown) => (count === 1 ? 'door 1 persoon' : `door ${shown} mensen`),
   inProgress: (shown) => `${shown} bezig`,
+  spamRuns: 'vermoedelijke spam',
+  spamEntry: 'Vermoedelijke spam',
   counts: (runs, now) => `${runs}, ${now}`,
   runsBy: (count, people) => `${count === 1 ? 'doorloop' : 'doorlopen'}, ${people}`,
   now: 'bezig',
@@ -953,6 +983,7 @@ const nl: CampaignWords = {
     'left-segment': 'Beëindigd, omdat deze persoon het segment verliet',
     exit: 'Eerder weggegaan, door een regel van de campagne',
     stopped: 'Beëindigd, omdat iemand de campagne stopte',
+    'not-spam': 'Beëindigd, omdat het geen spam is',
     'new-version': 'Beëindigd, omdat een nieuwe versie live ging',
     gaveUp: 'Door iemand beëindigd, bij een stap die niet werkte',
   },

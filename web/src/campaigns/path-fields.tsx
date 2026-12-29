@@ -65,7 +65,7 @@ function PathCard({
 }
 
 /** What a rule can be about: the answers of the form, and what Vocator knows of the contact. */
-function useCampaignRules(answers: EntrySubject[]): AboutRules | undefined {
+function useCampaignRules(answers: EntrySubject[], isSpam?: boolean): AboutRules | undefined {
   const { data } = useAboutRules('/campaigns/about')
   const countryName = useCountryName()
   return useMemo(
@@ -81,10 +81,10 @@ function useCampaignRules(answers: EntrySubject[]): AboutRules | undefined {
                   .toSorted((one, other) => one.label.localeCompare(other.label))
               : subject.options,
           })),
-          ...data.subjects,
+          ...(isSpam ? [] : data.subjects),
         ],
       },
-    [answers, data],
+    [answers, data, isSpam],
   )
 }
 
@@ -106,9 +106,9 @@ const named = (
 }
 
 /** Says who takes a path. Nothing while it does not know yet what the rules are about. */
-export function useSayWho(answers: EntrySubject[]) {
+export function useSayWho(answers: EntrySubject[], isSpam?: boolean) {
   const text = useWords(campaignWords)
-  const about = useCampaignRules(answers)
+  const about = useCampaignRules(answers, isSpam)
   const titleOf = useTitleOf()
   const say = useSayRules(
     useMemo(() => (about ? named(about, titleOf) : []), [about, text]),
@@ -125,7 +125,8 @@ export function SplitFields({
   onChange: (change: Partial<SplitSettings>) => void
 }) {
   const text = useWords(campaignWords)
-  const { about, say } = useSayWho(useCampaign().answers)
+  const { answers, isSpam } = useCampaign()
+  const { about, say } = useSayWho(answers, isSpam)
   const { language } = useLanguage()
   const [open, setOpen] = useState<string>()
   const names = splitNames({ paths, elseName }, { language })
@@ -134,7 +135,7 @@ export function SplitFields({
   const wanted = paths.findIndex(({ id }) => id === open)
   return (
     <section aria-label={text.paths} className="flex flex-col gap-3">
-      <p className="text-small text-text-muted">{text.splitText}</p>
+      <p className="text-small text-text-muted">{isSpam ? text.splitSpamText : text.splitText}</p>
       <ol className="flex flex-col gap-3">
         {paths.map(({ id, name, rules }, index) => (
           <PathCard

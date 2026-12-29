@@ -67,6 +67,7 @@ export function withContext(
 }
 
 async function localeFor(db: Kysely<Database>, contactId: string) {
+  if (!contactId) return localeOf(undefined)
   const { fields } = await db
     .selectFrom('contacts')
     .select('fields')
