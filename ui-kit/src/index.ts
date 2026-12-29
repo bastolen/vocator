@@ -39,6 +39,7 @@ export {
   type TagFieldProps,
 } from './components/fields.tsx'
 export { Flag } from './components/flags.tsx'
+export { RowsField, type RowsFieldProps } from './components/rows-field.tsx'
 export * from './components/forms.tsx'
 export * from './components/labels.tsx'
 export {

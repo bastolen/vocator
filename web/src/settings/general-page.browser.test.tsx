@@ -43,15 +43,15 @@ async function open(user: Partial<CurrentUser> = {}) {
 
 test('chooses the websites that may show forms', async () => {
   const sent = await open()
-  const websites = page.getByLabelText('Websites that may show forms')
-  await expect.element(websites).toHaveValue('example.com\nschool.test')
-  await userEvent.fill(websites, 'example.com\nnot a website')
-  await userEvent.click(page.getByRole('button', { name: 'Save' }))
-  await expect.element(page.getByText('This is not a website: not a website')).toBeVisible()
+  const save = page.getByRole('button', { name: 'Save' })
+  await expect.element(page.getByLabelText('Website 1')).toHaveValue('example.com')
+  await page.getByLabelText('Website 2').fill('not a website')
+  await save.click()
+  await expect.element(page.getByText('Fill in a website, such as example.com')).toBeVisible()
   expect(sent).not.toHaveBeenCalled()
 
-  await userEvent.fill(websites, 'example.com')
-  await userEvent.click(page.getByRole('button', { name: 'Save' }))
+  await page.getByRole('button', { name: /Remove .*not a website/ }).click()
+  await save.click()
   await vi.waitFor(() =>
     expect(sent).toHaveBeenCalledWith({ formWebsites: { value: 'example.com', version: 0 } }),
   )
