@@ -8,7 +8,8 @@ cd "$(dirname "$0")/.."
 
 name=vocator-check-$$
 folder=$(mktemp -d)
-plugin=vocator-plugin-hello
+# It uses everything that a plugin can add.
+plugin=vocator-plugin-test
 export VOCATOR_IMAGE=$name VOCATOR_VERSION=check
 installer=$PWD/install.sh
 
@@ -48,7 +49,7 @@ free_port() {
 step 'Build the image'
 docker build --tag "$name:check" .
 
-step 'Build the example plugin'
+step 'Build the test plugin'
 pnpm --filter "$plugin" build
 pnpm --filter "$plugin" pack --out "$folder/plugin.tgz"
 

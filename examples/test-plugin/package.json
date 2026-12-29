@@ -1,0 +1,590 @@
+{
+  "name": "vocator-plugin-test",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Uses everything that a plugin can add, to test Vocator. It does nothing useful, so never install it for real.",
+  "type": "module",
+  "files": [
+    "dist",
+    "themes"
+  ],
+  "vocator": {
+    "id": "test-plugin",
+    "title": "Test plugin",
+    "titles": {
+      "nl": "Testplugin"
+    },
+    "menu": {
+      "category": {
+        "title": "Tests",
+        "titles": {
+          "nl": "Tests"
+        }
+      },
+      "items": [
+        {
+          "title": "Test plugin",
+          "titles": {
+            "nl": "Testplugin"
+          }
+        },
+        {
+          "path": "log",
+          "title": "What happened",
+          "titles": {
+            "nl": "Wat er gebeurde"
+          },
+          "permission": "view"
+        },
+        {
+          "path": "mail",
+          "title": "Kept emails",
+          "titles": {
+            "nl": "Bewaarde e-mails"
+          },
+          "permission": "mail.view"
+        }
+      ]
+    },
+    "categories": [
+      {
+        "id": "kept",
+        "title": "Test plugin: email",
+        "titles": {
+          "nl": "Testplugin: e-mail"
+        }
+      }
+    ],
+    "permissions": [
+      {
+        "key": "view",
+        "description": "See what the test plugin did.",
+        "descriptions": {
+          "nl": "Zien wat de testplugin deed."
+        },
+        "owned": true,
+        "api": true
+      },
+      {
+        "key": "edit",
+        "description": "Give points and try the rest of the test plugin.",
+        "descriptions": {
+          "nl": "Punten geven en de rest van de testplugin proberen."
+        },
+        "api": true
+      },
+      {
+        "key": "mail.view",
+        "title": "See kept emails",
+        "titles": {
+          "nl": "Bewaarde e-mails bekijken"
+        },
+        "description": "See the emails that the test plugin kept instead of sending them.",
+        "descriptions": {
+          "nl": "De e-mails zien die de testplugin bewaarde in plaats van ze te versturen."
+        },
+        "category": "kept"
+      },
+      {
+        "key": "contacts.note",
+        "title": "Add a test note",
+        "titles": {
+          "nl": "Testnotitie toevoegen"
+        },
+        "description": "Add a note of the test plugin to a contact.",
+        "descriptions": {
+          "nl": "Een notitie van de testplugin bij een contact zetten."
+        },
+        "category": "contacts"
+      }
+    ],
+    "activity": [
+      {
+        "key": "cleared",
+        "label": "Test log emptied",
+        "labels": {
+          "nl": "Testlogboek geleegd"
+        },
+        "sentence": "{who} emptied the log of {what}",
+        "sentences": {
+          "nl": "{who} heeft het logboek van {what} geleegd"
+        }
+      }
+    ],
+    "blocks": [
+      {
+        "key": "badge",
+        "title": "Test badge",
+        "titles": {
+          "nl": "Testbadge"
+        },
+        "on": [
+          "email",
+          "page"
+        ],
+        "permission": "edit"
+      },
+      {
+        "key": "live",
+        "title": "Test script",
+        "titles": {
+          "nl": "Testscript"
+        },
+        "on": [
+          "page"
+        ],
+        "script": true,
+        "websites": {
+          "data": [
+            "https://api.example.com"
+          ],
+          "frames": [
+            "https://example.com"
+          ]
+        }
+      }
+    ],
+    "questions": [
+      {
+        "key": "colors",
+        "title": "Test colors",
+        "titles": {
+          "nl": "Testkleuren"
+        },
+        "base": "choices",
+        "permission": "edit"
+      }
+    ],
+    "campaignSteps": [
+      {
+        "key": "points",
+        "title": "Give test points",
+        "titles": {
+          "nl": "Testpunten geven"
+        },
+        "permission": "edit"
+      },
+      {
+        "key": "enough",
+        "title": "Enough test points?",
+        "titles": {
+          "nl": "Genoeg testpunten?"
+        }
+      }
+    ],
+    "campaignStarts": [
+      {
+        "key": "points",
+        "title": "Someone gets a test point",
+        "titles": {
+          "nl": "Iemand krijgt een testpunt"
+        },
+        "fields": [
+          {
+            "name": "reason",
+            "title": "Reason",
+            "titles": {
+              "nl": "Reden"
+            },
+            "type": "text"
+          },
+          {
+            "name": "points",
+            "title": "Number of points",
+            "titles": {
+              "nl": "Aantal punten"
+            },
+            "type": "number"
+          },
+          {
+            "name": "day",
+            "title": "Day",
+            "titles": {
+              "nl": "Dag"
+            },
+            "type": "date"
+          },
+          {
+            "name": "at",
+            "title": "Time",
+            "titles": {
+              "nl": "Tijdstip"
+            },
+            "type": "date-time"
+          },
+          {
+            "name": "first",
+            "title": "First point",
+            "titles": {
+              "nl": "Eerste punt"
+            },
+            "type": "yes-no"
+          }
+        ]
+      }
+    ],
+    "spamChecks": [
+      {
+        "key": "word",
+        "title": "Has the word test-plugin-spam",
+        "titles": {
+          "nl": "Bevat het woord test-plugin-spam"
+        }
+      }
+    ],
+    "mergeSources": [
+      {
+        "key": "test-plugin",
+        "title": "Test plugin",
+        "titles": {
+          "nl": "Testplugin"
+        },
+        "pages": true,
+        "fields": [
+          {
+            "name": "points",
+            "title": "Test points",
+            "titles": {
+              "nl": "Testpunten"
+            },
+            "sample": "3"
+          },
+          {
+            "name": "level",
+            "title": "Test level",
+            "titles": {
+              "nl": "Testniveau"
+            },
+            "sample": "high"
+          }
+        ]
+      }
+    ],
+    "fieldTypes": [
+      {
+        "key": "percent",
+        "title": "Percentage",
+        "titles": {
+          "nl": "Percentage"
+        },
+        "base": "number"
+      }
+    ],
+    "comparisons": [
+      {
+        "key": "consonants",
+        "title": "the same consonants",
+        "titles": {
+          "nl": "dezelfde medeklinkers"
+        },
+        "types": [
+          "text",
+          "email",
+          "phone",
+          "url"
+        ]
+      }
+    ],
+    "importSources": [
+      {
+        "key": "people",
+        "title": "Test people",
+        "titles": {
+          "nl": "Testmensen"
+        },
+        "permission": "edit"
+      }
+    ],
+    "contactEvents": [
+      {
+        "key": "points",
+        "title": "Test points added: {what}",
+        "titles": {
+          "nl": "Testpunten erbij: {what}"
+        }
+      },
+      {
+        "key": "note",
+        "title": "{who} wrote a test note",
+        "titles": {
+          "nl": "{who} schreef een testnotitie"
+        }
+      }
+    ],
+    "contactActions": [
+      {
+        "key": "points",
+        "title": "Give a test point",
+        "titles": {
+          "nl": "Testpunt geven"
+        },
+        "permission": "edit"
+      }
+    ],
+    "formActions": [
+      {
+        "key": "points",
+        "title": "Give test points",
+        "titles": {
+          "nl": "Testpunten geven"
+        },
+        "permission": "edit",
+        "needsContact": true,
+        "fields": [
+          {
+            "key": "points",
+            "title": "Number of points",
+            "titles": {
+              "nl": "Aantal punten"
+            },
+            "required": true
+          },
+          {
+            "key": "reason",
+            "title": "Reason",
+            "titles": {
+              "nl": "Reden"
+            }
+          }
+        ]
+      },
+      {
+        "key": "log",
+        "title": "Write in the log of the test plugin",
+        "titles": {
+          "nl": "In het logboek van de testplugin schrijven"
+        }
+      }
+    ],
+    "exportFormats": [
+      {
+        "key": "lines",
+        "title": "Test file",
+        "titles": {
+          "nl": "Testbestand"
+        },
+        "extension": "txt",
+        "permission": "edit"
+      }
+    ],
+    "rules": [
+      {
+        "key": "reason",
+        "title": "Last reason for test points",
+        "titles": {
+          "nl": "Laatste reden voor testpunten"
+        },
+        "type": "text"
+      },
+      {
+        "key": "points",
+        "title": "Test points",
+        "titles": {
+          "nl": "Testpunten"
+        },
+        "type": "number"
+      },
+      {
+        "key": "day",
+        "title": "Day of the last test point",
+        "titles": {
+          "nl": "Dag van het laatste testpunt"
+        },
+        "type": "date"
+      },
+      {
+        "key": "at",
+        "title": "Time of the last test point",
+        "titles": {
+          "nl": "Tijdstip van het laatste testpunt"
+        },
+        "type": "date-time"
+      },
+      {
+        "key": "any",
+        "title": "Has test points",
+        "titles": {
+          "nl": "Heeft testpunten"
+        },
+        "type": "yes-no"
+      },
+      {
+        "key": "level",
+        "title": "Test level",
+        "titles": {
+          "nl": "Testniveau"
+        },
+        "type": "choice",
+        "options": [
+          {
+            "label": "Low",
+            "value": "low"
+          },
+          {
+            "label": "High",
+            "value": "high"
+          }
+        ]
+      },
+      {
+        "key": "got",
+        "title": "Got test points",
+        "titles": {
+          "nl": "Kreeg testpunten"
+        },
+        "type": "event",
+        "permission": "view",
+        "details": [
+          {
+            "key": "reason",
+            "title": "Reason",
+            "titles": {
+              "nl": "Reden"
+            }
+          }
+        ]
+      }
+    ],
+    "setupSteps": [
+      {
+        "key": "try",
+        "title": "Test step",
+        "titles": {
+          "nl": "Teststap"
+        }
+      }
+    ],
+    "parts": [
+      {
+        "place": "contact.card",
+        "key": "points",
+        "title": "Test points",
+        "titles": {
+          "nl": "Testpunten"
+        },
+        "permission": "view"
+      },
+      {
+        "place": "contact.tab",
+        "key": "try",
+        "title": "Test buttons",
+        "titles": {
+          "nl": "Testknoppen"
+        },
+        "permission": "edit"
+      },
+      {
+        "place": "contact.action",
+        "key": "note",
+        "title": "Add a test note",
+        "titles": {
+          "nl": "Testnotitie toevoegen"
+        },
+        "permission": "contacts.note"
+      },
+      {
+        "place": "contacts.column",
+        "key": "column",
+        "title": "Test points",
+        "titles": {
+          "nl": "Testpunten"
+        },
+        "permission": "view"
+      },
+      {
+        "place": "dashboard.part",
+        "key": "top",
+        "title": "Most test points",
+        "titles": {
+          "nl": "Meeste testpunten"
+        },
+        "description": "Who has the most test points.",
+        "descriptions": {
+          "nl": "Wie de meeste testpunten heeft."
+        },
+        "permission": "view"
+      },
+      {
+        "place": "dashboard.part",
+        "key": "used",
+        "title": "Log of the test plugin",
+        "titles": {
+          "nl": "Logboek van de testplugin"
+        },
+        "description": "How often each part of the test plugin did something.",
+        "descriptions": {
+          "nl": "Hoe vaak elk onderdeel van de testplugin iets deed."
+        },
+        "default": false,
+        "permission": "view"
+      },
+      {
+        "place": "form.place",
+        "key": "link",
+        "title": "Test link",
+        "titles": {
+          "nl": "Testlink"
+        }
+      },
+      {
+        "place": "account.section",
+        "key": "account",
+        "title": "Test plugin",
+        "titles": {
+          "nl": "Testplugin"
+        }
+      },
+      {
+        "place": "users.section",
+        "key": "users",
+        "title": "Test plugin",
+        "titles": {
+          "nl": "Testplugin"
+        },
+        "permission": "view"
+      },
+      {
+        "place": "email.section",
+        "key": "email",
+        "title": "Test plugin",
+        "titles": {
+          "nl": "Testplugin"
+        },
+        "permission": "view"
+      },
+      {
+        "place": "settings.page",
+        "key": "spam",
+        "title": "Spam",
+        "description": "What the test plugin sees as spam.",
+        "descriptions": {
+          "nl": "Wat de testplugin als spam ziet."
+        },
+        "permission": "edit"
+      },
+      {
+        "place": "settings.page",
+        "key": "admins",
+        "title": "Administrators",
+        "titles": {
+          "nl": "Beheerders"
+        }
+      }
+    ]
+  },
+  "scripts": {
+    "build": "vite build"
+  },
+  "devDependencies": {
+    "@phosphor-icons/react": "2.1.10",
+    "@vocator/plugin-kit": "workspace:*",
+    "@vocator/ui-kit": "workspace:*",
+    "react": "^19.3.1",
+    "vite": "^8.4.4"
+  },
+  "dependencies": {
+    "kysely": "^0.29.10",
+    "mjml-core": "5.4.1",
+    "zod": "^4.6.7"
+  }
+}

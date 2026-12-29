@@ -1,0 +1,4 @@
+/* Shows that the CSS of a plugin loads. It only uses the values of Vocator. */
+.test-plugin-mark {
+  color: var(--color-action);
+}

@@ -132,6 +132,13 @@ export interface PlacedForm {
   script: string;
 }
 
+/** The email that is open in the editor. */
+export interface OpenEmail {
+  id: string;
+  /** Only for colleagues, so it is not the subject. */
+  name: string;
+}
+
 /**
  * What a plugin adds to a page of Vocator, by its place. Export yours from `screen.tsx` as `parts`,
  * with the keys under `parts` in the package.json:
@@ -167,6 +174,12 @@ export interface PartPlaces {
    * title above it. Without a permission it is only for administrators.
    */
   'settings.page': { Part: ComponentType };
+  /** Below the last section of Your account. `useUser` says who is signed in. Vocator shows the title. */
+  'account.section': { Part: ComponentType };
+  /** Below the list of users. `useUser` says who is signed in. Vocator shows the title above it. */
+  'users.section': { Part: ComponentType };
+  /** Below the editor of an email, for who may change it. Vocator shows the title above it. */
+  'email.section': { Part: ComponentType<{ email: OpenEmail }> };
 }
 
 export type Parts = Record<string, PartPlaces[keyof PartPlaces]>;

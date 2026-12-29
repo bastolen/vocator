@@ -15,6 +15,7 @@ import {
   useWords,
 } from '@vocator/ui-kit';
 
+import { AddedSections } from '../plugin-parts.tsx';
 import { useLogOut } from '../use-log-out.ts';
 import { useRoleName } from '../use-role-name.ts';
 import { useTask } from '../use-task.ts';
@@ -39,6 +40,7 @@ export function AccountPage({ reload }: { reload: () => void }) {
             <LanguageChoice />
             <ModeChoice />
           </Section>
+          <AddedSections place="account.section" />
         </div>
         <aside className="flex flex-col items-center self-start rounded-float bg-surface-tint px-6 py-7 text-center max-xl:max-w-[560px] max-sm:order-first">
           <Avatar name={user.name} size={96} />

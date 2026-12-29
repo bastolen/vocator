@@ -37,6 +37,7 @@ import {
 } from '@vocator/ui-kit';
 
 import { appWords } from '../apps/words.ts';
+import { AddedSections } from '../plugin-parts.tsx';
 import { sure } from '../sure.ts';
 import { usePhone } from '../use-phone.ts';
 import { useRoleName } from '../use-role-name.ts';
@@ -319,6 +320,9 @@ export function UsersPage({
       {me.may('users.edit') && (
         <p className="-mt-2 text-text-muted max-sm:hidden">{text.switchingOff}</p>
       )}
+      <div className="mt-4 flex flex-col gap-8 empty:hidden">
+        <AddedSections place="users.section" />
+      </div>
 
       {dialog}
       {task?.kind === 'invite' && roles.length > 0 && (
