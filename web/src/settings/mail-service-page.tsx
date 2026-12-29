@@ -7,7 +7,6 @@ import {
   Button,
   Code as CodeBlock,
   Content,
-  Details,
   Dialog,
   IconButton,
   Menu,
@@ -22,10 +21,10 @@ import {
 import { sure } from '../sure.ts';
 import { useTask } from '../use-task.ts';
 import { words } from '../words.ts';
-import { nameOf, type MailData, type Server, type Service, type Titles } from './mail-data.ts';
+import { nameOf, type MailData, type Service } from './mail-data.ts';
 import { Mailbox } from './mail-mailbox.tsx';
-import { Code } from './mail-parts.tsx';
-import { securityNames, ServiceForm } from './mail-service-form.tsx';
+import { Overview } from './mail-overview.tsx';
+import { ServiceForm } from './mail-service-form.tsx';
 import { mailWords } from './mail-words.ts';
 
 export function NewServicePage({ reloadSession }: { reloadSession: () => void }) {
@@ -193,44 +192,6 @@ function DeleteService({
     </Dialog>
   );
 }
-
-/** For who may only look, and for what is in .env. */
-function Overview({ service, data }: { service: Service; data: MailData }) {
-  const text = useWords(words);
-  const { language } = useLanguage();
-  const { saved } = service;
-  const kind = data.kinds.find(({ id }) => id === service.kind);
-  if (!saved || !kind) {
-    return null;
-  }
-  return (
-    <Details
-      items={[
-        { name: text.mailService, value: kind.titles?.[language] ?? kind.title },
-        ...(kind.fields
-          ? kind.fields.map(({ key, title, titles, secret }) => ({
-              name: titles?.[language] ?? title,
-              value: secret ? text.passwordSet : <Code>{(saved as Titles)[key] ?? ''}</Code>,
-            }))
-          : serverItems(saved as Server, text)),
-      ]}
-    />
-  );
-}
-
-const serverItems = (server: Server, text: (typeof words)['en']) => {
-  const { host, port, security, user, hasPassword, local } = server;
-  return [
-    { name: text.server, value: <Code>{host}</Code> },
-    { name: text.port, value: <Code>{port}</Code> },
-    {
-      name: text.security,
-      value: local ? text.serverLocal : <Code>{securityNames[security]}</Code>,
-    },
-    { name: text.username, value: user ? <Code>{user}</Code> : text.none },
-    { name: text.password, value: hasPassword ? text.passwordSet : text.none },
-  ];
-};
 
 /** How Vocator hears which emails came back. */
 function Reports({ service, reload }: { service: Service; reload: () => void }) {

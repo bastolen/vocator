@@ -3,6 +3,7 @@ import {
   EnvelopeSimpleIcon,
   GlobeIcon,
   NetworkIcon,
+  PuzzlePieceIcon,
 } from '@phosphor-icons/react';
 import { useState, type ReactNode } from 'react';
 
@@ -30,6 +31,7 @@ import {
   timesPerHour,
   writeCrontab,
 } from '../../../server/src/crontab.ts';
+import type { AddedCheck } from '../../../server/src/setup.ts';
 import { isolate } from '../activity-sentence.ts';
 import { useTask } from '../use-task.ts';
 import { words } from '../words.ts';
@@ -46,6 +48,8 @@ interface Check {
   scheduled: string;
   /** Nothing in Docker, where Vocator cannot see it. */
   folder: string | null;
+  /** What plugins looked at. */
+  added: AddedCheck[];
 }
 
 /** The last step. It changes nothing, and never keeps someone from finishing. */
@@ -97,7 +101,7 @@ export function ServerStep({ onDone }: { onDone: () => void }) {
 }
 
 /** The address is right when people open that one, with https or on this computer. */
-function Checks({ check: { publicUrl, address, sender } }: { check: Check }) {
+function Checks({ check: { publicUrl, address, sender, added } }: { check: Check }) {
   const text = useWords(words);
   const { language } = useLanguage();
   const known = new URL(publicUrl);
@@ -122,6 +126,16 @@ function Checks({ check: { publicUrl, address, sender } }: { check: Check }) {
           ? text.checkEmailText(service, isolate(sender.address))
           : text.checkNoEmail}
       </Row>
+      {added.map(({ id, fine, title, titles, text, texts }) => (
+        <Row
+          key={id}
+          icon={PuzzlePieceIcon}
+          title={titles?.[language] ?? title}
+          state={fine ? 'good' : 'wait'}
+        >
+          {texts?.[language] ?? text}
+        </Row>
+      ))}
     </ul>
   );
 }

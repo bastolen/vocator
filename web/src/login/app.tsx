@@ -28,7 +28,13 @@ function Screens({ session, reload }: { session: Session; reload: () => void }) 
           <Route
             path="/auth/setup"
             element={
-              <SetupFlow person={person} steps={setup} reopened={setupReopened} reload={reload} />
+              <SetupFlow
+                person={person}
+                steps={setup}
+                reopened={setupReopened}
+                canEmail={canEmail}
+                reload={reload}
+              />
             }
           />
           <Route path="*" element={<Navigate to="/auth/setup" replace />} />

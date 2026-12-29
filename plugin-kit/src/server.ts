@@ -784,6 +784,32 @@ export interface AttentionSource extends DashboardSource<AttentionRow[]> {
   permission?: string;
 }
 
+/** A step of the setup, which administrators go through after installing Vocator. */
+export interface SetupStep {
+  /**
+   * Whether there is nothing left to do here, such as when the key is filled in. Vocator asks it often,
+   * so keep it quick. With an error, or after five seconds, the step counts as not done.
+   */
+  done(about: { db: Kysely<Database> }): Promise<boolean> | boolean;
+}
+
+/** A line of the server check. */
+export interface ServerCheckLine {
+  /** False when someone should have a look. */
+  fine: boolean;
+  /** What it is about, in a few words. */
+  title: string;
+  titles?: Record<string, string>;
+  /** What you found, and what to do when it is not fine. Never put a password or key in it. */
+  text: string;
+  texts?: Record<string, string>;
+}
+
+/** Looks at something for the server check. Gives nothing when there is nothing to say. */
+export type ServerCheck = (about: {
+  db: Kysely<Database>;
+}) => Promise<ServerCheckLine | undefined> | ServerCheckLine | undefined;
+
 /** An email to a contact. */
 export interface SentEmail {
   id: string;
@@ -1092,6 +1118,13 @@ export interface PluginContext {
   addDashboardPart<Data>(key: string, part: DashboardPart<Data>): void;
   /** Adds something to "Needs attention" on the dashboard. The key is only for the log. */
   addAttention(key: string, source: AttentionSource): void;
+  /**
+   * Says whether a step of the setup is done, by its key under `setupSteps` in the package.json. It comes
+   * after the steps of Vocator, before the server check, and can always be skipped.
+   */
+  addSetupStep(key: string, step: SetupStep): void;
+  /** Adds a line to the server check, the last step of the setup. The key is only for the log. */
+  addServerCheck(key: string, check: ServerCheck): void;
   /**
    * Adds a request to the API, under `/api/v1/plugins/<id>`. Vocator checks the key, the permission,
    * the limit and what is in the request, writes it in the log of the app and adds it to the

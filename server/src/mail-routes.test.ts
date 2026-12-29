@@ -140,6 +140,22 @@ test('saving without a change sends nothing, in any way of typing it', async () 
   expect(server.got).toEqual([]);
 });
 
+test('a test email can go out again without saving anything', async () => {
+  const server = await startMailServer({ login });
+  await setUp(fields(server.port));
+  const before = await read();
+  const { id } = before.senders[0];
+  server.got.length = 0;
+  expect(await ask(admin, `/mail/senders/${id}/test`, {})).toEqual({
+    ...{ status: 200, to: 'admin@example.com' },
+  });
+  expect(server.got).toContain('RCPT TO:<admin@example.com>');
+  expect(await read()).toEqual(before);
+  expect(await ask(admin, '/mail/senders/nothing/test', {})).toMatchObject({ status: 404 });
+  const viewer = await vocator.logInWithRole({ 'mail.view': 'all' });
+  expect(await ask(viewer, `/mail/senders/${id}/test`, {})).toMatchObject({ status: 403 });
+});
+
 test('an SMTP URL does the same as separate fields', async () => {
   const { port } = await startMailServer({ login });
   const [user, password] = [login.user, login.password].map(encodeURIComponent);

@@ -25,6 +25,8 @@ import type {
   ImportSource,
   MailProvider,
   MergeValues,
+  ServerCheck,
+  SetupStep,
   SpamCheck,
   Unchecked,
 } from '@vocator/plugin-kit/server';
@@ -244,7 +246,8 @@ export async function createApp({
   const mail = createMail(mailSettings, sendMail, sender);
   const auth = createAuth({ db, publicUrl, secret, mail, cookiePrefix });
   const setup = createSetup({
-    ...{ db, timeZone, country, mail, publicUrl, terminal, cookiePrefix },
+    hasMail: async () => Boolean(await mailSettings.find()),
+    ...{ db, timeZone, country, mail, tracking, publicUrl, terminal, cookiePrefix },
   });
   await encryptAgain(db, vault);
   const app = express();
@@ -394,7 +397,7 @@ export async function createApp({
   api.put('/account/mode', allow('signed-in'), auth.changeMode);
   api.use('/account/email-request', ownEmailRequestRouter({ db, auth, allow, mail, publicUrl }));
   api.use('/users/email-requests', emailRequestsRouter({ db, auth, allow }));
-  api.use('/users', usersRouter({ db, auth, allow, mail }));
+  api.use('/users', usersRouter({ db, auth, allow, mail, groups }));
   // Plugins start later, and add their types of fields then.
   const zone = timeZone.current;
   const actions: ContactActions = new Map();
@@ -601,6 +604,7 @@ export async function createApp({
       campaignStarts,
       spamChecks: ownSpamChecks,
       parts,
+      setupSteps,
       fieldTypes: ownTypes,
       contactEvents,
       contactActions,
@@ -625,6 +629,8 @@ export async function createApp({
     const readers = new Map<string, ImportSource>();
     const dashboardParts = new Map<string, Source>();
     const attention: Source<AttentionRow[]>[] = [];
+    const setupParts = new Map<string, SetupStep>();
+    const serverChecks = new Map<string, ServerCheck>();
     const holds: Parameters<typeof sending.holdBack>[0][] = [];
     const tells: Parameters<typeof sending.whenSent>[0][] = [];
     const bounceTells: Parameters<typeof bounces.whenBounced>[0][] = [];
@@ -805,6 +811,15 @@ export async function createApp({
             }
             attention.push({ ...source, id: `attention/${id}:${key}`, version });
           },
+          addSetupStep(key, step) {
+            if (!setupSteps.some((known) => known.key === key)) {
+              throw new Error(`"${key}" is not under "setupSteps" in the package.json.`);
+            }
+            setupParts.set(key, step);
+          },
+          addServerCheck(key, check) {
+            serverChecks.set(key, check);
+          },
           addApiRequest: (key, request) => publicApi.add(key, request, { id, title }),
           addMailProvider(added) {
             if (provider) {
@@ -867,6 +882,10 @@ export async function createApp({
         if (noPart) {
           throw new Error(`server.ts does not add the dashboard part "${noPart.key}".`);
         }
+        const noSetupStep = setupSteps.find(({ key }) => !setupParts.has(key));
+        if (noSetupStep) {
+          throw new Error(`server.ts does not add the step of the setup "${noSetupStep.key}".`);
+        }
         const missing = blocks.find(
           ({ key, on }) =>
             (on.includes('email') && !own.has(key)) || (on.includes('page') && !onPages.has(key)),
@@ -925,6 +944,12 @@ export async function createApp({
           dashboard.addPart(source);
         }
         attention.forEach(dashboard.addAttention);
+        for (const step of setupSteps) {
+          setup.addStep({ ...step, key: `${id}:${step.key}` }, sure(setupParts.get(step.key)));
+        }
+        for (const [key, check] of serverChecks) {
+          setup.addCheck(`${id}:${key}`, check);
+        }
         if (mover) {
           movers.set(id, mover);
         }

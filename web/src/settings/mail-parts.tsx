@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 
 import { ApiError } from '@vocator/plugin-kit/screen';
-import { Button, Field, Notice, useWords } from '@vocator/ui-kit';
+import { Button, cx, Field, Notice, useWords } from '@vocator/ui-kit';
 
 import { useTask } from '../use-task.ts';
 import { words } from '../words.ts';
@@ -99,6 +99,7 @@ export function TestedEnd({
   shownAtField,
   to,
   hint,
+  inSetup,
   children,
 }: {
   task: ReturnType<typeof useTested>;
@@ -107,6 +108,7 @@ export function TestedEnd({
   to: string;
   /** In the place of where the test email goes. */
   hint?: string;
+  inSetup?: boolean;
   children?: ReactNode;
 }) {
   const text = useWords(words);
@@ -126,8 +128,10 @@ export function TestedEnd({
         )}
         {nothingNew && <Notice title={text.nothingNew}>{text.noTest}</Notice>}
       </div>
-      <div className="flex flex-wrap gap-2">
-        <Button busy={busy}>{text.save}</Button>
+      <div className={cx('flex flex-wrap', inSetup ? 'gap-3 max-sm:flex-col' : 'gap-2')}>
+        <Button busy={busy} size={inSetup ? 'large' : undefined}>
+          {inSetup ? text.saveAndContinue : text.save}
+        </Button>
         {children}
       </div>
       {!sentTo && <p className="text-text-muted">{hint ?? text.testFirst(isolate(to))}</p>}

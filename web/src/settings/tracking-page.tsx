@@ -40,6 +40,7 @@ import { useTask } from '../use-task.ts';
 import { useWhen } from '../when.ts';
 import { words } from '../words.ts';
 import { SettingsPage } from './settings-pages.tsx';
+import { codeFor } from './tracking-code.ts';
 import { SignedIn } from './tracking-key.tsx';
 import { trackingWords } from './tracking-words.ts';
 
@@ -65,11 +66,6 @@ const numbers = ['perAddress', 'perVisitor', 'visitDays', 'visitorDays'] as cons
 type NumberKey = (typeof numbers)[number];
 
 const periods = ['7', '30', '90'] as const;
-
-/** The code for a website. What a page asks before the script is there waits in `vo.q`. */
-const codeFor = (script: string) =>
-  `<script>window.vo = window.vo || function () { (vo.q = vo.q || []).push(arguments) }</script>
-<script async src="${script}"></script>`;
 
 const listIn = (text: string) =>
   text

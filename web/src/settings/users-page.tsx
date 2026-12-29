@@ -17,7 +17,6 @@ import { api, useApi, useUser } from '@vocator/plugin-kit/screen';
 import {
   Avatar,
   Button,
-  Code,
   Content,
   DeleteDialog,
   Dialog,
@@ -45,13 +44,14 @@ import { useQuickTask, useTask } from '../use-task.ts';
 import { useWhen } from '../when.ts';
 import { words } from '../words.ts';
 import { EmailRequests } from './email-requests.tsx';
+import { usePassOn, type NewLink } from './pass-on.tsx';
 import type { Role } from './roles-page.tsx';
 import { SettingsPage } from './settings-pages.tsx';
 
 /** A role that this person may give to others. */
-type GivenRole = Pick<Role, 'id' | 'name' | 'description' | 'admin'>;
+export type GivenRole = Pick<Role, 'id' | 'name' | 'description' | 'admin'>;
 
-interface User {
+export interface User {
   id: string;
   name: string;
   email: string;
@@ -67,12 +67,6 @@ interface User {
   mayManage: boolean;
   /** Whether they use one besides their password. Only administrators get to know this. */
   secondStep?: boolean;
-}
-
-interface NewLink {
-  id: string;
-  link: string;
-  emailed: boolean;
 }
 
 /** What a dialog on this screen is about. */
@@ -93,7 +87,7 @@ export function UsersPage({
   const users = useApi<User[]>('/users');
   const roles = useApi<GivenRole[]>('/users/roles').data ?? [];
   const [task, setTask] = useState<Task>();
-  const [link, setLink] = useState<string>();
+  const { passOn, dialog } = usePassOn();
   const navigate = useNavigate();
   const me = useUser();
   const roleName = useRoleName();
@@ -140,16 +134,6 @@ export function UsersPage({
         await passOn(made.link);
       }
     });
-
-  /** Puts the link on the clipboard. Not every browser allows that, so otherwise it is shown. */
-  async function passOn(link: string) {
-    try {
-      await navigator.clipboard.writeText(link);
-      toast({ title: text.linkCopied, detail: text.linkWorks });
-    } catch {
-      setLink(link);
-    }
-  }
 
   const canEdit = (user: User) => user.mayManage && me.may('users.edit');
 
@@ -336,16 +320,7 @@ export function UsersPage({
         <p className="-mt-2 text-text-muted max-sm:hidden">{text.switchingOff}</p>
       )}
 
-      <Dialog
-        width="medium"
-        open={Boolean(link)}
-        onClose={() => setLink(undefined)}
-        title={text.passOnLink}
-        intro={text.linkWorks}
-        actions={<Button onClick={() => setLink(undefined)}>{text.done}</Button>}
-      >
-        <Code>{link ?? ''}</Code>
-      </Dialog>
+      {dialog}
       {task?.kind === 'invite' && roles.length > 0 && (
         <InviteDialog
           roles={roles}

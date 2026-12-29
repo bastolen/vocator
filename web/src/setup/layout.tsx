@@ -1,12 +1,24 @@
-import { CaretDownIcon, CheckIcon } from '@phosphor-icons/react';
+import { CaretDownIcon, CheckIcon, MinusIcon } from '@phosphor-icons/react';
 import { createContext, use, useId, useState, type ReactNode } from 'react';
 
-import { cx, Glyph, IconTile, ModeButton, useWords } from '@vocator/ui-kit';
+import { api } from '@vocator/plugin-kit/screen';
+import {
+  Button,
+  cx,
+  Glyph,
+  IconTile,
+  ModeButton,
+  Notice,
+  useLanguage,
+  useWords,
+} from '@vocator/ui-kit';
 
-import type { SetupStep } from '../../../server/src/setup.ts';
+import type { OwnStep, SetupStep } from '../../../server/src/setup.ts';
 import type { ScreenProps } from '../login/layout.tsx';
 import { LargeMark } from '../mark.tsx';
+import { sure } from '../sure.ts';
 import { useScreenTitle } from '../use-screen-title.ts';
+import { useTask } from '../use-task.ts';
 import { words } from '../words.ts';
 
 interface Progress {
@@ -14,11 +26,23 @@ interface Progress {
   current: SetupStep['key'];
   /** Goes back to a step. Without it, the list only shows them. */
   onChoose?: (step: SetupStep['key']) => void;
+  /** After someone skipped the step of now. */
+  onSkipped?: () => void;
+  /** Whoever opens the finished setup again can choose any step. */
+  reopened?: boolean;
 }
 
 /** The first two are about signing in, and are over once they are done. */
-export const canReopen = ({ key, done }: SetupStep) =>
-  done && key !== 'account' && key !== 'two-step';
+export const canOpen = ({ key, done, skipped }: SetupStep, reopened = false) =>
+  (done || skipped || reopened) && key !== 'account' && key !== 'two-step';
+
+/** What a step is called. A plugin brings the title of its own. */
+export function useStepName() {
+  const text = useWords(words);
+  const { language } = useLanguage();
+  return ({ key, title, titles }: SetupStep) =>
+    title ? (titles?.[language] ?? title) : text.setupStep[key as OwnStep];
+}
 
 const ProgressContext = createContext<Progress>({ steps: [], current: 'account' });
 
@@ -67,7 +91,8 @@ export function SetupLayout({ title, intro, icon, tone = 'wine', children }: Scr
 
 function Steps() {
   const text = useWords(words);
-  const { steps, current, onChoose } = use(ProgressContext);
+  const { steps, current, onChoose, reopened } = use(ProgressContext);
+  const stepName = useStepName();
   const [open, setOpen] = useState(false);
   const list = useId();
   const at = steps.findIndex(({ key }) => key === current);
@@ -80,7 +105,7 @@ function Steps() {
         onClick={() => setOpen(!open)}
         className="flex min-h-11 w-full items-center justify-between gap-3 rounded-control text-start font-semibold lg:hidden"
       >
-        {text.setupStepOf(at + 1, steps.length, text.setupStep[current])}
+        {text.setupStepOf(at + 1, steps.length, stepName(sure(steps[at])))}
         <Glyph icon={CaretDownIcon} size={18} className={cx(open && 'rotate-180')} />
       </button>
       <div aria-hidden className="mt-1 flex gap-1 lg:hidden">
@@ -93,9 +118,10 @@ function Steps() {
       </div>
       <ol id={list} className={cx('flex flex-col gap-1 max-lg:mt-3', !open && 'max-lg:hidden')}>
         {steps.map((step, index) => {
-          const { key, done } = step;
+          const { key, done, optional, skipped } = step;
           const isCurrent = key === current;
           const isDone = done && !isCurrent;
+          const isSkipped = skipped && !isCurrent;
           const look =
             'flex min-h-11 w-full items-center gap-3 rounded-control px-3 py-2 text-start';
           const inside = (
@@ -109,10 +135,25 @@ function Steps() {
                   !isCurrent && !isDone && 'border border-edge',
                 )}
               >
-                {isDone ? <Glyph icon={CheckIcon} size={14} /> : index + 1}
+                {isDone ? (
+                  <Glyph icon={CheckIcon} size={14} />
+                ) : isSkipped ? (
+                  <Glyph icon={MinusIcon} size={14} />
+                ) : (
+                  index + 1
+                )}
               </span>
-              <span>{text.setupStep[key]}</span>
-              {isDone && <span className="sr-only">{text.setupStepDone}</span>}
+              <span className="min-w-0 grow">{stepName(step)}</span>
+              {isDone ? (
+                <span className="sr-only">{text.setupStepDone}</span>
+              ) : (
+                optional &&
+                !isCurrent && (
+                  <span className="shrink-0 text-small">
+                    {isSkipped ? text.setupStepSkipped : text.setupStepOptional}
+                  </span>
+                )
+              )}
             </>
           );
           return (
@@ -124,7 +165,7 @@ function Steps() {
                 isCurrent ? 'bg-surface-strong font-semibold' : 'text-text-muted',
               )}
             >
-              {onChoose && !isCurrent && canReopen(step) ? (
+              {onChoose && !isCurrent && canOpen(step, reopened) ? (
                 <button
                   type="button"
                   className={cx(look, 'hover:bg-surface-strong hover:text-text')}
@@ -152,6 +193,25 @@ export function SetupButtons({ children }: { children: ReactNode }) {
     <div className="mt-3 flex gap-3 border-t border-line pt-6 max-sm:flex-col sm:flex-wrap">
       {children}
     </div>
+  );
+}
+
+/** Goes on without this step. It stays in the list, so someone can still go back to it. */
+export function SkipButton() {
+  const text = useWords(words);
+  const { current, onSkipped } = use(ProgressContext);
+  const { busy, run, problem } = useTask();
+  const skip = async () => {
+    await api('/setup/skip', { json: { step: current } });
+    onSkipped?.();
+  };
+  return (
+    <>
+      <Button type="button" size="large" kind="second" busy={busy} onClick={() => run(skip)}>
+        {text.skipStep}
+      </Button>
+      {problem && <Notice tone="bad" title={problem} />}
+    </>
   );
 }
 
