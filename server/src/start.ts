@@ -7,6 +7,7 @@ import { checkActivityDays } from './activity.ts';
 import { createApp } from './app.ts';
 import { config } from './config.ts';
 import { compareTables, connect, migrate } from './database.ts';
+import { checkFilesDir } from './files.ts';
 import { forgetReading } from './import-work.ts';
 import type { MailSender, SendMail } from './mail.ts';
 import { migrations } from './migrations/index.ts';
@@ -74,6 +75,7 @@ export async function start(options: Options = {}) {
   const { env, sendMail, sender, log, webDir = config.webDir, cookiePrefix } = options;
   const { activityDays } = config;
   checkActivityDays(activityDays);
+  await checkFilesDir();
   const db = await openDatabase();
   await forgetReading(db);
 

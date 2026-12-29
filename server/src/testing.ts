@@ -1,5 +1,8 @@
 import { once } from 'node:events';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { createServer, type AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
 
 import { base32 } from '@better-auth/utils/base32';
@@ -21,13 +24,15 @@ import { sure } from './sure.ts';
 import type { Json } from './testing-json.ts';
 import { makeAdmin } from './users.ts';
 
-/** Makes an empty database next to the one you work with, which is left alone. */
+/** Makes an empty database next to the one you work with, which is left alone, and a folder for its files. */
 export async function createTestDatabase() {
   const name = `vocator_test_${crypto.randomUUID().replaceAll('-', '')}`;
   const url = new URL(postgres);
   url.pathname = name;
   const main = connect(postgres);
   await sql`create database ${sql.id(name)}`.execute(main);
+  const filesDir = await mkdtemp(join(tmpdir(), 'vocator-files-'));
+  process.env.FILES_DIR = filesDir;
   const db = connect(url.href);
   await migrate(db, 'migrations', migrations);
   return {
@@ -37,6 +42,7 @@ export async function createTestDatabase() {
       await db.destroy();
       await sql`drop database ${sql.id(name)}`.execute(main);
       await main.destroy();
+      await rm(filesDir, { recursive: true, force: true });
     },
   };
 }

@@ -17,7 +17,8 @@ services:
       HOST: 0.0.0.0
       PORT: 4000
       PLUGINS_DIR: /plugins
-    # Vocator can only write to its plugins and to /tmp, which is in memory, and gets no rights that it
+      FILES_DIR: /files
+    # Vocator can only write to its plugins, its files and to /tmp, which is in memory, and gets no rights that it
     # does not need.
     read_only: true
     tmpfs: [/tmp]
@@ -26,7 +27,7 @@ services:
     # Only reachable from this computer. For visitors from elsewhere, see
     # docs/src/content/docs/install/domain.md.
     ports: ['127.0.0.1:${PORT:-4000}:4000']
-    volumes: [plugins:/plugins]
+    volumes: [plugins:/plugins, files:/files]
 
   db:
     image: postgres:18
@@ -42,4 +43,5 @@ services:
 
 volumes:
   plugins:
+  files:
   database:

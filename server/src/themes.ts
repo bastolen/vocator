@@ -9,12 +9,13 @@ import { newContent, Words, type Content } from './email-content.ts';
 import { fillHtml, render } from './email-render.ts';
 import { ownLook, type Theme } from './email-style.ts';
 import { fail, isTaken } from './errors.ts';
+import { addFile } from './files.ts';
 import { lookOf, vocatorLook } from './form-style.ts';
 import { guard } from './guards.ts';
 import { previewHeaders } from './headers.ts';
 import { readContent, withPatterns } from './pattern-blocks.ts';
 import { notAllowed } from './permissions.ts';
-import { picturesOf } from './pictures.ts';
+import { pictureFile, picturesOf } from './pictures.ts';
 import type { Maker } from './plugin-blocks.ts';
 import type { Plugin } from './plugins.ts';
 import { mostBytes, prepare, readTheme, type ReadTheme } from './theme-file.ts';
@@ -480,10 +481,17 @@ export async function addContents(
   { templates, patterns, pictures }: ReadTheme,
 ) {
   if (pictures.length) {
+    for (const { data, ...picture } of pictures) {
+      await addFile(pictureFile(picture), data);
+    }
     await db
       .insertInto('pictures')
       .values(
-        pictures.map((picture) => ({ ...picture, size: picture.data.length, createdBy: null })),
+        pictures.map(({ data, ...picture }) => ({
+          ...picture,
+          size: data.length,
+          createdBy: null,
+        })),
       )
       .execute();
   }

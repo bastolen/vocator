@@ -35,6 +35,7 @@ const run = (...args: string[]) =>
       ...process.env,
       DATABASE_URL: url.href,
       PLUGINS_DIR: pluginsDir,
+      FILES_DIR: join(pluginsDir, 'files'),
       SECRET: 'x'.repeat(32),
       SMTP_URL: '',
       PORT: '0',

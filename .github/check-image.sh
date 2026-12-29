@@ -80,6 +80,7 @@ compose up --detach --wait
 step 'Check what the image may do, and what is in it'
 [[ "$(in_app id -u)" != 0 ]] || fail 'It runs as root.'
 if in_app sh -c 'touch /app/file' 2> /dev/null; then fail 'It can write to its own code.'; fi
+in_app sh -c 'touch /files/file && rm /files/file' || fail 'It cannot save pictures.'
 in_app grep -Eq '^CapEff:\s*0+$' /proc/self/status || fail 'It has rights that it does not need.'
 # Everything that only developers use. development-place.ts stays, because the build of the screens reads it.
 extra=$(in_app find /app -path '*/node_modules' -prune -o \( -name '*.test.*' -o -name 'testing*' -o -name fixtures \
