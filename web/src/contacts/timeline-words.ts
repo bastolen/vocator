@@ -34,6 +34,8 @@ const en = {
 
   // What happened. Who did it, or what caused it, has a place of its own.
   added: 'Added to contacts',
+  agreed: (website: string) => `Agreed to being followed on ${website}`,
+  withdrew: (website: string) => `Does not want to be followed any more on ${website}`,
   changed: 'Details changed',
   oneChanged: (field: string) => `${field} changed`,
   manyChanged: (count: number, shown: string) =>
@@ -88,6 +90,7 @@ const en = {
   byApp: (app: string) => `App ${app}`,
   byPlugin: (plugin: string) => `Plugin ${plugin}`,
   byThemselves: 'The contact',
+  byVisiting: (website: string) => `Visited ${website}`,
   byProgram: 'A program',
   unknown: 'Not recorded',
   /** Why details from elsewhere changed this contact, or why it is a possible duplicate. */
@@ -169,6 +172,8 @@ const nl: typeof en = {
   inContact: 'Gewijzigd in dit contact',
 
   added: 'Toegevoegd aan contacten',
+  agreed: (website) => `Stemde in met volgen op ${website}`,
+  withdrew: (website) => `Wil niet meer gevolgd worden op ${website}`,
   changed: 'Gegevens gewijzigd',
   oneChanged: (field) => `${field} gewijzigd`,
   manyChanged: (count, shown) =>
@@ -216,6 +221,7 @@ const nl: typeof en = {
   byApp: (app) => `App ${app}`,
   byPlugin: (plugin) => `Plugin ${plugin}`,
   byThemselves: 'Het contact',
+  byVisiting: (website) => `Bezocht ${website}`,
   byProgram: 'Een programma',
   unknown: 'Niet vastgelegd',
   matched: {

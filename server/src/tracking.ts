@@ -11,12 +11,19 @@ import { rangesCover } from './addresses.ts';
 import { readWebsite } from './form-place.ts';
 import { networkOf } from './form-visits.ts';
 import { countView, isBrowser, today } from './page-views.ts';
-import { isTracked, scriptPath, type TrackingMode } from './tracking-place.ts';
+import {
+  cookies,
+  isTracked,
+  scriptPath,
+  trackingModes,
+  type TrackingMode,
+} from './tracking-place.ts';
 import type { TrackingSettings } from './tracking-settings.ts';
+import { follow, withdraw } from './website-visits.ts';
 
 /**
  * Website tracking: the script at `/vo.js` for websites and landing pages, and the views that it sends
- * to that same address. For now it only counts, and stores nothing about who looks.
+ * to that same address. Without permission it only counts, and stores nothing about who looks.
  */
 
 declare module '@vocator/plugin-kit/server' {
@@ -46,6 +53,7 @@ interface ScriptSettings {
   mode: TrackingMode;
   /** Where it sends the views. */
   address: string;
+  cookies: typeof cookies;
 }
 /** Everything is inside a function, so the website cannot have the same names. */
 export const writeScript = (settings: ScriptSettings) => `;(() => {
@@ -55,13 +63,29 @@ ${source}
 })()
 `;
 
+/** How many new visitors one IP address can add in a minute. Anyone can make up numbers of browsers. */
+export const mostNewVisitors = 60;
+
+const Code = z.string().regex(/^[\da-f]{32}$/);
 const View = z.object({
   type: z.literal('view'),
   address: z.string().max(4000),
   title: z.string().max(4000).default(''),
   /** The script did it by itself. */
   automatic: z.boolean().default(false),
+  /** It counted already, and only the visit is new. */
+  counted: z.boolean().default(false),
+  /** The number in the cookie of a browser that may be followed. */
+  visitor: Code.optional(),
+  /** Whether the person said yes. */
+  agreed: z.boolean().default(false),
+  /** Where the script put the cookie. */
+  domain: z.string().max(300).optional(),
 });
+const Message = z.discriminatedUnion('type', [
+  View,
+  z.object({ type: z.literal('withdraw'), visitor: Code }),
+]);
 
 /**
  * The address of a page, without what comes after a question mark, because that can be about a person.
@@ -116,6 +140,8 @@ export function createTracker({ db, publicUrl, settings, timeZone, isColleague }
   const router = Router();
   const own = new URL(publicUrl);
   const hasRoom = createLimit();
+  const hasRoomForVisitor = createLimit();
+  const mayAddVisitor = createLimit();
 
   /** Whether what this browser opens does not count. */
   const isLeftOut = async (request: Request, response: Response, ignored: string[]) =>
@@ -130,7 +156,7 @@ export function createTracker({ db, publicUrl, settings, timeZone, isColleague }
         'Cross-Origin-Resource-Policy': 'cross-origin',
       })
       .type('js')
-      .send(writeScript({ on, mode, address: new URL(scriptPath, publicUrl).href }));
+      .send(writeScript({ on, mode, address: new URL(scriptPath, publicUrl).href, cookies }));
   });
 
   // The script sends it as plain text, so a browser does not ask first whether that is allowed.
@@ -148,6 +174,15 @@ export function createTracker({ db, publicUrl, settings, timeZone, isColleague }
     const tracking = await settings.current();
     const website = readWebsite(origin);
     const isOwn = origin === own.origin;
+    const { data: message } = Message.safeParse(readJson(request.body));
+    const network = networkOf(request.ip) ?? '';
+    // Also from a website that is not in the list any more.
+    if (message?.type === 'withdraw') {
+      if (hasRoom(network, tracking.perAddress)) {
+        await withdraw(db, message.visitor, website ?? own.host);
+      }
+      return void response.status(204).end();
+    }
     if (!tracking.on) {
       return void response.status(403).json({ error: 'Website tracking is off in Vocator.' });
     }
@@ -155,7 +190,7 @@ export function createTracker({ db, publicUrl, settings, timeZone, isColleague }
       const error = 'This website is not in the list of websites in the settings of Vocator.';
       return void response.status(403).json({ error });
     }
-    const { data: view } = View.safeParse(readJson(request.body));
+    const view = message;
     const address = view && pathOf(view.address);
     if (!view || !address) {
       return void response.status(400).json({ error: 'This is not a view.' });
@@ -166,32 +201,65 @@ export function createTracker({ db, publicUrl, settings, timeZone, isColleague }
     if (
       sendsOwn ||
       !isBrowser(request) ||
-      !hasRoom(networkOf(request.ip) ?? '', tracking.perAddress) ||
+      !hasRoom(network, tracking.perAddress) ||
+      (view.visitor && !hasRoomForVisitor(view.visitor, tracking.perVisitor)) ||
       (await isLeftOut(request, response, tracking.ignored))
     ) {
       return void response.end();
     }
-    if (isOwn) {
-      await countOwn(address);
-    } else if (website) {
-      await countOther(website, address, tidyTitle(view.title));
+    const title = tidyTitle(view.title);
+    const page = isOwn ? await findOwn(address) : undefined;
+    if (isOwn && !page) {
+      return void response.end();
+    }
+    if (!view.counted) {
+      await (page
+        ? countView(db, page.id, await timeZone())
+        : countOther(website ?? '', address, title));
+    }
+    const mayFollow = view.agreed || (tracking.mode === 'follow' && !refuses(request));
+    if (view.visitor && mayFollow) {
+      const code = view.visitor;
+      const place = website ?? own.host;
+      const isFollowed = await follow(db, {
+        ...{ code, website: place, address, title, agreed: view.agreed },
+        mayAdd: () => mayAddVisitor(network, mostNewVisitors),
+      });
+      if (isFollowed) {
+        keepCookie(response, { code, domain: view.domain, website: place });
+      }
     }
     response.end();
   });
 
+  /**
+   * Safari keeps a cookie of a script for a week. One from a server under the same domain stays longer, so
+   * then the answer sets it again.
+   */
+  function keepCookie(
+    response: Response,
+    { code, domain, website }: { code: string; domain?: string; website: string },
+  ) {
+    const isBelow = (host: string) => host === domain || host.endsWith(`.${domain}`);
+    const isShared = domain && isBelow(own.hostname) && isBelow(website.replace(/:\d+$/, ''));
+    if (isShared) {
+      response.cookie(cookies.visitor, code, {
+        ...{ domain, path: '/', maxAge: 365 * 24 * 60 * 60 * 1000, sameSite: 'lax' },
+        secure: own.protocol === 'https:',
+      });
+    }
+  }
+
   /** A landing page. Anything else at the address of Vocator is not for visitors. */
-  async function countOwn(path: string) {
+  function findOwn(path: string) {
     const address = path.slice(1).toLowerCase();
-    const page = await db
+    return db
       .selectFrom('pages')
       .select('id')
       .where((is) => (address ? is('address', '=', address) : is('isHome', '=', true)))
       .where('published', 'is not', null)
       .where(sql<boolean>`published -> 'untracked' is null`)
       .executeTakeFirst();
-    if (page) {
-      await countView(db, page.id, await timeZone());
-    }
   }
 
   async function countOther(website: string, address: string, title: string) {
@@ -243,18 +311,30 @@ export function createTracker({ db, publicUrl, settings, timeZone, isColleague }
       if (!on) {
         return { counts: true };
       }
+      // The answer that someone gave on a page before this one wins.
+      const isOff = (choiceOf(request) ?? mode) === 'off';
       const counts =
-        mode !== 'off' &&
+        !isOff &&
         !(await isLeftOut(request, response, ignored).catch((error) => {
           console.error('Vocator could not find out who opened a landing page.', error);
           return false;
         }));
-      const counted = mode === 'off' ? '' : ' data-counted';
+      const counted = isOff ? '' : ' data-counted';
       const script = `<script async src="${scriptPath}"${counted}></script>`;
       return { counts, ...(!untracked && { script }) };
     },
   };
 }
+
+/** What the website said last, when it shares its cookies with the landing pages. */
+function choiceOf(request: Request) {
+  const [, choice] =
+    request.headers.cookie?.match(new RegExp(`(?:^|; )${cookies.choice}=(\\w+)`)) ?? [];
+  return trackingModes.find((mode) => mode === choice);
+}
+
+/** Whether the browser says that this person does not want to be followed. */
+const refuses = (request: Request) => request.get('Sec-GPC') === '1' || request.get('DNT') === '1';
 
 function readJson(body: unknown): unknown {
   try {

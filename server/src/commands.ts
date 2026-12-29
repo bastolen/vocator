@@ -82,6 +82,13 @@ export const commands = [
     },
   },
   {
+    ...{ name: 'visit:clean-up', scheduled: true },
+    description: 'Deletes visits of websites and anonymous visitors that are too old.',
+    descriptions: {
+      nl: 'Verwijdert bezoeken aan websites en anonieme bezoekers die te oud zijn.',
+    },
+  },
+  {
     ...{ name: 'bounce:read', scheduled: true },
     description: 'Reads the mailboxes where emails come back, for mail servers with SMTP.',
     descriptions: { nl: 'Leest de mailboxen waar e-mails terugkomen, voor mailservers met SMTP.' },

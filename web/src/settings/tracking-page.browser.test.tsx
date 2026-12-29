@@ -31,6 +31,9 @@ async function open({ user = {}, data = {} }: { user?: Partial<CurrentUser>; dat
       ownViews: { ...setting, value: 'school.test' },
       mode: { ...setting, value: 'count' },
       perAddress: { ...setting, value: '1200' },
+      perVisitor: { ...setting, value: '120' },
+      visitDays: { ...setting, value: '730' },
+      visitorDays: { ...setting, value: '90' },
       script: 'https://vocator.example.com/vo.js',
       seen: [
         { website: 'example.com', lastViewAt: new Date().toISOString(), working: true },
@@ -122,4 +125,21 @@ test('without the right to edit, and with .env, everything can only be read', as
     .toBeVisible();
   await expect.element(page.getByText('Count right away')).toBeVisible();
   expect(page.getByRole('button', { name: 'Save' }).elements()).toHaveLength(0);
+});
+
+test('warns about following everyone', async () => {
+  const sent = await open();
+  const warning = page.getByText('In the EU, you have to ask people first');
+  await expect.element(page.getByRole('radio', { name: /^Follow everyone/ })).toBeVisible();
+  expect(warning.elements()).toHaveLength(0);
+  await page.getByRole('radio', { name: /^Follow everyone/ }).click();
+  await expect.element(warning).toBeVisible();
+  await page.getByLabelText('Days that anonymous visitors stay').fill('30');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await vi.waitFor(() =>
+    expect(sent).toHaveBeenCalledWith({
+      mode: { value: 'follow', version: 0 },
+      visitorDays: { value: '30', version: 0 },
+    }),
+  );
 });

@@ -32,15 +32,15 @@ const Ranges = z.string().transform((text, context) => {
   return ranges;
 });
 
-const { least, most } = limits.perAddress;
-const PerAddress = z
-  .string()
-  .trim()
-  .refine(
-    (text) => /^\d{1,7}$/.test(text) && Number(text) >= least && Number(text) <= most,
-    `has to be a number from ${least} to ${most}`,
-  )
-  .transform(Number);
+const numberFrom = ({ least, most }: { least: number; most: number }) =>
+  z
+    .string()
+    .trim()
+    .refine(
+      (text) => /^\d{1,7}$/.test(text) && Number(text) >= least && Number(text) <= most,
+      `has to be a number from ${least} to ${most}`,
+    )
+    .transform(Number);
 
 export const trackingRules = {
   on: z.enum(['on', 'off'], 'has to be on or off'),
@@ -48,7 +48,10 @@ export const trackingRules = {
   ownViews: FormWebsites,
   mode: z.enum(trackingModes, `has to be ${trackingModes.join(' or ')}`),
   ignored: Ranges,
-  perAddress: PerAddress,
+  perAddress: numberFrom(limits.perAddress),
+  perVisitor: numberFrom(limits.perVisitor),
+  visitDays: numberFrom(limits.visitDays),
+  visitorDays: numberFrom(limits.visitorDays),
 };
 
 /** What counts, with what is there without a setting. */
@@ -64,6 +67,12 @@ export interface Tracking {
   ignored: string[];
   /** How many views count in a minute from one IP address. */
   perAddress: number;
+  /** How many count in a minute from one browser that is followed. */
+  perVisitor: number;
+  /** How many days visits stay. */
+  visitDays: number;
+  /** After how many days without a visit an anonymous visitor goes. */
+  visitorDays: number;
 }
 
 /** For so long a copy of Vocator does not look whether another one changed something. */
@@ -96,13 +105,27 @@ export function openTracking(settings: Settings) {
       name: 'tracking.per-address',
       settings: { value: { env: 'TRACKING_PER_ADDRESS', rule: trackingRules.perAddress } },
     }),
+    perVisitor: settings({
+      name: 'tracking.per-visitor',
+      settings: { value: { env: 'TRACKING_PER_VISITOR', rule: trackingRules.perVisitor } },
+    }),
+    visitDays: settings({
+      name: 'tracking.visit-days',
+      settings: { value: { env: 'TRACKING_VISIT_DAYS', rule: trackingRules.visitDays } },
+    }),
+    visitorDays: settings({
+      name: 'tracking.visitor-days',
+      settings: { value: { env: 'TRACKING_VISITOR_DAYS', rule: trackingRules.visitorDays } },
+    }),
   };
 
   async function read(): Promise<Tracking> {
-    const [on, websites, ownViews, mode, ignored, perAddress] = await Promise.all([
+    const [on, websites, ownViews, mode, ignored, ...numbers] = await Promise.all([
       ...[groups.on.read(), groups.websites.read(), groups.ownViews.read()],
       ...[groups.mode.read(), groups.ignored.read(), groups.perAddress.read()],
+      ...[groups.perVisitor.read(), groups.visitDays.read(), groups.visitorDays.read()],
     ] as const);
+    const [perAddress, perVisitor, visitDays, visitorDays] = numbers;
     return {
       on: on?.value === 'on',
       websites: websites?.value ?? [],
@@ -110,6 +133,9 @@ export function openTracking(settings: Settings) {
       mode: mode?.value ?? 'count',
       ignored: ignored?.value ?? [],
       perAddress: perAddress?.value ?? limits.perAddress.usual,
+      perVisitor: perVisitor?.value ?? limits.perVisitor.usual,
+      visitDays: visitDays?.value ?? limits.visitDays.usual,
+      visitorDays: visitorDays?.value ?? limits.visitorDays.usual,
     };
   }
 

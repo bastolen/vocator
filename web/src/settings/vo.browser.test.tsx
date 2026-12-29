@@ -38,6 +38,9 @@ afterEach(() => {
   listeners = [];
   Object.assign(window.history, { pushState, replaceState });
   window.history.replaceState(null, '', start);
+  for (const name of ['vocator_visitor', 'vocator_choice']) {
+    document.cookie = `${name}=; path=/; max-age=0`;
+  }
   delete window.vo;
   vi.restoreAllMocks();
   sent.mockReset();
@@ -47,7 +50,11 @@ afterEach(() => {
 const run = (settings: object = {}, data: Record<string, string> = {}) => {
   const script = document.createElement('script');
   Object.assign(script.dataset, data);
-  const all = JSON.stringify({ on: true, mode: 'count', address: receiver, ...settings });
+  const cookies = { visitor: 'vocator_visitor', choice: 'vocator_choice' };
+  const all = JSON.stringify({
+    ...{ on: true, mode: 'count', address: receiver, cookies },
+    ...settings,
+  });
   script.textContent = `(() => { const settings = ${all}\n${source}\n})()`;
   document.head.append(script);
   script.remove();
@@ -94,6 +101,73 @@ test('waits while nothing may count, and sends it once that is allowed', () => {
   expect(sent).toHaveBeenCalledTimes(2);
   vo('mode', 'off');
   vo('view');
+  expect(sent).toHaveBeenCalledTimes(2);
+  // The next page still knows it, whatever the settings say.
+  delete window.vo;
+  run({ mode: 'count' });
+  expect(sent).toHaveBeenCalledTimes(2);
+});
+
+const cookie = (name: string) =>
+  document.cookie
+    .split('; ')
+    .find((one) => one.startsWith(`${name}=`))
+    ?.split('=')[1];
+
+test('follows someone who agrees, from the page that is open, until they withdraw it', () => {
+  run();
+  expect(cookie('vocator_visitor')).toBeUndefined();
+  expect(cookie('vocator_choice')).toBeUndefined();
+  vo('mode', 'follow');
+  const visitor = cookie('vocator_visitor');
+  expect(visitor).toMatch(/^[\da-f]{32}$/);
+  // This page counted already.
+  expect(views()[1]).toMatchObject({ address: start, counted: true, visitor, agreed: true });
+  vo('mode', 'follow');
+  expect(sent).toHaveBeenCalledTimes(2);
+  vo('view', { address: '/next' });
+  expect(views()[2]).toMatchObject({ address: '/next', visitor });
+  expect(views()[2]).not.toHaveProperty('counted');
+
+  delete window.vo;
+  run();
+  expect(views()[3]).toMatchObject({ address: start, visitor, agreed: true });
+
+  vo('mode', 'count');
+  expect(views()[4]).toEqual({ type: 'withdraw', visitor });
+  expect(cookie('vocator_visitor')).toBeUndefined();
+  vo('view');
+  expect(views()[5]).not.toHaveProperty('visitor');
+  vo('mode', 'follow');
+  expect(cookie('vocator_visitor')).not.toBe(visitor);
+});
+
+test('a browser that asks not to be followed is not, unless the person agrees', () => {
+  const signal = vi.spyOn(navigator, 'doNotTrack', 'get').mockReturnValue('1');
+  run({ mode: 'follow' });
+  expect(views()[0]).not.toHaveProperty('visitor');
+  vo('mode', 'follow');
+  expect(views()[1]).toHaveProperty('visitor');
+  vo('mode', 'count');
+  signal.mockRestore();
+});
+
+test('follows without asking when the settings say so, and stops when they change', () => {
+  vi.spyOn(navigator, 'doNotTrack', 'get').mockReturnValue(null);
+  run({ mode: 'follow' });
+  expect(views()[0]).toMatchObject({ agreed: false, visitor: cookie('vocator_visitor') });
+  delete window.vo;
+  run();
+  expect(cookie('vocator_visitor')).toBeUndefined();
+  expect(views()[1]).not.toHaveProperty('visitor');
+});
+
+test('only counts in a browser that keeps no cookies', () => {
+  vi.spyOn(document, 'cookie', 'get').mockReturnValue('');
+  run();
+  vo('mode', 'follow');
+  vo('view');
+  expect(views().filter((view) => Object.hasOwn(Object(view), 'visitor'))).toEqual([]);
   expect(sent).toHaveBeenCalledTimes(2);
 });
 

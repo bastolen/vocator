@@ -28,6 +28,9 @@ const Change = z.object({
   mode: written(trackingRules.mode),
   ignored: written(trackingRules.ignored),
   perAddress: written(trackingRules.perAddress),
+  perVisitor: written(trackingRules.perVisitor),
+  visitDays: written(trackingRules.visitDays),
+  visitorDays: written(trackingRules.visitorDays),
 });
 /** Before the rules, so a wrong IP address gets an answer that the screen can translate. */
 const Typed = z.object({ ignored: z.object({ value: z.string() }).optional() });
@@ -168,6 +171,9 @@ const kinds = {
   mode: 'tracking.mode',
   ignored: 'tracking.ignored',
   perAddress: 'tracking.per-address',
+  perVisitor: 'tracking.per-visitor',
+  visitDays: 'tracking.visit-days',
+  visitorDays: 'tracking.visitor-days',
 } as const satisfies Record<Exclude<Key, 'on'>, Kind>;
 const kindOf = (key: Key, value: string): Kind =>
   key === 'on' ? (value === 'on' ? 'tracking.on' : 'tracking.off') : kinds[key];

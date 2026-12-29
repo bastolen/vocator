@@ -91,7 +91,7 @@ when there is a name or an email address in them.
 ### Anonymous visitors
 
 An anonymous visitor is someone without an email address or an external ID. You do not see them until you
-turn on **Show anonymous visitors**. That choice is only there when there are any. To add a name or
+turn on **Show anonymous visitors**. [Website tracking](website-tracking.md#follow-visitors) adds them. That choice is only there when there are any. To add a name or
 other details, also fill in one of the two. Then they become a normal contact.
 
 The number next to the title counts the people in the list, so it follows this choice and what you search for.

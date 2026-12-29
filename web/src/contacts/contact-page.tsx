@@ -205,7 +205,8 @@ function Person({
         <Section title={stops.emails}>
           <Contactable contact={contact} name={isolated} reload={reload} />
         </Section>
-        {may('segments.view') && (
+        {/* An anonymous visitor is never in a segment. */}
+        {may('segments.view') && (contact.email || contact.externalId) && (
           <Section title={own.segments}>
             <ContactSegments contact={contact} onChanged={reload} />
           </Section>
