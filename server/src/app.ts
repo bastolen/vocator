@@ -16,7 +16,6 @@ import type {
   ContactAction,
   FormActionRun,
   ContactsMerged,
-  ContactRuleValue,
   Database,
   EmailBlock,
   PageBlock,
@@ -118,7 +117,7 @@ import { createPublicApi } from './public-api.ts';
 import { readPluginPattern, type ReadyPattern } from './ready-patterns.ts';
 import { createRedirects, isPage } from './redirects.ts';
 import { rolesRouter } from './roles.ts';
-import type { PluginRules } from './rule-query.ts';
+import type { PluginRule, PluginRules } from './rule-query.ts';
 import { saveContact } from './save-contact.ts';
 import { createVault, encryptAgain } from './secrets.ts';
 import { securityRouter } from './security.ts';
@@ -597,7 +596,7 @@ export async function createApp({
     const formRuns = new Map<string, FormActionRun>();
     const writers = new Map<string, ExportFormat>();
     const ownWays = new Map<string, Comparison>();
-    const values = new Map<string, ContactRuleValue>();
+    const values = new Map<string, PluginRule>();
     const readers = new Map<string, ImportSource>();
     const dashboardParts = new Map<string, Source>();
     const attention: Source<AttentionRow[]>[] = [];
@@ -621,6 +620,13 @@ export async function createApp({
         const router = express.Router();
         let provider: MailProvider | undefined;
         let mover: ContactsMerged | undefined;
+        const checkRule = (key: string, isEvent: boolean) => {
+          const rule = ownRules.find(({ on }) => on === `${id}:${key}`);
+          if (!rule || (rule.kind === 'event') !== isEvent) {
+            const type = isEvent ? ' with the type "event"' : '';
+            throw new Error(`"${key}" is not under "rules"${type} in the package.json.`);
+          }
+        };
         const own = new Map<string, EmailBlock<Unchecked>>();
         const onPages = new Map<string, PageBlock<Unchecked>>();
         const patterns = new Map<string, ReadyPattern>();
@@ -700,10 +706,12 @@ export async function createApp({
             checks.set(key, check);
           },
           addContactRule(key, value) {
-            if (!ownRules.some(({ on }) => on === `${id}:${key}`)) {
-              throw new Error(`"${key}" is not under "rules" in the package.json.`);
-            }
-            values.set(`${id}:${key}`, value);
+            checkRule(key, false);
+            values.set(`${id}:${key}`, { value });
+          },
+          addContactEventRule(key, event) {
+            checkRule(key, true);
+            values.set(`${id}:${key}`, { event });
           },
           addContactAction(key, run) {
             if (!contactActions.some((known) => known.key === key)) {
@@ -900,7 +908,7 @@ export async function createApp({
       bounceTells.forEach(bounces.whenBounced);
       for (const rule of ownRules) {
         const subject = { ...rule, sensitive: false, plugin: { title, titles } };
-        rules.set(rule.on, { subject, value: sure(values.get(rule.on)) });
+        rules.set(rule.on, { subject, ...sure(values.get(rule.on)) });
       }
       for (const { key, permission } of contactActions) {
         actions.set(`${id}:${key}`, { permission, run: sure(runs.get(key)) });

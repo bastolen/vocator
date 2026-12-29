@@ -1,6 +1,6 @@
 import { plural } from '@vocator/ui-kit';
 
-import type { Kind, Operator } from '../../../server/src/rules.ts';
+import type { Detail, Kind, Operator } from '../../../server/src/rules.ts';
 
 type Says = Partial<Record<Operator, string>>;
 
@@ -182,6 +182,7 @@ const en = {
   oneOf: 'one of',
   closedRule:
     'Your role does not let you see emails, so it does not say here which ones it is about.',
+  closedPluginRule: 'Your role does not let you see what this rule is about.',
   emails: {
     ...{ received: 'Received an email', opened: 'Opened an email' },
     clicked: 'Clicked in an email',
@@ -407,6 +408,7 @@ const nl: typeof en = {
   any: 'alle',
   oneOf: 'een van',
   closedRule: 'Je rol laat je geen e-mails zien, dus staat hier niet over welke de regel gaat.',
+  closedPluginRule: 'Je rol laat je niet zien waar deze regel over gaat.',
   emails: {
     ...{ received: 'Ontving een e-mail', opened: 'Opende een e-mail' },
     clicked: 'Klikte in een e-mail',
@@ -523,5 +525,12 @@ const nl: typeof en = {
 export const segmentWords = { en, nl };
 
 /** Only for the details of Vocator. Those of a plugin bring their own title. */
-export const wordsOfDetail = ({ details }: typeof en, key: string): DetailWords | undefined =>
-  Object.hasOwn(details, key) ? details[key as keyof typeof details] : undefined;
+export const wordsOfDetail = (
+  { details }: typeof en,
+  { key, title }: Pick<Detail, 'key' | 'title'>,
+): DetailWords | undefined =>
+  !title && Object.hasOwn(details, key) ? details[key as keyof typeof details] : undefined;
+
+/** For a rule that chose something that this person may not see. */
+export const closedWords = (text: typeof en, on: string) =>
+  on.startsWith('email:') ? text.closedRule : text.closedPluginRule;

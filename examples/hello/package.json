@@ -234,6 +234,24 @@
           "nl": "Groeten"
         },
         "type": "number"
+      },
+      {
+        "key": "greeted",
+        "title": "Was greeted",
+        "titles": {
+          "nl": "Is begroet"
+        },
+        "type": "event",
+        "permission": "view",
+        "details": [
+          {
+            "key": "by",
+            "title": "By",
+            "titles": {
+              "nl": "Door"
+            }
+          }
+        ]
       }
     ],
     "parts": [

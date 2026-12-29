@@ -81,6 +81,17 @@ export interface Database {
 /** Makes SQL for the value of one contact. Empty is `null`. */
 export type ContactRuleValue = (contactId: Expression<string>) => Expression<unknown>;
 
+/** Something that contacts do or that happens to them, so a rule can count how often. */
+export interface ContactEventRule {
+  /**
+   * Makes a query with a line for each time: the `contact_id`, and `at` for when it happened, as a
+   * `timestamptz`. It gets the values that someone chose for each detail. Nothing is everything.
+   */
+  find: (chosen: Partial<Record<string, string[]>>) => Expression<unknown>;
+  /** What people can choose now, by the key of each detail in the package.json. */
+  options?: (db: Kysely<Database>) => Promise<Record<string, { value: string; label: string }[]>>;
+}
+
 /** Whose items a permission covers: your own, those of everyone with your role, or all. */
 export type Reach = 'own' | 'role' | 'all';
 
@@ -1046,6 +1057,22 @@ export interface PluginContext {
    * It runs for every contact, so put an index on what it looks for.
    */
   addContactRule(key: string, value: ContactRuleValue): void;
+  /**
+   * Adds something that people do, for a rule with the type `event` under `rules` in the package.json.
+   * Vocator counts how often it happened in the period that someone chooses:
+   *
+   *   addContactEventRule('bought', {
+   *     find: ({ product }) => sql`
+   *       select contact_id, bought_at as at from shop_orders
+   *       where ${product ? sql`product_id = any(${product})` : sql`true`}`,
+   *     options: async (db) => ({
+   *       product: await db.selectFrom('shopProducts').select(['id as value', 'name as label']).execute(),
+   *     }),
+   *   })
+   *
+   * Put an index on the contact, and one on what people can choose.
+   */
+  addContactEventRule(key: string, event: ContactEventRule): void;
   /**
    * Adds something that people can do with many contacts at once, by its key under `contactActions` in
    * the package.json. With many contacts, Vocator calls it again for each part of them. It only gets

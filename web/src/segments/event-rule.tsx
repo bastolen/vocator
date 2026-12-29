@@ -25,7 +25,7 @@ import {
 import { useTitleOf } from './rule-titles.ts';
 import { NumberInput, Value } from './rule-value.tsx';
 import type { AboutRules } from './use-segments.ts';
-import { segmentWords, wordsOfDetail } from './words.ts';
+import { closedWords, segmentWords, wordsOfDetail } from './words.ts';
 
 /** Stands for everything, and for a list that someone chooses from, in the field for a detail. */
 const [everything, some] = ['', 'some'];
@@ -62,7 +62,7 @@ export function EventRule({
       <RuleLine icon={icon} label={label} onRemove={onRemove}>
         <span>
           <span className="font-semibold">{title}</span>
-          <span className="block text-small text-text-muted">{text.closedRule}</span>
+          <span className="block text-small text-text-muted">{closedWords(text, rule.on)}</span>
         </span>
       </RuleLine>
     );
@@ -252,7 +252,7 @@ function DetailFields({
 }) {
   const text = useWords(segmentWords);
   const { language } = useLanguage();
-  const own = wordsOfDetail(text, detail.key);
+  const own = wordsOfDetail(text, detail);
   const label = own?.label ?? detail.titles[language] ?? detail.title;
   const whole = detail.options.filter((option) => option.whole);
   const single = detail.options.filter((option) => !option.whole);
@@ -261,6 +261,8 @@ function DetailFields({
   const gone = (chosen ?? []).filter((id) => !detail.options.some(({ value }) => value === id));
   // An app can also choose a whole kind next to others.
   const mixed = kind ? [] : whole.filter(({ value }) => chosen?.includes(value));
+  /** A title of a plugin does not always fit in a sentence, so it comes before the choice. */
+  const say = (word: string) => (own ? word : `${label}: ${word}`);
   const labelOf = (value: string, usual: string) => own?.whole[value] ?? usual;
   return (
     <>
@@ -269,9 +271,9 @@ function DetailFields({
         label={text.which(label)}
         value={chosen ? (kind ?? some) : everything}
         options={[
-          { value: everything, label: own?.any ?? text.any },
+          { value: everything, label: own?.any ?? say(text.any) },
           ...whole.map(({ value, label }) => ({ value, label: labelOf(value, label) })),
-          { value: some, label: text.oneOf },
+          { value: some, label: say(text.oneOf) },
         ]}
         onChange={(next) => {
           onChange(next === everything ? undefined : next === some ? [] : [next]);

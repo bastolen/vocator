@@ -44,6 +44,7 @@ const plugin: ServerPlugin = async ({
   currentContactId,
   whenContactsMerge,
   addContactRule,
+  addContactEventRule,
   addContactAction,
   addFormAction,
   addExportFormat,
@@ -108,6 +109,18 @@ const plugin: ServerPlugin = async ({
       (select greetings from hello_contacts where contact_id = ${contact}), 0
     )`,
   );
+
+  // How often someone was greeted in a period, and by whom. Each greeting is in the timeline already.
+  addContactEventRule('greeted', {
+    find: ({ by }) => sql`
+      select contact_id, at from contact_events where kind = 'hello:greeted'
+        and ${by ? sql`user_id = any(${by}::uuid[])` : sql`true`}`,
+    options: async (db) => {
+      const { rows } = await sql<{ value: string; label: string }>`
+        select id as value, name as label from users order by lower(name)`.execute(db);
+      return { by: rows };
+    },
+  });
 
   // Your own plugin gets them from somewhere else, such as a webshop.
   addImportSource('people', {
