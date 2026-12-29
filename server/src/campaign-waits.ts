@@ -24,7 +24,7 @@ import {
 } from './rule-query.ts';
 import type { RuleGroup } from './rules.ts';
 import { sure } from './sure.ts';
-import { visitedInRun } from './visit-events.ts';
+import { didInRun, visitedInRun } from './visit-events.ts';
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
@@ -103,6 +103,7 @@ const standard: Record<string, RawBuilder<unknown>> = {
 };
 
 export function createWaits({ rules, timeZone }: Options) {
+  /** Whether what someone chose has happened for a run, as a condition of the query about `run`. */
   async function happened(db: Kysely<Database>, settings: UntilSettings): Promise<Condition> {
     switch (settings.for) {
       case 'email':
@@ -122,6 +123,8 @@ export function createWaits({ rules, timeZone }: Options) {
       case 'page':
         // From the start of the run, as with a form.
         return visitedInRun(settings.is, settings.page);
+      case 'event':
+        return didInRun(settings.event, settings.is, settings.text);
       case 'contact': {
         const subjects = [...(await readSubjects(db, rules)), ...(await campaignSubjects(db))];
         const run = sql.ref('run.id') as unknown as RawBuilder<unknown>;

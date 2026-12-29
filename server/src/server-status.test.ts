@@ -91,5 +91,6 @@ test('every setting in .env.example is a secret or has a place', () => {
   ).toEqual([
     ...['DATABASE_URL', 'MAILJET_API_KEY', 'MAILJET_SECRET_KEY'],
     ...['MAIL_BOUNCE_MAILBOX', 'SECRET', 'SES_ACCESS_KEY_ID', 'SES_SECRET_ACCESS_KEY', 'SMTP_URL'],
+    'TRACKING_KEY',
   ]);
 });

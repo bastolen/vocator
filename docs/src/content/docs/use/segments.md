@@ -98,12 +98,17 @@ after you publish it.
 
 With [website tracking](website-tracking.md), you find people by what they did on your websites and landing pages:
 
-| Rule                        | What you can choose                                              | What it counts                    |
-| --------------------------- | ---------------------------------------------------------------- | --------------------------------- |
-| **Visited a page**          | The address of the page: exactly, how it starts, or a part of it | Every time that the page opened   |
-| **Came from a UTM value**   | `utm_source`, `utm_medium`, `utm_campaign`, and the others       | Visits                            |
-| **Visited with a device**   | Computer, phone or tablet                                        | Visits                            |
-| **Last visit to a website** | A period, such as **was more than** 30 days ago                  | The last page that someone opened |
+| Rule                                  | What you can choose                                                            | What it counts                    |
+| ------------------------------------- | ------------------------------------------------------------------------------ | --------------------------------- |
+| **Visited a page**                    | The address of the page: exactly, how it starts, or a part of it               | Every time that the page opened   |
+| **Came from a UTM value**             | `utm_source`, `utm_medium`, `utm_campaign`, and the others                     | Visits                            |
+| **Visited with a device**             | Computer, phone or tablet                                                      | Visits                            |
+| **Scrolled to the bottom**            | The page                                                                       | Every time                        |
+| **Clicked a link to another website** | The address of the link                                                        | Every time                        |
+| **Downloaded a file**                 | The address of the file                                                        | Every time                        |
+| **Searched on a website**             | What they searched for, when Vocator [stores that](website-tracking.md#events) | Every time                        |
+| **Event from your website**           | The name, and one of the values that came with it                              | Every time                        |
+| **Last visit to a website**           | A period, such as **was more than** 30 days ago                                | The last page that someone opened |
 
 As with emails, you choose how many times and when. For example: visited a page that starts with `/pricing` at least 3 times
 in the last 30 days.

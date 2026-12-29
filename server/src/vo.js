@@ -4,6 +4,9 @@ const own = document.currentScript;
 const before = window.vo;
 const modes = ['off', 'count', 'follow'];
 const year = 365 * 24 * 60 * 60;
+/** What someone downloads, by the end of its address. */
+const files =
+  /\.(7z|avi|csv|dmg|docx?|epub|exe|gz|ics|key|m4a|mov|mp3|mp4|msi|numbers|od[pst]|pages|pdf|pkg|pptx?|rar|rtf|txt|wav|xlsx?|zip)$/i;
 /** The domain with everything below it, such as `example.com` on `shop.example.com`. */
 let domain;
 // The script can be on a page twice, for example in the page itself and in a tag manager.
@@ -17,6 +20,8 @@ function start(asked) {
   let said;
   /** What someone opened while nothing may be counted. It goes out as soon as that is allowed. */
   const waiting = [];
+  /** Who signed in, with the signature of the website. */
+  let person;
   /** The last view that says nothing about who it was. It joins the visit when someone agrees. */
   let anonymous;
   /** The server already counted this view, because it made the page. */
@@ -25,7 +30,12 @@ function start(asked) {
   /** Where someone came from, for the view of the page itself and the first one of the website. */
   const origin = originOf();
   let hasSentOwn = false;
-  /** From the link in an email. Vocator only gets it when it may know who this is. */
+  /** Whether this page said already that someone came to the bottom, and what they searched for. */
+  let wasAtBottom = false;
+  let lastSearch;
+  /** Done as soon as the last view arrived. */
+  let lastView = Promise.resolve();
+  /** From the link in an email or on another website. Vocator only gets it when it may know who this is. */
   let code = takeCode();
 
   /** The website can have said something in another tab too, so this looks each time. */
@@ -53,6 +63,7 @@ function start(asked) {
         if (again) {
           deliver(again);
         }
+        tellPerson();
       } else {
         stopFollowing();
       }
@@ -60,8 +71,25 @@ function start(asked) {
         waiting.splice(0).forEach(deliver);
       }
     },
+    identify(text, signature) {
+      if (typeof text !== 'string' || typeof signature !== 'string') {
+        warn('"identify" needs the text that your server signed, and the signature.');
+        return;
+      }
+      person = { person: text, signature };
+      // The rest of this code can still say that someone agrees.
+      Promise.resolve().then(tellPerson);
+    },
     view({ address, title } = {}) {
       add({ address: pathOf(address), title });
+    },
+    event(name, values = {}) {
+      const known = Object.entries(values).filter(
+        ([, value]) => value !== undefined && value !== null,
+      );
+      const details = Object.fromEntries(known.map(([key, value]) => [key, String(value)]));
+      // After the rest of this code, because that can still say that someone agrees.
+      Promise.resolve().then(() => happened('event', { name: String(name ?? ''), details }));
     },
   };
 
@@ -95,9 +123,13 @@ function start(asked) {
     // From when Vocator still followed everyone.
     removeCookie(settings.cookies.visitor);
   }
+  if (code && isVocator(location.origin) && answer() === undefined && modeNow() !== 'follow') {
+    askWebsite();
+  }
   whenShown(() => {
     add({ address: lastPath, automatic: true, ...(isCounted && { counted: true }) });
     isCounted = false;
+    searched();
   });
 
   // Many websites show another page without loading one.
@@ -110,15 +142,115 @@ function start(asked) {
     };
   }
   addEventListener('popstate', moved);
+  addEventListener('scroll', scrolled, { passive: true });
+  // Also with the middle button, which opens a new tab.
+  addEventListener('click', clicked, true);
+  addEventListener('auxclick', clicked, true);
 
   function moved() {
     const { pathname } = location;
     if (pathname === lastPath) {
+      searched();
       return;
     }
     lastPath = pathname;
+    wasAtBottom = false;
     // The website often changes the title just after the address.
-    setTimeout(() => add({ address: pathname, automatic: true }), 100);
+    setTimeout(() => {
+      add({ address: pathname, automatic: true });
+      searched();
+    }, 100);
+  }
+
+  /** Only for someone who is followed. Before that, nothing is kept. Tells whether it went out. */
+  function happened(kind, more) {
+    const visitor = modeNow() === 'follow' ? findVisitor() : undefined;
+    if (!visitor) {
+      return false;
+    }
+    const who = {
+      visitor,
+      agreed: answer() === 'follow',
+      touch: navigator.maxTouchPoints > 1,
+      domain,
+    };
+    send({ type: 'event', kind, address: location.pathname, ...more, ...who });
+    return true;
+  }
+
+  /** Once for each page, and only when it may be known who this is. */
+  function tellPerson() {
+    const visitor = person && modeNow() === 'follow' ? findVisitor() : undefined;
+    if (visitor) {
+      send({ type: 'identify', ...person, visitor, agreed: answer() === 'follow' });
+      person = undefined;
+    }
+  }
+
+  /** The last part of a page is often only the footer. */
+  function scrolled() {
+    const isLow =
+      scrollY > 0 && scrollY + innerHeight >= document.documentElement.scrollHeight * 0.9;
+    if (settings.notices.bottom && isLow && !wasAtBottom) {
+      wasAtBottom = happened('bottom');
+    }
+  }
+
+  /** A landing page on another domain takes over what someone said on the website that they came from. */
+  async function askWebsite() {
+    const found = await send({ type: 'arrive', code });
+    if (found?.agreed && answer() === undefined) {
+      vo('mode', 'follow');
+    }
+  }
+
+  /** Each domain has its own cookies, so the link says once that it is the same visitor. */
+  function takeAlong(link) {
+    const visitor = findVisitor();
+    if (!visitor) {
+      return;
+    }
+    const { href } = link;
+    const random = String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24)));
+    const once = btoa(random).replaceAll('+', '-').replaceAll('/', '_');
+    link.search += `${link.search ? '&' : '?'}${settings.code}=${once}`;
+    send({ type: 'leave', visitor, code: once });
+    // The browser reads the address just after this, and then the page is as it was.
+    setTimeout(() => {
+      link.href = href;
+    });
+  }
+
+  /** Notices a download or a link to another website, and takes the visitor along to one of ours. */
+  function clicked(event) {
+    const link = event.composedPath().find(({ tagName }) => tagName === 'A' || tagName === 'AREA');
+    // The right button only opens a menu.
+    if (event.button === 2 || !/^https?:$/.test(link?.protocol) || modeNow() !== 'follow') {
+      return;
+    }
+    const { links, downloads } = settings.notices;
+    const name = link.host + link.pathname;
+    if (!isOwnSite(link.hostname) && (isListed(link.hostname) || isVocator(link.origin))) {
+      takeAlong(link);
+    }
+    if (downloads && (link.hasAttribute('download') || files.test(link.pathname))) {
+      happened('download', { name });
+    } else if (links && !isOwnSite(link.hostname)) {
+      happened('link', { name });
+    }
+  }
+
+  function searched() {
+    const words = searchOf();
+    if (words !== lastSearch) {
+      lastSearch = words;
+      if (words && settings.notices.searches) {
+        // After its page, so they are in the right order.
+        lastView.then(() =>
+          happened('search', settings.notices.searchWords ? { name: words } : {}),
+        );
+      }
+    }
   }
 
   function add(view) {
@@ -147,7 +279,8 @@ function start(asked) {
         touch: navigator.maxTouchPoints > 1,
       };
       const who = { visitor, agreed, domain };
-      send({ type: 'view', ...view, title: String(view.title), ...withoutEmpty(more), ...who });
+      const message = { ...view, title: String(view.title), ...withoutEmpty(more), ...who };
+      lastView = send({ type: 'view', ...message });
       code = undefined;
     } else if (!view.counted) {
       send({ type: 'view', ...view, title: String(view.title) });
@@ -219,6 +352,30 @@ function pathOf(address) {
     : new URL(String(address), location.href).pathname;
 }
 
+/** Whether it is this website, or another part of the same domain. */
+function isOwnSite(host) {
+  domain ??= findDomain();
+  const isBelow = domain && (host === domain || host.endsWith(`.${domain}`));
+  return host === location.hostname || Boolean(isBelow);
+}
+
+/** Whether it is another website of the settings. */
+function isListed(host) {
+  return settings.websites.some((name) => host === name || host.endsWith(`.${name}`));
+}
+
+/** Landing pages have the same address as this script. */
+function isVocator(origin) {
+  return origin === new URL(settings.address).origin;
+}
+
+/** What someone searched for on the website, when its address has that in one of the usual names. */
+function searchOf() {
+  const query = new URLSearchParams(location.search);
+  const words = ['q', 's', 'search', 'query', 'keyword'].map((name) => query.get(name)?.trim());
+  return words.find(Boolean)?.slice(0, 500);
+}
+
 /** Takes it out of the address, so nobody shares it and other scripts do not see it. */
 function takeCode() {
   const found = new URLSearchParams(location.search).get(settings.code);
@@ -263,7 +420,10 @@ function whenShown(work) {
   }
 }
 
-/** Also works when someone already leaves the page. When it fails, the website goes on without it. */
+/**
+ * Also works when someone already leaves the page. When it fails, the website goes on without it. Gives the
+ * answer, when there is one.
+ */
 async function send(message) {
   try {
     const response = await fetch(settings.address, {
@@ -273,13 +433,15 @@ async function send(message) {
       // Vocator does not count colleagues who are signed in.
       credentials: 'include',
     });
-    if (!response.ok) {
-      const { error } = await response.json();
-      warn(error);
+    const answer = response.status === 204 ? undefined : await response.json();
+    if (response.ok) {
+      return answer;
     }
+    warn(answer.error);
   } catch {
     // Vocator is down, or a browser extension stopped it.
   }
+  return undefined;
 }
 
 /** For whoever makes the website, so it is in English. */

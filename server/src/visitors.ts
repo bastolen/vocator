@@ -15,14 +15,22 @@ import { moveOwn, type Movers } from './merge-contacts.ts';
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
-    visitorCodes: { codeHash: Buffer; contactId: string; sentId: string | null; expiresAt: Date };
+    visitorCodes: {
+      codeHash: Buffer;
+      contactId: string;
+      sentId: string | null;
+      /** The browser that clicked on a link from one website to another. */
+      browserId: string | null;
+      expiresAt: Date;
+    };
   }
 }
 
 /** What the code is called in the address of a website. The script takes it out right away. */
 export const visitorCode = 'vo';
-/** So many minutes a code works. */
+/** So many minutes a code works. A link between websites opens right away. */
 const minutes = 60;
+const minutesOfLink = 5;
 
 export const hashOf = (code: string) => createHash('sha256').update(code).digest();
 
@@ -44,6 +52,34 @@ export async function withVisitor(
   return withCode(address, visitorCode, code);
 }
 
+/** The script put this code behind a link to another website. Only for a browser that is followed. */
+export async function keepLink(db: Kysely<Database>, visitor: string, code: string) {
+  await forgetCodes(db);
+  await db
+    .insertInto('visitorCodes')
+    .columns(['codeHash', 'contactId', 'browserId', 'expiresAt'])
+    .expression(
+      sql`select ${hashOf(code)}, contact_id, id, now() + ${minutesOfLink}::int * interval '1 minute'
+        from website_browsers where code_hash = ${hashOf(visitor)} and withdrawn_at is null`,
+    )
+    .onConflict((row) => row.doNothing())
+    .execute();
+}
+
+/** Whether who clicked on this link said yes on the website that they came from. The code still works. */
+export async function hasAgreed(db: Kysely<Database>, code: string) {
+  const found = await db
+    .selectFrom('visitorCodes')
+    .innerJoin('websiteBrowsers', 'websiteBrowsers.id', 'browserId')
+    .select('websiteBrowsers.id')
+    .where('visitorCodes.codeHash', '=', hashOf(code))
+    .where('expiresAt', '>', sql<Date>`now()`)
+    .where('agreedAt', 'is not', null)
+    .where('withdrawnAt', 'is', null)
+    .executeTakeFirst();
+  return Boolean(found);
+}
+
 const forgetCodes = (db: Kysely<Database>) =>
   db
     .deleteFrom('visitorCodes')
@@ -56,7 +92,7 @@ export const useCode = (db: Kysely<Database>, code: string) =>
     .deleteFrom('visitorCodes')
     .where('codeHash', '=', hashOf(code))
     .where('expiresAt', '>', sql<Date>`now()`)
-    .returning(['contactId', 'sentId'])
+    .returning(['contactId', 'sentId', 'browserId'])
     .executeTakeFirst();
 
 export interface Browser {
@@ -87,7 +123,7 @@ export async function recognize(
   db: Kysely<Database>,
   browser: Browser,
   contactId: string,
-  how: Pick<ContactChanges, 'form' | 'email' | 'website'>,
+  how: Pick<ContactChanges, 'form' | 'email' | 'website' | 'from' | 'signedIn'>,
   movers: Movers,
 ) {
   const { id, contactId: oldId, known, website } = browser;

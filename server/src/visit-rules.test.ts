@@ -141,3 +141,46 @@ test.each([
 ])('reads the address %s as %s', (typed, expected) => {
   expect(tidyPage(typed)).toBe(expected);
 });
+
+test('finds who did something on a website', async () => {
+  await person('anna', {});
+  await person('ben', {});
+  await person('cas');
+  const add = async (name: string, ...all: object[]) => {
+    const { id } = await db
+      .selectFrom('websiteVisits')
+      .innerJoin('contacts', 'contacts.id', 'contactId')
+      .select('websiteVisits.id')
+      .where('email', '=', `${name}@example.com`)
+      .executeTakeFirstOrThrow();
+    const rows = all.map((one) => ({ visitId: id, address: '/courses', ...one }));
+    await db
+      .insertInto('websiteVisitEvents')
+      .values(rows as never)
+      .execute();
+  };
+  await add(
+    'anna',
+    { kind: 'bottom' },
+    { kind: 'download', name: 'example.com/files/Brochure.pdf' },
+    { kind: 'event', name: 'Added to cart', details: { product: 'Mug' } },
+  );
+  await add(
+    'ben',
+    { kind: 'link', name: 'example.org/shop/' },
+    { kind: 'search', name: 'blue mugs' },
+    { kind: 'event', name: 'added to cart', details: { product: 'Plate' } },
+  );
+  const did = (on: string, where?: Rule['where'], more = {}) =>
+    find({ on: `visit:${on}`, is: 'at-least', value: 1, ...(where && { where }), ...more });
+  expect(await did('bottom', { page: { is: 'any', value: ['/courses'] } })).toEqual(['anna']);
+  expect(await did('bottom', { page: { is: 'any', value: ['/'] } })).toEqual([]);
+  expect(await did('download', { file: { is: 'contains', value: 'brochure' } })).toEqual(['anna']);
+  const shop = { is: 'any' as const, value: ['https://www.example.org/shop?a=1'] };
+  expect(await did('link', { to: shop })).toEqual(['ben']);
+  expect(await did('search', { words: { is: 'contains', value: 'mugs' } })).toEqual(['ben']);
+  const name = { is: 'any' as const, value: ['added to cart'] };
+  expect(await did('event', { name })).toEqual(['anna', 'ben']);
+  expect(await did('event', { name, value: { is: 'any', value: ['mug'] } })).toEqual(['anna']);
+  expect(await did('event', { name }, { is: 'never', value: undefined })).toEqual(['cas']);
+});

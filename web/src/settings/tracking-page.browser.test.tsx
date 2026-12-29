@@ -34,6 +34,13 @@ async function open({ user = {}, data = {} }: { user?: Partial<CurrentUser>; dat
       perVisitor: { ...setting, value: '120' },
       visitDays: { ...setting, value: '730' },
       visitorDays: { ...setting, value: '90' },
+      ...Object.fromEntries(
+        ['bottom', 'links', 'downloads', 'searches'].map((key) => [
+          key,
+          { ...setting, value: 'on' },
+        ]),
+      ),
+      searchWords: { ...setting, value: 'off' },
       script: 'https://vocator.example.com/vo.js',
       seen: [
         { website: 'example.com', lastViewAt: new Date().toISOString(), working: true },
@@ -142,4 +149,33 @@ test('warns about following everyone', async () => {
       visitorDays: { value: '30', version: 0 },
     }),
   );
+});
+
+test('an administrator makes a key, copies it once and can delete it', async () => {
+  await open({ data: { key: { isThere: true, inEnv: false } } });
+  const answers = vi.mocked(window.fetch).getMockImplementation();
+  const asked = vi.fn<(method?: string) => void>();
+  vi.mocked(window.fetch).mockImplementation(async (url, init) => {
+    if (String(url).endsWith('/tracking/key')) {
+      asked(init?.method);
+      return Response.json(init?.method === 'POST' ? { key: 'secret-key' } : {});
+    }
+    return answers?.(url, init) ?? Response.json({});
+  });
+  await page.getByRole('button', { name: 'New key' }).click();
+  await expect.element(page.getByRole('heading', { name: 'Make a new key?' })).toBeVisible();
+  expect(asked).not.toHaveBeenCalled();
+  await page.getByRole('button', { name: 'Make a key' }).click();
+  await expect.element(page.getByText('secret-key')).toBeVisible();
+  await page.getByRole('button', { name: 'I have copied the key' }).click();
+  await expect.element(page.getByText('secret-key')).not.toBeInTheDocument();
+  await page.getByRole('button', { name: 'Delete key' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete key' }).click();
+  await vi.waitFor(() => expect(asked.mock.calls).toEqual([['POST'], ['DELETE']]));
+});
+
+test('without being an administrator there is nothing about the key', async () => {
+  await open();
+  await expect.element(page.getByRole('button', { name: 'Save' })).toBeInTheDocument();
+  expect(page.getByText('Signed-in customers').elements()).toHaveLength(0);
 });

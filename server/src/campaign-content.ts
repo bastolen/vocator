@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { allSteps, fitTogether } from './campaign-paths.ts';
 import { PlainParts, storable, Words } from './email-content.ts';
 import { Rules } from './rules.ts';
+import { eventKinds } from './tracking-place.ts';
 
 /**
  * What a campaign is made of: how it starts, and the steps after that. It is stored as JSON with the
@@ -154,6 +155,12 @@ export const UntilSettings = z.discriminatedUnion('for', [
   /** Until someone visits a page, such as `/pricing` on every website or `example.com/pricing` on one. */
   z.object({
     ...{ for: z.literal('page'), is: z.enum(['is', 'starts', 'contains']), page: Words(500) },
+    ...Limit,
+  }),
+  /** Until someone does something on a website. With `any`, the text does not matter. */
+  z.object({
+    ...{ for: z.literal('event'), event: z.enum(eventKinds) },
+    ...{ is: z.enum(['any', 'is', 'starts', 'contains']), text: Words(500) },
     ...Limit,
   }),
   /** Until the contact fits these rules. */

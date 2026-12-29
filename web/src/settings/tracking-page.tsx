@@ -28,13 +28,19 @@ import {
 
 import { mostWebsites, readWebsite } from '../../../server/src/form-place.ts';
 import { readHost } from '../../../server/src/host-names.ts';
-import { limits, trackingModes } from '../../../server/src/tracking-place.ts';
+import {
+  limits,
+  noticed,
+  trackingModes,
+  type Noticed,
+} from '../../../server/src/tracking-place.ts';
 import type { TrackingData, WebsiteViews } from '../../../server/src/tracking-routes.ts';
 import { pageWords } from '../pages/words.ts';
 import { useTask } from '../use-task.ts';
 import { useWhen } from '../when.ts';
 import { words } from '../words.ts';
 import { SettingsPage } from './settings-pages.tsx';
+import { SignedIn } from './tracking-key.tsx';
 import { trackingWords } from './tracking-words.ts';
 
 const envNames = {
@@ -47,6 +53,11 @@ const envNames = {
   perVisitor: 'TRACKING_PER_VISITOR',
   visitDays: 'TRACKING_VISIT_DAYS',
   visitorDays: 'TRACKING_VISITOR_DAYS',
+  bottom: 'TRACKING_BOTTOM',
+  links: 'TRACKING_LINKS',
+  downloads: 'TRACKING_DOWNLOADS',
+  searches: 'TRACKING_SEARCHES',
+  searchWords: 'TRACKING_SEARCH_WORDS',
 } as const;
 type Key = keyof typeof envNames;
 const keys = Object.keys(envNames) as Key[];
@@ -95,6 +106,7 @@ export function TrackingPage() {
                   <p className="text-small text-text-muted">{text.sameDomain}</p>
                 </Section>
                 <Seen seen={data.seen} />
+                <SignedIn data={data} reload={tracking.reload} />
               </Stack>
               <Settings data={data} reload={tracking.reload} />
             </div>
@@ -160,6 +172,12 @@ function Settings({ data, reload }: { data: TrackingData; reload: () => void }) 
     ...(Object.fromEntries(
       numbers.map((key) => [key, { name: text[key], value: number(Number(data[key].value)) }]),
     ) as Record<NumberKey, { name: string; value: string }>),
+    ...(Object.fromEntries(
+      noticed.map((key) => [
+        key,
+        { name: text[key], value: data[key].value === 'on' ? common.isOn : common.isOff },
+      ]),
+    ) as Record<Noticed, { name: string; value: string }>),
   };
   const fixed = shown.filter(isFixed);
   return (
@@ -195,6 +213,10 @@ function SettingsForm({ data, reload }: { data: TrackingData; reload: () => void
     () =>
       Object.fromEntries(numbers.map((key) => [key, data[key].value])) as Record<NumberKey, string>,
   );
+  const [notices, setNotices] = useState(
+    () =>
+      Object.fromEntries(noticed.map((key) => [key, data[key].value])) as Record<Noticed, string>,
+  );
   const [errors, setErrors] = useState<{
     websites?: Record<number, string>;
     ignored?: Record<number, string>;
@@ -214,6 +236,7 @@ function SettingsForm({ data, reload }: { data: TrackingData; reload: () => void
       NumberKey,
       string
     >),
+    ...notices,
   };
   const changed = keys.filter(
     (key) => data[key] && !data[key].inEnv && now[key] !== data[key].value,
@@ -325,6 +348,26 @@ function SettingsForm({ data, reload }: { data: TrackingData; reload: () => void
           rowErrors={errors.ignored}
           onChange={change(setIgnored)}
         />
+      )}
+      {noticed.some((key) => !data[key].inEnv) && (
+        <fieldset className="w-full min-w-0">
+          <legend className="text-[13.5px] leading-[18px] font-semibold">{text.events}</legend>
+          <p className="text-small text-text-muted">{text.eventsHint}</p>
+          {noticed
+            // Without searches, there is nothing to say about what people search for.
+            .filter(
+              (key) => !data[key].inEnv && (key !== 'searchWords' || notices.searches === 'on'),
+            )
+            .map((key) => (
+              <Switch
+                key={key}
+                label={text[key]}
+                hint={key === 'searchWords' ? text.searchWordsHint : undefined}
+                on={notices[key] === 'on'}
+                onChange={(is) => change(setNotices)({ ...notices, [key]: is ? 'on' : 'off' })}
+              />
+            ))}
+        </fieldset>
       )}
       {numbers
         .filter((key) => !data[key].inEnv)

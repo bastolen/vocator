@@ -99,7 +99,9 @@ For these rules, the app needs **View** for emails too.
 
 ### Rules about website visits
 
-`visit:page`, `visit:utm` and `visit:device` [count](../use/segments.md#website-visits) in the same way, and `visit:last` is a date:
+`visit:page`, `visit:utm` and `visit:device` [count](../use/segments.md#website-visits) in the same way, and `visit:last` is a date.
+So do the events `visit:bottom` with `page`, `visit:link` with `to`, `visit:download` with `file`, `visit:search` with
+`words`, and `visit:event` with `name` and `value`:
 
 ```json
 {

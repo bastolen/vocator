@@ -294,3 +294,57 @@ test('visit:clean-up deletes what is too old, and leaves the rest', async () => 
   expect(await countViews()).toBe(3);
   expect(await cleanUp()).toEqual(['There was nothing to delete.']);
 });
+
+const events = () =>
+  db
+    .selectFrom('websiteVisitEvents')
+    .select(['kind', 'address', 'name', 'details'])
+    .orderBy('at')
+    .execute();
+
+test('keeps what someone does, in the same visit as the pages', async () => {
+  const { view, post, logInAsAdmin } = await start({ TRACKING_LINKS: 'off' });
+  const visitor = newCode();
+  const event = (kind: string, more = {}) =>
+    post({ type: 'event', kind, address: '/courses?a=1', visitor, agreed: true, ...more });
+  await view(visitor, '/courses');
+  await event('bottom', { name: 'ignored' });
+  await event('download', { name: 'https://www.example.com/Spring.pdf?key=secret' });
+  await event('search', { name: 'nina@example.com' });
+  await event('link', { name: 'example.org' });
+  await event('event', { name: ' added to cart ', details: { product: 'Mug' } });
+  const address = '/courses';
+  expect(await events()).toEqual([
+    { kind: 'bottom', address, name: '', details: {} },
+    { kind: 'download', address, name: 'example.com/Spring.pdf', details: {} },
+    // The words are only there when the settings allow it.
+    { kind: 'search', address, name: '', details: {} },
+    { kind: 'event', address, name: 'added to cart', details: { product: 'Mug' } },
+  ]);
+  expect(await db.selectFrom('websiteVisits').select('id').execute()).toHaveLength(1);
+  const { id } = await db.selectFrom('contacts').select('id').executeTakeFirstOrThrow();
+  const admin = await logInAsAdmin();
+  const { events: lines } = await (await admin(`/auth/api/contacts/${id}/events`)).json();
+  expect(lines[0].visit).toMatchObject({ count: 1, eventCount: 4 });
+  expect(lines[0].visit.events[3]).toMatchObject({ name: 'added to cart' });
+  await db.deleteFrom('contacts').execute();
+  expect(await events()).toEqual([]);
+});
+
+test('an event of someone who did not agree is not kept, and a wrong one gets a reason', async () => {
+  const { post } = await start({ TRACKING_SEARCH_WORDS: 'on' });
+  const event = (more: object) =>
+    post({ type: 'event', kind: 'event', address: '/', visitor: newCode(), agreed: true, ...more });
+  expect((await event({ name: 'left', agreed: false })).status).toBe(204);
+  expect(await events()).toEqual([]);
+  const details = Object.fromEntries(Array.from({ length: 21 }, (_, number) => [number, 'x']));
+  for (const wrong of [{}, { name: 'x'.repeat(101) }, { name: 'left', details }]) {
+    const response = await event(wrong);
+    expect(response.status).toBe(400);
+    expect((await response.json()).error).toMatch(/^An event needs a name/);
+  }
+  // Also when it is the first that Vocator hears of someone.
+  await event({ kind: 'search', name: 'blue mugs' });
+  expect(await events()).toMatchObject([{ kind: 'search', name: 'blue mugs' }]);
+  expect(await visits()).toEqual([]);
+});

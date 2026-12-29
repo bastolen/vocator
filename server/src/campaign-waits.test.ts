@@ -380,6 +380,30 @@ test('waiting for a visit to a page counts from the start of the campaign', asyn
   expect(await did(id)).toEqual(['until>happened']);
 });
 
+test('waiting for something that someone does on a website', async () => {
+  const event = { for: 'event', event: 'event', is: 'is', text: 'Added to cart' };
+  const { id, email } = await start([until(event)]);
+  const { id: contactId } = await db
+    .selectFrom('contacts')
+    .select('id')
+    .where('email', '=', email)
+    .executeTakeFirstOrThrow();
+  const { id: visitId } = await db
+    .insertInto('websiteVisits')
+    .values({ contactId, website: 'example.com' } as never)
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  const add = (kind: 'event' | 'search', name: string) =>
+    db.insertInto('websiteVisitEvents').values({ visitId, kind, name, address: '/' }).execute();
+  await add('event', 'added to list');
+  await add('search', 'added to cart');
+  await run();
+  expect(await did(id)).toEqual([]);
+  await add('event', 'added to cart');
+  await run();
+  expect(await did(id)).toEqual(['until>happened']);
+});
+
 test('says what is missing or does not work', async () => {
   const said = async (steps: CampaignStep[]) => {
     const { problems } = await make(steps);

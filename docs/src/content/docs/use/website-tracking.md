@@ -146,6 +146,8 @@ each page. Your landing pages then also know the same visitors and their answer.
 Someone who agreed is an anonymous visitor at first. Vocator recognizes them, only after they agreed, when they:
 
 - **send a form with an email address or external ID.** The browser then belongs to that contact.
+- **sign in on your website**, when it [tells Vocator](#signed-in-customers) who they are.
+- **click a link on another of your websites** where Vocator already knows who they are. See [Several domains](#several-domains).
 - **click a link in an email** that [counts clicks](emails.md#clicks) and goes to one of your websites or landing pages. The
   link gets a code, `?vo=…`, that works once and for an hour. The script takes it out of the address right away.
 
@@ -162,22 +164,122 @@ other person. A link in an email never takes a browser away from another contact
 someone whom Vocator already knows. Whoever opens a forwarded link first in a new browser can look like the person who got
 the email, until they send a form.
 
+## Several domains
+
+Each domain has its own cookies. When someone whom Vocator follows clicks a link from one of your websites to another one
+in the list, the script puts a code behind the address, `?vo=…`. That code works once and for five minutes, and says that it is
+the same visitor. The script on the other website takes it out of the address right away. The same happens with a link to
+a [landing page](pages.md) when Vocator has another domain than your website.
+
+- **Your other website** still asks people itself. Vocator only follows someone there after they agree there too, or with
+  **Follow everyone**. Then the visits on both websites belong to the same visitor.
+- **A landing page** takes over the answer from your website, because it has no cookie notice of its own.
+
+Changing their mind counts for the website where someone does it. The subdomains of one website share their cookies, so
+links between those stay as they are. The script contains the list of your websites, so anyone who opens it can read
+them.
+
+## Events
+
+Besides pages, Vocator can remember what someone does on your website. It only does so for people whom it
+[follows](#follow-visitors), so usually after they agreed. What someone did before that is not kept.
+
+The script notices this by itself. Each has its own switch in the settings, under **What the script notices**:
+
+| Event                         | When                                                                                                       | What Vocator stores                                       |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| **Scrolling to the bottom**   | Someone has seen 90% of the page. Once each time that it opens, and not for a page that needs no scrolling | The page                                                  |
+| **Links to other websites**   | A click on a link to another domain. A subdomain of your website is not another website                    | The address of the link, without what comes after the `?` |
+| **Downloads**                 | A click on a link to a file, such as a PDF, or one with the attribute `download`                           | The address of the file, without what comes after the `?` |
+| **Searches on your websites** | A page opens with `q`, `s`, `search`, `query` or `keyword` in its address                                  | That someone searched                                     |
+
+What people search for is off at first, because they can type something personal there, such as a name. Switch on **What
+people search for** to store it too.
+
+### Send your own events
+
+One line of code sends an event with a name, and with values when you want:
+
+```js
+vo('event', 'added to cart', { product: 'Mug', price: 9.95 });
+```
+
+A name has at most 100 characters. An event can have 20 values of at most 500 characters. Do not put anything in it that
+Vocator may not know about a person.
+
+In Google Tag Manager, put that line in a tag of the type **Custom HTML**, with the first line of the code from the
+settings before it, as in [Pass on permission](#from-google-tag-manager).
+
+An event counts for the most views per minute too. You can use this next to Google Analytics. Both scripts work on the
+same website.
+
+## Signed-in customers
+
+When people can sign in on your website, it can tell Vocator who they are. The visits of that browser then belong to
+their contact, also those from before. It only works for someone whom Vocator [follows](#follow-visitors).
+
+Anyone can type the email address of someone else in their browser, so your server has to sign it:
+
+1. An administrator presses **Make a key** in the settings, under **Signed-in customers**, and copies it. Nobody can see it again.
+2. Keep that key on your server, and never in the code of a page.
+3. On your server, write who it is as JSON, and sign that text with the key, with HMAC-SHA256.
+4. Put both on the pages for customers who are signed in, and pass them on:
+
+   ```js
+   vo('identify', person, signature);
+   ```
+
+This is how a server makes them. In Node.js:
+
+```js
+import { createHmac } from 'node:crypto';
+
+const person = JSON.stringify({ externalId: '10442', email: 'eva@example.com' });
+const signature = createHmac('sha256', process.env.VOCATOR_KEY).update(person).digest('hex');
+```
+
+In PHP:
+
+```php
+$person = json_encode(['externalId' => '10442', 'email' => 'eva@example.com']);
+$signature = hash_hmac('sha256', $person, getenv('VOCATOR_KEY'));
+```
+
+Pass on `person` as the same text, letter for letter, because the signature is about that. Use the function of your website
+that writes a text safely in a script, such as `json_encode` in PHP.
+
+Vocator looks for the contact in this order, and stops at the first one that it finds:
+
+| In the JSON  | What it is                                                                                                |
+| ------------ | --------------------------------------------------------------------------------------------------------- |
+| `id`         | The Vocator ID                                                                                            |
+| `externalId` | The external ID                                                                                           |
+| `fields`     | [Fields](contact-fields.md) that are unique, such as `{ "customer_number": "10442" }`. Others do not work |
+| `email`      | The email address                                                                                         |
+
+When two contacts share the value, it does not say who it is, and Vocator looks at the next one. Someone who is not in
+Vocator yet stays an anonymous visitor. Vocator does not add them, because they did not ask for your emails. When your
+website [adds the contact](../api/contacts.md) itself, the next page recognizes them.
+
+After **New key**, the old one stops working right away. Vocator only stores the key encrypted.
+
 ## In the timeline
 
 The [timeline](contacts.md#timeline-and-notes) of a contact has one line for each visit, such as "Visited example.com, 5 pages".
 Next to it is where this person came from: an email, another website, or a link with `utm_campaign` or `utm_source` in it. **Show
-visit** opens the pages with their times, and the device. It shows the first 50 pages. Whoever may see the contact sees this.
+visit** opens the pages and [events](#events) with their times, and the device. It shows the first 50 pages and the first 50 events. Whoever may see the contact sees this.
 
 The timeline also says when and on which website someone agreed or withdrew it, and how Vocator recognized them.
 
 ### What Vocator stores
 
-| About                | What Vocator stores                                                                       | What it never stores                  |
-| -------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------- |
-| Page                 | The address and the title                                                                 | What comes after the `?`              |
-| Where they came from | The name of the other website, the UTM values in the address, and the email with the link | The full address on the other website |
-| Device               | Computer, phone or tablet, browser, system, `User-Agent` header and languages             | A fingerprint of the device           |
-| IP address           | Without the last part, such as `203.0.113.0`, and a hash made with your `SECRET`          | The full address                      |
+| About                | What Vocator stores                                                                       | What it never stores                          |
+| -------------------- | ----------------------------------------------------------------------------------------- | --------------------------------------------- |
+| Page                 | The address and the title                                                                 | What comes after the `?`                      |
+| Event                | What it was, the page and the address of a link or file, or what your website sent        | What someone searched for, until you allow it |
+| Where they came from | The name of the other website, the UTM values in the address, and the email with the link | The full address on the other website         |
+| Device               | Computer, phone or tablet, browser, system, `User-Agent` header and languages             | A fingerprint of the device                   |
+| IP address           | Without the last part, such as `203.0.113.0`, and a hash made with your `SECRET`          | The full address                              |
 
 This is only stored for someone whom Vocator follows. Only administrators see this **Anonymized IP address**, and nobody sees the
 hash. The languages are those of the browser, and never change a field of the contact.
@@ -186,9 +288,9 @@ To delete the visits of one contact, see [Delete website visits](contacts.md#del
 
 ## In segments and campaigns
 
-You can make [rules](segments.md#website-visits) about the pages that someone visited, their last visit, the UTM values that
+You can make [rules](segments.md#website-visits) about the pages that someone visited, their events, their last visit, the UTM values that
 they came from, and their device. They work in segments, in the filter above the contacts, and in campaigns. The step
-[**Wait until**](campaigns.md#wait-until) can also wait for a visit to a page. To start a
+[**Wait until**](campaigns.md#wait-until) can also wait for a visit to a page or for an event. To start a
 [campaign](campaigns.md) after a visit, let it start with a segment that has such a rule.
 
 ## How long visits stay

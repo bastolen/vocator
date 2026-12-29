@@ -601,6 +601,17 @@ END
 #TRACKING_PER_VISITOR=120
 #TRACKING_VISIT_DAYS=730
 #TRACKING_VISITOR_DAYS=90
+# What the script notices besides pages, only for people whom it follows: scrolling to the bottom, links to
+# other websites, downloads and searches. These are on, and what someone searches for is off until you
+# switch it on, because people can type something personal there.
+#TRACKING_BOTTOM=on
+#TRACKING_LINKS=on
+#TRACKING_DOWNLOADS=on
+#TRACKING_SEARCHES=on
+#TRACKING_SEARCH_WORDS=off
+# With this key, the server of your website signs who a customer is that signed in there. At least 32
+# characters. Without it, an administrator can make one in Vocator.
+#TRACKING_KEY=
 
 # The line at the bottom of marketing emails without a link to unsubscribe, for contacts who read
 # English and Dutch. The words between [ and ] are the link. Without them, an administrator chooses

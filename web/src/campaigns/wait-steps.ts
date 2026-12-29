@@ -93,6 +93,14 @@ export function sayUntil(settings: UntilSettings, tools: OwnTools): string | und
       return settings.page.trim()
         ? text.visits[settings.is](isolate(shortPage(settings.page)))
         : undefined;
+    case 'event': {
+      const did = text.does[settings.event];
+      return settings.is === 'any'
+        ? did
+        : settings.text.trim()
+          ? text.doesWith[settings.is](did, isolate(shortPage(settings.text)))
+          : undefined;
+    }
     case 'contact':
       return settings.rules.rules.length ? text.fits : undefined;
     case 'plugin':
@@ -126,6 +134,8 @@ export function isWaitChosen({ type, settings }: Pick<CampaignStep, 'type' | 'se
       return Boolean(until.segment);
     case 'page':
       return Boolean(until.page.trim());
+    case 'event':
+      return until.is === 'any' || Boolean(until.text.trim());
     case 'contact':
       return until.rules.rules.length > 0;
     case 'plugin':

@@ -7,7 +7,8 @@ import { addEvent } from './contact-events.ts';
 import { contactWasActive } from './contacts.ts';
 import type { Devices } from './devices.ts';
 import type { Movers } from './merge-contacts.ts';
-import { hashOf, recognize, useCode } from './visitors.ts';
+import type { EventKind } from './tracking-place.ts';
+import { hashOf, lockBrowser, recognize, useCode } from './visitors.ts';
 
 /** Who opened which pages, for browsers that Vocator may follow. */
 
@@ -45,21 +46,38 @@ declare module '@vocator/plugin-kit/server' {
       sentId: string | null;
       utm: Generated<Partial<Record<string, string>>>;
     };
+    websiteVisitEvents: {
+      id: Generated<string>;
+      visitId: string;
+      at: Generated<Date>;
+      kind: EventKind;
+      /** The page where it happened. */
+      address: string;
+      name: Generated<string>;
+      details: Generated<Record<string, string>>;
+    };
   }
 }
 
-/** After so many minutes without a page, the next one begins a new visit. */
+/** After so many minutes without anything, the next page or event begins a new visit. */
 const pause = 30;
 
 interface Followed {
   /** The number in the cookie. */
   code: string;
   website: string;
-  address: string;
-  title: string;
-  /** The website that they came from, and what was in the address of `utm_source` and the others. */
-  source?: string;
-  utm: Partial<Record<string, string>>;
+  /** The page that they opened. */
+  page?: {
+    address: string;
+    title: string;
+    /** The website that they came from, and what was in the address of `utm_source` and the others. */
+    source?: string;
+    utm: Partial<Record<string, string>>;
+  };
+  /** A landing page takes over the answer from the website with the link that led there. */
+  isLanding: boolean;
+  /** What they did on a page. */
+  event?: { kind: EventKind; address: string; name: string; details: Record<string, string> };
   hasTouch: boolean;
   /** From the link in an email that they clicked. */
   from?: string;
@@ -73,32 +91,37 @@ interface Followed {
 }
 
 /**
- * Adds a page to the visit of this browser, and tells whether it did. A browser that is new becomes an
+ * Adds a page or an event to the visit of this browser, and tells whether it did. A browser that is new becomes an
  * anonymous visitor.
  */
 export const follow = (
   db: Kysely<Database>,
-  { code, website, address, title, source, utm, agreed, mayAdd, from, movers, ...more }: Followed,
+  { code, website, isLanding, page, event, agreed, mayAdd, from, movers, ...more }: Followed,
 ) =>
   db.transaction().execute(async (transaction) => {
     const codeHash = hashOf(code);
-    // Two pages can open at the same moment, and together they are one new visitor.
-    await sql`select pg_advisory_xact_lock(hashtext('website_browsers'), hashtext(${code}))`.execute(
-      transaction,
-    );
+    await lockCode(transaction, code);
     const known = await findBrowser(transaction, codeHash);
     if (known ? known.withdrawnAt : !mayAdd()) {
       return false;
     }
-    const link = from ? await useCode(transaction, from) : undefined;
+    const used = from ? await useCode(transaction, from) : undefined;
+    const origin = used?.browserId ? await lockBrowser(transaction, used.browserId) : undefined;
+    const isNewThere = Boolean(origin && !origin.known && known?.known);
+    if (origin && known && isNewThere) {
+      // Someone whom Vocator knows here came from a website where it did not know them yet.
+      const how = { website: origin.website, from: website };
+      await recognize(transaction, origin, known.contactId, how, movers);
+    }
+    const link = isNewThere ? undefined : used;
     const browser = known ?? (await addBrowser(transaction, codeHash, website, link?.contactId));
     // Someone can also open the link of another person. Then the browser stays with who it belongs to.
     const isTheirs = link && (!browser.known || browser.contactId === link.contactId);
     const email = isTheirs && link.sentId ? await nameEmail(transaction, link.sentId) : undefined;
+    const details = { website, email, from: origin?.website };
     if (isTheirs && known) {
-      await recognize(transaction, known, link.contactId, { website, email }, movers);
+      await recognize(transaction, known, link.contactId, details, movers);
     } else if (link && !known) {
-      const details = { website, email };
       const { contactId } = link;
       await addEvent(transaction, { contactId, kind: 'visitor.recognized', details });
     }
@@ -115,7 +138,12 @@ export const follow = (
       .where('id', '=', browserId)
       .execute();
     if (isNewAnswer) {
-      await addEvent(transaction, { contactId, kind: 'visitor.agreed', details: { website } });
+      const from = isLanding ? origin?.website : undefined;
+      await addEvent(transaction, {
+        contactId,
+        kind: 'visitor.agreed',
+        details: { website, from },
+      });
     }
     const visit =
       (await transaction
@@ -128,13 +156,60 @@ export const follow = (
         .returning('id')
         .executeTakeFirst()) ??
       (await addVisit(transaction, { contactId, browserId, website }, more));
-    await transaction
-      .insertInto('websiteVisitPages')
-      .values({ visitId: visit.id, address, title, source, sentId, utm: { ...utm } })
-      .execute();
+    const visitId = visit.id;
+    if (page) {
+      await transaction
+        .insertInto('websiteVisitPages')
+        .values({ ...page, visitId, sentId, utm: { ...page.utm } })
+        .execute();
+    }
+    if (event) {
+      await transaction
+        .insertInto('websiteVisitEvents')
+        .values({ ...event, visitId })
+        .execute();
+    }
     await contactWasActive(transaction, contactId);
     return true;
   });
+
+type SignedIn = Pick<Followed, 'code' | 'website' | 'agreed' | 'mayAdd' | 'movers'> & {
+  contactId: string;
+};
+/** Gives the browser to the contact who signed in on the website, and tells whether it did. */
+export const signIn = (
+  db: Kysely<Database>,
+  { code, website, agreed, mayAdd, movers, contactId }: SignedIn,
+) =>
+  db.transaction().execute(async (transaction) => {
+    const codeHash = hashOf(code);
+    await lockCode(transaction, code);
+    const known = await findBrowser(transaction, codeHash);
+    if (known ? known.withdrawnAt : !mayAdd()) {
+      return false;
+    }
+    const details = { website, signedIn: true };
+    if (known) {
+      await recognize(transaction, known, contactId, details, movers);
+    } else {
+      await addBrowser(transaction, codeHash, website, contactId);
+      await addEvent(transaction, { contactId, kind: 'visitor.recognized', details });
+    }
+    if (agreed && !known?.agreedAt) {
+      await transaction
+        .updateTable('websiteBrowsers')
+        .set({ agreedAt: sql<Date>`now()`, agreedOn: website })
+        .where('codeHash', '=', codeHash)
+        .execute();
+      await addEvent(transaction, { contactId, kind: 'visitor.agreed', details: { website } });
+    }
+    await contactWasActive(transaction, contactId);
+    return true;
+  });
+
+/** Two messages can come at the same moment, and together they are one new visitor. */
+const lockCode = (db: Kysely<Database>, code: string) =>
+  sql`select pg_advisory_xact_lock(hashtext('website_browsers'), hashtext(${code}))`.execute(db);
 
 async function addVisit(
   db: Kysely<Database>,
@@ -238,18 +313,28 @@ export async function forgetVisits(db: Kysely<Database>, contactId: string) {
   return Number(numDeletedRows);
 }
 
+export interface VisitEvent {
+  at: string;
+  kind: EventKind;
+  /** The address of the link or the file, what they searched for, or the name that the website gave. */
+  name: string;
+  details: Record<string, string>;
+}
 export interface ShownVisit {
   lastViewAt: Date;
   /** The first ones, in the order that someone opened them. */
   pages: { at: string; address: string; title: string }[];
   /** How many there are of all. */
   count: number;
+  /** What they did there, also the first ones. */
+  events: VisitEvent[];
+  eventCount: number;
   source: string | null;
   utm: Partial<Record<string, string>>;
   /** The email with the link that they clicked. */
   email: { id?: string; name: string } | null;
 }
-/** So many pages of one visit show. */
+/** So many pages of one visit show, and so many events. */
 export const mostShownPages = 50;
 
 /** The visits of these ids that are still there. */
@@ -258,18 +343,35 @@ export async function readVisits(db: Kysely<Database>, ids: string[]) {
     return new Map<string, ShownVisit>();
   }
   const { rows } = await sql<ShownVisit & { id: string }>`
-    select id, last_view_at, pages.*, first.source, coalesce(first.utm, '{}') as utm,
+    select id, last_view_at, pages.*, events.*, first.source, coalesce(first.utm, '{}') as utm,
       first.email
     from website_visits,
       lateral (
         select count(*)::int as count,
-          jsonb_agg(jsonb_build_object('at', at, 'address', address, 'title', title) order by number)
-            filter (where number <= ${mostShownPages}) as pages
+          coalesce(
+            jsonb_agg(jsonb_build_object('at', at, 'address', address, 'title', title) order by number)
+              filter (where number <= ${mostShownPages}),
+            '[]'
+          ) as pages
         from (
           select *, row_number() over (order by at, id) as number
           from website_visit_pages where visit_id = website_visits.id
         ) numbered
-      ) pages
+      ) pages,
+      lateral (
+        select count(*)::int as event_count,
+          coalesce(
+            jsonb_agg(
+              jsonb_build_object('at', at, 'kind', kind, 'name', name, 'details', details)
+              order by number
+            ) filter (where number <= ${mostShownPages}),
+            '[]'
+          ) as events
+        from (
+          select *, row_number() over (order by at, id) as number
+          from website_visit_events where visit_id = website_visits.id
+        ) numbered
+      ) events
       left join lateral (
         select page.source, utm, case when sent.id is not null
           then jsonb_strip_nulls(jsonb_build_object('id', email_id, 'name', name)) end as email

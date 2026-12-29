@@ -95,13 +95,25 @@ const en = {
   byBrowser: 'Recognized by the browser',
   emailLink: (name: string) => `Link in the email ${name}`,
   visited: (website: string, count: number, shown: string) =>
-    `Visited ${website}, ${plural('en', count, { one: '1 page', other: `${shown} pages` })}`,
+    count
+      ? `Visited ${website}, ${plural('en', count, { one: '1 page', other: `${shown} pages` })}`
+      : `Visited ${website}`,
   visitGone: (website: string) => `Visited ${website}`,
   forgotten: 'Deleted the website visits',
   showVisit: 'Show visit',
   hideVisit: 'Hide visit',
   morePages: (count: number, shown: string) =>
     plural('en', count, { one: '1 more page', other: `${shown} more pages` }),
+  moreEvents: (count: number, shown: string) =>
+    plural('en', count, { one: '1 more event', other: `${shown} more events` }),
+  /** What someone did on a page. */
+  did: {
+    bottom: 'Scrolled to the bottom',
+    link: (to: string) => `Went to ${to}`,
+    download: (file: string) => `Downloaded ${file}`,
+    search: 'Searched on the website',
+    searchFor: (words: string) => `Searched for ${words}`,
+  },
   showDevice: 'Show device',
   hideDevice: 'Hide device',
   device: 'Device',
@@ -111,6 +123,8 @@ const en = {
   cameFrom: (website: string) => `Came from ${website}`,
   campaignLink: (name: string) => `Campaign link ${name}`,
   campaignValues: 'Campaign link',
+  signedIn: 'Signed in on the website',
+  websiteLink: (website: string) => `Link on ${website}`,
   byVisiting: (website: string) => `Visited ${website}`,
   byProgram: 'A program',
   unknown: 'Not recorded',
@@ -247,13 +261,24 @@ const nl: typeof en = {
   byBrowser: 'Herkend aan de browser',
   emailLink: (name) => `Link in de e-mail ${name}`,
   visited: (website, count, shown) =>
-    `Bezocht ${website}, ${plural('nl', count, { one: '1 pagina', other: `${shown} pagina’s` })}`,
+    count
+      ? `Bezocht ${website}, ${plural('nl', count, { one: '1 pagina', other: `${shown} pagina’s` })}`
+      : `Bezocht ${website}`,
   visitGone: (website) => `Bezocht ${website}`,
   forgotten: 'Heeft de websitebezoeken verwijderd',
   showVisit: 'Bezoek tonen',
   hideVisit: 'Bezoek verbergen',
   morePages: (count, shown) =>
     plural('nl', count, { one: 'Nog 1 pagina', other: `Nog ${shown} pagina’s` }),
+  moreEvents: (count, shown) =>
+    plural('nl', count, { one: 'Nog 1 gebeurtenis', other: `Nog ${shown} gebeurtenissen` }),
+  did: {
+    bottom: 'Scrolde tot onderaan',
+    link: (to) => `Ging naar ${to}`,
+    download: (file) => `Downloadde ${file}`,
+    search: 'Zocht op de website',
+    searchFor: (words) => `Zocht op ${words}`,
+  },
   showDevice: 'Apparaat tonen',
   hideDevice: 'Apparaat verbergen',
   device: 'Apparaat',
@@ -263,6 +288,8 @@ const nl: typeof en = {
   cameFrom: (website) => `Kwam van ${website}`,
   campaignLink: (name) => `Campagnelink ${name}`,
   campaignValues: 'Campagnelink',
+  signedIn: 'Ingelogd op de website',
+  websiteLink: (website) => `Link op ${website}`,
   byVisiting: (website) => `Bezocht ${website}`,
   byProgram: 'Een programma',
   unknown: 'Niet vastgelegd',

@@ -270,10 +270,12 @@ export async function createApp({
     Boolean(request.headers.cookie && (await auth.findUser(request, response)).user);
   const devices = openDevices(secret);
   const movers: Movers = new Map();
+  const fieldTypes: FieldTypes = new Map();
+  const ways: PluginWays = new Map();
   app.use('/unsubscribe', unsubscribeRouter(db));
   // The script for websites, and the views that it sends. Every visitor has to get it, from any address.
   const tracker = createTracker({
-    ...{ db, publicUrl, isColleague, devices, movers },
+    ...{ db, publicUrl, isColleague, devices, movers, finding: { fieldTypes, ways } },
     ...{ settings: tracking, timeZone: timeZone.current },
   });
   app.use(scriptPath, tracker.router);
@@ -394,8 +396,6 @@ export async function createApp({
   api.use('/users/email-requests', emailRequestsRouter({ db, auth, allow }));
   api.use('/users', usersRouter({ db, auth, allow, mail }));
   // Plugins start later, and add their types of fields then.
-  const fieldTypes: FieldTypes = new Map();
-  const ways: PluginWays = new Map();
   const zone = timeZone.current;
   const actions: ContactActions = new Map();
   const { confirmChanges } = auth;
@@ -546,7 +546,10 @@ export async function createApp({
       checkFew: checkNow,
     }),
   );
-  api.use('/tracking', trackingRouter({ db, allow, publicUrl, tracking, timeZone: zone }));
+  api.use(
+    '/tracking',
+    trackingRouter({ db, allow, publicUrl, tracking, timeZone: zone, confirmChanges }),
+  );
   api.use(
     '/mail',
     mailRouter({

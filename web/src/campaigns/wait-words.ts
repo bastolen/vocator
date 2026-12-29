@@ -39,6 +39,7 @@ const en = {
     form: 'Someone sends a form',
     segment: 'Someone is in a segment',
     page: 'Someone visits a page',
+    event: 'Someone does something on a website',
     contact: 'The contact fits rules',
   },
   ofPlugins: 'From plugins',
@@ -46,6 +47,23 @@ const en = {
   formHint:
     'An entry counts from the start of the campaign. The entry that started it does not count.',
   segmentHint: 'Whoever is in it already goes on right away.',
+  happens: 'What someone does',
+  events: {
+    bottom: 'Scrolls to the bottom of a page',
+    link: 'Clicks a link to another website',
+    download: 'Downloads a file',
+    search: 'Searches on a website',
+    event: 'An event from your website',
+  },
+  about: {
+    ...{ bottom: 'Page', link: 'Address', download: 'File', search: 'Search text', event: 'Name' },
+  },
+  aboutIs: {
+    ...{ any: 'Any', is: 'Is', starts: 'Starts with', contains: 'Contains' },
+  },
+  textOf: (about: string) => `${about}: text`,
+  eventsHint:
+    'It counts from the start of the campaign, and only for someone who agreed to being followed.',
   page: 'Page',
   pageIs: {
     is: 'The address is',
@@ -82,6 +100,18 @@ const en = {
   sent: (form: string) => `Form sent: ${form}`,
   atMost: (time: string) => `At most ${time}`,
   inSegment: (segment: string) => `In ${segment}`,
+  does: {
+    bottom: 'Scrolls to the bottom',
+    link: 'Goes to another website',
+    download: 'Downloads a file',
+    search: 'Searches on a website',
+    event: 'Event from your website',
+  },
+  doesWith: {
+    is: (did: string, text: string) => `${did}: ${text}`,
+    starts: (did: string, text: string) => `${did}: starts with ${text}`,
+    contains: (did: string, text: string) => `${did}: contains ${text}`,
+  },
   visits: {
     is: (page: string) => `Visits ${page}`,
     starts: (page: string) => `Visits a page that starts with ${page}`,
@@ -130,6 +160,7 @@ const nl: WaitWords = {
     form: 'Iemand een formulier verstuurt',
     segment: 'Iemand in een segment zit',
     page: 'Iemand een pagina bezoekt',
+    event: 'Iemand iets doet op een website',
     contact: 'Het contact bij regels past',
   },
   ofPlugins: 'Van plugins',
@@ -137,6 +168,23 @@ const nl: WaitWords = {
   formHint:
     'Een inzending telt vanaf de start van de campagne. De inzending die de campagne startte, telt niet mee.',
   segmentHint: 'Wie er al in zit, gaat meteen verder.',
+  happens: 'Wat iemand doet',
+  events: {
+    bottom: 'Scrolt tot onderaan een pagina',
+    link: 'Klikt op een link naar een andere website',
+    download: 'Downloadt een bestand',
+    search: 'Zoekt op een website',
+    event: 'Een gebeurtenis van je website',
+  },
+  about: {
+    ...{ bottom: 'Pagina', link: 'Adres', download: 'Bestand', search: 'Zoektekst', event: 'Naam' },
+  },
+  aboutIs: {
+    ...{ any: 'Maakt niet uit', is: 'Is', starts: 'Begint met', contains: 'Bevat' },
+  },
+  textOf: (about) => `${about}: tekst`,
+  eventsHint:
+    'Het telt vanaf de start van de campagne, en alleen voor wie akkoord ging met volgen.',
   page: 'Pagina',
   pageIs: { is: 'Het adres is', starts: 'Het adres begint met', contains: 'Het adres bevat' },
   address: 'Adres',
@@ -168,6 +216,18 @@ const nl: WaitWords = {
   sent: (form) => `Formulier verstuurd: ${form}`,
   atMost: (time) => `Hoogstens ${time}`,
   inSegment: (segment) => `In ${segment}`,
+  does: {
+    bottom: 'Scrolt tot onderaan',
+    link: 'Gaat naar een andere website',
+    download: 'Downloadt een bestand',
+    search: 'Zoekt op een website',
+    event: 'Gebeurtenis van je website',
+  },
+  doesWith: {
+    is: (did, text) => `${did}: ${text}`,
+    starts: (did, text) => `${did}: begint met ${text}`,
+    contains: (did, text) => `${did}: bevat ${text}`,
+  },
   visits: {
     is: (page) => `Bezoekt ${page}`,
     starts: (page) => `Bezoekt een pagina die begint met ${page}`,

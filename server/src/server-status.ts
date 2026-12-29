@@ -46,6 +46,11 @@ const readable: Record<string, string | null> = {
   TRACKING_PER_VISITOR: 'websites',
   TRACKING_VISIT_DAYS: 'websites',
   TRACKING_VISITOR_DAYS: 'websites',
+  TRACKING_BOTTOM: 'websites',
+  TRACKING_LINKS: 'websites',
+  TRACKING_DOWNLOADS: 'websites',
+  TRACKING_SEARCHES: 'websites',
+  TRACKING_SEARCH_WORDS: 'websites',
 };
 
 /** They are not settings that something opens, so nothing else knows their names. */
