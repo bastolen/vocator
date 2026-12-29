@@ -3,6 +3,8 @@ import type { Kysely } from 'kysely';
 import type { Database, User } from '@vocator/plugin-kit/server';
 
 import { maySeeSensitive } from './contact-fields.ts';
+import { markUnknown } from './email-events.ts';
+import type { EmailFollowing } from './email-following.ts';
 import { fail } from './errors.ts';
 import { notAllowed } from './permissions.ts';
 import { readSubjects, type PluginRules } from './rule-query.ts';
@@ -22,9 +24,13 @@ import {
 import { segmentsIn } from './segment-uses.ts';
 
 /** What rules can be about for this person, for the screens that make them. */
-export async function aboutRules(db: Kysely<Database>, user: User, plugins: PluginRules) {
+export async function aboutRules(
+  db: Kysely<Database>,
+  user: User,
+  { rules: plugins, following }: { rules: PluginRules; following: EmailFollowing['current'] },
+) {
   const seesSegments = user.may('segments.view');
-  const subjects = await readSubjects(db, plugins);
+  const subjects = await markUnknown(db, await readSubjects(db, plugins), following);
   const tags = await db
     .selectFrom('tags')
     .select(['id', 'name'])

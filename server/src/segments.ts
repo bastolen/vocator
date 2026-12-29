@@ -10,6 +10,7 @@ import { refuseWhileLive } from './campaign-uses.ts';
 import { addEvent, type AppName, type ContactChanges } from './contact-events.ts';
 import { lockFields } from './contacts.ts';
 import { Words } from './email-content.ts';
+import type { EmailFollowing } from './email-following.ts';
 import { fail, isTaken } from './errors.ts';
 import { isInBroadcast } from './in-broadcast.ts';
 import { notAllowed } from './permissions.ts';
@@ -99,10 +100,11 @@ interface Options {
   allow: PluginContext['allow'];
   rules: PluginRules;
   timeZone: () => Promise<string>;
+  following: EmailFollowing['current'];
 }
 
 /** The routes of segments, at `/auth/api/segments`. */
-export function segmentsRouter({ db, allow, rules: pluginRules, timeZone }: Options) {
+export function segmentsRouter({ db, allow, rules: pluginRules, timeZone, following }: Options) {
   const router = Router();
 
   router.get('/', allow('segments.view'), async ({ user }, response) => {
@@ -124,7 +126,7 @@ export function segmentsRouter({ db, allow, rules: pluginRules, timeZone }: Opti
 
   /** What rules can be about, for the screen that makes them. */
   router.get('/about', allow('segments.view'), async ({ user }, response) => {
-    response.json(await aboutRules(db, user, pluginRules));
+    response.json(await aboutRules(db, user, { rules: pluginRules, following }));
   });
 
   router.post('/', allow('segments.edit'), async (request, response) => {

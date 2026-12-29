@@ -1,9 +1,10 @@
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 
 import {
   ChoicesField,
   Rule as RuleLine,
   SelectField,
+  TextLink,
   useLanguage,
   useWords,
   type Icon,
@@ -147,6 +148,7 @@ export function EventRule({
               onChange={(next) => change({ when: { is: when.is, value: next } })}
             />
           )}
+          <EmailNotes {...{ rule, subject }} />
         </>
       }
     >
@@ -161,6 +163,48 @@ export function EventRule({
         />
       ))}
     </RuleLine>
+  );
+}
+
+/** What Vocator does not find out about opens and clicks, and whom that leaves out. */
+function EmailNotes({ rule, subject }: { rule: Rule; subject: Subject }) {
+  const { emails: text } = useWords(segmentWords);
+  const isOpened = rule.on === 'email:opened';
+  if (!isOpened && rule.on !== 'email:clicked') {
+    return null;
+  }
+  const options = subject.details?.find(({ key }) => key === 'email')?.options ?? [];
+  const chosen = rule.where?.email?.value as string[] | undefined;
+  const isMany = !chosen || options.some(({ value, whole }) => whole && chosen.includes(value));
+  const unknown = options.filter(({ value, unknown }) => unknown && chosen?.includes(value));
+  // "At most" also fits someone who never did it.
+  const hasOthers = rule.is === 'never' || rule.is === 'at-most';
+  const general = isOpened
+    ? text.anyOpened
+    : options.some(({ unknown }) => unknown)
+      ? text.anyClicked
+      : undefined;
+  const lines = [isMany && general, hasOthers && text.neverOpened].filter(Boolean);
+  return (
+    <div role="status" className="w-full text-small text-text-muted empty:hidden">
+      {unknown.length > 0 && (
+        <p>
+          {isOpened ? text.unknownOpens : text.unknownClicks}{' '}
+          {unknown.map(({ value, label }, index) => (
+            <Fragment key={value}>
+              {index > 0 && ', '}
+              <TextLink to={`/emails/${value}`}>
+                <bdi>{label}</bdi>
+              </TextLink>
+            </Fragment>
+          ))}
+          . {text.changeIt}
+        </p>
+      )}
+      {lines.map((line) => (
+        <p key={String(line)}>{line}</p>
+      ))}
+    </div>
   );
 }
 

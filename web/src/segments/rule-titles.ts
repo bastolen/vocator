@@ -24,7 +24,8 @@ export function useTitleOf() {
         ...{ unsubscribed: stops.unsubscribed, 'unsubscribed-reason': stops.unsubscribedReason },
         'unsubscribed-cause': stops.unsubscribedCause,
         ...{ blocked: stops.blocked, 'blocked-reason': stops.blockedReason },
-        'email:received': text.emails.received,
+        ...{ 'email:received': text.emails.received, 'email:opened': text.emails.opened },
+        'email:clicked': text.emails.clicked,
         ...{ campaign: text.inCampaign, 'campaign-done': text.throughCampaign },
       };
       return title || titles[on] || on;

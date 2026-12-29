@@ -26,9 +26,9 @@ export interface Subject {
   /**
    * `contact:city` for a field, `hello:greetings` for a rule of a plugin, and one word for what else
    * Vocator knows: `tags`, `owner`, `segment`, `added`, `activity`, and `unsubscribed` and
-   * `blocked` with their `-reason`. `email:received` is an event. Only in a campaign, there is also `entry:course` for an answer,
-   * `start:total` for what the start of a plugin gave, and
-   * `campaign` and `campaign-done` for other campaigns.
+   * `blocked` with their `-reason`. `email:received`, `email:opened` and `email:clicked` are events.
+   * Only in a campaign, there is also `entry:course` for an answer, `start:total` for what the start of
+   * a plugin gave, and `campaign` and `campaign-done` for other campaigns.
    */
   on: string;
   kind: Kind;
@@ -62,8 +62,11 @@ export interface Detail {
   /** Empty for what Vocator has a word for in each language. */
   title: string;
   titles: Record<string, string>;
-  /** With `whole`, it stands for many at once, such as every marketing email. */
-  options: (Option & { whole?: true })[];
+  /**
+   * With `whole`, it stands for many at once, such as every marketing email. With `unknown`, Vocator
+   * does not find out who did it, such as for an email that does not follow clicks.
+   */
+  options: (Option & { whole?: true; unknown?: true })[];
 }
 
 export const Operator = z.enum([

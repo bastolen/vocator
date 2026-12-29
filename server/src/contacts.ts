@@ -32,6 +32,7 @@ import {
   type PluginWays,
 } from './duplicates.ts';
 import { Words } from './email-content.ts';
+import type { EmailFollowing } from './email-following.ts';
 import { fail, isTaken } from './errors.ts';
 import type { FieldValue } from './field-types.ts';
 import { mostAlike } from './match-kinds.ts';
@@ -114,11 +115,12 @@ interface Options {
   ways: PluginWays;
   rules: PluginRules;
   timeZone: () => Promise<string>;
+  following: EmailFollowing['current'];
 }
 
 /** The routes of contacts, at `/auth/api/contacts`. What someone types is never in an address. */
 export function contactsRouter(options: Options) {
-  const { db, allow, fieldTypes, ways, rules: plugins, timeZone } = options;
+  const { db, allow, fieldTypes, ways, rules: plugins, timeZone, following } = options;
   const router = Router();
 
   // Also the number of the page is in here, so this is a POST that changes nothing.
@@ -155,7 +157,7 @@ export function contactsRouter(options: Options) {
 
   /** What a filter can be about. */
   router.get('/filters', allow('contacts.view', { reach: false }), async ({ user }, response) => {
-    response.json(await aboutRules(db, user, plugins));
+    response.json(await aboutRules(db, user, { rules: plugins, following }));
   });
 
   /** What the screens need to know once. It has nothing about a contact. */

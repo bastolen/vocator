@@ -7,6 +7,9 @@ import type { Settings } from './settings.ts';
 export const opensWays = ['person', 'totals', 'off'] as const;
 export type OpensWay = (typeof opensWays)[number];
 
+/** So long after a click it is clear whether a person did it, in milliseconds. */
+export const usualPatience = 10_000;
+
 export const Following = {
   opens: z.enum(opensWays, 'has to be person, totals or off'),
   clicks: z.enum(['on', 'off'], 'has to be on or off'),
