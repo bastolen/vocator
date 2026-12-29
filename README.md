@@ -19,12 +19,11 @@ users with roles. Sending emails to contacts and campaigns come next.
 
 ## Install
 
-You need Docker and Git.
+You need Docker with Compose. In a new folder, a script asks a few questions and writes the files:
 
 ```bash
-git clone https://github.com/bastolen/vocator.git
-cd vocator
-./setup.sh
+mkdir vocator && cd vocator
+curl -fsSL https://raw.githubusercontent.com/bastolen/vocator/production/install.sh | sh
 docker compose run --rm app vocator database:migrate
 docker compose up --detach --wait
 ```

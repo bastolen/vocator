@@ -19,7 +19,9 @@ export function readSecrets(text: string) {
     return { version: Number(part.slice(0, colon)), value: part.slice(colon + 1).trim() };
   });
   if (secrets.some(({ value }) => value.length < 32)) {
-    throw new Error('Set SECRET to at least 32 random characters. ./setup.sh does that for you.');
+    throw new Error(
+      'Set SECRET to at least 32 random characters. You can make them with: openssl rand -hex 32',
+    );
   }
   if (new Set(secrets.map(({ version }) => version)).size < secrets.length) {
     throw new Error(

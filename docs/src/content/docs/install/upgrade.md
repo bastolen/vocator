@@ -5,11 +5,11 @@ sidebar:
   order: 4
 ---
 
-1. Get the new version, and stop the old one:
+1. Read the [release notes](https://github.com/bastolen/vocator/releases), and write the new version in `.env`, such
+   as `VOCATOR_VERSION=0.2.0`. Then get it, and stop the old one:
 
    ```bash
-   git pull
-   docker compose build
+   docker compose pull
    docker compose stop app
    ```
 
