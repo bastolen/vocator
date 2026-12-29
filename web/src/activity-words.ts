@@ -407,6 +407,49 @@ const en = {
       sentence: (who, _, { from, to }) =>
         `${who} changed how many days visits stay from ${from} to ${to}`,
     },
+    'tracking.bottom': {
+      label: 'Tracking of scrolling to the bottom of a page changed',
+      sentence: (who, _, { to }) =>
+        to === 'on'
+          ? `${who} let website tracking store scrolling to the bottom of a page`
+          : `${who} stopped website tracking from storing scrolling to the bottom of a page`,
+    },
+    'tracking.links': {
+      label: 'Tracking of clicks on links to other websites changed',
+      sentence: (who, _, { to }) =>
+        to === 'on'
+          ? `${who} let website tracking store clicks on links to other websites`
+          : `${who} stopped website tracking from storing clicks on links to other websites`,
+    },
+    'tracking.downloads': {
+      label: 'Tracking of downloads changed',
+      sentence: (who, _, { to }) =>
+        to === 'on'
+          ? `${who} let website tracking store downloads`
+          : `${who} stopped website tracking from storing downloads`,
+    },
+    'tracking.searches': {
+      label: 'Tracking of searches on your websites changed',
+      sentence: (who, _, { to }) =>
+        to === 'on'
+          ? `${who} let website tracking store searches on your websites`
+          : `${who} stopped website tracking from storing searches on your websites`,
+    },
+    'tracking.search-words': {
+      label: 'Tracking of what people search for changed',
+      sentence: (who, _, { to }) =>
+        to === 'on'
+          ? `${who} let website tracking store what people search for`
+          : `${who} stopped website tracking from storing what people search for`,
+    },
+    'tracking.key': {
+      label: 'Key for signed-in customers made',
+      sentence: (who) => `${who} made a new key for signed-in customers of websites`,
+    },
+    'tracking.key-deleted': {
+      label: 'Key for signed-in customers deleted',
+      sentence: (who) => `${who} deleted the key for signed-in customers of websites`,
+    },
     'tracking.visitor-days': {
       label: 'How long anonymous visitors stay changed',
       sentence: (who, _, { from, to }) =>
@@ -1223,6 +1266,50 @@ const nl: typeof en = {
       label: 'Bewaartijd van bezoeken gewijzigd',
       sentence: (who, _, { from, to }) =>
         `${who} heeft het aantal dagen dat bezoeken blijven gewijzigd van ${from} naar ${to}`,
+    },
+    'tracking.bottom': {
+      label: 'Tracking van het scrollen tot onderaan een pagina gewijzigd',
+      sentence: (who, _, { to }) =>
+        to === 'on'
+          ? `${who} laat websitetracking het scrollen tot onderaan een pagina opslaan`
+          : `${who} laat websitetracking het scrollen tot onderaan een pagina niet meer opslaan`,
+    },
+    'tracking.links': {
+      label: 'Tracking van klikken op links naar andere websites gewijzigd',
+      sentence: (who, _, { to }) =>
+        to === 'on'
+          ? `${who} laat websitetracking klikken op links naar andere websites opslaan`
+          : `${who} laat websitetracking klikken op links naar andere websites niet meer opslaan`,
+    },
+    'tracking.downloads': {
+      label: 'Tracking van downloads gewijzigd',
+      sentence: (who, _, { to }) =>
+        to === 'on'
+          ? `${who} laat websitetracking downloads opslaan`
+          : `${who} laat websitetracking downloads niet meer opslaan`,
+    },
+    'tracking.searches': {
+      label: 'Tracking van zoekopdrachten op je websites gewijzigd',
+      sentence: (who, _, { to }) =>
+        to === 'on'
+          ? `${who} laat websitetracking zoekopdrachten op je websites opslaan`
+          : `${who} laat websitetracking zoekopdrachten op je websites niet meer opslaan`,
+    },
+    'tracking.search-words': {
+      label: 'Tracking van waar mensen op zoeken gewijzigd',
+      sentence: (who, _, { to }) =>
+        to === 'on'
+          ? `${who} laat websitetracking waar mensen op zoeken opslaan`
+          : `${who} laat websitetracking waar mensen op zoeken niet meer opslaan`,
+    },
+    'tracking.key': {
+      label: 'Sleutel voor ingelogde klanten gemaakt',
+      sentence: (who) =>
+        `${who} heeft een nieuwe sleutel gemaakt voor ingelogde klanten van websites`,
+    },
+    'tracking.key-deleted': {
+      label: 'Sleutel voor ingelogde klanten verwijderd',
+      sentence: (who) => `${who} heeft de sleutel voor ingelogde klanten van websites verwijderd`,
     },
     'tracking.visitor-days': {
       label: 'Bewaartijd van anonieme bezoekers gewijzigd',

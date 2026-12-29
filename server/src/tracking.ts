@@ -14,16 +14,23 @@ import { campaign, networkOf } from './form-visits.ts';
 import type { Movers } from './merge-contacts.ts';
 import { countView, isBrowser, today } from './page-views.ts';
 import { isCode } from './personal-pages.ts';
+import { findSigned, readSigned, type FindTools } from './signed-in.ts';
 import {
   cookies,
+  eventKinds,
+  eventLimits,
   isTracked,
+  noticed,
   scriptPath,
   trackingModes,
+  type EventKind,
+  type Noticed,
   type TrackingMode,
 } from './tracking-place.ts';
-import type { TrackingSettings } from './tracking-settings.ts';
-import { hashOf, visitorCode, withVisitor } from './visitors.ts';
-import { follow, withdraw } from './website-visits.ts';
+import type { Tracking, TrackingSettings } from './tracking-settings.ts';
+import { tidyPage } from './visit-events.ts';
+import { hasAgreed, hashOf, keepLink, visitorCode, withVisitor } from './visitors.ts';
+import { follow, signIn, withdraw } from './website-visits.ts';
 
 /**
  * Website tracking: the script at `/vo.js` for websites and landing pages, and the views that it sends
@@ -58,7 +65,11 @@ interface ScriptSettings {
   /** Where it sends the views. */
   address: string;
   cookies: typeof cookies;
-  /** What the code from an email is called in the address. */
+  /** What it notices by itself, for people who are followed. */
+  notices: Record<Noticed, boolean>;
+  /** The websites where someone stays the same visitor. */
+  websites: string[];
+  /** What the code from an email or another website is called in the address. */
   code: string;
 }
 /** Everything is inside a function, so the website cannot have the same names. */
@@ -95,9 +106,34 @@ const View = z.object({
   /** Where the script put the cookie. */
   domain: z.string().max(300).optional(),
 });
+const Happened = z
+  .object({
+    ...{ type: z.literal('event'), kind: z.enum(eventKinds) },
+    /** The page where it happened. */
+    address: z.string().max(4000),
+    name: z.string().max(4000).trim().default(''),
+    details: z
+      .record(z.string().min(1).max(eventLimits.name), z.string().max(eventLimits.value))
+      .refine((details) => Object.keys(details).length <= eventLimits.details)
+      .default({}),
+    // Only for a browser that may be followed.
+    ...{ visitor: Code, agreed: z.boolean().default(false), touch: z.boolean().default(false) },
+    domain: z.string().max(300).optional(),
+  })
+  .refine(({ kind, name }) => kind !== 'event' || (name && name.length <= eventLimits.name));
 const Message = z.discriminatedUnion('type', [
   View,
+  Happened,
   z.object({ type: z.literal('withdraw'), visitor: Code }),
+  /** Someone clicks on a link to another website of ours. The script made the code. */
+  z.object({ type: z.literal('leave'), visitor: Code, code: z.string().refine(isCode) }),
+  /** Someone signed in on the website, and its server signed who that is. */
+  z.object({
+    ...{ type: z.literal('identify'), visitor: Code, agreed: z.boolean().default(false) },
+    ...{ person: z.string().max(4000), signature: z.string().max(200) },
+  }),
+  /** Someone came to a landing page with such a link. */
+  z.object({ type: z.literal('arrive'), code: z.string().refine(isCode) }),
 ]);
 
 /**
@@ -113,6 +149,29 @@ export function pathOf(address: string) {
   const { pathname } = new URL(`http://localhost${path}`);
   const short = pathname.replace(/(?!^)\/+$/, '');
   return short.length <= 1000 ? short : undefined;
+}
+
+/** What this browser did, as Vocator stores it. Nothing when nobody wants to know. */
+function readEvent({ kind, name, details, address }: z.infer<typeof Happened>, tracking: Tracking) {
+  const wanted: Record<EventKind, boolean> = {
+    ...{ bottom: tracking.bottom, link: tracking.links, download: tracking.downloads },
+    ...{ search: tracking.searches, event: true },
+  };
+  if (!wanted[kind]) {
+    return;
+  }
+  const isAddress = kind === 'link' || kind === 'download';
+  const isLeftOut = kind === 'bottom' || (kind === 'search' && !tracking.searchWords);
+  const tidy = (text: string) => tidyTitle(text).slice(0, eventLimits.value).toWellFormed();
+  return {
+    ...{ kind, address, name: isLeftOut ? '' : tidy(isAddress ? tidyPage(name) : name) },
+    details:
+      kind === 'event'
+        ? Object.fromEntries(
+            Object.entries(details).map(([key, value]) => [tidyTitle(key), tidyTitle(value)]),
+          )
+        : {},
+  };
 }
 
 const tidyTitle = (title: string) =>
@@ -145,6 +204,8 @@ interface Options {
   settings: TrackingSettings;
   devices: Devices;
   movers: Movers;
+  /** For finding the contact of someone who signed in on a website. */
+  finding: FindTools;
   timeZone: () => Promise<string>;
   /** Whether someone who is logged in here looks. What they open does not count. */
   isColleague: (request: Request, response: Response) => Promise<boolean>;
@@ -157,6 +218,7 @@ export function createTracker({
   settings,
   devices,
   movers,
+  finding,
   timeZone,
   isColleague,
 }: Options) {
@@ -171,7 +233,12 @@ export function createTracker({
     rangesCover(ignored, request.ip) || isColleague(request, response);
 
   router.get('/', async (_request, response) => {
-    const { on, mode } = await settings.current();
+    const now = await settings.current();
+    const { on, mode, websites } = now;
+    const notices = Object.fromEntries(noticed.map((name) => [name, now[name]])) as Record<
+      Noticed,
+      boolean
+    >;
     const address = new URL(scriptPath, publicUrl).href;
     response
       .set({
@@ -180,7 +247,7 @@ export function createTracker({
         'Cross-Origin-Resource-Policy': 'cross-origin',
       })
       .type('js')
-      .send(writeScript({ on, mode, address, cookies, code: visitorCode }));
+      .send(writeScript({ on, mode, address, cookies, notices, websites, code: visitorCode }));
   });
 
   // The script sends it as plain text, so a browser does not ask first whether that is allowed.
@@ -198,7 +265,8 @@ export function createTracker({
     const tracking = await settings.current();
     const website = readWebsite(origin);
     const isOwn = origin === own.origin;
-    const { data: message } = Message.safeParse(readJson(request.body));
+    const sent = readJson(request.body);
+    const { data: message } = Message.safeParse(sent);
     const network = networkOf(request.ip) ?? '';
     // Also from a website that is not in the list any more.
     if (message?.type === 'withdraw') {
@@ -214,45 +282,95 @@ export function createTracker({
       const error = 'This website is not in the list of websites in the settings of Vocator.';
       return void response.status(403).json({ error });
     }
-    const view = message;
-    const address = view && pathOf(view.address);
-    if (!view || !address) {
-      return void response.status(400).json({ error: 'This is not a view.' });
+    if (message?.type === 'leave' || message?.type === 'arrive') {
+      const has = hasRoom(network, tracking.perAddress);
+      if (message.type === 'leave') {
+        if (has) {
+          await keepLink(db, message.visitor, message.code);
+        }
+        return void response.status(204).end();
+      }
+      // Another website asks people itself, so it does not get to know what they said here.
+      return void response.json({ agreed: has && isOwn && (await hasAgreed(db, message.code)) });
     }
+    if (message?.type === 'identify') {
+      const { visitor, person, signature } = message;
+      const isIgnored = await isLeftOut(request, response, tracking.ignored);
+      if (!hasRoom(network, tracking.perAddress) || !isBrowser(request) || isIgnored) {
+        return void response.status(204).end();
+      }
+      const key = await settings.key.read();
+      const signed = key && readSigned(key.value, person, signature);
+      if (!signed) {
+        const error = key
+          ? 'The signature is not right, so Vocator does not know who this is.'
+          : 'There is no key for signed-in customers in the settings of Vocator.';
+        return void response.status(403).json({ error });
+      }
+      const contactId = await findSigned(db, signed, finding);
+      const mayFollow = message.agreed || (tracking.mode === 'follow' && !refuses(request));
+      if (contactId && mayFollow) {
+        await signIn(db, {
+          ...{
+            code: visitor,
+            website: website ?? own.host,
+            agreed: message.agreed,
+            contactId,
+            movers,
+          },
+          mayAdd: () => mayAddVisitor(network, mostNewVisitors),
+        });
+      }
+      // The website signed it, so it may know that Vocator does not have this person yet.
+      return void response.json({ found: Boolean(contactId) });
+    }
+    const address = message && pathOf(message.address);
+    if (!message || !address) {
+      const { name, details, value } = eventLimits;
+      const isEvent = z.object({ type: z.literal('event') }).safeParse(sent).success;
+      const error = isEvent
+        ? `An event needs a name of at most ${name} characters. It can have ${details} values of at most ${value} characters.`
+        : 'This is not a view.';
+      return void response.status(400).json({ error });
+    }
+    const view = message.type === 'view' ? message : undefined;
+    const event =
+      message.type === 'event' ? readEvent({ ...message, address }, tracking) : undefined;
     // From here on the answer is always the same, whether it counts or not.
     response.status(204);
-    const sendsOwn = view.automatic && website && isTracked(tracking.ownViews, website);
+    const sendsOwn = view?.automatic && website && isTracked(tracking.ownViews, website);
     if (
+      !(view ?? event) ||
       sendsOwn ||
       !isBrowser(request) ||
       !hasRoom(network, tracking.perAddress) ||
-      (view.visitor && !hasRoomForVisitor(view.visitor, tracking.perVisitor)) ||
+      (message.visitor && !hasRoomForVisitor(message.visitor, tracking.perVisitor)) ||
       (await isLeftOut(request, response, tracking.ignored))
     ) {
       return void response.end();
     }
-    const title = tidyTitle(view.title);
+    const title = tidyTitle(view?.title ?? '');
     const page = isOwn ? await findOwn(address) : undefined;
     if (isOwn && !page) {
       return void response.end();
     }
-    if (!view.counted) {
+    if (view && !view.counted) {
       await (page
         ? countView(db, page.id, await timeZone())
         : countOther(website ?? '', address, title));
     }
-    const mayFollow = view.agreed || (tracking.mode === 'follow' && !refuses(request));
-    if (view.visitor && mayFollow) {
-      const code = view.visitor;
+    const mayFollow = message.agreed || (tracking.mode === 'follow' && !refuses(request));
+    if (message.visitor && mayFollow) {
+      const code = message.visitor;
       const place = website ?? own.host;
       const isFollowed = await follow(db, {
-        ...{ code, website: place, address, title, agreed: view.agreed },
-        ...{ source: sourceOf(view.source, place), utm: view.utm },
-        ...{ devices, request, hasTouch: view.touch, movers, from: view.code },
+        ...{ code, website: place, isLanding: isOwn, agreed: message.agreed, event },
+        page: view && { address, title, source: sourceOf(view.source, place), utm: view.utm },
+        ...{ devices, request, hasTouch: message.touch, movers, from: view?.code },
         mayAdd: () => mayAddVisitor(network, mostNewVisitors),
       });
       if (isFollowed) {
-        keepCookie(response, { code, domain: view.domain, website: place });
+        keepCookie(response, { code, domain: message.domain, website: place });
       }
     }
     response.end();

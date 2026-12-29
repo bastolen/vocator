@@ -32,6 +32,9 @@ export function useTitleOf() {
         },
         ...{ 'visit:last': text.visits.last, 'visit:page': text.visits.page },
         ...{ 'visit:utm': text.visits.utm, 'visit:device': text.visits.device },
+        ...{ 'visit:bottom': text.visits.bottom, 'visit:link': text.visits.link },
+        ...{ 'visit:download': text.visits.download, 'visit:search': text.visits.search },
+        'visit:event': text.visits.event,
         ...{ campaign: text.inCampaign, 'campaign-done': text.throughCampaign },
       };
       return title || titles[on] || on;

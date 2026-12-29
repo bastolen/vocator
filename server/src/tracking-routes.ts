@@ -1,4 +1,6 @@
-import { Router } from 'express';
+import { randomBytes } from 'node:crypto';
+
+import { Router, type RequestHandler } from 'express';
 import { sql, type Kysely } from 'kysely';
 import { z } from 'zod';
 
@@ -19,7 +21,14 @@ import {
 /** Saved in one way, so what someone pasted around a website is gone. */
 const written = <T>(rule: z.ZodType<T, string>) =>
   z.object({ value: rule.transform((value) => write(value)), version: z.int() }).optional();
-const write = (value: unknown) => (Array.isArray(value) ? value.join(', ') : String(value));
+const write = (value: unknown) =>
+  Array.isArray(value)
+    ? value.join(', ')
+    : typeof value === 'boolean'
+      ? value
+        ? 'on'
+        : 'off'
+      : String(value);
 
 const Change = z.object({
   on: written(trackingRules.on),
@@ -31,6 +40,11 @@ const Change = z.object({
   perVisitor: written(trackingRules.perVisitor),
   visitDays: written(trackingRules.visitDays),
   visitorDays: written(trackingRules.visitorDays),
+  bottom: written(trackingRules.bottom),
+  links: written(trackingRules.links),
+  downloads: written(trackingRules.downloads),
+  searches: written(trackingRules.searches),
+  searchWords: written(trackingRules.searchWords),
 });
 /** Before the rules, so a wrong IP address gets an answer that the screen can translate. */
 const Typed = z.object({ ignored: z.object({ value: z.string() }).optional() });
@@ -51,6 +65,8 @@ export type TrackingData = Record<Exclude<Key, 'ignored' | 'mode'>, TrackingSett
   mode: TrackingSetting & { value: TrackingMode };
   /** Only for administrators, because IP addresses are personal. */
   ignored?: TrackingSetting;
+  /** Whether there is a key to sign who a customer is. Only for administrators. */
+  key?: { isThere: boolean; inEnv: boolean };
   /** Where websites get the script. */
   script: string;
   /** The websites that sent a view, the last one first. `working` is for one in the last day. */
@@ -69,15 +85,23 @@ interface Options {
   publicUrl: string;
   tracking: TrackingSettings;
   timeZone: () => Promise<string>;
+  /** Asks for the password again when that was a while ago. */
+  confirmChanges: RequestHandler;
 }
 
 /** The settings of website tracking and the views of websites, at `/auth/api/tracking`. */
-export function trackingRouter({ db, allow, publicUrl, tracking, timeZone }: Options) {
-  const { groups } = tracking;
+export function trackingRouter({
+  db,
+  allow,
+  publicUrl,
+  tracking,
+  timeZone,
+  confirmChanges,
+}: Options) {
+  const { groups, key: signingKey } = tracking;
   const router = Router();
 
-  const textOf = (now: Tracking, key: Key) =>
-    key === 'on' ? (now.on ? 'on' : 'off') : write(now[key]);
+  const textOf = (now: Tracking, key: Key) => write(now[key]);
 
   router.get('/', allow('general.view'), async ({ user }, response) => {
     const now = await tracking.read();
@@ -97,8 +121,58 @@ export function trackingRouter({ db, allow, publicUrl, tracking, timeZone }: Opt
       .limit(50)
       .execute();
     const script = new URL(scriptPath, publicUrl).href;
-    response.json({ ...Object.fromEntries(found), script, seen });
+    const key = user.admin && {
+      isThere: Boolean(await signingKey.read()),
+      inEnv: Boolean(signingKey.env),
+    };
+    response.json({ ...Object.fromEntries(found), script, seen, ...(key && { key }) });
   });
+
+  /** Who has the key can say who a visitor is, so only administrators make one. */
+  const onlyAdmins: RequestHandler = ({ user }, _response, next) => {
+    if (!user.admin) {
+      throw notAllowed();
+    }
+    if (signingKey.env) {
+      throw inEnv();
+    }
+    next();
+  };
+
+  // The only time that anyone sees it.
+  router.post(
+    '/key',
+    allow('signed-in'),
+    onlyAdmins,
+    confirmChanges,
+    async ({ user, ip }, response) => {
+      const value = randomBytes(32).toString('base64url');
+      await db.transaction().execute(async (transaction) => {
+        await signingKey.save(transaction, { value });
+        await record(transaction, { kind: 'tracking.key', userId: user.id, address: ip });
+      });
+      response.status(201).json({ key: value });
+    },
+  );
+
+  router.delete(
+    '/key',
+    allow('signed-in'),
+    onlyAdmins,
+    confirmChanges,
+    async ({ user, ip }, response) => {
+      await db.transaction().execute(async (transaction) => {
+        const { numDeletedRows } = await transaction
+          .deleteFrom('settings')
+          .where('name', '=', 'tracking.key')
+          .executeTakeFirst();
+        if (numDeletedRows) {
+          await record(transaction, { kind: 'tracking.key-deleted', userId: user.id, address: ip });
+        }
+      });
+      response.json({});
+    },
+  );
 
   router.put('/', allow('general.edit'), async (request, response) => {
     const { ignored } = Typed.parse(request.body);
@@ -174,6 +248,11 @@ const kinds = {
   perVisitor: 'tracking.per-visitor',
   visitDays: 'tracking.visit-days',
   visitorDays: 'tracking.visitor-days',
+  bottom: 'tracking.bottom',
+  links: 'tracking.links',
+  downloads: 'tracking.downloads',
+  searches: 'tracking.searches',
+  searchWords: 'tracking.search-words',
 } as const satisfies Record<Exclude<Key, 'on'>, Kind>;
 const kindOf = (key: Key, value: string): Kind =>
   key === 'on' ? (value === 'on' ? 'tracking.on' : 'tracking.off') : kinds[key];

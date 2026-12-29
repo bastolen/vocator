@@ -220,6 +220,9 @@ const en = {
   visits: {
     ...{ last: 'Last visit to a website', page: 'Visited a page' },
     ...{ utm: 'Came from a UTM value', device: 'Visited with a device' },
+    ...{ bottom: 'Scrolled to the bottom', link: 'Clicked a link to another website' },
+    ...{ download: 'Downloaded a file', search: 'Searched on a website' },
+    event: 'Event from your website',
     ...{ anyUtm: 'any UTM value', addUtm: 'Add a UTM value' },
     /** Below the field for a page. */
     pageHint: 'Such as /pricing on every website, or example.com/pricing on one.',
@@ -240,6 +243,11 @@ const en = {
       whole: {},
     },
     page: { label: 'Page', any: 'any page', whole: {} },
+    to: { label: 'Address', any: 'any address', whole: {} },
+    file: { label: 'File', any: 'any file', whole: {} },
+    words: { label: 'Search text', any: 'any search text', whole: {} },
+    name: { label: 'Name', any: 'any name', whole: {} },
+    value: { label: 'Value', any: 'any value', whole: {} },
     ...utmDetails((name) => `any ${name}`),
     device: {
       label: 'Device',
@@ -462,6 +470,9 @@ const nl: typeof en = {
   visits: {
     ...{ last: 'Laatste bezoek aan een website', page: 'Bezocht een pagina' },
     ...{ utm: 'Kwam via een UTM-waarde', device: 'Bezocht met een apparaat' },
+    ...{ bottom: 'Scrolde tot onderaan', link: 'Klikte op een link naar een andere website' },
+    ...{ download: 'Downloadde een bestand', search: 'Zocht op een website' },
+    event: 'Gebeurtenis van je website',
     ...{ anyUtm: 'elke UTM-waarde', addUtm: 'UTM-waarde toevoegen' },
     pageHint: 'Zoals /prijzen op elke website, of example.com/prijzen op één.',
     never:
@@ -482,6 +493,11 @@ const nl: typeof en = {
       whole: {},
     },
     page: { label: 'Pagina', any: 'elke pagina', whole: {} },
+    to: { label: 'Adres', any: 'elk adres', whole: {} },
+    file: { label: 'Bestand', any: 'elk bestand', whole: {} },
+    words: { label: 'Zoektekst', any: 'elke zoektekst', whole: {} },
+    name: { label: 'Naam', any: 'elke naam', whole: {} },
+    value: { label: 'Waarde', any: 'elke waarde', whole: {} },
     ...utmDetails((name) => `elke ${name}`),
     device: {
       label: 'Apparaat',

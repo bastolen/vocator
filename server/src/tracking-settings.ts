@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { normalRange } from './addresses.ts';
 import { FormWebsites } from './form-websites.ts';
 import type { Settings } from './settings.ts';
-import { limits, trackingModes } from './tracking-place.ts';
+import { limits, trackingModes, type Noticed } from './tracking-place.ts';
 
 /** Throws with a code for the screen when one of them is wrong. */
 export const readRanges = (text: string) => [
@@ -42,8 +42,10 @@ const numberFrom = ({ least, most }: { least: number; most: number }) =>
     )
     .transform(Number);
 
+const OnOff = z.enum(['on', 'off'], 'has to be on or off');
+
 export const trackingRules = {
-  on: z.enum(['on', 'off'], 'has to be on or off'),
+  on: OnOff,
   websites: FormWebsites,
   ownViews: FormWebsites,
   mode: z.enum(trackingModes, `has to be ${trackingModes.join(' or ')}`),
@@ -52,10 +54,15 @@ export const trackingRules = {
   perVisitor: numberFrom(limits.perVisitor),
   visitDays: numberFrom(limits.visitDays),
   visitorDays: numberFrom(limits.visitorDays),
+  bottom: OnOff,
+  links: OnOff,
+  downloads: OnOff,
+  searches: OnOff,
+  searchWords: OnOff,
 };
 
 /** What counts, with what is there without a setting. */
-export interface Tracking {
+export interface Tracking extends Record<Noticed, boolean> {
   on: boolean;
   /** The websites that may send views. Without any, none may. */
   websites: string[];
@@ -74,6 +81,12 @@ export interface Tracking {
   /** After how many days without a visit an anonymous visitor goes. */
   visitorDays: number;
 }
+
+/** What the server of a website signs with. */
+const Key = z
+  .string()
+  .trim()
+  .regex(/^\S{32,200}$/, 'has to be 32 to 200 characters without spaces');
 
 /** For so long a copy of Vocator does not look whether another one changed something. */
 const keepFor = 2000;
@@ -117,7 +130,33 @@ export function openTracking(settings: Settings) {
       name: 'tracking.visitor-days',
       settings: { value: { env: 'TRACKING_VISITOR_DAYS', rule: trackingRules.visitorDays } },
     }),
+    bottom: settings({
+      name: 'tracking.bottom',
+      settings: { value: { env: 'TRACKING_BOTTOM', rule: trackingRules.bottom } },
+    }),
+    links: settings({
+      name: 'tracking.links',
+      settings: { value: { env: 'TRACKING_LINKS', rule: trackingRules.links } },
+    }),
+    downloads: settings({
+      name: 'tracking.downloads',
+      settings: { value: { env: 'TRACKING_DOWNLOADS', rule: trackingRules.downloads } },
+    }),
+    searches: settings({
+      name: 'tracking.searches',
+      settings: { value: { env: 'TRACKING_SEARCHES', rule: trackingRules.searches } },
+    }),
+    searchWords: settings({
+      name: 'tracking.search-words',
+      settings: { value: { env: 'TRACKING_SEARCH_WORDS', rule: trackingRules.searchWords } },
+    }),
   };
+
+  /** Apart from the others, because it never goes to a browser again. */
+  const key = settings({
+    name: 'tracking.key',
+    settings: { value: { env: 'TRACKING_KEY', rule: Key, secret: true } },
+  });
 
   async function read(): Promise<Tracking> {
     const [on, websites, ownViews, mode, ignored, ...numbers] = await Promise.all([
@@ -126,6 +165,10 @@ export function openTracking(settings: Settings) {
       ...[groups.perVisitor.read(), groups.visitDays.read(), groups.visitorDays.read()],
     ] as const);
     const [perAddress, perVisitor, visitDays, visitorDays] = numbers;
+    const [bottom, links, downloads, searches, searchWords] = await Promise.all([
+      ...[groups.bottom.read(), groups.links.read(), groups.downloads.read()],
+      ...[groups.searches.read(), groups.searchWords.read()],
+    ] as const);
     return {
       on: on?.value === 'on',
       websites: websites?.value ?? [],
@@ -136,6 +179,12 @@ export function openTracking(settings: Settings) {
       perVisitor: perVisitor?.value ?? limits.perVisitor.usual,
       visitDays: visitDays?.value ?? limits.visitDays.usual,
       visitorDays: visitorDays?.value ?? limits.visitorDays.usual,
+      bottom: bottom?.value !== 'off',
+      links: links?.value !== 'off',
+      downloads: downloads?.value !== 'off',
+      searches: searches?.value !== 'off',
+      // People can type something personal there.
+      searchWords: searchWords?.value === 'on',
     };
   }
 
@@ -154,6 +203,6 @@ export function openTracking(settings: Settings) {
     return latest.found;
   }
 
-  return { groups, read, current, forget: () => void (latest = undefined) };
+  return { groups, key, read, current, forget: () => void (latest = undefined) };
 }
 export type TrackingSettings = ReturnType<typeof openTracking>;

@@ -33,6 +33,7 @@ import {
   WarningIcon,
   WebhooksLogoIcon,
   UsersThreeIcon,
+  SignInIcon,
 } from '@phosphor-icons/react';
 import { createElement, Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 
@@ -60,6 +61,7 @@ import type { Match } from '../../../server/src/contact-events.ts';
 import type { FieldValue } from '../../../server/src/field-types.ts';
 import { runsOf } from '../../../server/src/timeline-runs.ts';
 import type { ShownDevice } from '../../../server/src/timeline.ts';
+import type { VisitEvent } from '../../../server/src/website-visits.ts';
 import { RunSteps, runState } from '../campaigns/run-steps.tsx';
 import { campaignWords } from '../campaigns/words.ts';
 import { ShownValue } from '../fields/field-value.tsx';
@@ -275,6 +277,12 @@ export function ContactTimeline({
 /** Keeps a name from mixing up the direction of the sentence around it, as `<bdi>` does. */
 const isolate = (name: string) => `\u2068${name}\u2069`;
 
+/** What a website sent with its own event, such as `product: Mug`. */
+const valuesOf = (details: Record<string, string>) => {
+  const all = Object.entries(details);
+  return all.length > 0 && <bdi>{all.map(([name, value]) => `${name}: ${value}`).join(', ')}</bdi>;
+};
+
 /** Such as `utm_source=newsletter`, as it was in the address. */
 const utmOf = (utm: Partial<Record<string, string>>) => (
   <span className="flex flex-col">
@@ -324,6 +332,17 @@ function useItem(
     new Intl.ListFormat(locale, { type: 'unit' }).format(names.map(isolate));
 
   /** What Vocator knows about the device, with the name of each part. */
+  function didOf({ kind, name }: VisitEvent) {
+    const { did } = text;
+    if (kind === 'link' || kind === 'download') {
+      return did[kind](isolate(name));
+    }
+    if (kind === 'search') {
+      return name ? did.searchFor(isolate(name)) : did.search;
+    }
+    return kind === 'event' ? <bdi>{name}</bdi> : did.bottom;
+  }
+
   function deviceOf(device?: ShownDevice) {
     if (!device) {
       return [];
@@ -422,17 +441,32 @@ function useItem(
             content: (
               <span className="flex flex-col gap-3">
                 <Changes
-                  items={visit.pages.map(({ at, address, title }) => ({
-                    name: time(at),
-                    now: <bdi>{title || address}</bdi>,
-                    before: title && <bdi dir="ltr">{address}</bdi>,
-                  }))}
+                  items={[
+                    ...visit.pages.map(({ at, address, title }) => ({
+                      ...{ at, now: <bdi>{title || address}</bdi> },
+                      before: title && <bdi dir="ltr">{address}</bdi>,
+                    })),
+                    ...visit.events.map((one) => ({
+                      ...{ at: one.at, now: didOf(one) },
+                      before: valuesOf(one.details),
+                    })),
+                  ]
+                    .toSorted((one, other) => Date.parse(one.at) - Date.parse(other.at))
+                    .map(({ at, ...item }) => ({ name: time(at), ...item }))}
                 />
                 {visit.count > visit.pages.length && (
                   <span className="text-small text-text-muted">
                     {text.morePages(
                       visit.count - visit.pages.length,
                       number(visit.count - visit.pages.length),
+                    )}
+                  </span>
+                )}
+                {visit.eventCount > visit.events.length && (
+                  <span className="text-small text-text-muted">
+                    {text.moreEvents(
+                      visit.eventCount - visit.events.length,
+                      number(visit.eventCount - visit.events.length),
                     )}
                   </span>
                 )}
@@ -830,6 +864,13 @@ function useReason(fields: ContactField[]) {
       return details.automatic
         ? { icon: RobotIcon, title: text.byProgram, detail: stack(...more) }
         : { icon: UserCircleIcon, title: text.byThemselves, detail: stack(...more) };
+    }
+    if (kind === 'visitor.recognized' && details.signedIn) {
+      return { icon: SignInIcon, title: text.signedIn, detail: stack(...more) };
+    }
+    if (kind.startsWith('visitor.') && details.from) {
+      const title = text.websiteLink(isolate(details.from));
+      return { icon: GlobeIcon, title, detail: stack(...more) };
     }
     if (kind === 'visitor.agreed' || kind === 'visitor.withdrew') {
       return { icon: UserCircleIcon, title: text.byThemselves, detail: stack(...more) };

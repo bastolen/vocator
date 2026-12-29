@@ -400,6 +400,10 @@ const until = {
         return settings.page.trim()
           ? []
           : [say('Write the address of a page.', 'Schrijf het adres van een pagina.')];
+      case 'event':
+        return settings.is === 'any' || settings.text.trim()
+          ? []
+          : [say('Write what it has to be.', 'Schrijf wat het moet zijn.')];
       case 'segment': {
         if (!settings.segment) {
           return [say('Choose a segment.', 'Kies een segment.')];
