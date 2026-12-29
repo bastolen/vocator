@@ -1,5 +1,5 @@
 import { sql } from 'kysely';
-import { afterAll, beforeEach, expect, onTestFinished, test } from 'vitest';
+import { afterAll, beforeEach, expect, onTestFinished, test, vi } from 'vitest';
 
 import { runBackground } from './background-commands.ts';
 import { sure } from './sure.ts';
@@ -177,6 +177,18 @@ test('merging contacts takes the visits and the browsers along', async () => {
 
 const timeline = async (send: Send, id: string) =>
   (await (await send(`/auth/api/contacts/${id}/events`)).json()).events;
+
+test('a visit comes after the permission in the timeline, also when the clocks differ', async () => {
+  const { view, logInAsAdmin } = await start();
+  const admin = await logInAsAdmin();
+  vi.useFakeTimers({ toFake: ['Date'], now: Date.now() - 2000 });
+  onTestFinished(() => void vi.useRealTimers());
+  await view(newCode(), '/a');
+  vi.useRealTimers();
+  const { id } = await db.selectFrom('contacts').select('id').executeTakeFirstOrThrow();
+  const kinds = (await timeline(admin, id)).map(({ kind }: { kind: string }) => kind);
+  expect(kinds.slice(0, 2)).toEqual(['visitor.visited', 'visitor.agreed']);
+});
 
 test('the timeline has one line for a visit, with its pages, where it began and the device', async () => {
   const { view, logInAsAdmin, logInWithRole } = await start();

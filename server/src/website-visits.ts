@@ -223,7 +223,9 @@ export async function addToVisit(
       ...{ website, visit: id, plugin: plugin?.title },
       ...(deviceId && { device: deviceId }),
     };
-    await addEvent(db, { contactId, kind: 'visitor.visited', at, details });
+    // Without a time of its own, it gets the one of the database, as everything just before it did. The
+    // clock of the server can be behind, and has no microseconds.
+    await addEvent(db, { contactId, kind: 'visitor.visited', at: more.at && at, details });
     return { id };
   }
 }
