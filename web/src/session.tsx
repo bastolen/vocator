@@ -3,6 +3,7 @@ import { useEffect, type ReactNode } from 'react';
 import { api, ApiError, useApi, type CurrentUser } from '@vocator/plugin-kit/screen';
 import { Content, type Mode } from '@vocator/ui-kit';
 
+import type { SetupStep } from '../../server/src/setup.ts';
 import type { Terminal } from './terminal.ts';
 
 type User = Omit<CurrentUser, 'may'> & { permissions: Record<string, string> };
@@ -13,6 +14,10 @@ export interface Session {
   /** An administrator who can only set up a second step now. `user` is empty then. */
   settingUp: User | null;
   needsSetup: boolean;
+  /** The steps of the setup, for the first visitor and for administrators until it is finished. */
+  setup: SetupStep[] | null;
+  /** An administrator opened the finished setup again, and can leave it at any time. */
+  setupReopened: boolean;
   canEmail: boolean;
   /** Only for a user. */
   terminal: Terminal | null;
@@ -46,10 +51,10 @@ export function WithSession({
   );
 }
 
-/** Whether an address is a screen after the login. */
+/** Whether an address is a screen after the login. The setup is apart from those, without the menu. */
 export const isWorkspace = (path: string) =>
   /^\/auth(\/|$)/.test(path) &&
-  !/^\/auth\/(login|forgot-password|choose-password)(\/|$)/.test(path);
+  !/^\/auth\/(login|forgot-password|choose-password|setup)(\/|$)/.test(path);
 
 /** Goes between the screens after the login and the ones for logging in, which are two apps. */
 export function Leave({ to }: { to: string }) {

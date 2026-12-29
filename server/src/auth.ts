@@ -648,7 +648,7 @@ export function createAuth({ db, publicUrl, secret, mail, cookiePrefix = 'vocato
   const hasUsers = async (from: Kysely<Database> = db) =>
     Boolean(await from.selectFrom('users').select('id').limit(1).executeTakeFirst());
 
-  /** Makes the first user, who is an administrator. It works only once. */
+  /** Makes the first user, who is an administrator, and signs them in. It works only once. */
   const setUp: RequestHandler = async (request, response) => {
     const alreadySetUp = () =>
       fail(409, 'This Vocator has just been set up. If that was you, sign in.', 'already-set-up');
@@ -680,7 +680,14 @@ export function createAuth({ db, publicUrl, secret, mail, cookiePrefix = 'vocato
         .execute();
       await record(transaction, { kind: 'user.first', userId: id, address: request.ip });
     });
-    response.status(201).json({ email });
+    const { headers } = await auth.api
+      .signInEmail({
+        body: { email, password },
+        headers: fromNodeHeaders(request.headers),
+        returnHeaders: true,
+      })
+      .catch(explain);
+    response.status(201).append('Set-Cookie', headers.getSetCookie()).json({ email });
   };
 
   /**

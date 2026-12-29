@@ -133,8 +133,10 @@ export interface Plugin {
 export function App() {
   return (
     <WithSession>
-      {({ user, mode, canEmail, terminal }, reload) =>
-        user ? (
+      {({ user, setup, setupReopened, mode, canEmail, terminal }, reload) =>
+        user && setup && !setupReopened ? (
+          <Leave to="/auth/setup" />
+        ) : user ? (
           <UserContext value={{ ...user, may: (key) => user.admin || key in user.permissions }}>
             <TerminalContext value={terminal ?? otherwise}>
               <Routes>

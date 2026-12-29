@@ -1,12 +1,19 @@
 import { ArrowLeftIcon } from '@phosphor-icons/react';
-import { useEffect, useRef, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 import { Glyph, IconTile, ModeButton, TextLink, useWords, type Icon } from '@vocator/ui-kit';
 
 import { LargeMark } from '../mark.tsx';
+import { useScreenTitle } from '../use-screen-title.ts';
 import { words } from '../words.ts';
 
-let shown: string | undefined;
+export interface ScreenProps {
+  title: string;
+  intro?: ReactNode;
+  icon?: Icon;
+  tone?: 'wine' | 'quiet';
+  children?: ReactNode;
+}
 
 /** What every screen looks like for someone who is not logged in yet. */
 export function LoginLayout({
@@ -16,23 +23,8 @@ export function LoginLayout({
   tone = 'wine',
   above,
   children,
-}: {
-  title: string;
-  intro?: ReactNode;
-  icon?: Icon;
-  tone?: 'wine' | 'quiet';
-  above?: ReactNode;
-  children?: ReactNode;
-}) {
-  const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
-    document.title = `${title} | Vocator`;
-    // On the next screen, start reading at its title instead of at a button that is gone.
-    if (shown && shown !== title) {
-      heading.current?.focus();
-    }
-    shown = title;
-  }, [title]);
+}: ScreenProps & { above?: ReactNode }) {
+  const heading = useScreenTitle(title);
   return (
     <div className="flex min-h-screen max-lg:flex-col">
       <header

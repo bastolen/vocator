@@ -157,3 +157,15 @@ test('an administrator adds and removes allowed hosts, one in each row', async (
     }),
   );
 });
+
+test('only an administrator gets the button that opens the setup again', async () => {
+  await open(<GeneralPage />);
+  await expect.element(button('Edit Time zone')).toBeVisible();
+  expect(page.getByRole('button', { name: 'Open the setup' }).elements()).toHaveLength(0);
+});
+
+test('an administrator can open the setup again', async () => {
+  await open(<GeneralPage />, { user: { admin: true } });
+  await expect.element(page.getByRole('heading', { name: 'Setup guide' })).toBeVisible();
+  await expect.element(page.getByRole('button', { name: 'Open the setup' })).toBeVisible();
+});

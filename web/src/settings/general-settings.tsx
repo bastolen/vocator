@@ -1,28 +1,21 @@
 import { useState, type ReactNode } from 'react';
 
 import { api, useApi, useUser } from '@vocator/plugin-kit/screen';
-import {
-  ChoiceField,
-  RowsField,
-  SettingRow,
-  TextArea,
-  useLanguage,
-  useWords,
-} from '@vocator/ui-kit';
+import { RowsField, SettingRow, TextArea, useWords } from '@vocator/ui-kit';
 
 import { mostWebsites, readWebsite } from '../../../server/src/form-place.ts';
 import { mostHosts, readHost } from '../../../server/src/host-names.ts';
 import { LineText } from '../../../server/src/unsubscribe-text.ts';
 import { useTask } from '../use-task.ts';
 import { words } from '../words.ts';
+import {
+  CountryField,
+  TimeZoneField,
+  useCountryName,
+  zoneName,
+  type Setting,
+} from './general-fields.tsx';
 import { SettingDialog, type SettingDraft } from './setting-dialog.tsx';
-
-interface Setting {
-  value: string;
-  version: number;
-  /** Whether it comes from .env. */
-  inEnv: boolean;
-}
 
 /** The settings at `/general`. Each of them is on the page where it belongs. */
 export interface General {
@@ -46,16 +39,6 @@ const namesIn = (text: string) =>
     .map((name) => name.trim())
     .filter(Boolean);
 
-const zoneName = (timeZone: string) => timeZone.replaceAll('_', ' ');
-
-/** The name of a country in the language of whoever looks. */
-function useCountryName() {
-  const text = useWords(words);
-  const { locale } = useLanguage();
-  const names = new Intl.DisplayNames(locale, { type: 'region' });
-  return (code: string) => (code ? (names.of(code) ?? code) : text.noCountry);
-}
-
 function useDraft(key: Exclude<keyof General, 'countries'>, data: General) {
   const { value: saved, version } = data[key];
   const [value, setValue] = useState(saved);
@@ -73,45 +56,20 @@ function useDraft(key: Exclude<keyof General, 'countries'>, data: General) {
 }
 
 export function useTimeZoneDraft(data: General): SettingDraft {
-  const text = useWords(words);
   const { value, change, save, ...draft } = useDraft('timeZone', data);
-  // The list of a browser has no UTC. Another name for a zone can be saved too.
-  const zones = new Set(['UTC', data.timeZone.value, ...Intl.supportedValuesOf('timeZone')]);
   return {
     ...draft,
     save: () => save(),
-    fields: (
-      <ChoiceField
-        label={text.timeZone}
-        hint={text.timeZoneHint}
-        value={value}
-        options={[...zones].map((zone) => ({ value: zone, label: zoneName(zone) }))}
-        onChange={change}
-      />
-    ),
+    fields: <TimeZoneField saved={data.timeZone.value} value={value} onChange={change} />,
   };
 }
 
 export function useCountryDraft(data: General): SettingDraft {
-  const text = useWords(words);
-  const { locale } = useLanguage();
-  const countryName = useCountryName();
   const { value, change, save, ...draft } = useDraft('country', data);
-  const countries = data.countries
-    .map((code) => ({ value: code, label: countryName(code) }))
-    .toSorted((one, other) => one.label.localeCompare(other.label, locale));
   return {
     ...draft,
     save: () => save(),
-    fields: (
-      <ChoiceField
-        label={text.defaultCountry}
-        hint={text.defaultCountryHint}
-        value={value}
-        options={[{ value: '', label: text.noCountry }, ...countries]}
-        onChange={change}
-      />
-    ),
+    fields: <CountryField countries={data.countries} value={value} onChange={change} />,
   };
 }
 

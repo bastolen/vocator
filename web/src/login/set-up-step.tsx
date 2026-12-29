@@ -5,7 +5,7 @@ import {
   ShieldCheckIcon,
   SignOutIcon,
 } from '@phosphor-icons/react';
-import { useState } from 'react';
+import { useState, type ComponentType } from 'react';
 
 import { Button, Notice, useWords } from '@vocator/ui-kit';
 
@@ -16,10 +16,17 @@ import { sure } from '../sure.ts';
 import { useLogOut } from '../use-log-out.ts';
 import { useTask } from '../use-task.ts';
 import { words } from '../words.ts';
-import { loginButton, loginForm, LoginLayout } from './layout.tsx';
+import { loginButton, loginForm, LoginLayout, type ScreenProps } from './layout.tsx';
 
 /** For an administrator without a second step, who can do nothing else before this. */
-export function SetUpStep({ onDone }: { onDone: () => void }) {
+export function SetUpStep({
+  layout: Layout = LoginLayout,
+  onDone,
+}: {
+  /** What is around it. The setup shows its steps next to it. */
+  layout?: ComponentType<ScreenProps>;
+  onDone: () => void;
+}) {
   const text = useWords(words);
   const [codes, setCodes] = useState<string[]>();
   const logOut = useLogOut();
@@ -29,20 +36,20 @@ export function SetUpStep({ onDone }: { onDone: () => void }) {
 
   if (codes) {
     return (
-      <LoginLayout icon={KeyIcon} title={text.keepCodes} intro={text.keepCodesText}>
+      <Layout icon={KeyIcon} title={text.keepCodes} intro={text.keepCodesText}>
         <div className={loginForm}>
           <BackupCodes codes={codes} />
           <Button size="large" className={loginButton} onClick={onDone}>
             {text.keptCodes}
           </Button>
         </div>
-      </LoginLayout>
+      </Layout>
     );
   }
 
   if (newApp.app) {
     return (
-      <LoginLayout icon={DeviceMobileIcon} title={text.addApp} intro={text.addAppText}>
+      <Layout icon={DeviceMobileIcon} title={text.addApp} intro={text.addAppText}>
         <form
           className={loginForm}
           onSubmit={(event) => {
@@ -58,14 +65,14 @@ export function SetUpStep({ onDone }: { onDone: () => void }) {
             {text.chooseOther}
           </Button>
         </form>
-      </LoginLayout>
+      </Layout>
     );
   }
 
   const reason = { text: text.reasonPasskey, action: text.goOn };
   const name = text.deviceName(readDevice(navigator.userAgent));
   return (
-    <LoginLayout icon={ShieldCheckIcon} title={text.protectAccount} intro={text.protectAccountText}>
+    <Layout icon={ShieldCheckIcon} title={text.protectAccount} intro={text.protectAccountText}>
       <div className={loginForm}>
         {(problem ?? newApp.problem) && (
           <Notice tone="bad" title={sure(problem ?? newApp.problem)} />
@@ -99,7 +106,7 @@ export function SetUpStep({ onDone }: { onDone: () => void }) {
       <Button kind="quiet" icon={SignOutIcon} className="mt-6 self-start" onClick={() => logOut()}>
         {text.logOut}
       </Button>
-    </LoginLayout>
+    </Layout>
   );
 }
 

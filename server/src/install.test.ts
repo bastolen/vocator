@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 
 import { commands } from './commands.ts';
+import { timesPerHour, writeCrontab } from './crontab.ts';
 
 const root = new URL('../../', import.meta.url).pathname;
 let folder: string;
@@ -74,6 +75,15 @@ test('the commands start after each other, in the order that they need', async (
   expect(await timesOf('1')).toEqual(['0 +0', '1 +0', '2 +0', '3 +0', '4 +0']);
   expect(await timesOf('60')).toEqual(['* +0', '* +12', '* +24', '* +36', '* +48']);
   expect(await timesOf('30')).toEqual(['*/2 +0', '*/2 +24', '*/2 +48', '*/2 +72', '*/2 +96']);
+});
+
+test('the setup shows the same lines as the script writes', async () => {
+  const start = `${folder}/bin/docker compose exec -T app vocator `;
+  for (const times of timesPerHour) {
+    const { read } = await install({ VOCATOR_TIMES_PER_HOUR: String(times) });
+    const own = join(folder, `vocator-${count}`);
+    expect(await read('crontab.txt')).toBe(`${writeCrontab({ folder: own, times, start })}\n`);
+  }
 });
 
 test('an answer that is not right writes nothing', async () => {

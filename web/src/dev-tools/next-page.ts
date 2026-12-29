@@ -5,6 +5,6 @@ import { wantedPage } from '../session.tsx';
  * someone wanted to see, just like after a normal login. Any other page only has to load again.
  */
 export const pageAfterSignIn = () =>
-  /^\/(setup|auth\/(login|forgot-password|choose-password))(\/|$)/.test(location.pathname)
+  /^\/(setup|auth\/(login|forgot-password|choose-password|setup))(\/|$)/.test(location.pathname)
     ? wantedPage()
     : undefined;

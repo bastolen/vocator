@@ -33,8 +33,10 @@ You need a server or computer with [Docker](https://docs.docker.com/get-started/
 
 :::caution
 Make your account right away. Until there is one, anyone who can open the address can become the
-administrator. After that, the setup is closed.
+administrator.
 :::
+
+The [setup](setup.md) then takes you through the first settings.
 
 5. Add the lines in `crontab.txt` to your crontab. Without them, Vocator sends no broadcasts and updates no segments:
 

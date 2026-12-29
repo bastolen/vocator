@@ -126,6 +126,7 @@ import { segmentsRouter } from './segments.ts';
 import { createSending } from './sending.ts';
 import { sentEmailsRouter, viewRouter } from './sent-emails.ts';
 import { createSettings, type Env } from './settings.ts';
+import { createSetup } from './setup.ts';
 import { sure } from './sure.ts';
 import { templatesRouter, themesRouter } from './themes.ts';
 import { openTimeZone } from './time-zone.ts';
@@ -161,7 +162,7 @@ interface Options {
   /** Whether plugins may change their tables. Without it, one that needs to does not start. */
   updateTables?: boolean;
   /** How people run commands on this server, for the screens. */
-  terminal?: Pick<Terminal, 'start' | 'restart'>;
+  terminal?: Omit<Terminal, 'startStopped'>;
   webDir: string;
   /** After how many days an entry of the activity log is deleted. */
   activityDays: number;
@@ -217,7 +218,7 @@ export async function createApp({
   log,
   pluginsDir,
   updateTables = false,
-  terminal = { start: 'pnpm ', restart: null },
+  terminal = { start: 'pnpm ', restart: null, scheduled: 'pnpm ', folder: null },
   webDir,
   activityDays,
   rules = new Map(),
@@ -238,6 +239,9 @@ export async function createApp({
   const { groups: unsubscribeLines, lineFor } = openUnsubscribeLines(settings, country);
   const mail = createMail(mailSettings, sendMail, sender);
   const auth = createAuth({ db, publicUrl, secret, mail, cookiePrefix });
+  const setup = createSetup({
+    ...{ db, timeZone, country, mail, publicUrl, terminal, cookiePrefix },
+  });
   await encryptAgain(db, vault);
   const app = express();
   app.disable('x-powered-by');
@@ -343,6 +347,10 @@ export async function createApp({
       settingUp,
       mode,
       needsSetup,
+      setup: needsSetup
+        ? await setup.firstSteps()
+        : await setup.stepsFor(user ?? settingUp, setup.isReopened(request)),
+      setupReopened: Boolean(user?.admin) && setup.isReopened(request),
       canEmail: await mail.canSend(),
       terminal: user && { start: terminal.start, restart: terminal.restart },
     });
@@ -350,6 +358,7 @@ export async function createApp({
 
   // For the first visitor of a new Vocator. It refuses everyone after the first user.
   app.post('/auth/api/setup', auth.setUp);
+  app.use('/auth/api/setup', auth.requireLogin, setup.router);
 
   // For people with a link to choose a password. They are not logged in yet.
   app.post('/auth/api/link', auth.showLink);
@@ -1020,7 +1029,7 @@ export async function createApp({
   app.use(forSearchEngines(db, publicUrl));
   app.use(addresses.findVisitor, publicPages(db, maker, zone, tracker));
   // What is left after this is a screen, and the browser decides which one to show.
-  app.use(createRedirects(auth, notFoundPage(db, publicUrl)));
+  app.use(createRedirects(auth, setup, notFoundPage(db, publicUrl)));
 
   app.use((request, response) => {
     if (isPage(request)) {

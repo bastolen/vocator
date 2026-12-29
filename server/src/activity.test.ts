@@ -258,7 +258,10 @@ test('the setup of the first administrator', async () => {
   const json = { name: 'Ada Vos', email: 'ada@example.com', password };
   await Promise.all([1, 2, 3].map(() => fresh.browser()('/auth/api/setup', { json })));
   const rows = await empty.db.selectFrom('activity').select(['kind', 'userName']).execute();
-  expect(rows).toEqual([{ kind: 'user.first', userName: 'Ada Vos' }]);
+  expect(rows).toEqual([
+    { kind: 'user.first', userName: 'Ada Vos' },
+    { kind: 'login.in', userName: 'Ada Vos' },
+  ]);
   fresh.stop();
   await empty.drop();
 });
