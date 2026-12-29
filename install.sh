@@ -668,7 +668,11 @@ write_files() {
   user=
   if [ "$storage" = folders ]; then
     mkdir data data/files data/plugins
-    [ "$database" != docker ] || mkdir data/database
+    if [ "$database" = docker ]; then
+      mkdir data/database
+      # PostgreSQL has a user of its own, which has to pass through here to its files. Only it can read those.
+      chmod 711 data/database
+    fi
     if [ "$(id -u)" = 0 ]; then
       chown 1000:1000 data/files data/plugins
       # So that user can get to them.
