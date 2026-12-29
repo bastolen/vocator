@@ -5,10 +5,10 @@ import { Button, Field, NewPasswordField, Notice, useWords } from '@vocator/ui-k
 
 import { useTask } from '../use-task.ts';
 import { words } from '../words.ts';
-import { loginButton, loginForm, LoginLayout } from './layout.tsx';
+import { SetupButtons, setupForm, SetupLayout } from './layout.tsx';
 
-/** A new Vocator has no users. Whoever opens it first makes their own account here. */
-export function Setup({ onDone }: { onDone: (email?: string) => void }) {
+/** A new Vocator has no users. Whoever opens it first makes their own account here, and is signed in. */
+export function AccountStep({ onDone }: { onDone: () => void }) {
   const text = useWords(words);
   const [account, setAccount] = useState({ name: '', email: '', password: '' });
   const { busy, run, error, problem } = useTask();
@@ -23,25 +23,19 @@ export function Setup({ onDone }: { onDone: (email?: string) => void }) {
   });
 
   return (
-    <LoginLayout title={text.setupTitle} intro={!tooLate && text.setupText}>
+    <SetupLayout title={text.setupTitle} intro={!tooLate && text.setupText}>
       <form
-        className={loginForm}
+        className={setupForm}
         onSubmit={async (event) => {
           event.preventDefault();
           if (await run(() => api('/setup', { json: account }))) {
-            onDone(account.email);
+            onDone();
           }
         }}
       >
         {problem && <Notice tone="bad" title={problem} />}
         {tooLate ? (
-          <Button
-            autoFocus
-            size="large"
-            type="button"
-            className={loginButton}
-            onClick={() => onDone()}
-          >
+          <Button autoFocus size="large" type="button" className="self-start" onClick={onDone}>
             {text.goToLogin}
           </Button>
         ) : (
@@ -55,12 +49,14 @@ export function Setup({ onDone }: { onDone: (email?: string) => void }) {
               autoComplete="username"
             />
             <NewPasswordField {...field('password')} label={text.password} maxLength={128} />
-            <Button size="large" className={loginButton} busy={busy}>
-              {text.createAccount}
-            </Button>
+            <SetupButtons>
+              <Button size="large" busy={busy}>
+                {text.createAccount}
+              </Button>
+            </SetupButtons>
           </>
         )}
       </form>
-    </LoginLayout>
+    </SetupLayout>
   );
 }

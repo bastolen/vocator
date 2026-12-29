@@ -10,12 +10,12 @@ export function Mark() {
   );
 }
 
-/** The same V, so large that it runs off the edge. */
-export function LargeMark({ className }: { className?: string }) {
+/** The same V, so large that it runs off the edge. `plain` is for behind text: softer, without the dot. */
+export function LargeMark({ plain, className }: { plain?: boolean; className?: string }) {
   return (
     <svg aria-hidden viewBox="4 7 88.5 83.2" className={className}>
-      <path className="fill-[#6b1a40]" d={letter} />
-      <circle className="fill-call" cx="78.5" cy="21" r="14" />
+      <path className={plain ? 'fill-[#571735]' : 'fill-[#6b1a40]'} d={letter} />
+      {!plain && <circle className="fill-call" cx="78.5" cy="21" r="14" />}
     </svg>
   );
 }

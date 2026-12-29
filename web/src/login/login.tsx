@@ -12,16 +12,9 @@ import { CodeStep, type SecondStep } from './code-step.tsx';
 import { BackToLogin, loginButton, loginForm, LoginLayout } from './layout.tsx';
 
 /** The login page, with the second step for those who have one. */
-export function Login({
-  newUser,
-  onDone,
-}: {
-  /** The email address of someone who comes from the setup. */
-  newUser?: string;
-  onDone: () => void;
-}) {
+export function Login({ onDone }: { onDone: () => void }) {
   const text = useWords(words);
-  const [email, setEmail] = useState(newUser ?? '');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const passwordField = useRef<HTMLInputElement>(null);
   const { busy, run, error, problem } = useTask();
@@ -53,10 +46,7 @@ export function Login({
     return <CodeStep steps={steps} onDone={onDone} onBack={back} />;
   }
   return (
-    <LoginLayout
-      title={newUser ? text.accountReady : text.welcomeBack}
-      intro={newUser ? text.accountReadyText : text.logInTo}
-    >
+    <LoginLayout title={text.welcomeBack} intro={text.logInTo}>
       {problem && (
         <div className="mt-7">
           <Notice
@@ -126,7 +116,7 @@ export function Login({
         </Button>
       )}
       <p className="mt-[22px] text-text-muted lg:mt-[30px]">
-        {error?.wait ? text.waitGetsLonger : !newUser && text.noAccount}
+        {error?.wait ? text.waitGetsLonger : text.noAccount}
       </p>
     </LoginLayout>
   );

@@ -356,11 +356,70 @@ const en = {
   nothingThereText:
     'Look in your spam folder, or ask an administrator. They can give you a link too.',
   setupTitle: 'Welcome to Vocator',
-  setupText:
-    'Make your own account to begin. You will be the first administrator, and can invite others after this.',
+  setupText: 'Make your own account to begin. You will be the first administrator.',
   createAccount: 'Create account',
-  accountReady: 'Your account is ready',
-  accountReadyText: 'Sign in to start using Vocator.',
+  setupSteps: 'Steps of the setup',
+  setupStep: {
+    account: 'Your account',
+    'two-step': 'Two-step login',
+    basics: 'Basics',
+    server: 'Server check',
+  },
+  setupStepOf: (step: number, steps: number, name: string) => `Step ${step} of ${steps}: ${name}`,
+  setupStepDone: 'Done',
+  basicsText: 'Two choices that Vocator needs from the first day.',
+  basicsLater: 'You can change this later in Settings.',
+  fromBrowser: 'Taken from your browser.',
+  saveAndContinue: 'Save and continue',
+  serverCheckText: 'Whether Vocator runs well on your server. You can finish with something open.',
+  checkFine: 'Fine',
+  checkLook: 'Look at this',
+  checkOpen: 'Not set up',
+  checkAddress: 'Address',
+  checkOtherAddress: (known: string, open: string) =>
+    `${known}, but you open Vocator at ${open}. Set PUBLIC_URL to the address that people use.`,
+  checkNoHttps: (known: string) => `${known}. Without https, others can read along.`,
+  checkIp: 'Your IP address',
+  checkIpText: (address: string) => `Vocator sees you at ${address}. Check that this is yours.`,
+  checkNoIp: 'Vocator does not see your IP address.',
+  checkEmail: 'Email',
+  checkEmailText: (service: string, address: string) => `${service}, from ${address}`,
+  checkNoEmail: 'Vocator cannot send emails yet. You can set that up in Settings, Email.',
+  scheduledCommands: 'Scheduled commands',
+  scheduledCommandsText:
+    'Your server starts these commands. They send emails, run campaigns and update segments.',
+  scheduledCommandsDone: 'Did the install script already add them? Then you can skip this.',
+  serverFolder: 'Folder of Vocator on your server',
+  serverFolderHint: 'It is only used in the lines below.',
+  serverFolderDockerHint: 'Where compose.yaml is. It is only used in the lines below.',
+  serverFolderWrong: "Fill in a whole path, such as /opt/vocator, without ' or %.",
+  serverFolderFirst: 'Fill in the folder to see the lines.',
+  timesPerHour: 'Times an hour',
+  timesPerHourHint: (frequent: number, daily: number) =>
+    `For the ${frequent} frequent commands. The other ${daily} run once a day.`,
+  timesPerHourChoice: (times: number) =>
+    times === 1
+      ? '1, every hour'
+      : times === 60
+        ? '60, every minute'
+        : `${times}, every ${60 / times} minutes`,
+  crontabCopy: 'Copy the lines below.',
+  /** What goes before and after the command. */
+  crontabOpen: (docker: boolean): [string, string] => [
+    'Run ',
+    docker
+      ? ' on your server, as a user who may use Docker.'
+      : ' on your server, as the user who runs Vocator.',
+  ],
+  crontabPaste: 'Paste the lines at the bottom, then save and close.',
+  crontabLines: 'Lines for the crontab',
+  copyLines: 'Copy lines',
+  finishSetup: 'Finish setup',
+  checkAgain: 'Check again',
+  checkedAgain: 'Checked again',
+  setupGuide: 'Setup guide',
+  setupGuideText: 'Go through the steps of the setup again. What you have set stays filled in.',
+  openSetup: 'Open the setup',
   logInWithPasskey: 'Sign in with a passkey',
 
   // The second step while signing in
@@ -1217,11 +1276,72 @@ const nl: typeof en = {
   nothingThereText:
     'Kijk in je map met spam, of vraag een beheerder. Die kan je ook een link geven.',
   setupTitle: 'Welkom bij Vocator',
-  setupText:
-    'Maak eerst je eigen account. Je wordt de eerste beheerder en kunt daarna anderen uitnodigen.',
+  setupText: 'Maak eerst je eigen account. Je wordt de eerste beheerder.',
   createAccount: 'Account maken',
-  accountReady: 'Je account is klaar',
-  accountReadyText: 'Log in om met Vocator te beginnen.',
+  setupSteps: 'Stappen van de installatie',
+  setupStep: {
+    account: 'Je account',
+    'two-step': 'Inloggen in twee stappen',
+    basics: 'Basis',
+    server: 'Servercontrole',
+  },
+  setupStepOf: (step, steps, name) => `Stap ${step} van ${steps}: ${name}`,
+  setupStepDone: 'Klaar',
+  basicsText: 'Twee keuzes die Vocator vanaf de eerste dag nodig heeft.',
+  basicsLater: 'Je kunt dit later wijzigen in Instellingen.',
+  fromBrowser: 'Overgenomen uit je browser.',
+  saveAndContinue: 'Opslaan en doorgaan',
+  serverCheckText:
+    'Of Vocator goed draait op je server. Je kunt afronden terwijl er nog iets openstaat.',
+  checkFine: 'In orde',
+  checkLook: 'Kijk hiernaar',
+  checkOpen: 'Niet ingesteld',
+  checkAddress: 'Adres',
+  checkOtherAddress: (known, open) =>
+    `${known}, maar je opent Vocator op ${open}. Zet PUBLIC_URL op het adres dat mensen gebruiken.`,
+  checkNoHttps: (known) => `${known}. Zonder https kunnen anderen meelezen.`,
+  checkIp: 'Je IP-adres',
+  checkIpText: (address) => `Vocator ziet je op ${address}. Kijk of dat klopt.`,
+  checkNoIp: 'Vocator ziet je IP-adres niet.',
+  checkEmail: 'E-mail',
+  checkEmailText: (service, address) => `${service}, vanaf ${address}`,
+  checkNoEmail: 'Vocator kan nog geen e-mails versturen. Dat stel je in bij Instellingen, E-mail.',
+  scheduledCommands: 'Geplande commando’s',
+  scheduledCommandsText:
+    'Je server start deze commando’s. Ze versturen e-mails, voeren campagnes uit en werken segmenten bij.',
+  scheduledCommandsDone: 'Heeft het installatiescript ze al toegevoegd? Dan kun je dit overslaan.',
+  serverFolder: 'Map van Vocator op je server',
+  serverFolderHint: 'Dit wordt alleen in de regels hieronder gebruikt.',
+  serverFolderDockerHint:
+    'Waar compose.yaml staat. Dit wordt alleen in de regels hieronder gebruikt.',
+  serverFolderWrong: "Vul een heel pad in, zoals /opt/vocator, zonder ' of %.",
+  serverFolderFirst: 'Vul de map in om de regels te zien.',
+  timesPerHour: 'Keren per uur',
+  timesPerHourHint: (frequent, daily) =>
+    `Voor de ${frequent} commando’s die vaak draaien. De andere ${daily} draaien één keer per dag.`,
+  timesPerHourChoice: (times) =>
+    times === 1
+      ? '1, elk uur'
+      : times === 60
+        ? '60, elke minuut'
+        : `${times}, elke ${60 / times} minuten`,
+  crontabCopy: 'Kopieer de regels hieronder.',
+  crontabOpen: (docker) => [
+    'Voer op je server ',
+    docker
+      ? ' uit, als gebruiker die Docker mag gebruiken.'
+      : ' uit, als de gebruiker die Vocator draait.',
+  ],
+  crontabPaste: 'Plak de regels onderaan, sla op en sluit af.',
+  crontabLines: 'Regels voor de crontab',
+  copyLines: 'Regels kopiëren',
+  finishSetup: 'Installatie afronden',
+  checkAgain: 'Opnieuw controleren',
+  checkedAgain: 'Opnieuw gecontroleerd',
+  setupGuide: 'Installatiegids',
+  setupGuideText:
+    'Doorloop de stappen van de installatie opnieuw. Wat je hebt ingesteld, blijft ingevuld.',
+  openSetup: 'Installatie openen',
   logInWithPasskey: 'Inloggen met een passkey',
 
   oneMoreStep: 'Nog één stap',

@@ -529,11 +529,14 @@ export function Code({
   children,
   label,
   stacked,
+  lines,
 }: {
   children: string;
   label?: string;
   /** With the button below it, where there is little room. */
   stacked?: boolean;
+  /** Keeps every line on one line, and scrolls sideways. This is what a screen reader calls it. */
+  lines?: string;
 }) {
   const text = useText();
   const [copied, setCopied] = useState(false);
@@ -551,7 +554,12 @@ export function Code({
     >
       <pre
         dir="ltr"
-        className="min-w-0 grow overflow-x-auto py-2.5 font-mono text-small break-words whitespace-pre-wrap"
+        // So the keyboard can scroll it.
+        {...(lines && { tabIndex: 0, role: 'region', 'aria-label': lines })}
+        className={cx(
+          'min-w-0 grow overflow-x-auto py-2.5 font-mono text-small',
+          lines ? 'whitespace-pre' : 'break-words whitespace-pre-wrap',
+        )}
       >
         <code>{children}</code>
       </pre>

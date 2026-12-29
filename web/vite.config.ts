@@ -37,6 +37,10 @@ const redirects: Plugin = {
             redirect: 'manual',
           });
         const answer = await ask('HEAD').catch(() => undefined);
+        const cookies = answer?.headers.getSetCookie() ?? [];
+        if (cookies.length) {
+          response.setHeader('Set-Cookie', cookies);
+        }
         // The page for an IP address that may not open Vocator.
         if (answer?.status === 403) {
           response.writeHead(403, { 'content-type': 'text/html' });

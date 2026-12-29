@@ -3,10 +3,18 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { sql, type Kysely } from 'kysely';
 import { afterAll, beforeEach, expect, test } from 'vitest';
 
+import { setup } from './migrations/0082-setup.ts';
 import { sure } from './sure.ts';
-import { createTestDatabase, password, skipSecondStep, startVocator } from './testing.ts';
+import {
+  createTestDatabase,
+  password,
+  skipSecondStep,
+  startVocator,
+  type Send,
+} from './testing.ts';
 
 const { db, url, drop } = await createTestDatabase();
 const webDir = mkdtempSync(join(tmpdir(), 'vocator-'));
@@ -16,7 +24,11 @@ writeFileSync(join(webDir, 'assets/logo.svg'), '<svg/>');
 writeFileSync(join(webDir, 'assets/build/index-abc.js'), '');
 const vocator = await startVocator({ db, webDir });
 
-beforeEach(async () => void (await db.deleteFrom('users').execute()));
+beforeEach(async () => {
+  await db.deleteFrom('users').execute();
+  await db.deleteFrom('settings').where('name', 'in', ['time-zone', 'default-country']).execute();
+  await db.updateTable('setup').set({ finishedAt: null }).execute();
+});
 afterAll(async () => {
   vocator.stop();
   rmSync(webDir, { recursive: true });
@@ -33,18 +45,36 @@ const users = () =>
 const setUp = (email: string, send = vocator.browser()) =>
   send('/auth/api/setup', { json: { name: 'Ada Vos', email, password } });
 
-test('the first visitor makes their own account, and logs in as an administrator', async () => {
-  const browser = vocator.browser();
-  expect((await setUp('Ada@example.com', browser)).status).toBe(201);
-  expect(await (await browser('/auth/api/session')).json()).toMatchObject({
-    user: null,
-    needsSetup: false,
-  });
-  expect(await users()).toEqual([{ name: 'Ada Vos', email: 'ada@example.com', admin: true }]);
+const session = async (send: Send) => (await send('/auth/api/session')).json();
+const steps = (...done: boolean[]) =>
+  ['account', 'two-step', 'basics', 'server'].map((key, index) => ({
+    key,
+    done: Boolean(done[index]),
+  }));
 
-  const json = { email: 'ada@example.com', password };
-  expect((await browser('/auth/api/auth/sign-in/email', { json })).status).toBe(200);
-  const { user, settingUp } = await (await browser('/auth/api/session')).json();
+/** Someone who made the first account and has a second step. */
+async function startSetup(send = vocator.browser()) {
+  await setUp('ada@example.com', send);
+  await addPasskey('ada@example.com');
+  return send;
+}
+
+async function addPasskey(email: string) {
+  await skipSecondStep(db, email);
+  await sql`
+    insert into passkeys (user_id, public_key, credential_id, counter, device_type, backed_up)
+    select id, 'key', id::text, 0, 'singleDevice', false from users
+    where email = ${email}`.execute(db);
+}
+
+test('the first visitor makes their own account, and is signed in as an administrator', async () => {
+  const browser = vocator.browser();
+  expect(await session(browser)).toMatchObject({ needsSetup: true, setup: steps(false) });
+  expect((await setUp('Ada@example.com', browser)).status).toBe(201);
+  expect(await users()).toEqual([{ name: 'Ada Vos', email: 'ada@example.com', admin: true }]);
+  const { user, settingUp, needsSetup, setup } = await session(browser);
+  expect(needsSetup).toBe(false);
+  expect(setup).toEqual(steps(true));
   // An administrator goes on with a second step.
   expect(user).toBe(null);
   expect(settingUp).toMatchObject({ name: 'Ada Vos', admin: true });
@@ -89,6 +119,7 @@ test('everyone may load the static files, also before the setup', async () => {
 
 test('with users, a visitor goes to the login, which remembers the page', async () => {
   await setUp('ada@example.com');
+  await db.updateTable('setup').set({ finishedAt: new Date() }).execute();
   expect(await page('/')).toBe('302 /auth');
   expect(await page('/auth')).toBe('302 /auth/login');
   expect(await page('/auth/settings/users?a=1&b=2')).toBe(
@@ -138,6 +169,130 @@ test('only one of many visitors at the same moment becomes the first user', asyn
   );
   expect(answers.map(({ status }) => status).sort()).toEqual([201, 409, 409, 409, 409]);
   expect(await users()).toHaveLength(1);
+});
+
+test('an administrator goes on where they stopped, until the setup is finished', async () => {
+  const ada = vocator.browser();
+  await setUp('ada@example.com', ada);
+  // Without a second step there is nothing else to open.
+  expect(await page('/auth', ada)).toBe('302 /auth/setup');
+  expect(await page('/auth/setup', ada)).toBe('200 the screens');
+  await addPasskey('ada@example.com');
+  expect(await page('/auth/settings/users', ada)).toBe('302 /auth/setup');
+  expect((await session(ada)).setup).toEqual(steps(true, true));
+  const early = await ada('/auth/api/setup/finish', { json: {} });
+  expect(early.status).toBe(409);
+  expect(await early.json()).toMatchObject({ code: 'setup-not-done' });
+
+  // On another computer they come back to the same step.
+  const later = vocator.browser();
+  expect(await page('/auth/setup', later)).toBe('302 /auth/login');
+  await later('/auth/api/auth/sign-in/email', { json: { email: 'ada@example.com', password } });
+  await skipSecondStep(db, 'ada@example.com');
+  expect((await session(later)).setup).toEqual(steps(true, true));
+
+  const json = {
+    timeZone: { value: 'Europe/Amsterdam', version: 0 },
+    country: { value: '', version: 0 },
+  };
+  expect(
+    (await ada('/auth/api/general', { method: 'PUT', body: JSON.stringify(json) })).status,
+  ).toBe(200);
+  expect((await session(later)).setup).toEqual(steps(true, true, true));
+  expect((await ada('/auth/api/setup/finish', { json: {} })).status).toBe(200);
+  for (const browser of [ada, later]) {
+    expect((await session(browser)).setup).toBeNull();
+    expect(await page('/auth/setup', browser)).toBe('302 /auth');
+    expect(await page('/auth', browser)).toBe('200 the screens');
+  }
+});
+
+test('only administrators get the steps, and each needs a second step of their own', async () => {
+  const ada = await startSetup();
+  const colleague = await vocator.logInWithRole({ 'general.edit': 'all', 'general.view': 'all' });
+  expect((await session(colleague)).setup).toBeNull();
+  expect(await page('/auth/setup', colleague)).toBe('302 /auth');
+  expect(await page('/auth', colleague)).toBe('200 the screens');
+  expect((await colleague('/auth/api/setup/finish', { json: {} })).status).toBe(403);
+  expect((await vocator.visitor('/auth/api/setup/finish', { json: {} })).status).toBe(401);
+
+  await sql`
+    insert into users (name, email, role_id)
+    select 'Eve', 'eve@example.com', id from roles where admin`.execute(db);
+  await sql`
+    insert into user_logins (user_id, account_id, provider_id, password)
+    select eve.id, eve.id, 'credential', password from user_logins, users eve
+    where eve.email = 'eve@example.com' limit 1`.execute(db);
+  const eve = vocator.browser();
+  await eve('/auth/api/auth/sign-in/email', { json: { email: 'eve@example.com', password } });
+  expect((await session(eve)).setup).toEqual(steps(true, false));
+  expect((await session(ada)).setup).toEqual(steps(true, true));
+});
+
+test('an administrator can open the finished setup again, until they go to another page', async () => {
+  const ada = await startSetup();
+  await db.updateTable('setup').set({ finishedAt: new Date() }).execute();
+  expect(await page('/auth/setup', ada)).toBe('302 /auth');
+  const colleague = await vocator.logInWithRole({ 'general.edit': 'all', 'general.view': 'all' });
+  expect((await colleague('/auth/api/setup/open', { json: {} })).status).toBe(403);
+
+  expect((await ada('/auth/api/setup/open', { json: {} })).status).toBe(200);
+  expect(await page('/auth/setup', ada)).toBe('200 the screens');
+  expect(await session(ada)).toMatchObject({
+    setup: steps(true, true, false, true),
+    setupReopened: true,
+  });
+  // Nobody is locked in.
+  expect(await page('/auth/contacts', ada)).toBe('200 the screens');
+  expect(await page('/auth/setup', ada)).toBe('302 /auth');
+  expect(await session(ada)).toMatchObject({ setup: null, setupReopened: false });
+});
+
+test('the server check says what Vocator knows, only to administrators', async () => {
+  const ada = await startSetup();
+  const check = async (send: Send) => (await send('/auth/api/setup/check')).json();
+  expect(await check(ada)).toEqual({
+    publicUrl: vocator.publicUrl,
+    address: expect.stringMatching(/^[\d.]+$/),
+    sender: null,
+    scheduled: 'pnpm ',
+    folder: null,
+  });
+  const colleague = await vocator.logInWithRole({ 'general.edit': 'all', 'general.view': 'all' });
+  expect((await colleague('/auth/api/setup/check')).status).toBe(403);
+  expect((await vocator.visitor('/auth/api/setup/check')).status).toBe(401);
+
+  const env = {
+    SMTP_URL: 'smtp://ada:hidden@localhost:2525',
+    MAIL_FROM: 'Ada <hello@example.com>',
+  };
+  const other = await startVocator({ db, webDir, env });
+  const browser = other.browser();
+  await browser('/auth/api/auth/sign-in/email', { json: { email: 'ada@example.com', password } });
+  await skipSecondStep(db, 'ada@example.com');
+  const answer = await check(browser);
+  expect(answer.sender).toMatchObject({ address: 'hello@example.com' });
+  expect(JSON.stringify(answer)).not.toContain('hidden');
+  other.stop();
+});
+
+test('what is in .env does not have to be set again', async () => {
+  const env = { TIME_ZONE: 'Europe/Amsterdam', DEFAULT_COUNTRY: 'NL' };
+  const other = await startVocator({ db, webDir, env });
+  const ada = await startSetup(other.browser());
+  expect((await session(ada)).setup).toEqual(steps(true, true, true));
+  other.stop();
+});
+
+test('who already used Vocator before an update does not get the steps', async () => {
+  const finished = async () => {
+    await sql`drop table setup`.execute(db);
+    await setup(db as unknown as Kysely<unknown>);
+    return (await db.selectFrom('setup').select('finishedAt').executeTakeFirstOrThrow()).finishedAt;
+  };
+  expect(await finished()).toBeNull();
+  await setUp('ada@example.com');
+  expect(await finished()).toBeInstanceOf(Date);
 });
 
 test('the setup refuses a short password and another website', async () => {

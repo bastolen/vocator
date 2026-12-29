@@ -157,11 +157,12 @@ export async function startVocator({
     browser,
     visitor: browser(),
     logIn,
-    logInAsAdmin: async () =>
-      logIn(
-        'admin@example.com',
-        await auth.createPasswordLink(await makeAdmin(db, 'admin@example.com', 'Admin')),
-      ),
+    /** Only `setup.test.ts` is about the setup, so it is finished here. */
+    async logInAsAdmin() {
+      await db.updateTable('setup').set({ finishedAt: new Date() }).execute();
+      const id = await makeAdmin(db, 'admin@example.com', 'Admin');
+      return logIn('admin@example.com', await auth.createPasswordLink(id));
+    },
     async logInWithRole(permissions: Permissions) {
       const id = crypto.randomUUID();
       const role = await db
