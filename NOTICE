@@ -10,10 +10,10 @@ The brand files are:
 - web/public/assets/logo.svg
 - docs/src/assets/logo-light.svg
 - docs/src/assets/logo-dark.svg
-- website/favicon.svg
-- website/favicon-32.png
-- website/apple-touch-icon.png
-- website/preview.png
+- website/public/favicon.svg
+- website/public/favicon-32.png
+- website/public/apple-touch-icon.png
+- website/public/preview.png
 
 The fonts Vocator ships are licensed separately (see LICENSES/).
 

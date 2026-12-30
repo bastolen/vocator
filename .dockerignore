@@ -8,6 +8,10 @@
 !pnpm-lock.yaml
 !pnpm-workspace.yaml
 !patches
+!LICENSE
+!LICENSES
+!NOTICE
+!PLUGIN_EXCEPTION.md
 **/node_modules
 **/dist
 **/.env*
