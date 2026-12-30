@@ -20,11 +20,11 @@ permissions:
   contents: read
 
 jobs:
-  # These take a few minutes, and the tests about sixteen, so the tests only start when these pass.
-  checks:
-    name: Static checks
+  # Takes a few seconds. The other jobs wait for this one, and then all start at the same time.
+  choose:
+    name: Choose the tests
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 2
     outputs:
       tests: ${{ steps.choose.outputs.tests }}
       ui-kit: ${{ steps.choose.outputs.ui-kit }}
@@ -50,6 +50,17 @@ jobs:
           else
             printf 'tests=true\nui-kit=true\nimage=true\n' | tee -a "$GITHUB_OUTPUT"
           fi
+
+  # These run for every change, whatever was chosen.
+  checks:
+    name: Static checks
+    needs: choose
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # Also fails when the lockfile doesn't match the packages.
       - uses: ./.github/actions/setup
@@ -86,8 +97,8 @@ jobs:
   # In four parts on four machines, side by side.
   tests:
     name: Tests, part ${{ matrix.part }} of 4
-    needs: checks
-    if: ${{ needs.checks.outputs.tests != 'false' }}
+    needs: choose
+    if: ${{ needs.choose.outputs.tests != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -125,13 +136,13 @@ jobs:
         # Without the UI kit, only the other two projects of vitest.config.ts.
         run: >-
           pnpm test --shard=${{ matrix.part }}/4
-          ${{ needs.checks.outputs.ui-kit == 'false' && '--project server --project web' || '' }}
+          ${{ needs.choose.outputs.ui-kit == 'false' && '--project server --project web' || '' }}
 
   # Builds the Docker image and tries it like someone who installs Vocator, without publishing it.
   image:
     name: Docker image
-    needs: checks
-    if: ${{ needs.checks.outputs.image != 'false' }}
+    needs: choose
+    if: ${{ needs.choose.outputs.image != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -146,23 +157,26 @@ jobs:
         run: .github/check-image.sh
 
   # Runs whatever the other jobs did, because a required check that is skipped counts as passed.
-  # The tests and the image may only be skipped when the static checks chose that.
+  # The tests and the image may only be skipped when the first job chose that.
   passed:
     name: CI passed
     if: ${{ always() }}
-    needs: [checks, tests, image]
+    needs: [choose, checks, tests, image]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
       - name: Check every job passed
         env:
+          CHOICE: ${{ needs.choose.result }}
           CHECKS: ${{ needs.checks.result }}
           TESTS: ${{ needs.tests.result }}
-          EXPECTED_TESTS: ${{ needs.checks.outputs.tests == 'false' && 'skipped' || 'success' }}
+          EXPECTED_TESTS: ${{ needs.choose.outputs.tests == 'false' && 'skipped' || 'success' }}
           IMAGE: ${{ needs.image.result }}
-          EXPECTED_IMAGE: ${{ needs.checks.outputs.image == 'false' && 'skipped' || 'success' }}
+          EXPECTED_IMAGE: ${{ needs.choose.outputs.image == 'false' && 'skipped' || 'success' }}
         run: |
+          echo "Choose the tests: $CHOICE"
           echo "Static checks: $CHECKS"
           echo "Tests: $TESTS (expected: $EXPECTED_TESTS)"
           echo "Docker image: $IMAGE (expected: $EXPECTED_IMAGE)"
-          [[ "$CHECKS" == success && "$TESTS" == "$EXPECTED_TESTS" && "$IMAGE" == "$EXPECTED_IMAGE" ]]
+          [[ "$CHOICE" == success && "$CHECKS" == success &&
+            "$TESTS" == "$EXPECTED_TESTS" && "$IMAGE" == "$EXPECTED_IMAGE" ]]
