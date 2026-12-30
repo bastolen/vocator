@@ -1,0 +1,45 @@
+---
+import type { ComponentProps } from 'astro/types';
+
+import FlowIcon from './FlowIcon.astro';
+
+/** A step that does something, as in a live campaign in Vocator (`StepCard` in the UI kit). */
+interface Props {
+  x: number;
+  /** Where the line comes in. */
+  middle: number;
+  icon: ComponentProps<typeof FlowIcon>['name'];
+  kind: string;
+  /** One or two lines. */
+  title: string[];
+  limit?: string;
+  result: string;
+}
+
+const { x, middle, icon, kind, title, limit, result } = Astro.props;
+const height = (title.length > 1 ? 98 : 86) + (limit ? 23 : 0);
+const y = middle - height / 2;
+const muted = '#6f4a5a';
+---
+
+<rect x={x} y={y} width="152" height={height} rx="10" fill="#fff" stroke="#cdb9c2"></rect>
+<FlowIcon name={icon} x={x + 14} y={y + 13.5} size={15} color="#8e1b4f" />
+<text x={x + 37} y={y + 25} fill={muted} font-size="13">
+  {kind}
+</text>
+{title.map((line, index) => (
+  <text x={x + 14} y={y + 46 + index * 18} fill="#2a0718" font-size="14" font-weight="600">
+    {line}
+  </text>
+))}
+{limit && (
+  <>
+    <FlowIcon name="clock" x={x + 14} y={y + height - 46} size={14} color={muted} />
+    <text x={x + 34} y={y + height - 34} fill={muted} font-size="13">
+      {limit}
+    </text>
+  </>
+)}
+<text x={x + 14} y={y + height - 15} fill={muted} font-size="13">
+  {result}
+</text>

@@ -1,0 +1,20 @@
+---
+/** The name of a path, with how many people took it. */
+interface Props {
+  x: number;
+  middle: number;
+  width: number;
+  name: string;
+  people: number;
+}
+
+const { x, middle, width, name, people } = Astro.props;
+---
+
+<rect x={x} y={middle - 13} width={width} height="26" rx="5" fill="#fff" stroke="#cdb9c2"></rect>
+<text x={x + 10} y={middle + 4} fill="#2a0718" font-size="13" font-weight="600">
+  {name}
+</text>
+<text x={x + width - 10} y={middle + 4} fill="#6f4a5a" font-size="13" text-anchor="end">
+  {people}
+</text>

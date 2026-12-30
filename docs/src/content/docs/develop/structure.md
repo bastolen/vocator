@@ -13,7 +13,7 @@ sidebar:
 | `plugin-kit` | What connects a plugin to Vocator: the build, the server part and calls to the API       |
 | `emails`     | The emails that Vocator itself sends, such as invitations, made with React Email         |
 | `docs`       | [This site](documentation.md)                                                            |
-| `website`    | The website vocator.app, in plain HTML and CSS, without a build                          |
+| `website`    | [The website vocator.app](documentation.md#the-website-vocatorapp), made with Astro      |
 | `examples`   | An example plugin, an example [theme](themes.md) and [the test plugin](#the-test-plugin) |
 
 ## The server

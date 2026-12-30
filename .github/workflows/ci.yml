@@ -96,6 +96,10 @@ jobs:
       - name: Build the documentation
         run: pnpm docs:build
 
+      # Also fails on a link or a picture that is not there.
+      - name: Build the website
+        run: pnpm site:build
+
   # In four parts on four machines, side by side.
   tests:
     name: Tests, part ${{ matrix.part }} of 4

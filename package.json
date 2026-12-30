@@ -56,6 +56,8 @@
     "storybook:build": "pnpm --filter @vocator/ui-kit build-storybook",
     "docs": "pnpm --filter @vocator/emails build && pnpm --filter @vocator/docs dev",
     "docs:build": "pnpm --filter @vocator/emails build && pnpm --filter @vocator/docs build",
+    "site": "pnpm --filter @vocator/website dev",
+    "site:build": "pnpm --filter @vocator/website build",
     "vocator": "node server/src/cli.ts",
     "storybook": "pnpm --filter @vocator/ui-kit storybook",
     "lint": "eslint . --max-warnings=0 && stylelint \"**/*.css\" --max-warnings=0",

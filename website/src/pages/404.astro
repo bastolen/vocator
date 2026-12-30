@@ -1,0 +1,25 @@
+---
+import Header from '../components/Header.astro';
+import Layout from '../Layout.astro';
+import { docs } from '../links';
+---
+
+<Layout title="Page not found - Vocator">
+  <div class="wine lost">
+    <Header />
+    <main class="w">
+      <section>
+        <h1>Nobody lives at this address</h1>
+        <p class="lead">The page may have moved, or the link has a mistake in it.</p>
+        <div class="btns">
+          <a class="btn main" href="/">
+            Go to the home page
+          </a>
+          <a class="btn" href={docs}>
+            Read the docs
+          </a>
+        </div>
+      </section>
+    </main>
+  </div>
+</Layout>

@@ -1,0 +1,76 @@
+---
+const kinds = [
+  {
+    title: 'Attract',
+    features: [
+      'Landing pages on your own domain',
+      'A small website, with a menu and a home page',
+      'Forms with steps and conditions',
+      'Forms on the website you already have',
+      'Suspected spam kept apart',
+      'Emails that go out after a form',
+    ],
+  },
+  {
+    title: 'Get to know',
+    features: [
+      'One timeline for each contact',
+      'Your own contact fields and tags',
+      'Segments that keep themselves up to date',
+      'Visits to your website',
+      'Import from a spreadsheet',
+      'Duplicates found and merged',
+    ],
+  },
+  {
+    title: 'Write',
+    features: [
+      'An email editor with blocks',
+      'Themes and templates in your brand',
+      'Parts you reuse and change in one place',
+      'Personal details in emails and pages',
+      'Send to segments, now or later',
+      'UTM tags on every link',
+    ],
+  },
+  {
+    title: 'Automate',
+    features: [
+      'Start with a form, a segment or your shop',
+      'Wait for a date, or for what someone does',
+      'Split on data, on an email or at random',
+      'Tell a colleague or another system',
+      'Test it with one person first',
+      'A limit on emails per person',
+    ],
+  },
+  {
+    title: 'Measure',
+    features: [
+      'Opens, clicks and unsubscribes',
+      'Which links people choose',
+      'How many people take each path',
+      'Who is waiting, and where',
+      'Views and results of pages and forms',
+      'A dashboard with what needs attention',
+    ],
+  },
+];
+---
+
+<section class="sec w">
+  <h2>All of this is in it</h2>
+  <p class="lead">No bigger plan to upgrade to. Everyone who installs Vocator gets all of it.</p>
+  <div class="kinds">
+    {kinds.map((kind) => (
+      <div class="kind">
+        <h3>{kind.title}</h3>
+        <ul>
+          {kind.features.map((feature) => (
+            <li>{feature}</li>
+          ))}
+        </ul>
+      </div>
+    ))}
+  </div>
+</section>

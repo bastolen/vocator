@@ -24,3 +24,19 @@ The site is now at http://localhost:4110. **Edit page** under a page leads to it
 - Say something in one place, and link to it from the others.
 
 `pnpm docs:build` builds the site in `docs/dist`.
+
+## The website vocator.app
+
+The website is in `website`, and is made with [Astro](https://astro.build), like this documentation.
+Its pages are in `website/src/pages`, and each part of a page is a component in `website/src/components`.
+
+```bash
+pnpm site
+```
+
+The website is now at http://localhost:4120.
+
+- `pnpm site:build` builds it in `website/dist`. A link to a file, a heading or a page of this
+  documentation that does not exist stops the build.
+- It loads nothing from other websites and sets no cookies.
+- The pictures of Vocator are in `website/public/screens`, for a computer and a phone, in light and dark.

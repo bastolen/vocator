@@ -1,0 +1,59 @@
+---
+import { docs, quickStart } from '../links';
+---
+
+<section class="sec w two">
+  <div>
+    <h2>For whoever installs it</h2>
+    <p class="lead">
+      You need a server with Docker. The script asks a few questions and writes your settings. Then
+      it shows the commands that start Vocator.
+    </p>
+    <pre><code>curl -fsSL https://raw.githubusercontent.com/<wbr>bastolen/vocator/<wbr>production/install.sh | sh</code></pre>
+    <p class="more">
+      <a href={quickStart}>Read the quick start</a>
+    </p>
+  </div>
+  <dl class="facts">
+    <div>
+      <dt>Built with</dt>
+      <dd>TypeScript and React. PostgreSQL is the only other service it needs.</dd>
+    </div>
+    <div>
+      <dt>Sends through</dt>
+      <dd>Your own mail server, Amazon SES or Mailjet.</dd>
+    </div>
+    <div>
+      <dt>Plugins</dt>
+      <dd>
+        Add screens, blocks, campaign steps, segment rules and mail services.
+        <a href={`${docs}/plugins/make/`}>Make a plugin</a>
+      </dd>
+    </div>
+    <div>
+      <dt>API</dt>
+      <dd>
+        Let your shop or your own script add contacts and start campaigns.
+        <a href={`${docs}/api/start/`}>Start with the API</a>
+      </dd>
+    </div>
+    <div>
+      <dt>Works with</dt>
+      <dd>A phone, a computer, or only a keyboard. In light and dark, in English and Dutch.</dd>
+    </div>
+    <div>
+      <dt>If you leave</dt>
+      <dd>
+        Download your contacts whenever you like. The code is open under the GPL, so your Vocator
+        keeps working.
+      </dd>
+    </div>
+    <div>
+      <dt>New</dt>
+      <dd>
+        0.1.0 is the first release. Webhooks, A/B testing, points and search across the whole app
+        are not in it yet.
+      </dd>
+    </div>
+  </dl>
+</section>
