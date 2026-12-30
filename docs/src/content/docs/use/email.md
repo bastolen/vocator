@@ -101,6 +101,14 @@ Only your mail server knows the name of its DKIM record. Your provider can tell 
 that server: the header `DKIM-Signature` has `s=mail` and `d=example.com`, and the name is then
 `mail._domainkey.example.com`. Fill it in under **DKIM**.
 
+For the [unsubscribe button of an inbox](emails.md#the-link-to-unsubscribe), the signature has to cover the headers
+`List-Unsubscribe` and `List-Unsubscribe-Post`. Look whether both are behind `h=` in `DKIM-Signature` of a marketing email.
+OpenDKIM leaves out the second one, until you add this to `opendkim.conf`:
+
+```
+SignHeaders *,+List-Unsubscribe,+List-Unsubscribe-Post
+```
+
 ## Sending speed
 
 On the tab **Defaults**, **Sending speed** says how fast emails to contacts go out, for all [broadcasts](emails.md#send-it-to-segments)
@@ -246,6 +254,12 @@ A mail server never tells who marked an email as spam. Bounces that do not follo
 
 Choose **Turn on reports**. Vocator tells Mailjet where the reports go, with the key that is saved. When Mailjet already
 sends them to something else, Vocator changes nothing and says so.
+
+Do this before you send marketing emails. Mailjet can replace the address behind the unsubscribe button of an inbox with
+its own, and Vocator only hears that someone used it through these reports.
+
+Were the reports turned on before version 0.1.0? Choose **Turn on again** once, because older versions did not ask for the
+reports about unsubscribing.
 
 ### With Amazon SES
 

@@ -184,7 +184,7 @@ addMailProvider({
 | `steps`     | What someone has to do at the service. Vocator shows the address below it                                          |
 | `turnOn`    | Tells the service the address by itself. People then get a button in place of the steps                            |
 | `read`      | Turns what came in into reports. Everyone can send something, so check it, and throw an error when it is not right |
-| `kind`      | `arrived`, `bounced` or `spam`                                                                                     |
+| `kind`      | `arrived`, `bounced`, `spam`, or `unsubscribed` when someone did that at the service                               |
 | `reason`    | Why it bounced: `no-mailbox`, `no-domain`, `full`, `suppressed`, `content`, `too-large`, `refused` or `unknown`    |
 | `permanent` | Whether nothing will ever arrive there. Vocator then stops sending to the address at once                          |
 | `answer`    | The words of the other server, for the timeline                                                                    |

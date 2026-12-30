@@ -207,7 +207,7 @@ export type MailReport = {
   id: string;
   /** When it was. Without it, it is now. */
   at?: Date;
-} & ({ kind: 'arrived' | 'spam' } | ({ kind: 'bounced' } & Bounce));
+} & ({ kind: 'arrived' | 'spam' | 'unsubscribed' } | ({ kind: 'bounced' } & Bounce));
 
 /** A request that came in at the address for reports. Everyone can send one, so check it. */
 export interface ReportRequest {

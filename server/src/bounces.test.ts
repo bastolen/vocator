@@ -207,6 +207,23 @@ test('someone who marks an email as spam still gets service emails', async () =>
   expect(await read(ada.id)).toMatchObject({ unsubscribedAt: null, unsubscribedCause: null });
 });
 
+test('someone who unsubscribes at the mail service gets no more marketing emails', async () => {
+  const ada = await person();
+  const id = await got(ada);
+  await tell(id, { event: 'unsub' });
+  await tell(id, { event: 'unsub' });
+  expect(await read(ada.id)).toMatchObject({
+    ...{ unsubscribedAt: expect.any(String), unsubscribedCause: null, bouncedAt: null },
+  });
+  expect(await kinds(ada.id)).toEqual(['contact.unsubscribed']);
+  const { unsubscribedAt } = await db
+    .selectFrom('sentEmails')
+    .select('unsubscribedAt')
+    .where('contactId', '=', ada.id)
+    .executeTakeFirstOrThrow();
+  expect(unsubscribedAt).toEqual(expect.any(Date));
+});
+
 test('an email has its own number at the service, and can say that it arrived', async () => {
   const ada = await person();
   const content = {

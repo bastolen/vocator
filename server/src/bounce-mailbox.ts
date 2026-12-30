@@ -270,7 +270,7 @@ function problemOf(error: unknown): MailboxProblem {
   if (/TIMEOUT|TIMEDOUT/i.test(code)) {
     return 'timeout';
   }
-  if (/^(ECONN|ENOTFOUND|EAI_|EHOST|ENET|EDNS)/.test(code)) {
+  if (/^(ECONN|ENOTFOUND|EAI_|EHOST|ENET|EDNS|NoConnection|EConnectionClosed)/.test(code)) {
     return 'unreachable';
   }
   if (/TLS|SSL|CERT|SELF_SIGNED|UNABLE_TO/i.test(`${code} ${message}`)) {
