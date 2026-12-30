@@ -87,6 +87,10 @@ An administrator of the repository sets this up once:
   `production-only-releases.json` before you click **Create**, or a release cannot move `production`.
 - **The package on GitHub**: make it public after the first release.
 
+`main` has two rulesets. `main.json` asks for a pull request with green checks, from everyone. `main-approval.json` asks for
+the approval of a code owner, and only there administrators are on the bypass list. So they can merge their own pull
+requests without an approval, but never without the checks.
+
 The files in `.github/rulesets` are copies. GitHub does not read them, so a change in them does nothing by itself: change
 the rule on GitHub too. When a ruleset is gone on GitHub, import its file again, or add it from the command line:
 
