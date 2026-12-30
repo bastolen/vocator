@@ -1,3 +1,5 @@
+import { setTimeout as wait } from 'node:timers/promises';
+
 import express, { Router, type Request, type Response } from 'express';
 import type { Kysely } from 'kysely';
 import { z } from 'zod';
@@ -7,7 +9,7 @@ import type { Database, PluginContext } from '@vocator/plugin-kit/server';
 import { fieldsOf, readAnswers, readSent, type ReadAnswers, type Sent } from './form-answers.ts';
 import {
   directionOf,
-  formLeaves,
+  picturesIn,
   languageOf as languageOfForm,
   questionsIn,
   type FormContent,
@@ -330,6 +332,10 @@ export function formPreviewRouter({ db, allow, questions }: Tryout) {
     if (upTo !== undefined) {
       return void response.json({ isRight: true });
     }
+    // Nothing is saved, so it would be over before anyone sees what is over the form.
+    if (content.sending) {
+      await wait(1500);
+    }
     const { type, link } = content.after;
     const done = type === 'message' ? drawDone : drawLeaving(link);
     answer(200, done(content, { language: languageOf(request), look: form.look }));
@@ -366,10 +372,8 @@ const draw = async (
 /** Nothing for `null`, which browsers send when they do not want to say it. */
 const originOf = (address = '') => (URL.canParse(address) ? new URL(address).origin : undefined);
 
-export async function picturesOf(db: Kysely<Database>, { blocks }: FormContent) {
-  const ids = formLeaves(blocks).flatMap((block) =>
-    block.type === 'image' && block.picture ? [block.picture] : [],
-  );
+export async function picturesOf(db: Kysely<Database>, content: FormContent) {
+  const ids = picturesIn(content).map(({ picture }) => picture);
   if (!ids.length) {
     return new Map<string, Picture>();
   }

@@ -115,6 +115,55 @@
   cursor: progress;
 }
 
+/* Until then nobody sees it, but a screen reader already knows the place of the text. */
+.vocator-form .vf-sending {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+
+.vocator-form:not([data-sending]) .vf-sending {
+  inset: auto;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* In a long form it stays where someone can see it. */
+.vocator-form .vf-sending > div {
+  position: sticky;
+  top: 16px;
+  bottom: 16px;
+  max-width: 100%;
+  padding: 20px 24px;
+  border-radius: 12px;
+  background: var(--vf-paper, Canvas);
+  color: var(--vf-text, CanvasText);
+  box-shadow: 0 4px 24px rgb(0 0 0 / 0.2);
+  font-weight: 600;
+  text-align: center;
+}
+
+.vocator-form .vf-sending img {
+  max-width: 200px;
+  max-height: 120px;
+  width: auto;
+  margin: 0 auto;
+}
+
+.vocator-form .vf-sending p {
+  margin: 0;
+}
+
+.vocator-form .vf-sending img + p:not(:empty) {
+  margin-top: 12px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .vocator-form .vf-send[aria-disabled='true']::after {
     animation-duration: 3s;

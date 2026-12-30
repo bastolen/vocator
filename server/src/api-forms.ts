@@ -162,6 +162,13 @@ const PublishedForm = Form.extend({
     .describe(
       'The texts of buttons and messages. A word such as `{most}` is a place for a number.',
     ),
+  sending: z
+    .object({
+      text: z.string().optional(),
+      picture: z.object({ url: z.url(), width: z.number(), height: z.number() }).optional(),
+    })
+    .optional()
+    .describe('What Vocator shows over the form while it is being sent, with the picture on top.'),
   after: After,
 });
 
@@ -297,11 +304,24 @@ export const formRequests = (tools: ApiTools): Record<string, ApiRequest> => {
       },
       async run({ db, params: { id } }) {
         const form = await findForm(db, id);
-        const { blocks, texts, after } = form.published;
+        const { blocks, texts, after, sending } = form.published;
+        const pictures = await picturesOf(db, form.published);
+        const picture = pictures.get(sending?.picture ?? '');
         return {
           ...shownForm(form),
-          steps: stepsOf(blocks, questions, await picturesOf(db, form.published), publicUrl),
+          steps: stepsOf(blocks, questions, pictures, publicUrl),
           texts,
+          ...(sending && {
+            sending: {
+              ...(sending.text && { text: sending.text }),
+              ...(picture && {
+                picture: {
+                  url: publicUrl + picture.path,
+                  ...{ width: picture.width, height: picture.height },
+                },
+              }),
+            },
+          }),
           after: shownAfter(after),
         };
       },

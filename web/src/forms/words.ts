@@ -243,6 +243,12 @@ const en = {
     'Their answers would then go to that contact. Only use this for an ID that nobody can guess.',
 
   // Texts of the form
+  sending: 'While sending',
+  sendingText: 'Text (optional)',
+  sendingHint: 'Visitors see it over the form until it is sent.',
+  sendingExample: 'Please wait',
+  sendingPicture: 'Image above the text (optional)',
+  sendingGone: 'While sending: the image was deleted. Choose another one.',
   after: 'After sending',
   afterKinds: { message: 'Show a message', page: 'Go to another page' },
   afterText: 'Message',
@@ -605,6 +611,12 @@ const nl: typeof en = {
   externalIdText:
     'Hun antwoorden gaan dan naar dat contact. Gebruik dit alleen voor een ID dat niemand kan raden.',
 
+  sending: 'Tijdens het versturen',
+  sendingText: 'Tekst (optioneel)',
+  sendingHint: 'Bezoekers zien dit over het formulier tot het verstuurd is.',
+  sendingExample: 'Even geduld',
+  sendingPicture: 'Afbeelding boven de tekst (optioneel)',
+  sendingGone: 'Tijdens het versturen: de afbeelding is verwijderd. Kies een andere.',
   after: 'Na het versturen',
   afterKinds: { message: 'Bericht tonen', page: 'Naar een andere pagina gaan' },
   afterText: 'Bericht',

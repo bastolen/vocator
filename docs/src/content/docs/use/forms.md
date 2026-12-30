@@ -165,6 +165,9 @@ changes. Visitors do not see hidden fields, so those are listed above the page.
 While a form is being sent, the button shows that it is busy and the form gets a bit darker. Nobody can click in it until
 it is done. Sending the same form more than once gives one entry.
 
+Under **While sending**, on the tab **Form**, you can add a text such as "Please wait", and an image above it. Both are
+optional. The preview shows them for a moment when you send the form there.
+
 What someone types while the form is being sent does not go along. It stays in the form when sending did not work.
 
 ## After sending
@@ -266,7 +269,7 @@ Select the form itself, and choose the **Look on a website**:
 The look belongs to the draft, so visitors see it after you publish.
 
 With the look of the website, a developer can change everything with CSS. The form is in `.vocator-form`, and its
-classes start with `vf-`, such as `.vf-title`, `.vf-field`, `.vf-error` and `.vf-send`.
+classes start with `vf-`, such as `.vf-title`, `.vf-field`, `.vf-error`, `.vf-send` and `.vf-sending`.
 
 The text in a field is 16 pixels, unless the theme or the CSS of the website says something else. An iPhone zooms in when
 someone taps a field with smaller text.

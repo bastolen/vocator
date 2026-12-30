@@ -172,6 +172,14 @@ const After = z.object({
 });
 export type FormAfter = z.infer<typeof After>;
 
+/** What visitors see over the form while it is being sent. Without it, the form only gets darker. */
+const Sending = z.object({
+  text: Words(200).optional(),
+  /** Above the text, and only decoration. */
+  picture: z.uuid().toLowerCase().optional(),
+});
+export type FormSending = z.infer<typeof Sending>;
+
 /** How many actions a form can have. */
 export const mostActions = 20;
 const TagList = z.array(Words(100)).max(50);
@@ -234,6 +242,7 @@ export const FormContent = z
     blocks: z.array(Block),
     texts: z.record(z.enum(formTextKeys), Words(500)),
     after: After,
+    sending: Sending.optional(),
     actions: z
       .array(Action)
       .max(mostActions)
@@ -334,6 +343,14 @@ export const formLeaves = (blocks: FormBlock[]): FormLeaf[] =>
   allBlocks(blocks).filter(
     (block): block is FormLeaf => !['columns', 'section', 'step'].includes(block.type),
   );
+
+/** The pictures that visitors see, with the place of each one in the form. */
+export const picturesIn = ({ blocks, sending }: Pick<FormContent, 'blocks' | 'sending'>) => [
+  ...formLeaves(blocks).flatMap((block) =>
+    block.type === 'image' && block.picture ? [{ at: block.id, picture: block.picture }] : [],
+  ),
+  ...(sending?.picture ? [{ at: 'sending-picture', picture: sending.picture }] : []),
+];
 
 export const isQuestion = (block: FormBlock): block is Question =>
   !['heading', 'paragraph', 'image', 'columns', 'section', 'step'].includes(block.type);
