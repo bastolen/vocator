@@ -26,7 +26,8 @@ screens and API.
    timeline, with who did it or what caused it: see
    [Where the code is](docs/src/content/docs/develop/structure.md#the-server).
 4. Commit using [Conventional Commits](https://www.conventionalcommits.org) (see below).
-5. Open a pull request and fill in the template. CI must pass before it can be merged.
+5. Open a pull request and fill in the template. CI must pass and a
+   maintainer must approve it before it can be merged.
 
 ## Code style
 
@@ -67,8 +68,9 @@ Release Please keeps a pull request open with the next version and the changelog
    tag and as `latest`
 3. moves the `production` branch to the release
 
-When a step fails, choose **Re-run failed jobs**. An image comes with a list of what is inside, and with proof that
-GitHub made it from this repository:
+When a step fails, choose **Re-run failed jobs**. Nobody can move `production` by hand, not even an administrator.
+
+An image comes with a list of what is inside, and with proof that GitHub made it from this repository:
 
 ```bash
 gh attestation verify oci://docker.io/bastolen/vocator:<version> --repo bastolen/vocator
@@ -81,6 +83,14 @@ An administrator of the repository sets this up once:
   variable `RELEASE_APP_CLIENT_ID`, and its private key the secret `RELEASE_APP_PRIVATE_KEY`.
 - **Docker Hub**: the public repository `bastolen/vocator` and an access token that can read and write. Your name there is
   the variable `DOCKERHUB_USERNAME`, and the token the secret `DOCKERHUB_TOKEN`.
-- **The rules of `production`**: import `.github/rulesets/production.json` under **Settings → Rules → Rulesets**, and add
-  the GitHub app to its bypass list. Then only a release or an administrator can move that branch.
+- **The rules of `main` and `production`**: under **Settings → Rules → Rulesets**, choose **New ruleset** and
+  **Import a ruleset** for each file in `.github/rulesets`. Check that the GitHub app is on the bypass list of
+  `production-only-releases.json` before you click **Create**, or a release cannot move `production`.
 - **The package on GitHub**: make it public after the first release.
+
+The files in `.github/rulesets` are copies. GitHub does not read them, so a change in them does nothing by itself: change
+the rule on GitHub too. When a ruleset is gone on GitHub, import its file again, or add it from the command line:
+
+```bash
+gh api --method POST repos/bastolen/vocator/rulesets --input .github/rulesets/main.json
+```

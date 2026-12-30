@@ -1,5 +1,5 @@
 {
-  "name": "Protect production",
+  "name": "Protect production: only releases",
   "target": "branch",
   "enforcement": "active",
   "conditions": {
@@ -10,15 +10,17 @@
   },
   "bypass_actors": [
     {
-      "actor_id": 5,
-      "actor_type": "RepositoryRole",
+      "actor_id": 6463972,
+      "actor_type": "Integration",
       "bypass_mode": "always"
     }
   ],
   "rules": [
-    { "type": "creation" },
-    { "type": "update" },
-    { "type": "deletion" },
-    { "type": "non_fast_forward" }
+    {
+      "type": "creation"
+    },
+    {
+      "type": "update"
+    }
   ]
 }
