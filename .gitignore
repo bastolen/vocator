@@ -9,3 +9,6 @@ dist
 .env*
 !.env.example
 .DS_Store
+# Other checkouts of the repository, and files that only matter on your own computer.
+/.claude/worktrees/
+/.local/

@@ -31,7 +31,14 @@ const tailwindAtRules = [
  */
 const config = {
   extends: ['stylelint-config-standard', 'stylelint-prettier/recommended'],
-  ignoreFiles: ['**/dist/**', '**/node_modules/**', 'plugins/**', 'docker/**', '.worktrees/**'],
+  ignoreFiles: [
+    '**/dist/**',
+    '**/node_modules/**',
+    'plugins/**',
+    'docker/**',
+    '.local/**',
+    '.claude/worktrees/**',
+  ],
   rules: {
     'at-rule-no-unknown': [true, { ignoreAtRules: tailwindAtRules }],
     'nesting-selector-no-missing-scoping-root': [true, { ignoreAtRules: ['custom-variant'] }],
