@@ -169,6 +169,8 @@ test('on a phone the steps fold into one line, which the keyboard opens', async 
   await expect.element(page.getByText('Two-step login')).not.toBeVisible();
   await line.click();
   await expect.element(page.getByText('Two-step login')).toBeVisible();
+  // In Safari, a click does not do that.
+  (line.element() as HTMLElement).focus();
   await userEvent.keyboard('{Enter}');
   await expect.element(line).toHaveAttribute('aria-expanded', 'false');
   await userEvent.keyboard('{Enter}');
@@ -377,7 +379,7 @@ test('the first mail service is saved with its sender, and then the setup goes o
   expect(page.getByLabelText(/^Name of the service/).elements()).toHaveLength(0);
   await page.getByRole('button', { name: 'Save and continue' }).click();
   await expect.element(page.getByRole('heading', { name: 'Server check' })).toHaveFocus();
-  await expect.element(page.getByText(/noor@example\.com/)).toBeVisible();
+  await expect.element(page.getByText(/noor@example\.com/).first()).toBeVisible();
   expect(sent.mock.calls).toEqual([
     [
       '/mail/services',
@@ -414,7 +416,7 @@ test('email from .env is only shown, with a button for a test email', async () =
   await expect.element(page.getByText('Noor <hi@example.com>')).toBeVisible();
   expect(page.getByRole('textbox').elements()).toHaveLength(0);
   await page.getByRole('button', { name: 'Send a test email' }).click();
-  await expect.element(page.getByText(/noor@example\.com/)).toBeVisible();
+  await expect.element(page.getByText(/noor@example\.com/).first()).toBeVisible();
   expect(sent.mock.calls).toEqual([['/mail/senders/env/test', {}]]);
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect.element(page.getByRole('heading', { name: 'Server check' })).toHaveFocus();

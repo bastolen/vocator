@@ -289,14 +289,18 @@ test('someone types, moves and deletes options on the form', async () => {
   await open();
   find('[data-block="course"]').focus();
   await option(1).click();
-  await userEvent.keyboard('{End}{Enter}Glass');
+  await userEvent.keyboard('{End}{Enter}');
+  await expect.element(option(2)).toHaveFocus();
+  await userEvent.keyboard('Glass');
   await vi.waitFor(() => expect(labels()).toEqual(['Clay', 'Glass', 'Wood']));
   await userEvent.keyboard('{Alt>}{ArrowUp}{/Alt}');
   await vi.waitFor(() => expect(labels()).toEqual(['Glass', 'Clay', 'Wood']));
   await expect.element(option(1)).toHaveFocus();
   // The question itself stays where it is.
   expect(ids()).toEqual(['name', 'email', 'course']);
-  await userEvent.keyboard('{Enter}{Backspace}');
+  await userEvent.keyboard('{Enter}');
+  await expect.element(option(2)).toHaveFocus();
+  await userEvent.keyboard('{Backspace}');
   await vi.waitFor(() => expect(labels()).toEqual(['Glass', 'Clay', 'Wood']));
   await expect.element(option(1)).toHaveFocus();
   await page.getByRole('button', { name: 'Delete \u2068Clay\u2069' }).click();

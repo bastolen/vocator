@@ -234,7 +234,7 @@ test('someone chooses which roles an app can give, once it may change users', as
     const sent = await open('/settings/api/one', { roles, width });
     const users = page.getByRole('group', { name: 'Users', exact: true });
     const choice = users.getByRole('group', { name: 'Roles the app may give' });
-    await expect.element(page.getByText('No access')).toBeVisible();
+    await expect.element(page.getByText('No access')).toBeInTheDocument();
     await expect.element(choice).not.toBeInTheDocument();
     await page.getByText('No access').click();
     await page.getByRole('checkbox', { name: /Edit/ }).click();

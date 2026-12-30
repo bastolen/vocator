@@ -1,7 +1,7 @@
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router';
 import { afterEach, expect, test, vi } from 'vitest';
-import { page, userEvent } from 'vitest/browser';
+import { page, server, userEvent } from 'vitest/browser';
 
 import { UserContext, type CurrentUser } from '@vocator/plugin-kit/screen';
 import { LanguageProvider } from '@vocator/ui-kit';
@@ -69,13 +69,16 @@ test('many segments start short, and each one says when and why', async () => {
   await expect.element(tag('Open day')).toHaveAccessibleDescription(/^Added by the app Website/);
 });
 
+// Safari only goes to a button with Option.
+const tab = server.browser === 'webkit' ? '{Alt>}{Tab}{/Alt}' : '{Tab}';
+
 test('with the keyboard, someone goes out of a segment', async () => {
   open();
   await expect.element(tag('Segment 0')).toBeVisible();
-  await userEvent.keyboard('{Tab}{Enter}');
+  await userEvent.keyboard(`${tab}{Enter}`);
   const panel = page.getByRole('dialog', { name: 'Segment 0' });
   await expect.element(panel.getByRole('link')).toHaveAttribute('href', '/segments/s0');
-  await userEvent.keyboard('{Tab}{Tab}{Enter}');
+  await userEvent.keyboard(`${tab}${tab}{Enter}`);
   await vi.waitFor(() => expect(sent).toEqual([{ contactId: 'anna', choice: 'out' }]));
 });
 

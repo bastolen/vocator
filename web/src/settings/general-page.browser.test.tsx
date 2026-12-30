@@ -72,7 +72,9 @@ test('shows each setting with its value, and changes one in a dialog', async () 
   expect(button('Edit Time zone').elements()).toHaveLength(0);
 
   const edit = button('Edit Default country for phone numbers');
-  await edit.click();
+  // With the keyboard, because a click does not give a button the focus in Safari.
+  (edit.element() as HTMLElement).focus();
+  await userEvent.keyboard('{Enter}');
   await expect
     .element(dialog.getByText(/^For a number without a country code, when/))
     .toBeVisible();

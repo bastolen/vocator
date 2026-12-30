@@ -158,18 +158,23 @@ test('follows someone who agrees, from the page that is open, until they withdra
   expect(cookie('vocator_visitor')).not.toBe(visitor);
 });
 
+/** Safari does not have this at all, so a spy cannot replace it. */
+function doNotTrack(value: string | null) {
+  Object.defineProperty(navigator, 'doNotTrack', { configurable: true, value });
+  onTestFinished(() => void Reflect.deleteProperty(navigator, 'doNotTrack'));
+}
+
 test('a browser that asks not to be followed is not, unless the person agrees', () => {
-  const signal = vi.spyOn(navigator, 'doNotTrack', 'get').mockReturnValue('1');
+  doNotTrack('1');
   run({ mode: 'follow' });
   expect(views()[0]).not.toHaveProperty('visitor');
   vo('mode', 'follow');
   expect(views()[1]).toHaveProperty('visitor');
   vo('mode', 'count');
-  signal.mockRestore();
 });
 
 test('follows without asking when the settings say so, and stops when they change', () => {
-  vi.spyOn(navigator, 'doNotTrack', 'get').mockReturnValue(null);
+  doNotTrack(null);
   run({ mode: 'follow' });
   expect(views()[0]).toMatchObject({ agreed: false, visitor: cookie('vocator_visitor') });
   delete window.vo;

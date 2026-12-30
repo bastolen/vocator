@@ -153,12 +153,12 @@ const carry = (files: File[], words?: string) => {
   }
   return data;
 };
-const paste = (files: File[], words?: string) =>
-  sure(document.activeElement).dispatchEvent(
-    new ClipboardEvent('paste', {
-      ...{ clipboardData: carry(files, words), bubbles: true, cancelable: true },
-    }),
-  );
+function paste(files: File[], words?: string) {
+  const event = new ClipboardEvent('paste', { bubbles: true, cancelable: true });
+  // Firefox makes an event without what is in it.
+  Object.defineProperty(event, 'clipboardData', { value: carry(files, words) });
+  sure(document.activeElement).dispatchEvent(event);
+}
 const box = (id: string) =>
   sure(document.querySelector(`[data-block="${id}"]`)).getBoundingClientRect();
 function drag(type: string, files: File[], x: number, y: number) {
