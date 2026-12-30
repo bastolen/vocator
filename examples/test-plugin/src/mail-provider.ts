@@ -7,7 +7,7 @@ import type { Database, MailProvider, MailReport } from '@vocator/plugin-kit/ser
 
 const Report = z.object({
   id: z.string(),
-  kind: z.enum(['arrived', 'spam', 'bounced']),
+  kind: z.enum(['arrived', 'spam', 'unsubscribed', 'bounced']),
 });
 
 /** Signs a report as this made-up provider does. */

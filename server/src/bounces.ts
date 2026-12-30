@@ -33,6 +33,11 @@ export function createBounces(db: Kysely<Database>) {
     if (report.kind === 'arrived') {
       return;
     }
+    if (report.kind === 'unsubscribed') {
+      return void (await db
+        .transaction()
+        .execute((transaction) => markUnsubscribed(transaction, serviceId, report.at)));
+    }
     const told = await db.transaction().execute(async (transaction) => {
       const row = await transaction
         .selectFrom('sentEmails')
@@ -183,6 +188,21 @@ async function markSpam(db: Kysely<Database>, id: string, at?: Date): Promise<Bo
     details: { email: details.email },
   });
   return { id, ...told(sent) };
+}
+
+/** Someone unsubscribed at the mail service, which is the same as doing it at Vocator. */
+async function markUnsubscribed(db: Kysely<Database>, serviceId: string, at?: Date) {
+  const sent = await db
+    .updateTable('sentEmails')
+    .set({ unsubscribedAt: past(at) })
+    .where('serviceId', '=', serviceId)
+    .where('unsubscribedAt', 'is', null)
+    .returning(['id', ...columns])
+    .executeTakeFirst();
+  if (sent) {
+    const { email } = aboutEmail(sent.id, sent);
+    await setContactable(db, sent.contactId, 'unsubscribed', { details: { email } });
+  }
 }
 
 /** Whether the last emails all came back for a while. One that arrived starts the count again. */

@@ -96,6 +96,7 @@ extra=$(in_app find /app -path '*/node_modules' -prune -o \( -name '*.test.*' -o
   -o -name 'dev-tools*' -o -name dev.ts -o -name 'development*' -o -name examples.ts -o -name reset.ts -o -name '.env*' \) -print |
   grep -v '/development-place.ts$' || true)
 [[ -z "$extra" ]] || fail "These files do not belong in the image: $extra"
+in_app ls LICENSE NOTICE PLUGIN_EXCEPTION.md LICENSES web/dist/licenses.md emails/dist/licenses.md > /dev/null || fail 'The licence texts are not in it.'
 [[ "$(curl --silent --output /dev/null --write-out '%{http_code}' "$address/dev-tools")" == 404 ]] || fail 'The developer tools answer.'
 
 step 'Run every line of the crontab'

@@ -9,7 +9,11 @@ import { sure } from './sure.ts';
  */
 export async function startImapServer(login: { user: string; password: string }) {
   const got: string[] = [];
-  const box = { validity: 1, emails: [] as { uid: number; at: Date; source: string }[] };
+  const box = {
+    ...{ validity: 1, emails: [] as { uid: number; at: Date; source: string }[] },
+    /** Whether the connection stops when Vocator asks for an email. */
+    hangsUp: false,
+  };
   const server = createServer((socket) => {
     socket.on('error', () => {});
     const say = (...lines: string[]) => socket.write(lines.map((line) => `${line}\r\n`).join(''));
@@ -59,6 +63,9 @@ export async function startImapServer(login: { user: string; password: string })
         // As the standard says, * is always the last one.
         const found = box.emails.filter(({ uid }) => uid >= from || uid === last);
         return done(`* SEARCH ${found.map(({ uid }) => uid).join(' ')}`);
+      }
+      if (command === 'UID FETCH' && box.hangsUp) {
+        return void socket.destroy();
       }
       if (command === 'UID FETCH') {
         const uids = sure(more[0])

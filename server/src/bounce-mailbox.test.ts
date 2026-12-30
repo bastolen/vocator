@@ -151,6 +151,19 @@ test('reads what came back once, and changes nothing in the mailbox', async () =
   expect(await eva.cause()).toBe('bounce');
 });
 
+test('goes on where it was after the connection was lost', async () => {
+  await save();
+  const ada = await got();
+  imap.add(bounceMessage({ id: ada.id }));
+  imap.box.hangsUp = true;
+  expect((await run()).good).toBe(false);
+  expect(await read()).toMatchObject({ problem: 'unreachable' });
+  expect(await ada.cause()).toBeNull();
+  imap.box.hangsUp = false;
+  expect((await run()).good).toBe(true);
+  expect(await ada.cause()).toBe('bounce');
+});
+
 test('starts again when the mail server numbers its emails again', async () => {
   await save();
   imap.add('Subject: One\n\nHello');

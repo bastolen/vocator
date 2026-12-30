@@ -126,7 +126,7 @@ const en = {
   // Dialogs and news
   keepIt: 'Keep it',
   typeToGoOn: (word: string) => `Type ${word} to go on`,
-  news: 'News',
+  news: 'Notifications',
 
   // What a list or a form shows instead
   failedTitle: 'This could not be loaded',

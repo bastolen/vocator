@@ -111,6 +111,7 @@ test('reads one report, and many at once', async () => {
     event('blocked', { error: 'sender blocked' }),
     event('bounce', { hard_bounce: true, error: 'something new' }),
     event('spam', { source: 'JMRPP' }),
+    event('unsub', { mj_list_id: 1 }),
     // Mailjet goes on with this one, and the others are not for Vocator.
     event('bounce', { error: 'greylisted' }),
     event('open'),
@@ -124,6 +125,7 @@ test('reads one report, and many at once', async () => {
     { id: 'one', at, kind, reason: 'refused', permanent: false, answer: 'sender blocked' },
     { id: 'one', at, kind, reason: 'unknown', permanent: false, answer: 'something new' },
     { id: 'one', at, kind: 'spam' },
+    { id: 'one', at, kind: 'unsubscribed' },
   ]);
 });
 
@@ -144,6 +146,7 @@ test('turns on its reports, and leaves those of something else alone', async () 
   expect(sent).toEqual([
     ...['sent', 'bounce', 'blocked'].map((kind) => [path, kind, address]),
     [`${path}/7`, 'spam', address],
+    [path, 'unsub', address],
   ]);
   there = [{ ...old, Url: 'https://other.example/mailjet' }];
   got.length = 0;

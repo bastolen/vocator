@@ -22,7 +22,7 @@ export const words = {
     mail: 'Kept emails',
     mailIntro: 'When the test plugin is the mail service, emails come here instead of in an inbox.',
     noMail: 'No emails yet',
-    report: { arrived: 'Arrived', bounced: 'Bounced', spam: 'Spam' },
+    report: { arrived: 'Arrived', bounced: 'Bounced', spam: 'Spam', unsubscribed: 'Unsubscribed' },
     reportOf: (what: string, subject: string) => `${what}: ${subject}`,
     noReports: 'First turn on the reports in the settings for email. That needs https.',
     reported: 'Vocator got the report.',
@@ -96,7 +96,12 @@ export const words = {
     mailIntro:
       'Als de testplugin de maildienst is, komen e-mails hier terecht in plaats van in een inbox.',
     noMail: 'Nog geen e-mails',
-    report: { arrived: 'Aangekomen', bounced: 'Teruggekomen', spam: 'Spam' },
+    report: {
+      arrived: 'Aangekomen',
+      bounced: 'Teruggekomen',
+      spam: 'Spam',
+      unsubscribed: 'Afgemeld',
+    },
     reportOf: (what: string, subject: string) => `${what}: ${subject}`,
     noReports:
       'Zet eerst de meldingen aan in de instellingen voor e-mail. Daar is https voor nodig.',

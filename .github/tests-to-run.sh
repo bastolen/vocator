@@ -23,7 +23,7 @@ while IFS= read -r file; do
     *) image=true ;;
   esac
   case "$file" in
-    docs/* | website/* | README.md | CONTRIBUTING.md | CODE_OF_CONDUCT.md | SECURITY.md) ;;
+    docs/* | website/* | README.md | CONTRIBUTING.md | CODE_OF_CONDUCT.md | SECURITY.md | PLUGIN_EXCEPTION.md | AGENTS.md | CLAUDE.md) ;;
     .husky/* | .vscode/* | eslint.config.mjs | eslint.logic-comments.mjs) ;;
     lint-staged.config.mjs | prettier.config.mjs | .prettierignore | .git-blame-ignore-revs | stylelint.config.mjs) ;;
     install.sh | server/* | web/* | emails/* | plugin-kit/* | examples/*) tests=true ;;

@@ -57,4 +57,5 @@ the [security policy](SECURITY.md) describes.
 
 ## Licence
 
-[GPL-3.0-or-later](LICENSE). The Vocator name and logo are not part of it, see [NOTICE](NOTICE).
+[GPL-3.0-or-later](LICENSE), with an [exception for plugins](PLUGIN_EXCEPTION.md): they can have any licence, also a
+closed or paid one. The Vocator name and logo are not part of it, see [NOTICE](NOTICE).

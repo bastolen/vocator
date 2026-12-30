@@ -191,7 +191,7 @@ const headersFor = (key: string, secret: string) => ({
 });
 
 /** The kinds of reports that Vocator listens to. */
-const events = ['sent', 'bounce', 'blocked', 'spam'];
+const events = ['sent', 'bounce', 'blocked', 'spam', 'unsub'];
 
 const Callbacks = z.object({
   Data: z.array(
@@ -238,6 +238,10 @@ function reportOf(event: z.infer<typeof Event>): MailReport[] {
   }
   if (event.event === 'spam') {
     return [{ id, at, kind: 'spam' }];
+  }
+  // Mailjet can put its own link in the place of ours, so the button of an inbox goes there.
+  if (event.event === 'unsub') {
+    return [{ id, at, kind: 'unsubscribed' }];
   }
   if (event.event !== 'bounce' && event.event !== 'blocked') {
     return [];

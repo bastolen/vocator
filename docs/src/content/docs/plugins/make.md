@@ -137,6 +137,12 @@ own translations:
 }
 ```
 
+## Your licence
+
+You choose the licence of your plugin, also a closed one, and you may sell it. Vocator has the GPL, with an
+[exception for plugins](https://github.com/bastolen/vocator/blob/main/PLUGIN_EXCEPTION.md) and themes. You can use the
+code of the examples too. When you share a changed version of Vocator itself, those changes stay under the GPL.
+
 ## Try it
 
 [Run Vocator from the code](../develop/start.md), build your plugin and install its folder:

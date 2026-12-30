@@ -197,7 +197,7 @@ jobs:
           create-storage-record: false
 
   # After the image, so the install script never names an image that is not there yet. It works as the app of
-  # Release Please, because the rules of the branch let nobody else but an administrator move it.
+  # Release Please, because the rules of the branch let nobody else move it.
   production:
     name: Move the production branch
     needs: [find, publish]

@@ -31,6 +31,8 @@ COPY --from=build /app/emails/dist emails/dist
 COPY server server
 # For vocator --version.
 COPY package.json ./
+COPY LICENSE NOTICE PLUGIN_EXCEPTION.md ./
+COPY LICENSES LICENSES
 # There is no pnpm in here, but `pnpm admin:create` does the same as `vocator admin:create`.
 RUN ln -s /app/server/src/cli.ts /usr/local/bin/vocator \
   && ln -s /app/server/src/cli.ts /usr/local/bin/pnpm \

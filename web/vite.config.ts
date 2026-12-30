@@ -78,6 +78,8 @@ export default defineConfig(({ command }) => ({
     assetsDir: 'assets/build',
     assetsInlineLimit: 0,
     cssTarget: ['chrome123', 'firefox120', 'safari17.5'],
+    // The licences of the packages in the build, which they ask to pass on.
+    license: { fileName: 'licenses.md' },
   },
   server: {
     port: place.port,

@@ -167,7 +167,7 @@ function Log() {
   );
 }
 
-const kinds = ['arrived', 'bounced', 'spam'] as const;
+const kinds = ['arrived', 'bounced', 'spam', 'unsubscribed'] as const;
 
 function Mail() {
   const text = useWords(words);
