@@ -46,10 +46,11 @@ export function withLine<Made extends Finished>(finished: Made, { language, text
   const { before, words, after } = sure(splitLine(text));
   const place = { field: unsubscribeLink, fallback: '' };
   const line: Pieces = [
-    // With its own colours, because the background of the email can be any colour.
-    `<div${language ? ` lang="${language}"` : ''} style="padding:16px 24px;background:#ffffff;color:#595959;font:13px/20px Arial,sans-serif;text-align:center">${escape(before)}<a style="color:#595959;text-decoration:underline" href="`,
+    // With its own colours, because the background of the email can be any colour. In a table, because
+    // Outlook on Windows only keeps the space around the words at a cell.
+    `<div${language ? ` lang="${language}"` : ''}><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" bgcolor="#ffffff" style="padding:16px 24px;background:#ffffff;color:#595959;font:13px/20px Arial,sans-serif;text-align:center">${escape(before)}<a style="color:#595959;text-decoration:underline" href="`,
     place,
-    `">${escape(words)}</a>${escape(after)}</div>`,
+    `">${escape(words)}</a>${escape(after)}</td></tr></table></div>`,
   ];
   return {
     ...finished,

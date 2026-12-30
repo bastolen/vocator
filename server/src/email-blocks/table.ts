@@ -63,14 +63,22 @@ export function drawTable(table: Table, drawing: Drawing): Node {
       ),
     },
     content: [
-      title &&
-        `<caption style="${writeCss({ padding: `0 0 ${px(8)}`, 'text-align': side.start })}">${title}</caption>`,
+      title && drawCaption(title, sure(rows[0]).length, sure(side.start)),
       head.length && `<thead>${head[0]}</thead>`,
       lines.length && `<tbody>${lines.join('')}</tbody>`,
     ]
       .filter(Boolean)
       .join(''),
   };
+}
+
+/** Outlook on Windows puts a caption at the top of the whole email, so there it is a row. */
+function drawCaption(title: string, columns: number, side: string) {
+  const look = writeCss({ padding: `0 0 ${px(8)}`, 'text-align': side });
+  return (
+    `<!--[if mso]><tr><td colspan="${columns}" style="${look}">${title}</td></tr><![endif]-->` +
+    `<!--[if !mso]><!--><caption style="${look}">${title}</caption><!--<![endif]-->`
+  );
 }
 
 export function plainTable({ rows, headerRow, caption }: Table, write: (parts: Part[]) => string) {

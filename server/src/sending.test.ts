@@ -448,7 +448,7 @@ test('marketing always has a way to unsubscribe, and opening the page changes no
   const [{ html, text, headers }] = mails as [(typeof mails)[number]];
   const link = linkIn(html);
   expect(html).toContain('Seen &#60;enough&#62;? <a');
-  expect(html).toContain('>Leave &#38; go</a>, bye.</div>');
+  expect(html).toContain('>Leave &#38; go</a>, bye.</td></tr></table></div>');
   expect(text).toContain('Seen <enough>? Leave & go, bye.\n');
   expect(html.indexOf(link)).toBeLessThan(html.indexOf('</body>'));
   expect(text).toContain(link);
