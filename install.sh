@@ -18,7 +18,7 @@ LC_ALL=C
 export LC_ALL
 
 # Release Please keeps this at the version of the release.
-RELEASE=0.0.0 # x-release-please-version
+RELEASE=0.1.0 # x-release-please-version
 
 DOCS=https://docs.vocator.app/install
 
