@@ -257,6 +257,12 @@
   th {
     text-align: start;
   }
+  /* On a phone, nothing that comes into view stops behind the menu at the bottom. */
+  @media (width < 40rem) {
+    :where(:root:not([data-keyboard]):has([data-tab-bar])) {
+      scroll-padding-bottom: calc(80px + max(16px, env(safe-area-inset-bottom)));
+    }
+  }
   /* Keeps what you reach with the keyboard above a bar at the bottom. */
   :root:has([data-sticky]) {
     scroll-padding-bottom: 120px;

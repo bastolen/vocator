@@ -627,6 +627,7 @@ export function TabBar({ items = [], menu }: TabBarProps) {
   return (
     <nav
       aria-label={text.mainMenu}
+      data-tab-bar
       data-surface="wine"
       className="sticky bottom-0 z-20 mt-auto flex justify-around px-1.5 pb-[max(16px,env(safe-area-inset-bottom))] in-data-keyboard:static sm:hidden"
     >
