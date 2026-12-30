@@ -248,7 +248,8 @@ export function BlockFrame({
           {/* Only for someone with the keyboard at the block itself. */}
           <span
             aria-hidden
-            className="hidden items-center gap-3 px-2 py-1 text-small text-text-muted group-focus-visible/block:flex pointer-coarse:hidden!"
+            data-hint
+            className="hidden items-center gap-3 px-2 py-1 text-small text-text-muted group-focus-visible/block:flex in-data-held:flex pointer-coarse:hidden!"
           >
             {onEnter && !together && (
               <span>
@@ -383,6 +384,21 @@ function Toolbar({
     };
   }, [bar, place]);
 
+  /**
+   * Pressing a button takes the focus from the block, and then the hint for the keyboard goes away. That
+   * moves the buttons, so the hint stays until the click is over. Otherwise it lands next to the button.
+   */
+  function hold() {
+    const element = sure(bar.current);
+    if (!element.querySelector('[data-hint]')?.checkVisibility()) {
+      return;
+    }
+    element.toggleAttribute('data-held', true);
+    const letGo = () => setTimeout(() => element.removeAttribute('data-held'));
+    addEventListener('pointerup', letGo, { once: true });
+    addEventListener('pointercancel', letGo, { once: true });
+  }
+
   return (
     <div
       ref={bar}
@@ -390,6 +406,7 @@ function Toolbar({
       aria-label={label}
       dir={document.documentElement.dir}
       data-surface="white"
+      onPointerDownCapture={hold}
       onKeyDown={(event) => {
         const all = buttons();
         const index = all.indexOf(event.target as HTMLElement);

@@ -137,7 +137,8 @@ test('the keyboard moves, copies, deletes and brings back a question', async () 
   await userEvent.keyboard('{Control>}z{/Control}');
   await vi.waitFor(() => expect(ids()).toEqual(['email', 'name', 'course']));
   find('[data-block="email"]').focus();
-  await page.getByRole('button', { name: 'Duplicate' }).click();
+  // The hint for the keyboard goes away, and the button has to stay below the mouse.
+  await page.getByRole('button', { name: 'Duplicate' }).click({ delay: 100 });
   await vi.waitFor(() => expect(now.blocks).toHaveLength(4));
   expect(now.blocks[1]).toMatchObject({ type: 'email', name: 'email_2' });
   expect(now.blocks[1]).not.toHaveProperty('field');
