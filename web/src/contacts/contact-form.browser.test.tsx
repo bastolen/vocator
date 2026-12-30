@@ -25,12 +25,26 @@ const about = {
 let stop = () => {};
 afterEach(() => stop());
 
-async function open() {
+let sent: unknown[];
+const saved = vi.fn();
+
+async function open(fields = [vat]) {
   await page.viewport(1100, 800);
-  vi.spyOn(window, 'fetch').mockImplementation(async () => Response.json(about));
+  sent = [];
+  saved.mockClear();
+  vi.spyOn(window, 'fetch').mockImplementation(async (url, options) => {
+    if (String(url).endsWith('/similar')) {
+      return Response.json({ people: [], total: 0, used: [] });
+    }
+    if (options?.method === 'POST') {
+      sent.push(JSON.parse(String(options.body)));
+      return Response.json({ id: 'new' });
+    }
+    return Response.json({ ...about, fields });
+  });
   const place = document.body.appendChild(document.createElement('div'));
   const root = createRoot(place);
-  const form = <ContactForm back="/contacts" onClose={() => {}} onSaved={() => {}} />;
+  const form = <ContactForm back="/contacts" onClose={() => {}} onSaved={saved} />;
   root.render(
     <LanguageProvider>
       <UserContext value={user}>
@@ -61,4 +75,15 @@ test('saving opens the tab with something to change, and keeps what is filled in
   await expect.element(page.getByRole('textbox', { name: /VAT number/ })).toBeVisible();
   await page.getByRole('tab', { name: 'Details' }).click();
   await expect.element(page.getByLabelText('Email')).toHaveValue('sanne@example.com');
+});
+
+test('someone adds a contact', async () => {
+  await open([]);
+  await page.getByLabelText('First name').fill('Sanne');
+  await page.getByLabelText('Email').fill('sanne@example.com');
+  await page.getByRole('button', { name: 'Add contact' }).click();
+  await vi.waitFor(() => expect(saved).toHaveBeenCalledOnce());
+  expect(saved.mock.lastCall?.[0]).toBe('new');
+  expect(sent).toHaveLength(1);
+  expect(sent[0]).toMatchObject({ firstName: 'Sanne', email: 'sanne@example.com' });
 });
