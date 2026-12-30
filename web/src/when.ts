@@ -57,6 +57,21 @@ export function useWhen() {
         }),
       );
     },
+    /** How long it still takes: "In 48 hours" or "In 3 days". What has just passed is "Now". */
+    ahead(value: string) {
+      const then = new Date(value);
+      const minutes = Math.round((then.getTime() - Date.now()) / minute);
+      const hours = Math.round(minutes / 60);
+      return capital(
+        minutes < 1
+          ? relative.format(0, 'second')
+          : minutes < 60
+            ? relative.format(minutes, 'minute')
+            : hours <= 48
+              ? relative.format(hours, 'hour')
+              : relative.format(-daysAgo(then), 'day'),
+      );
+    },
     /** Only the day: "yesterday" or "3 days ago". */
     day: (value: string) => relative.format(-daysAgo(new Date(value)), 'day'),
   };

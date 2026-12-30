@@ -5,7 +5,8 @@ import {
   StopIcon,
   UsersThreeIcon,
 } from '@phosphor-icons/react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useSearchParams } from 'react-router';
 
 import { api, useApi, useUser } from '@vocator/plugin-kit/screen';
 import {
@@ -511,6 +512,14 @@ function Current({
   const { id, status, way, count, total, startAt, startedAt, nextTry, isWaiting } = broadcast;
   const by = `\u2068${broadcast.userName}\u2069`;
   const isHere = sends === id;
+  // The page of a contact leads to one of them.
+  const isWanted = useRef(useSearchParams()[0].get('broadcast') === id);
+  const card = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (isWanted.current) {
+      card.current?.focus();
+    }
+  }, []);
   const moment = (at: string) => date(at, { dateStyle: 'long', timeStyle: 'short' });
   // eslint-disable-next-line react-hooks/purity -- Something else draws this again as time goes by.
   const isDue = Date.parse(startAt) <= Date.now();
@@ -533,7 +542,7 @@ function Current({
   const goOn = (way: 'browser' | 'background') =>
     reports ? setAsks(way) : void run(() => goOnIn(way));
   return (
-    <Card id={id} tabIndex={-1} role="group" aria-label={titleOf(broadcast)}>
+    <Card ref={card} id={id} tabIndex={-1} role="group" aria-label={titleOf(broadcast)}>
       <Stack>
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
           <div className="min-w-0">

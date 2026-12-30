@@ -122,6 +122,8 @@ interface Props {
   foot?: ReactNode;
   /** What came of it, for a version that was live. */
   results?: CampaignResults;
+  /** The step that is open at first. */
+  openAt?: string;
   /** What comes above the settings of a step then. */
   about?: (step: CampaignStep) => ReactNode;
 }
@@ -162,6 +164,7 @@ export function CampaignEditor({
   onSteps,
   foot,
   results,
+  openAt,
   about,
 }: Props) {
   const text = useWords(campaignWords);
@@ -174,9 +177,9 @@ export function CampaignEditor({
   const sayResult = useSayResult(results);
   const resultText = useWords(resultWords);
   const actions = useWords(actionWords);
-  const [selected, setSelected] = useState<string>();
+  const [selected, setSelected] = useState(openAt);
   /** The step that Tab goes to. The arrow keys go to the others. */
-  const [focused, setFocused] = useState(startId);
+  const [focused, setFocused] = useState(openAt ?? startId);
   const [news, setNews] = useState('');
   /** The path for which someone chooses where it goes on. */
   const [joining, setJoining] = useState<{ row: string; column: number }>();
@@ -480,6 +483,20 @@ export function CampaignEditor({
     undo: () => takeStep('undo'),
     redo: () => takeStep('redo'),
   }));
+
+  const opened = useRef(openAt);
+  useEffect(() => {
+    const element = opened.current && elementOf(opened.current);
+    if (!element) {
+      return;
+    }
+    element.focus({ preventScroll: true });
+    // The canvas only then knows its size, and leaves space for the settings.
+    const frame = requestAnimationFrame(() =>
+      element.scrollIntoView({ block: 'center', inline: 'center' }),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, []);
 
   const fromNowhere = useNewest(takeStep);
   useEffect(() => {

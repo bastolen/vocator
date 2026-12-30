@@ -2,7 +2,7 @@ import { sql, type SqlBool } from 'kysely';
 
 import type { AttentionRow } from '@vocator/plugin-kit/server';
 
-import { pauseClosed } from './broadcasts.ts';
+import { pauseClosed } from './broadcast-people.ts';
 import { readCommands } from './commands-routes.ts';
 import type { CommandName } from './commands.ts';
 import { readFields } from './contact-fields.ts';

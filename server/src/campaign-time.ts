@@ -1,4 +1,10 @@
-import { isLong, type Only, type WaitSettings, type When } from './campaign-content.ts';
+import {
+  isLong,
+  type CampaignStep,
+  type Only,
+  type WaitSettings,
+  type When,
+} from './campaign-content.ts';
 
 /**
  * When a step of a campaign happens. Days and hours are those of a time zone, so a day can have 23 or
@@ -108,4 +114,16 @@ function readDay(value: unknown, timeZone: string) {
   } catch {
     // It is no date.
   }
+}
+
+/** The contact fields and answers that decide when it is the turn of a step. */
+export function fieldsOfTime({ type, when, settings }: CampaignStep) {
+  const time = type === 'wait' ? (settings as WaitSettings) : when;
+  if (!time) {
+    return [];
+  }
+  return [
+    ...('field' in time && time.field ? [time.field] : []),
+    ...(time.ownZone ? ['contact:time_zone'] : []),
+  ];
 }

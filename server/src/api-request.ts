@@ -105,8 +105,8 @@ export const apiTools = ({
   questions?: PluginQuestions;
   /** For what people send with a form. */
   entries?: EntryWork;
-  /** For starting campaigns. */
-  campaigns?: Pick<CampaignRuns, 'startWithApp'>;
+  /** For starting campaigns, and for what comes next in them. */
+  campaigns?: Pick<CampaignRuns, 'startWithApp' | 'readPlanned'>;
   /** After how many days an entry of the activity log is not shown any more. */
   activityDays?: number;
   /** For the emails to users. */

@@ -13,9 +13,15 @@ import { emails } from '@vocator/emails';
 import type { Database, PluginContext } from '@vocator/plugin-kit/server';
 
 import type { Kind } from './activity.ts';
-import { findApp } from './app-rights.ts';
 import { countReports, type Bounces } from './bounces.ts';
-import { addPeople, countAudience, type Audience } from './broadcast-people.ts';
+import {
+  addPeople,
+  countAudience,
+  pauseClosed,
+  senderOf,
+  type Audience,
+} from './broadcast-people.ts';
+import { createPlannedBroadcasts } from './broadcast-planned.ts';
 import { byPerson, recordBy, type By } from './by.ts';
 import type { AppName } from './contact-events.ts';
 import type { EmailLimit } from './email-limit.ts';
@@ -76,8 +82,6 @@ declare module '@vocator/plugin-kit/server' {
   }
 }
 
-/** Without a word from the page for so long, nobody is sending from it any more. */
-const mostSilence = 60;
 /** For how many seconds of emails a page asks at once, so it can show how far it is. */
 const perRequest = 2;
 /** No plan is further away than this, so a wrong year is noticed. */
@@ -413,14 +417,8 @@ export function createBroadcasts(options: Options) {
       if (!email) {
         return void (await pause('no-email'));
       }
-      // Their role can be another one by now, and so can what the app may do.
-      const user = row.app
-        ? await findApp(transaction, row.app.id, row.userId)
-        : row.userId
-          ? await findUser(transaction, row.userId)
-          : undefined;
-      const needed = ['emails.broadcast', 'segments.view', 'contacts.view'];
-      if (!user || !needed.every((permission) => user.may(permission))) {
+      const user = await senderOf(transaction, row);
+      if (!user) {
         return void (await pause('no-right'));
       }
       const audience: Audience = {
@@ -508,6 +506,7 @@ export function createBroadcasts(options: Options) {
   return {
     router,
     ...{ start, pause, resume, stop },
+    readPlanned: createPlannedBroadcasts({ rules, limit }),
     read: async (user: By['user'], which: Which, from: Kysely<Database>) => {
       await pauseClosed(from);
       return list(from, user, rules, which);
@@ -572,16 +571,6 @@ const isForCommand = sql<SqlBool>`(broadcast_id is null or exists (
   select from broadcasts where broadcasts.id = broadcast_id
     and broadcasts.status = 'sending' and way = 'background'
 ))`;
-
-/** Pauses what was being sent from a page that is closed now. */
-export const pauseClosed = (db: Kysely<Database>) =>
-  db
-    .updateTable('broadcasts')
-    .set({ status: 'paused', problem: 'closed' })
-    .where('way', '=', 'browser')
-    .where('status', 'in', ['planned', 'sending'])
-    .where('seenAt', '<', sql<Date>`now() - ${mostSilence} * interval '1 second'`)
-    .execute();
 
 export type Broadcast = Awaited<ReturnType<typeof list>>[number];
 

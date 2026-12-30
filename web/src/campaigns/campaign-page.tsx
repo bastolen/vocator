@@ -139,7 +139,14 @@ function OpenCampaign({
   const { content, problems, status } = state;
   const [search, setSearch] = useSearchParams();
   const look = (change: Record<string, string>) =>
-    setSearch((now) => ({ ...Object.fromEntries(now), ...change }), { replace: true });
+    setSearch(
+      (now) => {
+        const { step, ...rest } = Object.fromEntries(now);
+        // The step is one of the version that is in the address with it.
+        return { ...rest, ...(step && !change.version && { step }), ...change };
+      },
+      { replace: true },
+    );
   const live = campaign.state;
   const versions = useVersions(campaign.id);
   const wantedVersion =
@@ -574,6 +581,8 @@ function OldSteps({
       <CampaignEditor
         {...{ content, view, choices, results }}
         mayEdit={false}
+        // The page of a contact leads to the step that comes next.
+        openAt={search.get('step') ?? undefined}
         problems={[]}
         handle={editor}
         onSteps={() => {}}

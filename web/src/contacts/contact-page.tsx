@@ -53,6 +53,7 @@ import { Tags } from './columns.tsx';
 import { ContactForm } from './contact-form.tsx';
 import { contactableWords } from './contactable-words.ts';
 import { Contactable, StoppedNotice } from './contactable.tsx';
+import { Planned } from './planned.tsx';
 import { SendEmail } from './send-email.tsx';
 import { sentWords } from './sent-words.ts';
 import { ContactTimeline } from './timeline.tsx';
@@ -201,6 +202,7 @@ function Person({
       {isWide && timeline}
       <Stack key="details" gap="large">
         <FieldTabs contact={contact} about={about.data} />
+        {(may('campaigns.view') || may('emails.view')) && <Planned contact={contact} />}
         {ownCards.map(({ id, Part }) => (
           <Section key={id} title={text[id]}>
             <Part {...parts} about={about.data} change={change} />

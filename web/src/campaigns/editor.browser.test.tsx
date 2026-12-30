@@ -135,6 +135,8 @@ const sources = [
 let round = 0;
 
 interface Options {
+  /** The steps of the versions that were live. */
+  live?: CampaignStep[];
   start?: CampaignStart;
   steps?: CampaignStep[];
   spam?: CampaignStep[];
@@ -312,7 +314,7 @@ async function open({
       return Response.json({ people: [waits], more: false });
     }
     if (String(path).includes('/versions/')) {
-      return Response.json({ content: { ...draft, steps: usual.slice(0, 2) } });
+      return Response.json({ content: { ...draft, steps: options.live ?? usual.slice(0, 2) } });
     }
     if (request?.method === 'PUT') {
       saved = JSON.parse(String(request.body)).content;
@@ -1425,6 +1427,26 @@ test('a live campaign shows what came of each step, and who is there', async () 
   await vi.waitFor(() =>
     expect(looked.some((path) => path.includes('/results?version=2&days=7'))).toBe(true),
   );
+});
+
+test('an address with a step opens it, until someone chooses another version', async () => {
+  const router = await open({ state: isLive, search: '?version=2&step=two' });
+  await expect.element(page.getByText('Ada Jansen')).toBeVisible();
+  expect(looked.at(-1)).toContain('step=two');
+  expect(at('two').getAttribute('aria-pressed') ?? at('two').ariaExpanded).toBe('true');
+  expect(focused()).toBe('two');
+  await page.getByRole('button', { name: 'Draft' }).click();
+  await vi.waitFor(() => expect(router.state.location.search).toBe('?version=draft'));
+});
+
+test('a step far away comes out from under the settings', async () => {
+  const live = Array.from({ length: 9 }, (_, index) => email(`far-${index}`));
+  await open({ state: isLive, live, search: '?version=2&step=far-8' });
+  await vi.waitFor(() => {
+    const step = at('far-8').getBoundingClientRect();
+    const seen = document.elementFromPoint(step.right - 5, step.top + step.height / 2);
+    expect(at('far-8').contains(seen)).toBe(true);
+  });
 });
 
 test('someone finds a person and who left', async () => {

@@ -2,8 +2,10 @@ import { sql, type Kysely, type SqlBool } from 'kysely';
 
 import type { Database, User } from '@vocator/plugin-kit/server';
 
+import { findApp } from './app-rights.ts';
 import type { AppName } from './contact-events.ts';
 import { reachedLimit, type ReachedAt } from './email-limit.ts';
+import { findUser } from './permissions.ts';
 import type { EmailSource } from './sending.ts';
 import { sure } from './sure.ts';
 import type { EmailKind } from './unsubscribing.ts';
@@ -53,7 +55,7 @@ const patience = 1000;
 const sampleSize = 20_000;
 
 /** The reason that someone does not get it, or null when they do. It goes with `contacts`. */
-const reasonFor = (
+export const reasonFor = (
   { emailId, kind, without, again, limit }: Audience,
   user: Reader,
 ) => sql<SkipReason | null>`
@@ -80,6 +82,34 @@ const isIn = ({ segments }: Audience) => sql<SqlBool>`exists (
   select from segment_members member
   where member.contact_id = contacts.id and member.segment_id = any(${segments}::uuid[])
 )`;
+
+/** Without a word from the page for so long, nobody is sending from it any more. */
+const mostSilence = 60;
+
+/** Pauses what was being sent from a page that is closed now. */
+export const pauseClosed = (db: Kysely<Database>) =>
+  db
+    .updateTable('broadcasts')
+    .set({ status: 'paused', problem: 'closed' })
+    .where('way', '=', 'browser')
+    .where('status', 'in', ['planned', 'sending'])
+    .where('seenAt', '<', sql<Date>`now() - ${mostSilence} * interval '1 second'`)
+    .execute();
+
+/** The user or the app that sends a broadcast, or nothing when they may not do that any more. */
+export async function senderOf(
+  db: Kysely<Database>,
+  { userId, app }: { userId: string | null; app: AppName | null },
+) {
+  // Their role can be another one by now, and so can what the app may do.
+  const user = app
+    ? await findApp(db, app.id, userId)
+    : userId
+      ? await findUser(db, userId)
+      : undefined;
+  const needed = ['emails.broadcast', 'segments.view', 'contacts.view'];
+  return user && needed.every((permission) => user.may(permission)) ? user : undefined;
+}
 
 interface Row {
   reason: SkipReason | null;

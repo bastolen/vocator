@@ -24,6 +24,7 @@ import {
   pauseWhenManyFail,
   tellAboutPauses,
 } from './campaign-pauses.ts';
+import { createPlanned } from './campaign-planned.ts';
 import { readGiven, type Given, type PluginStarts } from './campaign-plugin-starts.ts';
 import type { CampaignSteps } from './campaign-steps.ts';
 import { momentOf, nextAllowed } from './campaign-time.ts';
@@ -781,6 +782,7 @@ export function createCampaignRuns({
     startWithApp,
     momentFor: dueAt,
     findExit: exits.findExit,
+    readPlanned: createPlanned({ rules, timeZone, momentFor: dueAt }),
 
     /** Does everything whose time has come, for the command `campaign:run`. */
     async run(signal: AbortSignal, log: Pick<Console, 'log' | 'error'>) {

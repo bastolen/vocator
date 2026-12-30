@@ -15,7 +15,6 @@ import type {
   SplitSettings,
   SystemSettings,
   UntilSettings,
-  WaitSettings,
 } from './campaign-content.ts';
 import { elsePath } from './campaign-content.ts';
 import { eventFields, givenWith, lastEvent } from './campaign-events.ts';
@@ -25,7 +24,7 @@ import { deletesContact, endsHere, waysOf } from './campaign-paths.ts';
 import { valuesOf, type CampaignRuns, type Context } from './campaign-runs.ts';
 import type { CampaignSteps } from './campaign-steps.ts';
 import { writeRequest } from './campaign-system.ts';
-import { momentOf } from './campaign-time.ts';
+import { fieldsOfTime, momentOf } from './campaign-time.ts';
 import { limitOf } from './campaign-waits.ts';
 import { takePath } from './campaign-work.ts';
 import { noContact } from './contacts.ts';
@@ -486,16 +485,4 @@ export function addTestRoutes(router: Router, options: Options) {
       problem: contact.email ? refusalFor(contact, kind) : ('no-address' as const),
     };
   }
-}
-
-/** The contact fields and answers that decide when it is the turn of a step. */
-function fieldsOfTime({ type, when, settings }: CampaignStep) {
-  const time = type === 'wait' ? (settings as WaitSettings) : when;
-  if (!time) {
-    return [];
-  }
-  return [
-    ...('field' in time && time.field ? [time.field] : []),
-    ...(time.ownZone ? ['contact:time_zone'] : []),
-  ];
 }

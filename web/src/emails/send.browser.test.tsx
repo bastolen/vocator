@@ -39,6 +39,7 @@ const base: Broadcast = {
 };
 
 interface Options {
+  search?: string;
   broadcasts?: Partial<Broadcast>[];
   count?: object;
   versions?: { number: number }[];
@@ -47,7 +48,14 @@ interface Options {
   answer?: (path: string, body: Json) => object;
 }
 
-function open({ broadcasts = [], count, versions, may = () => true, answer }: Options = {}) {
+function open({
+  broadcasts = [],
+  count,
+  versions,
+  may = () => true,
+  answer,
+  search = '',
+}: Options = {}) {
   const sent: { path: string; body: Json }[] = [];
   const list = broadcasts.map((one) => ({ ...base, ...one }));
   vi.spyOn(window, 'fetch').mockImplementation(async (input, init) => {
@@ -73,7 +81,7 @@ function open({ broadcasts = [], count, versions, may = () => true, answer }: Op
   const email = { id: 'e1', name: 'News', versions: versions ?? [{ number: 3 }] };
   root.render(
     <LanguageProvider>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[`/${search}`]}>
         <UserContext value={{ may } as unknown as CurrentUser}>
           <Send email={email as unknown as Email} canEmail />
         </UserContext>
@@ -99,6 +107,12 @@ async function choose(name: string) {
   await page.getByRole('checkbox', { name: new RegExp(`^${name}`) }).click();
   document.querySelector<HTMLElement>(':popover-open')?.hidePopover();
 }
+
+test('an address with a broadcast goes to that one', async () => {
+  const broadcasts = ['one', 'two'].map((id) => ({ id, status: 'planned' as const }));
+  open({ broadcasts, search: '?tab=send&broadcast=two' });
+  await vi.waitFor(() => expect(document.activeElement?.id).toBe('two'));
+});
 
 test('it shows how many people get it and why others do not, and sends after a question', async () => {
   const skipped = { unsubscribed: 30, 'no-address': 1 };
