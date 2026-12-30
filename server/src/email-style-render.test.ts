@@ -68,6 +68,15 @@ test('an email without style is exactly the same as before there was style', asy
   }
 });
 
+test('a heading and a quote have their size where Outlook on Windows looks for it', async () => {
+  const style = { fontSize: 30, lineHeight: 2, color: '#aa0000' };
+  const quote = { id: 'q', type: 'quote', style, lines: [{ text: [words('Fun')] }] } as Leaf;
+  const html = await htmlOf(email([leaf.heading(style), quote]));
+  expect(styleOf(html, /h1 [^>]*>/)).toContain('font-size:30px;line-height:60px');
+  const cell = styleOf(html, /td align="left" style="border-left[^>]*>/);
+  expect(cell).toMatch(/font-family:.*font-size:30px.*color:#aa0000.*line-height:60px/);
+});
+
 test('every option of a text and a heading is in the HTML', async () => {
   const style: Style = {
     ...{ color: '#aa0000', background: '#00aa00', font: 'georgia', fontSize: 21, lineHeight: 2 },

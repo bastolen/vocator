@@ -379,7 +379,7 @@ test('the preview has headers of its own', async () => {
   const nobody = await (await send(`${path}/${id}/preview?person=nobody`)).text();
   expect(nobody).toContain('for you');
   // Marketing gets a line to unsubscribe, but not for sending it in another way.
-  const line = /<div lang="en"[^>]*>You get this email[^]*?<\/div>/;
+  const line = /<div lang="en"><table[^]*?>You get this email[^]*?<\/div>/;
   expect(nobody).toMatch(line);
   const { html } = await (await send(`${path}/${id}/html`)).json();
   expect(html).toBe(nobody.replace(line, ''));

@@ -483,6 +483,8 @@ const homes: Home[] = [
       ['text', ' > div'],
       ['list', ' > div'],
       ['quote', ' > div'],
+      ['quote', ' > div > table > tr > td'],
+      ['quote', ' > div > table > tbody > tr > td'],
       ['heading', ' > div'],
       ['heading', ' > div > *'],
       ['button', `${cell} > *`],
@@ -756,6 +758,15 @@ function toTree(
                   tagName: 'mj-style',
                   attributes: { inline: 'inline' },
                   content: '.v-full a { display: block !important }\n',
+                },
+              ]
+            : []),
+          // Outlook on Windows adds half an inch to each level of a list.
+          ...(leaves.some(({ type }) => type === 'list')
+            ? [
+                {
+                  tagName: 'mj-raw',
+                  content: `<!--[if mso]><style>.v-items{margin-${rightToLeft ? 'right' : 'left'}:-24px !important}</style><![endif]-->`,
                 },
               ]
             : []),
@@ -1048,7 +1059,8 @@ function draw(block: Leaf, groups: Group[], tools: Tools): Node | Node[] {
           ...(!bold && { 'font-weight': '400' }),
           ...css.add('heading', block.style, `&{${around}${chosen}}`, fontSize),
         },
-        content: `<h${level} style="margin:0;font-size:inherit;line-height:inherit${weight}">${breaks(write(block.text, put, safe))}</h${level}>`,
+        // Outlook on Windows does not know `inherit`, and gives each level a size of its own.
+        content: `<h${level} style="margin:0;font-size:${px(fontSize)};line-height:${pixelsHigh}${weight}">${breaks(write(block.text, put, safe))}</h${level}>`,
       };
     }
     case 'text':
@@ -1084,7 +1096,15 @@ function draw(block: Leaf, groups: Group[], tools: Tools): Node | Node[] {
             fontSize,
           ),
         },
-        content: drawQuote(block, inside, safe, { start: sure(start), side: align, color }),
+        content: drawQuote(block, inside, safe, {
+          ...{ start: sure(start), side: align, color },
+          words: {
+            ...words,
+            color,
+            'line-height': pixelsHigh,
+            ...(bold && { 'font-weight': '700' }),
+          },
+        }),
       };
     }
     case 'button': {
@@ -1163,12 +1183,20 @@ const paragraphs = (lines: Line[], html: (parts: Part[]) => string) =>
     .map(({ text }, index) => `<p style="margin:${index ? 16 : 0}px 0 0">${html(text)}</p>`)
     .join('');
 
-/** In a table, because Outlook only draws the line and the space around it at a cell. */
+/**
+ * In a table, because Outlook only draws the line and the space around it at a cell. Text in a table
+ * does not get its look from around the table there, so the cell has it too.
+ */
 function drawQuote(
   { look, by }: Quote,
-  words: string,
+  inside: string,
   safe: (text: string) => string,
-  { start, side, color }: { start: string; side: string; color: string },
+  {
+    start,
+    side,
+    color,
+    words,
+  }: { start: string; side: string; color: string; words: Record<string, string> },
 ) {
   const line = `3px solid ${color}`;
   // The softer colour is only sure to be readable next to the usual one.
@@ -1180,7 +1208,7 @@ function drawQuote(
   const name = by?.trim();
   return (
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>` +
-    `<td align="${side}" style="${cell}"><blockquote style="margin:0">${words}</blockquote>${
+    `<td align="${side}" style="${cell};${writeCss(words)}"><blockquote style="margin:0">${inside}</blockquote>${
       name
         ? `<p style="margin:8px 0 0;font-size:14px;line-height:22px;color:${soft}">${safe(name)}</p>`
         : ''
@@ -1198,7 +1226,7 @@ function drawList(list: List, html: (parts: Part[]) => string, side: string) {
         list.ordered && list.reversed && !inside ? ` value="${numberAt(list, first, index)}"` : '';
       return `<li${value} style="margin:0 0 4px">${html(text)}${items.length ? write(items, true) : ''}</li>`;
     });
-    return `<${tag}${start ? ` start="${first}"` : ''} style="margin:${inside ? '4px' : 0} 0 0;margin-${side}:24px;padding:0">${items.join('')}</${tag}>`;
+    return `<${tag} class="v-items"${start ? ` start="${first}"` : ''} style="margin:${inside ? '4px' : 0} 0 0;margin-${side}:24px;padding:0">${items.join('')}</${tag}>`;
   };
   return write(nest(list.items), false);
 }

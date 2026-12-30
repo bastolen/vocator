@@ -67,6 +67,10 @@ test('a table can have a header column, stripes and a caption', async () => {
   expect(all.page.match(/<th scope="row"/g)).toHaveLength(3);
   expect(all.page.match(/<th scope="col"/g)).toHaveLength(2);
   expect(all.page).toMatch(/<caption style="[^"]*">Prices for friend<\/caption>/);
+  // Outlook on Windows would put the caption at the top of the email.
+  expect(all.page).toMatch(
+    /<!--\[if mso\]><tr><td colspan="2" [^>]*>Prices for friend<\/td><\/tr><!\[endif\]--><!--\[if !mso\]><!--><caption/,
+  );
   // Only the second row under the header.
   expect(all.page.match(/bgcolor="#f2f2f2"/g)).toHaveLength(2);
   expect(all.plain).toMatch(/^Prices for friend\nClass/);

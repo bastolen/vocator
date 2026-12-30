@@ -299,6 +299,8 @@ test('a quote has its line at the start, and a pull quote is large with the name
   const large = fillHtml(pull.html, {});
   expect(large).toContain('<td align="center" style="border-top:3px');
   expect(large).toMatch(/<div\s+style="[^"]*font-size:22px;line-height:32px;text-align:center/);
+  // Outlook on Windows does not take these from around the table.
+  expect(large).toMatch(/<td align="center" style="[^"]*font-size:22px;[^"]*line-height:32px/);
   expect(large).not.toMatch(/<\/blockquote><p/);
   const arabic = await render(email([{ ...quote, lines: [line(text('مرحبا'))] }], [text('مرحبا')]));
   expect(fillHtml(arabic.html, {})).toContain('border-right:3px');
@@ -358,21 +360,26 @@ test('a list has levels, a first number, and can count down', async () => {
     return { page, list: sure(page.match(/<[ou]l[^]*<\/[ou]l>/))[0], plain: fill(plain, {}) };
   };
   const bullets = await show({});
-  expect(bullets.list.replace(/ style="[^"]*"/g, '')).toBe(
+  expect(bullets.list.replace(/ (class|style)="[^"]*"/g, '')).toBe(
     '<ul><li>One<ul><li>In<ul><li>Deep</li></ul></li></ul></li><li>Two</li><li>Three</li></ul>',
   );
-  // Outlook on Windows does nothing with padding here.
-  expect(bullets.list).toMatch(/^<ul style="[^"]*margin-left:24px;padding:0/);
+  // Outlook on Windows does nothing with padding here, and adds its own space to the margin.
+  expect(bullets.page).toContain(
+    '<!--[if mso]><style>.v-items{margin-left:-24px !important}</style><![endif]-->',
+  );
+  expect(bullets.list).toMatch(/^<ul class="v-items" style="[^"]*margin-left:24px;padding:0/);
   expect(bullets.plain).toBe('- One\n   - In\n      - Deep\n- Two\n- Three');
   const five = await show({ ordered: true, start: 5 });
-  expect(five.list).toMatch(/^<ol start="5"/);
+  expect(five.list).toMatch(/^<ol class="v-items" start="5"/);
   expect(five.plain).toBe('5. One\n   1. In\n      1. Deep\n6. Two\n7. Three');
   // Not every email program knows `reversed`, so every item has its number.
   const down = await show({ ordered: true, reversed: true });
   expect(down.list).not.toMatch(/reversed|start=/);
   expect(down.list.match(/value="\d+"/g)).toEqual(['value="3"', 'value="2"', 'value="1"']);
   expect(down.plain).toBe('3. One\n   1. In\n      1. Deep\n2. Two\n1. Three');
-  expect((await show({}, 'مرحبا بكم')).list).toMatch(/^<ul style="[^"]*margin-right:24px/);
+  const arabic = await show({}, 'مرحبا بكم');
+  expect(arabic.list).toMatch(/^<ul class="v-items" style="[^"]*margin-right:24px/);
+  expect(arabic.page).toContain('.v-items{margin-right:-24px !important}');
   expect((await show({ ordered: true, reversed: true, start: 10 })).plain).toMatch(/^10\. One/);
   const wrong = { id: 'a', type: 'list', items: [item('x', 5)] };
   expect(Content.safeParse({ ...email([]), blocks: [wrong] }).success).toBe(false);
