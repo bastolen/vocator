@@ -67,12 +67,14 @@ export const Examples = meta.story(function Example() {
 export const UpdatesTheNews = Examples.extend({
   tags: ['!autodocs'],
   play: async () => {
+    // It fades in, which can take a while on a busy computer.
+    const slow = { timeout: 5000 };
     const news = toast({ kind: 'busy', title: 'Copying 12 contacts' });
-    await waitFor(() => expect(screen.getByText('Copying 12 contacts')).toBeVisible());
+    await waitFor(() => expect(screen.getByText('Copying 12 contacts')).toBeVisible(), slow);
     news.update({ kind: 'done', title: '12 contacts copied' });
-    await waitFor(() => expect(screen.getByText('12 contacts copied')).toBeVisible());
+    await waitFor(() => expect(screen.getByText('12 contacts copied')).toBeVisible(), slow);
     await expect(screen.queryByText('Copying 12 contacts')).toBeNull();
     news.close();
-    await waitFor(() => expect(screen.queryByText('12 contacts copied')).toBeNull());
+    await waitFor(() => expect(screen.queryByText('12 contacts copied')).toBeNull(), slow);
   },
 });

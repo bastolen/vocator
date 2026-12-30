@@ -46,9 +46,10 @@ of your other worktrees are in the same place.
 
 ## Work on two things at once
 
-Give each its own folder with `git worktree`. They all use the PostgreSQL and the inbox of the main
-folder, but each has a database of its own. Choose its name and another port in the `.env` of the second
-folder:
+Give each its own folder with `git worktree`, for example in `.claude/worktrees` or `.local`. Git, the
+checks and everything that reloads by itself skip both. The folders all use the PostgreSQL and the inbox
+of the main folder, but each has a database of its own. Choose its name and another port in the `.env` of
+the second folder:
 
 ```bash
 DEV_DATABASE=vocator_contacts

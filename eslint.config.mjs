@@ -28,7 +28,8 @@ const ignoreConfig = globalIgnores([
   '**/.astro/**',
   'plugins/**',
   'docker/**',
-  '.worktrees/**',
+  '.local/**',
+  '.claude/worktrees/**',
 ]);
 
 /** ESLint's recommended rules plus Airbnb's rules for JavaScript, React and TypeScript. */
