@@ -33,6 +33,14 @@ const router = createBrowserRouter(
   { basename: loggedIn ? basename : undefined },
 );
 
+// The text of an email or a page in the editor can be smaller than a field. An iPhone zooms in when someone
+// taps in it, and then the sides of the screen are gone. This stops that, and two fingers still zoom there.
+// Other browsers would stop those too, so it is only for iOS, the only one that knows this property.
+if (CSS.supports('-webkit-touch-callout', 'none')) {
+  const viewport = sure(document.querySelector<HTMLMetaElement>('meta[name=viewport]'));
+  viewport.content += ', maximum-scale=1';
+}
+
 createRoot(sure(document.getElementById('root'))).render(
   <StrictMode>
     <LanguageProvider>
