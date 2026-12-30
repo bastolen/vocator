@@ -72,6 +72,9 @@ export function CodeStep({
     void send();
   });
 
+  // Someone can type right away. This comes after the title of the screen, which takes the focus too.
+  useEffect(() => field.current?.focus(), [way]);
+
   function choose(next: Way) {
     clear();
     setCode('');
@@ -126,7 +129,6 @@ export function CodeStep({
                 autoComplete="off"
                 autoCapitalize="none"
                 spellCheck={false}
-                autoFocus
                 maxLength={20}
                 required
                 value={code}
@@ -139,7 +141,6 @@ export function CodeStep({
                 ref={field}
                 label={text.code}
                 height={48}
-                autoFocus
                 value={code}
                 error={problem}
                 onType={setCode}
