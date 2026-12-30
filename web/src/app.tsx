@@ -71,6 +71,7 @@ import { PatternsPage } from './patterns/patterns-page.tsx';
 import { PhoneMenu } from './phone-menu.tsx';
 import { PluginPartsProvider } from './plugin-parts.tsx';
 import { PluginScreen } from './plugin-screen.tsx';
+import { ScreenName } from './screen-name.tsx';
 import { NewSegment } from './segments/new-segment.tsx';
 import { SegmentPage } from './segments/segment-page.tsx';
 import { SegmentsPage } from './segments/segments-page.tsx';
@@ -205,6 +206,7 @@ function Workspace({
     <PluginPartsProvider plugins={plugins ?? []}>
       <div data-app className="flex min-h-screen flex-col">
         <SkipLink to="content" />
+        <ScreenName />
         <div className="contents max-sm:hidden">
           <TopMenu
             logo={

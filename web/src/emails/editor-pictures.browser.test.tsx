@@ -71,7 +71,7 @@ async function open(...start: Block[]) {
   };
   // News of the test before this one stays until someone closes it.
   await vi.waitFor(() => {
-    const news = sure(document.querySelector('[aria-label=News]'));
+    const news = sure(document.querySelector('[aria-label=Notifications]'));
     for (const button of news.querySelectorAll('button')) {
       button.click();
     }

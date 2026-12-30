@@ -116,6 +116,10 @@ test('an administrator has 11 pages, and the tabs of a page are links', async ()
   await expect.poll(() => document.title).toBe('Status | Server | Vocator');
   await tabs.getByRole('link', { name: 'Network' }).click();
   await expect.poll(address).toBe('/settings/server/network');
+  // A screen reader hears where it is now.
+  await expect
+    .element(page.getByRole('status').filter({ hasText: /^Network \| Server$/ }))
+    .toBeInTheDocument();
   await expect
     .element(menu.getByRole('link', { name: 'Server' }))
     .toHaveAttribute('aria-current', 'page');
