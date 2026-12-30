@@ -12,7 +12,10 @@ import { SegmentsPage } from './segments-page.tsx';
 import type { Segment } from './use-segments.ts';
 
 const at = '2027-01-09T09:00:00Z';
-const about = { subjects: [], tags: [], owners: [], segments: [] };
+const city = {
+  ...{ on: 'contact:city', kind: 'text', title: 'City', titles: {}, options: [], sensitive: false },
+};
+const about = { subjects: [city], tags: [], owners: [], segments: [] };
 const history = {
   unit: 'week',
   points: [
@@ -160,4 +163,31 @@ test('going back shows the list again, with the arrow and with the browser', asy
     await expect.element(title('Segments')).toBeVisible();
     await expect.element(page.getByRole('cell', { name: '1,204' })).toBeVisible();
   }
+});
+
+test('someone changes the rules and saves them, and can go on from there', async () => {
+  const rule = { on: 'contact:city', is: 'is', value: 'Utrecht' };
+  await open('/segments/one?tab=rules', { rules: { match: 'all', rules: [rule] } } as never);
+  const value = page.getByRole('textbox', { name: 'Value' });
+  const save = page.getByRole('button', { name: 'Save', exact: true });
+  await expect.element(save).toBeDisabled();
+  await value.fill('Ede');
+  answer = () => Response.json({ code: 'other', message: 'Not now' }, { status: 500 });
+  await save.click();
+  await see('Not now');
+  await expect.element(value).toHaveValue('Ede');
+  answer = () => Response.json({ id: 'one' });
+  await save.click();
+  await expect.element(save).toHaveAttribute('aria-disabled', 'true');
+  await expect.element(save).toHaveFocus();
+  expect(sent.at(-1)).toEqual({ rules: { match: 'all', rules: [{ ...rule, value: 'Ede' }] } });
+  expect(sent).toHaveLength(2);
+});
+
+test('a rule that is not finished is not saved, and gets the focus', async () => {
+  await open('/segments/one?tab=rules');
+  await page.getByRole('button', { name: 'Add a rule' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect.element(page.getByRole('button', { name: /What the rule is about/ })).toHaveFocus();
+  expect(sent).toHaveLength(0);
 });
