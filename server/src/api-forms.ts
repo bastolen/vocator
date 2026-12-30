@@ -109,7 +109,7 @@ const Paragraph = z.object({
 const Image = z.object({
   type: z.literal('image'),
   url: z.string(),
-  alt: z.string().describe('What is in the picture. Empty when it is only decoration.'),
+  alt: z.string().describe('The alt text of the picture. Empty when it has none.'),
   ...{ width: z.int(), height: z.int(), showIf },
 });
 const leaves = [ShownQuestion, Heading, Paragraph, Image] as const;

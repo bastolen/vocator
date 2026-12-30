@@ -90,7 +90,7 @@ export const firstNumber = { least: 0, most: 9999 };
 export const spacerHeight = { least: 4, most: 200, standard: 20 };
 /** A picture from the library, by its id. */
 const picture = z.uuid().toLowerCase();
-/** Without it, nobody said yet what is in the picture. Empty when it is only decoration. */
+/** What is in the picture, if someone wants to say so. */
 const alt = Words(500).optional();
 /** How many pictures of a gallery are next to each other. */
 export const perRow = [2, 3, 4] as const;
@@ -510,10 +510,8 @@ export interface Problem {
     | 'only-pages'
     /** On a page: a block for emails, or a synced pattern with one or with a merge tag. */
     | 'only-emails'
-    | 'alt'
     | 'summary'
     | 'network'
-    | 'name'
     /** A menu without links, or with a link without a text. */
     | 'menu'
     | 'menu-text'
@@ -755,17 +753,11 @@ function pictureProblems(block: Image | Gallery | Video, knownFields?: KnownFiel
   if (!pictures.length) {
     return [{ at, problem: 'picture' }];
   }
-  return pictures.flatMap(({ alt, link }, index): Problem[] => {
+  return pictures.flatMap(({ link }, index): Problem[] => {
     const place = type === 'gallery' ? { place: index + 1 } : {};
     const isLink = type === 'video' || Boolean(link?.trim());
     const wrong = isLink && linkProblem((link ?? '').trim(), knownFields);
-    return [
-      // A link has to say where it goes, so its picture is never only decoration.
-      ...(alt === undefined || (isLink && !alt.trim())
-        ? [{ at, problem: 'alt' as const, ...place }]
-        : []),
-      ...(wrong ? [{ at: `${at}-link`, problem: wrong, ...place }] : []),
-    ];
+    return wrong ? [{ at: `${at}-link`, problem: wrong, ...place }] : [];
   });
 }
 
@@ -839,9 +831,6 @@ export function findBlockProblems(blocks: Block[], known?: KnownFields): Problem
       if (leaf.type === 'social') {
         if (!leaf.links.length) {
           problems.push({ at: leaf.id, problem: 'network' });
-        }
-        if (leaf.links.some(({ name }) => !name.trim())) {
-          problems.push({ at: leaf.id, problem: 'name' });
         }
         const problem = firstWrong(leaf.links, known);
         if (problem) {

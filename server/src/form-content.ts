@@ -137,7 +137,7 @@ const leaves = [
   z.object({ id, showIf, type: z.literal('paragraph'), lines: z.array(Line).max(500) }),
   z.object({
     ...{ id, showIf, type: z.literal('image'), picture: z.uuid().toLowerCase().optional() },
-    /** Without it, nobody said yet what is in the picture. Empty when it is only decoration. */
+    /** What is in the picture, if someone wants to say so. */
     alt: Words(500).optional(),
   }),
 ] as const;

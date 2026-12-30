@@ -43,7 +43,7 @@ export function drawSocial(block: Social, drawing: Drawing): Node {
       return {
         tagName: 'mj-social-element',
         attributes: { src: src(one.network), alt: name, ...(link && { href: safe(link) }) },
-        ...(named && { content: extra ? `<span style="${extra}">${name}</span>` : name }),
+        ...(named && name && { content: extra ? `<span style="${extra}">${name}</span>` : name }),
       };
     }),
   };

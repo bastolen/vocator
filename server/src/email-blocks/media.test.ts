@@ -135,8 +135,17 @@ test('align and corners are in the email, and left becomes right in Arabic', asy
   expect(await page('Clay')).toMatch(/<img[^>]*border-radius:12px/);
 });
 
-test('decoration has an empty alt text, and nothing in the plain text', async () => {
-  const { html, plain } = await draw(email({ ...image, alt: '' }));
+test.each([undefined, ''])('without an alt text it is empty: %j', async (alt) => {
+  const pictures = [{ picture: wide, alt }];
+  const { html } = await draw(email({ ...gallery, pictures }, { ...video, alt }));
+  expect(imagesOf(html)).toHaveLength(2);
+  for (const img of imagesOf(html)) {
+    expect(img).toContain('alt=""');
+  }
+});
+
+test('an image without an alt text has nothing in the plain text', async () => {
+  const { html, plain } = await draw(email({ ...image, alt: undefined }));
   expect(imagesOf(html)[0]).toContain('alt=""');
   expect(plain).toBe('');
 });
@@ -311,14 +320,13 @@ test('the code of these blocks gives the same pictures', async () => {
 test('what is missing in these blocks', () => {
   const problems = (block: object) =>
     findProblems(email(block)).map(({ at, ...rest }) => [at, rest]);
-  for (const block of [image, gallery, cover, video, { ...image, alt: '' }, { ...image, link }]) {
+  const silent = { ...gallery, pictures: [{ picture: wide }, { picture: wide, link }] };
+  const without = [image, { ...image, link }, video].map((block) => ({ ...block, alt: undefined }));
+  for (const block of [image, gallery, cover, video, { ...image, link }, silent, ...without]) {
     expect(problems(block), JSON.stringify(block)).toEqual([]);
   }
   expect(problems({ id: 'i', type: 'image' })).toEqual([['i', { problem: 'picture' }]]);
   expect(problems({ ...gallery, pictures: [] })).toEqual([['g', { problem: 'picture' }]]);
-  expect(problems({ ...image, alt: undefined })).toEqual([['i', { problem: 'alt' }]]);
-  // A link that says nothing.
-  expect(problems({ ...image, alt: '', link })).toEqual([['i', { problem: 'alt' }]]);
   expect(problems({ ...image, link: 'example' })).toEqual([['i-link', { problem: 'link' }]]);
   expect(
     problems({
@@ -328,10 +336,7 @@ test('what is missing in these blocks', () => {
         { picture: wide, link: 'x' },
       ],
     }),
-  ).toEqual([
-    ['g', { problem: 'alt', place: 2 }],
-    ['g-link', { problem: 'link', place: 2 }],
-  ]);
+  ).toEqual([['g-link', { problem: 'link', place: 2 }]]);
   expect(problems({ ...cover, blocks: [] })).toEqual([['c', { problem: 'empty' }]]);
   expect(problems({ ...cover, picture: undefined })).toEqual([['c', { problem: 'picture' }]]);
   const [heading, , button] = cover.blocks;
@@ -341,7 +346,6 @@ test('what is missing in these blocks', () => {
   const row = columns([], [{ ...heading, text: [] }]);
   expect(problems({ ...cover, blocks: [row] })).toEqual([['h', { problem: 'empty' }]]);
   expect(problems({ ...video, link: '' })).toEqual([['v-link', { problem: 'link' }]]);
-  expect(problems({ ...video, alt: undefined })).toEqual([['v', { problem: 'alt' }]]);
   expect(problems({ ...video, picture: undefined })).toEqual([['v', { problem: 'picture' }]]);
 });
 

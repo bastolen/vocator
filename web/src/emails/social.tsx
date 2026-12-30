@@ -131,7 +131,6 @@ export function SocialBlock({
                       <Field
                         label={text.networkName}
                         hint={index ? undefined : text.networkNameHint}
-                        error={hasError && !name.trim() ? text.nameMissing : undefined}
                         autoComplete="off"
                         maxLength={100}
                         value={name}

@@ -112,7 +112,7 @@ need permission to see contacts for this.
 ## Draft and publish
 
 Everything you change is saved in the draft. Visitors get the published version, so nothing changes for them until you
-choose **Publish**. When something is not finished, such as a picture without alt text, Vocator says what it is and
+choose **Publish**. When something is not finished, such as a button without a link, Vocator says what it is and
 brings you there.
 
 With **Discard changes**, the draft is the same as the published version again. Vocator keeps the draft and the published

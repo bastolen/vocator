@@ -151,7 +151,8 @@ people always see all of it. So never write something like “click here to read
 
 **Social icons** is a row of links to social networks, your website or your email address. Choose **Add a
 network** and write the address of your page there. The name is what a screen reader says and what people
-see when their inbox does not show pictures. You can also show the names next to the icons.
+see when their inbox does not show pictures. Vocator fills in the name of the network. You can change it, or
+leave it empty. You can also show the names next to the icons.
 
 You choose the size of the icons, the space between them and where they stand. They have the main color of the
 theme. The icons come from your own Vocator, so no other website sees who opens your email.
@@ -325,11 +326,9 @@ pictures are there. Vocator says it when a file does not fit, and does not add t
 
 ### Alt text
 
-Write in **Alt text** what someone misses who cannot see the picture. Turn on **Decorative** when the
-picture is only decoration, or when the text next to it says the same. Then a screen reader skips it.
-
-A picture with a link always needs an alt text that says where the link goes. You can only publish when
-every picture has an alt text or is decorative.
+Write in **Alt text** what someone misses who cannot see the picture. When the picture has a link, say where
+the link goes. The alt text is optional: without one, the picture gets an empty `alt`. A screen reader then
+skips the picture, or reads the address when it has a link.
 
 ### Image
 
@@ -383,7 +382,7 @@ An email cannot play a video. So people see a picture with a play button, and th
 video. Vocator draws the play button in the picture, so people see it in every inbox that shows pictures.
 
 The alt text starts as “Watch the video”, with the alt text of the picture behind it. Someone who does not
-load pictures reads this and can still open the video.
+load pictures reads this and can still open the video. You can change it, or leave it empty.
 
 ### What happens to a file
 

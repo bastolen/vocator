@@ -235,7 +235,6 @@ test('a page has to be finished before it is published', async () => {
   expect(problems.map(({ at, problem }: { at: string; problem: string }) => [at, problem])).toEqual(
     [
       ['title', 'empty'],
-      ['image', 'alt'],
       ['field', 'tag'],
       ['image', 'gone'],
       ['picture', 'gone'],
@@ -290,10 +289,17 @@ test('a published page keeps its pictures', async () => {
   const picture = await answer(Promise.resolve(uploaded), 201);
   const id = await make('With pictures', 'pictures');
   const image: Leaf = { id: 'image', type: 'image', picture: picture.id, alt: 'A bowl' };
-  await save(id, { ...content(image), picture: picture.id });
+  const silent: Leaf = { id: 'silent', type: 'image', picture: picture.id };
+  const social: Leaf = {
+    ...{ id: 'social', type: 'social', named: true },
+    links: [{ network: 'x', link: 'https://x.com/clay', name: '' }],
+  };
+  await save(id, { ...content(image, silent, social), picture: picture.id });
   await publish(id);
   const body = await (await visit('/pictures')).text();
   expect(body).toContain(`<img src="${picture.path}" alt="A bowl" width="40" height="20"`);
+  expect(body).toContain(`<img src="${picture.path}" alt="" width="40" height="20"`);
+  expect(body).toMatch(/<img src="\/media\/icons\/x-[^>]* alt=""[^>]*><\/a>/);
   expect(body).toContain(`content="${vocator.publicUrl}${picture.path}"`);
 
   const admin = await vocator.logInAsAdmin();

@@ -10,10 +10,10 @@ import { PictureLook, enter, NoPicture } from './media.tsx';
 export function VideoBlock({ block, label, tools }: { block: Video; label: string; tools: Tools }) {
   const text = useEditorWords(mediaWords);
   const { picture, alt } = block;
-  /** Another thumbnail keeps the text that someone wrote. */
+  /** Another thumbnail keeps the text that someone wrote, also when they made it empty. */
   const choose = (id: string, title?: string) =>
     tools.change(
-      { ...block, picture: id, alt: alt || (title ? text.watchThis(title) : text.watch) },
+      { ...block, picture: id, alt: alt ?? (title ? text.watchThis(title) : text.watch) },
       '',
     );
   return (

@@ -2,7 +2,7 @@ import { ArrowsClockwiseIcon, ImagesIcon, TrashIcon } from '@phosphor-icons/reac
 import { useEffect, useRef, useState } from 'react';
 
 import { useApi } from '@vocator/plugin-kit/screen';
-import { Button, Field, FileField, Loading, Notice, Switch, useWords } from '@vocator/ui-kit';
+import { Button, Field, FileField, Loading, Notice, useWords } from '@vocator/ui-kit';
 
 import { PictureDialog } from './picture-dialog.tsx';
 import { accept, useUpload, type Picture } from './use-upload.ts';
@@ -11,7 +11,7 @@ import { pictureWords } from './words.ts';
 /** How a block refers to a picture. */
 export interface ChosenPicture {
   picture: string;
-  /** For people who do not see it. Empty when it is only decoration, and not there until someone says. */
+  /** For people who do not see it, if someone wants to write it. */
   alt?: string;
 }
 
@@ -22,7 +22,7 @@ export interface PictureFieldProps {
   onChange: (value: ChosenPicture | undefined) => void;
   /** What is wrong, such as that there is no picture yet. */
   error?: string;
-  /** It is a link, so it always needs an alt text. */
+  /** It is a link, so an alt text says where it goes. */
   linked?: boolean;
   /** It is behind text and says nothing by itself, so it has no alt text. */
   background?: boolean;
@@ -89,22 +89,14 @@ export function PictureField({
               {text.remove}
             </Button>
           </div>
-          {!background && !linked && (
-            <Switch
-              label={text.decorative}
-              hint={text.decorativeHint}
-              on={value.alt === ''}
-              onChange={(on) => onChange({ ...value, alt: on ? '' : undefined })}
-            />
-          )}
-          {!background && (linked || value.alt !== '') && (
+          {!background && (
             <Field
               label={text.alt}
               hint={linked ? text.linkedAltHint : text.altHint}
               autoComplete="off"
               maxLength={500}
               value={value.alt ?? ''}
-              onChange={({ target }) => onChange({ ...value, alt: target.value || undefined })}
+              onChange={({ target }) => onChange({ ...value, alt: target.value })}
             />
           )}
         </>

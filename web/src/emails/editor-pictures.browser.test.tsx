@@ -335,3 +335,45 @@ test('someone builds a cover with the keyboard, from only a title to more', asyn
     expect(names).not.toContain(name);
   }
 });
+
+const altField = () => page.getByRole('textbox', { name: 'Alt text (optional)' });
+
+test('an alt text can stay empty, also behind a link', async () => {
+  const link = 'https://example.com';
+  await open({ id: 'a', type: 'image', picture: one, link });
+  go('a');
+  await expect.element(altField()).toHaveValue('');
+  expect(page.getByRole('switch', { name: 'Decorative' }).query()).toBeNull();
+  await altField().fill('A cup');
+  await vi.waitFor(() => expect(blocks[0]).toMatchObject({ alt: 'A cup' }));
+  await altField().clear();
+  await vi.waitFor(() => expect(blocks[0]).toMatchObject({ alt: '' }));
+});
+
+const listed = (id: string) => ({
+  ...saved(id),
+  size: 1,
+  type: 'image/png',
+  createdAt: '2026-01-01T00:00:00Z',
+});
+
+test('another thumbnail does not bring back the alt text that someone took out', async () => {
+  vi.mocked(window.fetch).mockImplementation(async (path) =>
+    Response.json(
+      /\/pictures\/[\da-f-]+$/.test(String(path))
+        ? saved(String(path).slice(-one.length))
+        : String(path).endsWith('/pages')
+          ? { pages: [], publicUrl: '' }
+          : String(path).includes('/pictures')
+            ? { pictures: [one, two].map(listed), total: 2 }
+            : [],
+    ),
+  );
+  await open({ id: 'v', type: 'video', picture: one, alt: 'Watch the video', link: '' });
+  go('v');
+  await altField().clear();
+  await page.getByRole('button', { name: 'Replace' }).click();
+  await page.getByText(`${two}.png`).click();
+  await page.getByRole('button', { name: 'Use picture' }).click();
+  await vi.waitFor(() => expect(blocks[0]).toMatchObject({ picture: two, alt: '' }));
+});
