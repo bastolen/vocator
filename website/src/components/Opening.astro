@@ -1,0 +1,30 @@
+---
+import { quickStart, repository } from '../links';
+import FlowPhone from './FlowPhone.astro';
+import FlowWide from './FlowWide.astro';
+---
+
+<div class="wine">
+  <section class="open w">
+    <h1>Marketing automation you can call your&nbsp;own</h1>
+    <div class="under">
+      <p>
+        Win new people, get to know them, and write to them at the right moment. With landing pages,
+        forms, emails and campaigns that work together.
+      </p>
+      <div class="btns">
+        <a class="btn main" href={quickStart}>
+          Install Vocator
+        </a>
+        <a class="btn" href={repository}>
+          See the code
+        </a>
+      </div>
+    </div>
+  </section>
+  <div class="flow w">
+    <p class="note">An example campaign. A line is as thick as the number of people on it.</p>
+    <FlowWide />
+    <FlowPhone />
+  </div>
+</div>

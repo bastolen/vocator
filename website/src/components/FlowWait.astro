@@ -1,0 +1,39 @@
+---
+import FlowIcon from './FlowIcon.astro';
+
+/** A step that waits, with a dot for each person who is there now (`StepTile` in the UI kit). */
+interface Props {
+  x: number;
+  y: number;
+  time: string;
+  waiting: number;
+  /** Where the dots start. */
+  dots: { x: number; y: number };
+}
+
+const { x, y, time, waiting, dots } = Astro.props;
+const people = Array.from({ length: waiting }, (_, index) => ({
+  x: dots.x + 3.25 + (index % 7) * 9.5,
+  y: dots.y + 3.25 + Math.floor(index / 7) * 9.5,
+}));
+const rows = Math.ceil(waiting / 7);
+---
+
+<rect x={x} y={y} width="86" height="72" rx="10" fill="#722048"></rect>
+<FlowIcon name="clock" x={x + 33} y={y + 14.5} size={20} color="#f8cfc6" />
+<text x={x + 43} y={y + 53.5} fill="#fbefec" font-size="14" font-weight="600" text-anchor="middle">
+  {time}
+</text>
+{people.map((dot) => (
+  <circle cx={dot.x} cy={dot.y} r="3.25" fill="#f7cfc6" />
+))}
+<text
+  x={dots.x + 32}
+  y={dots.y + rows * 9.5 + 16}
+  fill="#fbefec"
+  font-size="13"
+  font-weight="600"
+  text-anchor="middle"
+>
+  {waiting} waiting
+</text>

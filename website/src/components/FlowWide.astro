@@ -1,0 +1,84 @@
+---
+import FlowCard from './FlowCard.astro';
+import FlowPath from './FlowPath.astro';
+import FlowWait from './FlowWait.astro';
+
+const lines = [
+  { path: 'M100 190H400', width: 30 },
+  { path: 'M470 190H530', width: 27 },
+  { path: 'M674 190C702 190 702 75 730 75H1000', width: 14 },
+  { path: 'M674 190C702 190 702 190 730 190H2400', width: 11 },
+  { path: 'M674 190C702 190 702 304 730 304H2400', width: 8 },
+  { path: 'M1011 75C1039 75 1039 45 1067 45H2400', width: 7 },
+  { path: 'M1011 75C1039 75 1039 105 1067 105H2400', width: 6 },
+];
+---
+
+<svg
+  class="flow-wide"
+  width="2640"
+  height="396"
+  viewBox="0 0 2400 360"
+  role="img"
+  aria-label="An example campaign. 131 people ask for a brochure and get it by email. After 3 days the path splits: 52 clicked, 39 opened the email, and 26 did neither. Each group goes on in its own way."
+>
+  {lines.map((line) => (
+    <path d={line.path} fill="none" stroke="#a83a6c" stroke-width={line.width} />
+  ))}
+  <circle class="guest" r="9" fill="#ff6f59" data-path="wide"></circle>
+  <FlowCard
+    x={1}
+    middle={190}
+    icon="form"
+    kind="Form sent"
+    title={['Asks for a brochure']}
+    result="131 runs"
+  />
+  <FlowCard
+    x={196}
+    middle={190}
+    icon="email"
+    kind="Email"
+    title={['Your brochure']}
+    result="60% opened"
+  />
+  <FlowWait x={392} y={154} time="3 days" waiting={14} dots={{ x: 402, y: 234 }} />
+  <FlowCard
+    x={522}
+    middle={190}
+    icon="click"
+    kind="Split on an email"
+    title={['Your brochure']}
+    result="117 runs"
+  />
+  <FlowPath x={730} middle={75} width={85} name="Clicked" people={52} />
+  <FlowPath x={730} middle={190} width={86} name="Opened" people={39} />
+  <FlowPath x={730} middle={304} width={123} name="Everyone else" people={26} />
+  <FlowCard
+    x={859}
+    middle={75}
+    icon="hourglass"
+    kind="Wait until"
+    title={['Signs up for a', 'course']}
+    limit="At most 14 days"
+    result="20 waiting"
+  />
+  <FlowPath x={1067} middle={45} width={80} name="In time" people={18} />
+  <FlowPath x={1067} middle={105} width={104} name="Not in time" people={14} />
+  <FlowCard
+    x={863}
+    middle={190}
+    icon="email"
+    kind="Email"
+    title={['Meet your teacher']}
+    result="64% opened"
+  />
+  <FlowCard
+    x={897}
+    middle={304}
+    icon="email"
+    kind="Email"
+    title={['Still thinking it', 'over?']}
+    result="35% opened"
+  />
+</svg>

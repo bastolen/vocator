@@ -1,0 +1,62 @@
+---
+import FlowCard from './FlowCard.astro';
+import FlowPath from './FlowPath.astro';
+import FlowWait from './FlowWait.astro';
+
+const lines = [
+  { path: 'M171 40V230', width: 30 },
+  { path: 'M171 290V330', width: 27 },
+  { path: 'M171 404C171 431 42 431 42 458V660', width: 14 },
+  { path: 'M171 404C171 431 164 431 164 458V660', width: 11 },
+  { path: 'M171 404C171 431 281 431 281 458V660', width: 8 },
+];
+---
+
+<svg
+  class="flow-phone"
+  viewBox="0 0 342 660"
+  role="img"
+  aria-label="An example campaign. 131 people ask for a brochure and get it by email. After 3 days the path splits: 52 clicked, 39 opened the email, and 26 did neither."
+>
+  {lines.map((line) => (
+    <path d={line.path} fill="none" stroke="#a83a6c" stroke-width={line.width} />
+  ))}
+  <circle class="guest" r="9" fill="#ff6f59" data-path="phone"></circle>
+  <FlowCard
+    x={95}
+    middle={44}
+    icon="form"
+    kind="Form sent"
+    title={['Asks for a brochure']}
+    result="131 runs"
+  />
+  <FlowCard
+    x={95}
+    middle={154}
+    icon="email"
+    kind="Email"
+    title={['Your brochure']}
+    result="60% opened"
+  />
+  <FlowWait x={128} y={222} time="3 days" waiting={14} dots={{ x: 226, y: 238 }} />
+  <FlowCard
+    x={95}
+    middle={361}
+    icon="click"
+    kind="Split on an email"
+    title={['Your brochure']}
+    result="117 runs"
+  />
+  <FlowPath x={1} middle={466} width={85} name="Clicked" people={52} />
+  <FlowPath x={121} middle={466} width={86} name="Opened" people={39} />
+  <FlowPath x={218} middle={466} width={123} name="Everyone else" people={26} />
+  <FlowCard
+    x={1}
+    middle={573}
+    icon="hourglass"
+    kind="Wait until"
+    title={['Signs up for a', 'course']}
+    limit="At most 14 days"
+    result="20 waiting"
+  />
+</svg>

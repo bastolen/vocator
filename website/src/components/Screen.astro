@@ -1,0 +1,37 @@
+---
+interface Props {
+  /** The name of the pictures in `public/screens`. */
+  name: string;
+  alt: string;
+  /** A picture without a light and a dark version. */
+  single?: boolean;
+}
+
+const { name, alt, single = false } = Astro.props;
+const light = single ? '' : '-light';
+const phone = '(max-width: 640px)';
+const dark = '(prefers-color-scheme: dark)';
+---
+
+<picture class="shot">
+  {!single && (
+    <source
+      media={`${phone} and ${dark}`}
+      srcset={`/screens/${name}-phone-dark.webp`}
+      width="1030"
+      height="824"
+    />
+  )}
+  <source media={phone} srcset={`/screens/${name}-phone${light}.webp`} width="1030" height="824" />
+  {!single && (
+    <source media={dark} srcset={`/screens/${name}-dark.webp`} width="1470" height="980" />
+  )}
+  <img
+    src={`/screens/${name}${light}.webp`}
+    width="1470"
+    height="980"
+    loading="lazy"
+    decoding="async"
+    alt={alt}
+  />
+</picture>

@@ -163,7 +163,7 @@ const projectConfig = [
   {
     name: 'vocator/development-packages',
     /** Everything but the server and the plugin kit is built, so it needs no packages later. */
-    files: ['*.config.{mjs,ts}', '{web,ui-kit,emails,docs,examples}/**/*.{js,mjs,ts,tsx}'],
+    files: ['*.config.{mjs,ts}', '{web,ui-kit,emails,docs,website,examples}/**/*.{js,mjs,ts,tsx}'],
     rules: { 'import-x/no-extraneous-dependencies': ['error', { devDependencies: true }] },
   },
   {

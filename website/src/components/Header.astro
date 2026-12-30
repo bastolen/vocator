@@ -1,0 +1,25 @@
+---
+import { docs, repository } from '../links';
+import Logo from './Logo.astro';
+
+interface Props {
+  /** The logo leads to the home page, on every other page. */
+  home?: boolean;
+}
+
+const { home = false } = Astro.props;
+---
+
+<header class="head w">
+  {home ? (
+    <Logo />
+  ) : (
+    <a href="/">
+      <Logo />
+    </a>
+  )}
+  <nav aria-label="Main">
+    <a href={docs}>Docs</a>
+    <a href={repository}>GitHub</a>
+  </nav>
+</header>

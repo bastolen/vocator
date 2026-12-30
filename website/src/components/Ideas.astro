@@ -1,0 +1,58 @@
+---
+const ideas = [
+  {
+    path: ['Sends a form', 'Gets a welcome', 'After 3 days, a tip'],
+    title: 'Welcome new people',
+    text: 'Say hello while you are still on their mind. The next email follows by itself.',
+  },
+  {
+    path: ['Gets a brochure', 'Waits for a sign-up', 'No sign\u2011up? Call'],
+    title: 'Follow up on interest',
+    text: 'Vocator waits for the sign-up. When it does not come, a colleague gets a message to call.',
+  },
+  {
+    path: ['No click in 90 days', 'Gets an offer', 'Still quiet? Stop'],
+    title: 'Win people back',
+    text: 'Find who has not clicked in months, and try once more. Then leave them in peace.',
+  },
+  {
+    path: ['Books a course', '3 days before', 'Gets a reminder'],
+    title: 'Remind people in time',
+    text: 'Count back from any date you know, such as the first lesson or the end of a contract.',
+  },
+  {
+    path: ['Orders in your shop', 'Gets a thank you', 'After 2 weeks, a question'],
+    title: 'Thank your customers',
+    text: 'Your shop tells Vocator about an order, and the order number is in the email.',
+  },
+  {
+    path: ['Has a birthday', 'Gets a wish', 'Again next year'],
+    title: 'Remember birthdays',
+    text: 'Set it up once. It works for everyone whose birthday you know, every year.',
+  },
+];
+---
+
+<section class="tint">
+  <div class="sec w">
+    <h2>Now let it work for everyone</h2>
+    <p class="lead">
+      Six ideas to start with. Each one is a campaign that you draw once, and that runs by itself.
+    </p>
+    <ul class="plays">
+      {ideas.map((idea) => (
+        <li class="play">
+          <ol class="path">
+            {idea.path.map((step) => (
+              <li>
+                <span>{step}</span>
+              </li>
+            ))}
+          </ol>
+          <h3>{idea.title}</h3>
+          <p>{idea.text}</p>
+        </li>
+      ))}
+    </ul>
+  </div>
+</section>

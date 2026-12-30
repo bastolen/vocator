@@ -20,8 +20,8 @@
 Vocator is in English and Dutch.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="website/screens/campaign-dark.webp" />
-  <img src="website/screens/campaign-light.webp" width="880" alt="A live campaign for an open day. 62 people wait until 21 January for the next email." />
+  <source media="(prefers-color-scheme: dark)" srcset="website/public/screens/campaign-dark.webp" />
+  <img src="website/public/screens/campaign-light.webp" width="880" alt="A live campaign for an open day. 62 people wait until 21 January for the next email." />
 </picture>
 
 ## Install
