@@ -10,7 +10,7 @@ import { possibleColleagues } from './colleagues.ts';
 import { Words } from './email-content.ts';
 import { fail } from './errors.ts';
 import type { FormActions } from './form-actions.ts';
-import { FormContent, formLeaves, newForm, questionsIn } from './form-content.ts';
+import { FormContent, newForm, picturesIn, questionsIn } from './form-content.ts';
 import type { FormCounts } from './form-counts.ts';
 import { findFormProblems, type FormProblem } from './form-problems.ts';
 import type { PluginQuestions } from './form-questions.ts';
@@ -448,11 +448,9 @@ function checkNames(published: FormContent, content: FormContent) {
 /** The places where a picture was that someone deleted. */
 async function findGonePictures(
   db: Kysely<Database>,
-  { blocks }: FormContent,
+  content: FormContent,
 ): Promise<FormProblem[]> {
-  const shown = formLeaves(blocks).flatMap((block) =>
-    block.type === 'image' && block.picture ? [{ at: block.id, picture: block.picture }] : [],
-  );
+  const shown = picturesIn(content);
   if (!shown.length) {
     return [];
   }

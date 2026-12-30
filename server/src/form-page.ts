@@ -176,9 +176,22 @@ ${drawSteps(blocks, form)}
 <div class="vf-block vf-buttons">${
       isLong ? `<button type="button" class="vf-back" hidden>${escape(texts.back)}</button>` : ''
     }<button class="vf-send"${isLong ? ` data-next="${escape(texts.next)}"` : ''}>${escape(texts.submit)}</button></div>
-</form>`,
+</form>${drawSending(form)}`,
     form,
   );
+}
+
+/** Lies over the form while it is being sent. The script puts the text in it then, so it is read out. */
+function drawSending({ content: { sending }, pictures }: Page) {
+  const text = sending?.text?.trim();
+  const picture = pictures.get(sending?.picture ?? '');
+  if (!text && !picture) {
+    return '';
+  }
+  const image =
+    picture &&
+    `<img src="${escape(picture.path)}" alt="" width="${picture.width}" height="${picture.height}">`;
+  return `<div class="vf-sending"><div>${image ?? ''}<p role="status"${attribute('data-text', text)}></p></div></div>`;
 }
 
 /** What is around the questions. */

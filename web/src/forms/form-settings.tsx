@@ -7,10 +7,12 @@ import {
   type FormAction,
   stepTextKeys,
   type FormAfter,
+  type FormSending,
   type FormTexts,
 } from '../../../server/src/form-content.ts';
 import type { FormProblem } from '../../../server/src/form-problems.ts';
 import { styleWords } from '../emails/style-words.ts';
+import { PictureField } from '../pictures/picture-field.tsx';
 import { actionWords } from './action-words.ts';
 import { ActionsButton } from './form-actions.tsx';
 import { MoreDialog } from './more-dialog.tsx';
@@ -74,17 +76,20 @@ export const messages = formTextKeys.filter(
 export function FormSettings({
   texts,
   after,
+  sending = {},
   actions = [],
   hasSteps,
   problems,
   say,
   onChange,
   onAfter,
+  onSending,
   onActions,
   ...look
 }: {
   texts: FormTexts;
   after: FormAfter;
+  sending?: FormSending;
   actions?: FormAction[];
   /** Without steps, nobody sees the texts for those. */
   hasSteps: boolean;
@@ -92,6 +97,8 @@ export function FormSettings({
   say: (problem: FormProblem) => string;
   onChange: (change: Partial<FormTexts>) => void;
   onAfter: (change: Partial<FormAfter>) => void;
+  /** Gives nothing when there is no text and no picture any more. */
+  onSending: (sending: FormSending | undefined) => void;
   onActions: (actions: FormAction[]) => void;
 } & Parameters<typeof LookChoice>[0]) {
   const text = useWords(formWords);
@@ -113,12 +120,36 @@ export function FormSettings({
       onChange: ({ target }: { target: { value: string } }) => onChange({ [key]: target.value }),
     };
   };
+  const changeSending = (change: FormSending) => {
+    const { text, picture } = { ...sending, ...change };
+    onSending(text || picture ? { text: text || undefined, picture } : undefined);
+  };
   return (
     <Stack>
       <LookChoice {...look} />
       {buttons.map((key) => (
         <Field key={key} autoComplete="off" {...fieldOf(key)} />
       ))}
+      <h3 className="mt-2 font-semibold">{text.sending}</h3>
+      <Field
+        name="sending-text"
+        autoComplete="off"
+        label={text.sendingText}
+        hint={text.sendingHint}
+        placeholder={text.sendingExample}
+        maxLength={200}
+        value={sending.text ?? ''}
+        onChange={({ target }) => changeSending({ text: target.value })}
+      />
+      <div data-sending-picture>
+        <PictureField
+          background
+          label={text.sendingPicture}
+          value={sending.picture ? { picture: sending.picture } : undefined}
+          error={errorAt('sending-picture')}
+          onChange={(value) => changeSending({ picture: value?.picture })}
+        />
+      </div>
       <h3 className="mt-2 font-semibold">{own.title}</h3>
       <SelectField
         label={text.after}

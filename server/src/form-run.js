@@ -228,6 +228,41 @@ function runForm(main, { canFetch, read, onNew, leave, goUp }) {
   main.addEventListener('input', showValue);
   main.addEventListener('input', sayStarted);
 
+  /** What someone sees while the form is on its way. The styles are in form-layout.css. */
+  function showSending(form, isSending) {
+    main.toggleAttribute('data-sending', isSending);
+    const text = main.querySelector('.vf-sending p');
+    if (text) {
+      text.textContent = isSending ? (text.dataset.text ?? '') : '';
+    }
+    if (!isSending) {
+      form.querySelector('.vf-send').removeAttribute('aria-disabled');
+    }
+  }
+
+  const stateOf = (field) =>
+    ['checkbox', 'radio'].includes(field.type) ? field.checked : field.value;
+
+  /** Puts back what someone changed while the form was on its way, in the form that came back. */
+  function putBack(before) {
+    for (const [field, old] of before) {
+      const now = field.id && stateOf(field) !== old && find(field.id);
+      if (now) {
+        now[typeof old === 'boolean' ? 'checked' : 'value'] = stateOf(field);
+        showValue({ target: now });
+      }
+    }
+  }
+
+  // Someone who comes back from the page after it finds the form as it was when they left.
+  window.addEventListener('pageshow', ({ persisted }) => {
+    const form = main.querySelector('form');
+    if (persisted && form) {
+      busy = false;
+      showSending(form, false);
+    }
+  });
+
   main.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (busy) {
@@ -239,23 +274,23 @@ function runForm(main, { canFetch, read, onNew, leave, goUp }) {
     button.setAttribute('aria-disabled', 'true');
     // Someone can still change an answer while it is on its way, so this is what they see now.
     const next = canFetch && form.querySelector('.vf-progress') ? beside(form, 1) : undefined;
+    // This goes along. Someone can still go back to a field, but nothing of that is sent.
+    const body = new URLSearchParams(new FormData(form));
+    const before = [...form.elements].map((field) => [field, stateOf(field)]);
     if (next === undefined) {
+      showSending(form, true);
+      // The keyboard of a phone closes, so it covers nothing, and typing on does not go into the form.
+      const { activeElement } = main.getRootNode();
+      if (activeElement?.matches('.vf-field') && form.contains(activeElement)) {
+        activeElement.blur();
+      }
       form.elements._proof.value = await prove();
+      body.set('_proof', form.elements._proof.value);
     }
     if (!canFetch) {
       return form.submit();
     }
-    // What someone types after this does not come along, so the questions wait for the answer. A step
-    // stays on the page, and sends everything again at the end.
-    const questions = next === undefined ? form.querySelectorAll('.vf-block:not(.vf-buttons)') : [];
-    const wait = (isWaiting) => questions.forEach((question) => (question.inert = isWaiting));
     try {
-      const body = new URLSearchParams(new FormData(form));
-      wait(true);
-      // Safari lets someone go on in the field that they were in.
-      if (document.activeElement?.closest('[inert]')) {
-        document.activeElement.blur();
-      }
       // Only when the script for websites is there, and may know who this is.
       const visitor = window.vo?.visitor?.();
       if (visitor && next === undefined) {
@@ -269,7 +304,6 @@ function runForm(main, { canFetch, read, onNew, leave, goUp }) {
         headers: { 'Vocator-Form': next === undefined ? 'script' : 'step' },
       });
       const { html, page, isRight } = await response.json();
-      wait(false);
       if (isRight) {
         for (const old of form.querySelectorAll('.vf-error, .vf-wrong:not([data-failed])')) {
           old.remove();
@@ -278,7 +312,7 @@ function runForm(main, { canFetch, read, onNew, leave, goUp }) {
           field.removeAttribute('aria-invalid');
         }
         form.querySelector('[data-failed]').hidden = true;
-        button.removeAttribute('aria-disabled');
+        showSending(form, false);
         busy = false;
         return go(form, next);
       }
@@ -288,17 +322,18 @@ function runForm(main, { canFetch, read, onNew, leave, goUp }) {
       main.replaceChildren(...read(html).childNodes);
       onNew?.();
       proof = undefined;
+      main.removeAttribute('data-sending');
+      putBack(before);
       showNumbers();
       begin();
       main.querySelector('[autofocus]')?.focus();
       goUp();
     } catch {
-      wait(false);
+      showSending(form, false);
       const failed = form.querySelector('[data-failed]');
       failed.textContent = form.dataset.failed;
       failed.hidden = false;
       failed.focus();
-      button.removeAttribute('aria-disabled');
     }
     busy = false;
   });

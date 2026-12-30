@@ -72,14 +72,17 @@ import { QuestionPanel, useKindGroups } from './question-panel.tsx';
 import { formWords } from './words.ts';
 
 /** What Undo can change. */
-type Made = Pick<FormContent, 'blocks' | 'texts' | 'after' | 'actions' | 'theme' | 'look'>;
+type Made = Pick<
+  FormContent,
+  'blocks' | 'texts' | 'after' | 'sending' | 'actions' | 'theme' | 'look'
+>;
 
 /**
  * The form itself, where someone writes, adds and moves questions. It works as the editor for emails,
  * and shares its parts with it.
  */
 export function FormEditor({
-  content: { blocks, texts, after, actions, theme, look },
+  content: { blocks, texts, after, sending, actions, theme, look },
   published,
   onChange,
   problems,
@@ -118,7 +121,7 @@ export function FormEditor({
   // The space below it is that of `Page`.
   const { element: desk, room } = useRoom({ least: 200 });
   const history = useHistory<FormBlock, Made>(
-    { blocks, texts, after, actions, theme, look },
+    { blocks, texts, after, sending, actions, theme, look },
     onChange,
   );
   const { now } = history;
@@ -173,7 +176,7 @@ export function FormEditor({
   }
   useImperativeHandle(
     go,
-    () => (at) => void (/^(texts|after|action)-/.test(at) ? openSettings(at) : goTo(at)),
+    () => (at) => void (/^(texts|after|sending|action)-/.test(at) ? openSettings(at) : goTo(at)),
   );
 
   /** The form itself is everywhere where no question is. */
@@ -453,8 +456,15 @@ export function FormEditor({
 
   const settings = (
     <FormSettings
-      {...{ texts, after, actions, theme, look, problems, say }}
+      {...{ texts, after, sending, actions, theme, look, problems, say }}
       onActions={(actions) => history.save({ actions }, '')}
+      onSending={(changed) =>
+        history.save(
+          { sending: changed },
+          // Another picture is a step of its own.
+          changed?.picture === sending?.picture ? 'sending text' : '',
+        )
+      }
       themeName={shownLook.name}
       isThemeDeleted={shownLook.deleted}
       onLook={(change) => history.save(change, '')}

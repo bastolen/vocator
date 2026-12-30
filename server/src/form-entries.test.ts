@@ -343,12 +343,18 @@ test('many entries from one address are suspected, also with IPv6', async () => 
   expect(networkOf('192.0.2.1')).toBe('192.0.2.1');
 });
 
-test('sending twice gives one entry, and another token gives none', async () => {
+test('sending the same form more than once gives one entry, and another token gives none', async () => {
   const [id, other] = [await publish([email]), await publish([email])];
   const visit = opened(id);
   const answers = { email: 'twice@example.com' };
-  const both = await Promise.all([post(id, answers, { visit }), post(id, answers, { visit })]);
-  expect(both.map(({ status }) => status)).toEqual([200, 200]);
+  const atOnce = Array.from({ length: 8 }, (_, at) =>
+    post(id, answers, { visit, script: at % 2 === 0 }),
+  );
+  const statuses = (await Promise.all(atOnce)).map(({ status }) => status);
+  expect(new Set(statuses)).toEqual(new Set([200]));
+  expect(await entriesOf(id)).toHaveLength(1);
+  // Such as after an answer that never arrived.
+  expect((await post(id, answers, { visit })).status).toBe(200);
   // Other answers are not lost without anyone knowing.
   const changed = await post(id, { email: 'changed@example.com' }, { visit });
   expect(changed.status).toBe(409);
@@ -362,6 +368,10 @@ test('sending twice gives one entry, and another token gives none', async () => 
     expect(await refused.text()).toContain('Sending did not work.');
   }
   expect(await entriesOf(id)).toHaveLength(1);
+
+  // Someone who opens the form again can send the same once more.
+  expect((await post(id, answers)).status).toBe(200);
+  expect(await entriesOf(id)).toHaveLength(2);
 });
 
 test('after sending, a form can go to another page', async () => {

@@ -72,6 +72,7 @@ test('gives a published form with its steps, conditions and texts', async () => 
   const step = { id: 'next', type: 'step' } as FormBlock;
   const group = { id: 'more', type: 'section', blocks: [terms] } as unknown as FormBlock;
   const id = await publish([email, course, step, level, group], {
+    sending: { text: 'Please wait' },
     actions: [{ id: 'a', type: 'tags', add: ['Secret plan'], remove: [] }],
   });
   const { status, json } = await builder('GET', `/forms/${id}`);
@@ -79,6 +80,7 @@ test('gives a published form with its steps, conditions and texts', async () => 
   expect(json).toMatchObject({
     ...{ id, name: 'Brochure', language: 'en', texts: { submit: 'Send' } },
     after: { type: 'message', text: formAfter.en.text, link: null },
+    sending: { text: 'Please wait' },
     steps: [
       {
         blocks: [

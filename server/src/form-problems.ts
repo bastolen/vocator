@@ -19,7 +19,7 @@ import {
 import { countries, isCountry } from './fuzzy.ts';
 
 export interface FormProblem {
-  /** `blocks`, `texts-submit` with the key of a text, `after-text`, `after-link`, `action-` with the id of an action, or the id of a block. */
+  /** `blocks`, `texts-submit` with the key of a text, `after-text`, `after-link`, `sending-picture`, `action-` with the id of an action, or the id of a block. */
   at: string;
   problem:
     /** There is no question yet. */

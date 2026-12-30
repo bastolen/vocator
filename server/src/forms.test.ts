@@ -281,6 +281,31 @@ test('a picture stays while a published form shows it', async () => {
   expect((await read(id)).problems).toEqual([{ at: 'clay', problem: 'gone' }]);
 });
 
+test('visitors see a text and a picture while the form is being sent', async () => {
+  const admin = await vocator.logInAsAdmin();
+  const file = sharp({ create: { width: 60, height: 40, channels: 3, background: '#4a0d2b' } });
+  const body = (await file.png().toBuffer()) as BodyInit;
+  const headers = { 'Content-Type': 'image/png', 'Picture-Name': 'Clay' };
+  const picture = await answer(send('/auth/api/pictures', { method: 'POST', body, headers }), 201);
+  const id = await make('With a picture while sending');
+  const sending = { text: 'Please <wait>', picture: picture.id };
+  await save(id, { ...content(course), sending });
+  await publish(id);
+  const shown = async () => (await fetch(`${vocator.publicUrl}/e/forms/${id}`)).text();
+  const html = await shown();
+  expect(html).toContain(`<div class="vf-sending"><div><img src="${picture.path}" alt=""`);
+  expect(html).toContain('<p role="status" data-text="Please &lt;wait&gt;"></p>');
+
+  const address = `/auth/api/pictures/${picture.id}`;
+  await expectRefused(admin(address, remove), 409, 'picture-in-version');
+  await save(id, content(course));
+  await publish(id);
+  expect(await shown()).not.toContain('class="vf-sending"');
+  await save(id, { ...content(course), sending });
+  await answer(admin(address, remove));
+  expect((await read(id)).problems).toEqual([{ at: 'sending-picture', problem: 'gone' }]);
+});
+
 const own = (name: string, type: FormField['type'], values: string[] = []): FormField => ({
   ...{ name, title: name, type, sensitive: false },
   options: values.map((value) => ({ label: value.toUpperCase(), value })),

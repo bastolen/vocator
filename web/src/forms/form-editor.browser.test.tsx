@@ -214,6 +214,20 @@ test('the texts of the form change next to it, and in a dialog on a phone', asyn
   await vi.waitFor(() => expect(document.activeElement).toBe(find('dialog [name="texts-submit"]')));
 });
 
+test('someone writes what visitors see while the form is being sent', async () => {
+  await open();
+  await page.getByRole('button', { name: 'Submit button: Send' }).click();
+  const field = page.getByRole('textbox', { name: 'Text (optional)' });
+  await field.fill('Please wait');
+  expect(now.sending).toEqual({ text: 'Please wait' });
+  await expect
+    .element(page.getByRole('group', { name: 'Image above the text (optional)' }))
+    .toBeVisible();
+  // Without a text and an image, the form only gets darker.
+  await field.fill('');
+  expect(now.sending).toBeUndefined();
+});
+
 test('the messages, and what is hardly ever changed about a question, are in dialogs', async () => {
   await open();
   await page.getByRole('button', { name: 'Edit messages' }).click();

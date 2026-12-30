@@ -24,6 +24,9 @@ export function useSayForm(blocks: FormBlock[]) {
     if (problem.at === 'after-link') {
       return text.afterMissing;
     }
+    if (problem.at === 'sending-picture') {
+      return text.sendingGone;
+    }
     const all = inOrder(blocks);
     const index = all.findIndex(({ id }) => problem.at === id);
     const block = all[index];
