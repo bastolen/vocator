@@ -85,7 +85,7 @@ export function Write({
               maxLength={200_000}
               spellCheck={false}
               dir="ltr"
-              className="font-mono text-[13.5px]"
+              className="font-mono"
               value={content.mjml}
               onChange={({ target }) => set({ mjml: target.value })}
             />

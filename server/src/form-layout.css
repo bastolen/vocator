@@ -101,6 +101,11 @@
   min-height: 44px;
 }
 
+/* An iPhone zooms in on a field with smaller text. A theme or a website can still make it smaller. */
+:where(.vocator-form .vf-field) {
+  font-size: 16px;
+}
+
 /* Safari ignores `min-height` on a dropdown. A website that sets a height itself still wins. */
 :where(.vocator-form select.vf-field) {
   height: max(44px, 1.5em + 18px);

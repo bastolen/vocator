@@ -236,6 +236,13 @@
     -webkit-font-smoothing: antialiased;
   }
 
+  /* Easy to read, and an iPhone zooms in on a field with smaller text. */
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
   :focus-visible {
     outline: 2px solid var(--color-action);
     outline-offset: 2px;

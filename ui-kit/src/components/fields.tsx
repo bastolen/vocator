@@ -286,7 +286,7 @@ export function CodeField({
           </button>
         )
       }
-      className={cx('font-mono text-[13.5px]', className)}
+      className={cx('font-mono', className)}
     />
   );
 }

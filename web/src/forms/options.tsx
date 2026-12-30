@@ -255,7 +255,7 @@ export function OptionsOnForm({ block, tools, onAll }: Props & { onAll: () => vo
                 keys(index, leave)(event);
               }}
               onPaste={paste(index)}
-              className="min-w-0 resize-none overflow-hidden bg-transparent outline-none [grid-area:1/1] placeholder:text-(--vf-muted)"
+              className="min-w-0 resize-none overflow-hidden bg-transparent text-[length:inherit] outline-none [grid-area:1/1] placeholder:text-(--vf-muted)"
             />
           </span>
           {isSelected && options.length > 1 && (

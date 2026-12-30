@@ -295,7 +295,7 @@ function PasteExample({ onClose }: { onClose: () => void }) {
           dir="ltr"
           rows={10}
           spellCheck={false}
-          className="font-mono text-small"
+          className="font-mono"
           value={json}
           onChange={({ target }) => {
             setJson(target.value);

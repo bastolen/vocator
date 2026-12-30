@@ -261,6 +261,9 @@ The look belongs to the draft, so visitors see it after you publish.
 With the look of the website, a developer can change everything with CSS. The form is in `.vocator-form`, and its
 classes start with `vf-`, such as `.vf-title`, `.vf-field`, `.vf-error` and `.vf-send`.
 
+The text in a field is 16 pixels, unless the theme or the CSS of the website says something else. An iPhone zooms in when
+someone taps a field with smaller text.
+
 ### Allowed websites
 
 Without a list, every website can show your forms. To stop others from copying them to theirs, choose **Edit** at **Websites that

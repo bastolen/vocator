@@ -249,7 +249,7 @@ export function MergeTextField({
               edge(error),
               'py-2 break-words whitespace-pre-wrap',
               multiline && 'min-h-32',
-              code && 'font-mono text-small',
+              code && 'font-mono',
             )}
           />
         )}
