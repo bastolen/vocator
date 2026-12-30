@@ -479,7 +479,7 @@ function drawLeaf(block: Leaf, groups: Group[], tools: Tools): string {
         const name = escape(one.name.trim());
         const icon = sheet.use({ width: px(size), height: px(size) });
         const inner = `<img src="${iconPath(one.network, sure(final.background))}" alt="${block.named ? '' : name}" width="${size}" height="${size}"${classed(icon)}>${
-          block.named ? `<span>${name}</span>` : ''
+          block.named && name ? `<span>${name}</span>` : ''
         }`;
         const row = classed(
           sheet.use({

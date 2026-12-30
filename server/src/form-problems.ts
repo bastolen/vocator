@@ -45,7 +45,6 @@ export interface FormProblem {
     | 'link'
     | 'picture'
     | 'gone'
-    | 'alt'
     | 'text'
     /** An action does not say what it is about, or that is gone. */
     | 'action'
@@ -206,8 +205,6 @@ export function findFormProblems(
     if (block.type === 'image') {
       if (!block.picture) {
         add(id, 'picture');
-      } else if (block.alt === undefined) {
-        add(id, 'alt');
       }
       continue;
     }

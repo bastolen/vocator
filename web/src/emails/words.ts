@@ -237,9 +237,8 @@ const en = {
   } satisfies Record<Network, string> as Record<Network, string>,
   addNetwork: 'Add a network',
   noNetworks: 'There are no icons yet.',
-  networkName: 'Name',
+  networkName: 'Name (optional)',
   networkNameHint: 'A screen reader says it, and it shows when pictures are off.',
-  nameMissing: 'Write a name.',
   showNames: 'Show names',
   iconSize: 'Icon size',
   iconGap: 'Space between',
@@ -401,29 +400,25 @@ const en = {
                             ? `${block}: choose a picture, or delete it.`
                             : problem === 'gone'
                               ? `${block}: ${place ? `picture ${place}` : 'the picture'} was deleted. Choose another one.`
-                              : problem === 'alt'
-                                ? `${block}: write an alt text${place ? ` for picture ${place}` : ''}. Without a link, you can also turn on Decorative.`
-                                : problem === 'summary'
-                                  ? `${block}: write both the summary and the text.`
-                                  : problem === 'network'
-                                    ? `${block}: add a network, or delete the block.`
-                                    : problem === 'name'
-                                      ? `${block}: give every icon a name.`
-                                      : problem === 'form'
-                                        ? `${block}: choose a form, or delete the block.`
-                                        : problem === 'form-gone'
-                                          ? `${block}: this form was deleted. Choose another one.`
-                                          : problem === 'form-draft'
-                                            ? `${block}: publish the form first.`
-                                            : problem === 'menu'
-                                              ? `${block}: add a link, or delete the block.`
-                                              : problem === 'menu-text'
-                                                ? `${block}: give every link a text.`
-                                                : problem === 'link'
-                                                  ? `${block}${place ? `, picture ${place}` : ''}: give a full address, such as https://example.com`
-                                                  : problem === 'link-field'
-                                                    ? `${block}${place ? `, picture ${place}` : ''}: a merge tag in a link can only come after the domain, as in https://example.com/?name=`
-                                                    : `${block}: write something, or delete it.`,
+                              : problem === 'summary'
+                                ? `${block}: write both the summary and the text.`
+                                : problem === 'network'
+                                  ? `${block}: add a network, or delete the block.`
+                                  : problem === 'form'
+                                    ? `${block}: choose a form, or delete the block.`
+                                    : problem === 'form-gone'
+                                      ? `${block}: this form was deleted. Choose another one.`
+                                      : problem === 'form-draft'
+                                        ? `${block}: publish the form first.`
+                                        : problem === 'menu'
+                                          ? `${block}: add a link, or delete the block.`
+                                          : problem === 'menu-text'
+                                            ? `${block}: give every link a text.`
+                                            : problem === 'link'
+                                              ? `${block}${place ? `, picture ${place}` : ''}: give a full address, such as https://example.com`
+                                              : problem === 'link-field'
+                                                ? `${block}${place ? `, picture ${place}` : ''}: a merge tag in a link can only come after the domain, as in https://example.com/?name=`
+                                                : `${block}: write something, or delete it.`,
 
   nothingInside: (block: string) => `${block}: add a block to it, or delete it.`,
 
@@ -709,9 +704,8 @@ const nl: typeof en = {
   networks: { ...en.networks, email: 'E-mail' },
   addNetwork: 'Netwerk toevoegen',
   noNetworks: 'Er zijn nog geen iconen.',
-  networkName: 'Naam',
+  networkName: 'Naam (optioneel)',
   networkNameHint: 'Een schermlezer leest de naam voor, en je ziet hem als afbeeldingen uit staan.',
-  nameMissing: 'Schrijf een naam.',
   showNames: 'Namen tonen',
   iconSize: 'Grootte van de iconen',
   iconGap: 'Ruimte ertussen',
@@ -869,29 +863,25 @@ const nl: typeof en = {
                             ? `${block}: kies een afbeelding, of verwijder dit blok.`
                             : problem === 'gone'
                               ? `${block}: ${place ? `afbeelding ${place}` : 'de afbeelding'} is verwijderd. Kies een andere.`
-                              : problem === 'alt'
-                                ? `${block}: schrijf een alt-tekst${place ? ` voor afbeelding ${place}` : ''}. Zonder link kun je ook Decoratief aanzetten.`
-                                : problem === 'summary'
-                                  ? `${block}: schrijf de samenvatting en de tekst.`
-                                  : problem === 'network'
-                                    ? `${block}: voeg een netwerk toe, of verwijder dit blok.`
-                                    : problem === 'name'
-                                      ? `${block}: geef elk icoon een naam.`
-                                      : problem === 'form'
-                                        ? `${block}: kies een formulier, of verwijder het blok.`
-                                        : problem === 'form-gone'
-                                          ? `${block}: dit formulier is verwijderd. Kies een ander.`
-                                          : problem === 'form-draft'
-                                            ? `${block}: publiceer eerst het formulier.`
-                                            : problem === 'menu'
-                                              ? `${block}: voeg een link toe, of verwijder dit blok.`
-                                              : problem === 'menu-text'
-                                                ? `${block}: geef elke link een tekst.`
-                                                : problem === 'link'
-                                                  ? `${block}${place ? `, afbeelding ${place}` : ''}: geef een volledig adres, zoals https://example.com`
-                                                  : problem === 'link-field'
-                                                    ? `${block}${place ? `, afbeelding ${place}` : ''}: een merge tag in een link kan alleen na het domein komen, zoals in https://example.com/?naam=`
-                                                    : `${block}: schrijf iets, of verwijder dit blok.`,
+                              : problem === 'summary'
+                                ? `${block}: schrijf de samenvatting en de tekst.`
+                                : problem === 'network'
+                                  ? `${block}: voeg een netwerk toe, of verwijder dit blok.`
+                                  : problem === 'form'
+                                    ? `${block}: kies een formulier, of verwijder het blok.`
+                                    : problem === 'form-gone'
+                                      ? `${block}: dit formulier is verwijderd. Kies een ander.`
+                                      : problem === 'form-draft'
+                                        ? `${block}: publiceer eerst het formulier.`
+                                        : problem === 'menu'
+                                          ? `${block}: voeg een link toe, of verwijder dit blok.`
+                                          : problem === 'menu-text'
+                                            ? `${block}: geef elke link een tekst.`
+                                            : problem === 'link'
+                                              ? `${block}${place ? `, afbeelding ${place}` : ''}: geef een volledig adres, zoals https://example.com`
+                                              : problem === 'link-field'
+                                                ? `${block}${place ? `, afbeelding ${place}` : ''}: een merge tag in een link kan alleen na het domein komen, zoals in https://example.com/?naam=`
+                                                : `${block}: schrijf iets, of verwijder dit blok.`,
 
   nothingInside: (block) => `${block}: voeg er een blok aan toe, of verwijder dit blok.`,
 

@@ -265,10 +265,13 @@ test('a picture stays while a published form shows it', async () => {
   const upload = send('/auth/api/pictures', { method: 'POST', body, headers });
   const picture = await answer(upload, 201);
   await answer(send(`/auth/api/pictures/${picture.id}`));
-  const image: FormLeaf = { id: 'clay', type: 'image', picture: picture.id, alt: 'Clay' };
+  // Nobody has to write an alt text.
+  const image: FormLeaf = { id: 'clay', type: 'image', picture: picture.id };
   const id = await make('With a picture');
   await save(id, content(image, course));
   await publish(id);
+  const html = await (await fetch(`${vocator.publicUrl}/e/forms/${id}`)).text();
+  expect(html).toContain(`<img src="${picture.path}" alt=""`);
   const address = `/auth/api/pictures/${picture.id}`;
   expect((await answer(admin(`${address}/uses`))).forms).toEqual([
     { id, name: 'With a picture', published: true },

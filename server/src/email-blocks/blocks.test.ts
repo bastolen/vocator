@@ -180,6 +180,15 @@ test('social icons come from this Vocator only', async () => {
   );
 });
 
+test.each([undefined, true])('a social icon can go without a name: %j', async (named) => {
+  const links = [{ network: 'x', link: 'https://x.com/clay', name: '' }];
+  const content = email({ ...social, links, named } as Block);
+  const { page, plain } = await show(content);
+  expect(findProblems(content)).toEqual([]);
+  expect(page).toMatch(/<img[^>]*\salt=""/);
+  expect(plain).toBe('https://x.com/clay');
+});
+
 test('social icons follow the theme', async () => {
   const theme = {
     ...ownLook,
@@ -221,7 +230,7 @@ test('each block says what is missing', () => {
   expect(problems({ type: 'details', summary: [text('b')], lines })).toEqual([]);
   expect(problems({ type: 'social', links: [] })).toEqual(['a network']);
   expect(problems({ type: 'social', links: [{ network: 'x', link: 'x.com', name: ' ' }] })).toEqual(
-    ['a name', 'a-link link'],
+    ['a-link link'],
   );
 });
 
