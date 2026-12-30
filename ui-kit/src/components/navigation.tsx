@@ -593,16 +593,42 @@ export interface TabBarProps {
   menu: { open: boolean; onOpen: () => void };
 }
 
+/**
+ * Says on the page that the keyboard of a phone is open, for `in-data-keyboard:`. An iPhone puts what
+ * sticks to the bottom right above the keyboard, where it takes the room of what someone types in.
+ */
+function useKeyboard() {
+  useEffect(() => {
+    const view = window.visualViewport;
+    const root = document.documentElement;
+    if (!view) {
+      return;
+    }
+    const look = () => {
+      // Zooming in makes it smaller too. The bars of the browser are less high than any keyboard.
+      const hidden = root.clientHeight - view.height * view.scale;
+      root.toggleAttribute('data-keyboard', hidden > 150);
+    };
+    look();
+    view.addEventListener('resize', look);
+    return () => {
+      view.removeEventListener('resize', look);
+      root.removeAttribute('data-keyboard');
+    };
+  }, []);
+}
+
 /** The menu at the bottom of a phone, instead of the `TopMenu`. Vocator shows it itself. */
 export function TabBar({ items = [], menu }: TabBarProps) {
   const text = useText();
+  useKeyboard();
   const place =
     'flex min-h-[62px] min-w-14 flex-col items-center justify-center gap-1 rounded-control px-0.5 text-xs font-medium no-underline -outline-offset-4';
   return (
     <nav
       aria-label={text.mainMenu}
       data-surface="wine"
-      className="sticky bottom-0 z-20 mt-auto flex justify-around px-1.5 pb-[max(16px,env(safe-area-inset-bottom))] sm:hidden"
+      className="sticky bottom-0 z-20 mt-auto flex justify-around px-1.5 pb-[max(16px,env(safe-area-inset-bottom))] in-data-keyboard:static sm:hidden"
     >
       {items.map(({ to, title, icon, on }) => (
         <Link

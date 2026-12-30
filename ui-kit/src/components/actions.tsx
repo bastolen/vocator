@@ -265,7 +265,7 @@ export function BulkBar({ label, children, onClose }: BulkBarProps) {
       data-surface="wine"
       data-sticky
       // On a phone it stays above the `TabBar`.
-      className="sticky bottom-6 z-10 mx-auto flex w-max max-w-full flex-wrap items-center gap-1 rounded-float py-2 ps-[18px] pe-2 shadow-float max-sm:bottom-[calc(72px+max(16px,env(safe-area-inset-bottom)))]"
+      className="sticky bottom-6 z-10 mx-auto flex w-max max-w-full flex-wrap items-center gap-1 rounded-float py-2 ps-[18px] pe-2 shadow-float max-sm:bottom-[calc(72px+max(16px,env(safe-area-inset-bottom)))] max-sm:in-data-keyboard:bottom-3"
     >
       <span role="status" className="me-3 text-[15px] font-semibold">
         {label}
