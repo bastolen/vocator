@@ -65,11 +65,25 @@ export function Dialog({
   const text = useText();
 
   useEffect(() => {
-    if (open) {
-      dialog.current?.showModal();
-    } else {
-      dialog.current?.close();
+    const own = dialog.current;
+    if (!open) {
+      own?.close();
+      return;
     }
+    if (!own) {
+      return;
+    }
+    own.showModal();
+    // The browser scrolls to all of what gets the focus. When that is high, the title is out of sight,
+    // so the dialog goes back to its top if that still shows where it begins.
+    const { top } = (document.activeElement ?? own).getBoundingClientRect();
+    if (top - own.getBoundingClientRect().top + own.scrollTop > own.clientHeight / 2) {
+      return;
+    }
+    own.scrollTop = 0;
+    // Safari only scrolls a moment later.
+    const timer = setTimeout(() => (own.scrollTop = 0));
+    return () => clearTimeout(timer);
   }, [open]);
 
   // Closing gives the focus back to the button that opened it. That also has to happen when the
