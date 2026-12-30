@@ -232,7 +232,8 @@ async function publishEmail(tags: [field: string, fallback?: string][]) {
   const to = crypto.randomUUID().replaceAll('-', '');
   const draft = { name: 'Thanks', content, from: [revision], to };
   await json(admin(`/auth/api/emails/${id}`, { method: 'PUT', json: draft }));
-  await json(admin(`/auth/api/emails/${id}/publish`, { json: { revision: to, note: '' } }), 201);
+  const seen = tags.map(([field]) => `no-default:${field}`);
+  await json(admin(`/auth/api/emails/${id}/publish`, { json: { revision: to, seen } }), 201);
   return id as string;
 }
 const choice = question({

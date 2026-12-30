@@ -52,6 +52,29 @@ Vocator itself already stops marketing emails to people who
 [address that does not work](../use/contacts.md#addresses-that-do-not-work). The `kind` of the email is `marketing` or
 `service`.
 
+## Warn before an email is published
+
+`addEmailWarning` looks at an email when someone wants to [publish](../use/emails.md#publish-a-version) it. Give a
+warning, or nothing:
+
+```ts title="src/server.ts"
+addEmailWarning('sale', ({ subject }) => {
+  if (subject.includes('SALE')) {
+    return {
+      text: 'Many inboxes see SALE in capitals as spam.',
+      texts: { nl: 'Veel inboxen zien SALE in hoofdletters als spam.' },
+      at: 'subject',
+    };
+  }
+});
+```
+
+- It gets the `id`, `name`, `kind`, `subject`, `html` and `text` of the email. A merge tag is in it as `{{contact:first_name|friend}}`.
+- People see the warning with the name of your plugin, next to those of Vocator. They can always publish the email anyway.
+- `at` is where the link in the warning goes: `subject` or `preview`. Without it, that is the editor.
+- The key says which warning someone saw. Use one key for each thing that you look for.
+- An error, or no answer within five seconds, is no warning.
+
 ## Unsubscribe someone
 
 When someone unsubscribes in another system, tell Vocator with `setContactable`:

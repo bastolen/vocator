@@ -1783,7 +1783,8 @@ test('a plugin sends emails, fills in its own fields, and can hold an email back
   const to = 'b'.repeat(32);
   const json = { name: 'Reminder', content, from: [revision], to };
   await read(`/emails/${emailId}`, { method: 'PUT', json });
-  await read(`/emails/${emailId}/publish`, { json: { revision: to, note: '' } });
+  const seen = ['no-default:workshop:title'];
+  await read(`/emails/${emailId}/publish`, { json: { revision: to, seen } });
 
   const person = async (email: string, lastName: string) =>
     (await read('/contacts', { json: { email, lastName } })).id;

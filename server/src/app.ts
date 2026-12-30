@@ -68,6 +68,7 @@ import { openLimit } from './email-limit.ts';
 import { createPacer, openPace } from './email-pace.ts';
 import { emailRequestsRouter, ownEmailRequestRouter } from './email-requests.ts';
 import { emailResultsRouter } from './email-results.ts';
+import type { EmailCheck } from './email-warnings.ts';
 import { emailsRouter } from './emails.ts';
 import { fail } from './errors.ts';
 import { exportRouter, type ExportFormats } from './export-contacts.ts';
@@ -472,6 +473,7 @@ export async function createApp({
   );
   // Plugins start later, and add their blocks then.
   const maker = { publicUrl, plugins: createPluginBlocks() };
+  const emailChecks: EmailCheck[] = [];
   api.use(
     '/emails',
     emailsRouter({
@@ -482,6 +484,7 @@ export async function createApp({
       timeZone: zone,
       currentLine,
       following: following.current,
+      checks: emailChecks,
     }),
   );
   api.use('/emails', emailResultsRouter({ db, allow, timeZone: zone }));
@@ -666,6 +669,7 @@ export async function createApp({
     const setupParts = new Map<string, SetupStep>();
     const serverChecks = new Map<string, ServerCheck>();
     const holds: Parameters<typeof sending.holdBack>[0][] = [];
+    const ownChecks: EmailCheck[] = [];
     const tells: Parameters<typeof sending.whenSent>[0][] = [];
     const bounceTells: Parameters<typeof bounces.whenBounced>[0][] = [];
     const clickTells: Parameters<typeof emailClicks.whenClicked>[0][] = [];
@@ -735,6 +739,8 @@ export async function createApp({
               return hold && { ...hold, plugin: title };
             });
           },
+          addEmailWarning: (key, check) =>
+            void ownChecks.push({ key: `${id}:${key}`, plugin: title, check }),
           whenEmailSent: (tell) => void tells.push(tell),
           whenEmailClicked: (tell) => void clickTells.push(tell),
           whenContactVisits: (tell) => void visitTells.push(tell),
@@ -1008,6 +1014,7 @@ export async function createApp({
         maker.plugins.values.set(source, read);
       }
       holds.forEach(sending.holdBack);
+      emailChecks.push(...ownChecks);
       tells.forEach(sending.whenSent);
       clickTells.forEach(emailClicks.whenClicked);
       bounceTells.forEach(bounces.whenBounced);

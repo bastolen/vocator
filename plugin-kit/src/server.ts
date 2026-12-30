@@ -904,6 +904,26 @@ export interface NewContactVisit {
   event?: { name: string; address?: string; details?: Record<string, string> };
 }
 
+/** An email that someone wants to publish. A merge tag is in it as `{{contact:first_name|friend}}`. */
+export interface EmailToCheck {
+  id: string;
+  name: string;
+  kind: 'marketing' | 'service';
+  subject: string;
+  html: string;
+  /** The version of the email that is only text. */
+  text: string;
+}
+
+/** What someone has to know before they publish an email. */
+export interface EmailWarning {
+  /** What is the matter, and what it does to the people who get the email. */
+  text: string;
+  texts?: Record<string, string>;
+  /** Where to change it. Without it, that is the editor. */
+  at?: 'subject' | 'preview';
+}
+
 /** Why an email does not go out, in a few words for the timeline, such as "Is on holiday". */
 export interface EmailHold {
   text: string;
@@ -1204,6 +1224,15 @@ export interface PluginContext {
    */
   holdBackEmails(
     check: (db: Kysely<Database>, email: SentEmail) => Promise<EmailHold | undefined>,
+  ): void;
+  /**
+   * Looks at an email when someone wants to publish it. Give a warning, or nothing. People see it first,
+   * and can always publish the email anyway. The key says which warning they saw, so use one for each
+   * thing that you look for. An error, or no answer within five seconds, is no warning.
+   */
+  addEmailWarning(
+    key: string,
+    check: (email: EmailToCheck) => EmailWarning | undefined | Promise<EmailWarning | undefined>,
   ): void;
   /** Runs after an email to a contact went out. An error in it changes nothing for the email. */
   whenEmailSent(run: (email: SentEmail) => Promise<unknown>): void;

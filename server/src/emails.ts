@@ -35,6 +35,7 @@ import {
   toMjml,
   type Pieces,
 } from './email-render.ts';
+import { askPlugins, findWarnings, type EmailCheck } from './email-warnings.ts';
 import { hideAnswers, readEntryValues } from './entry-values.ts';
 import { fail } from './errors.ts';
 import { dropHtml, findHtml, finish, keepHtml, listHtml, lockHtml } from './finished-html.ts';
@@ -114,7 +115,12 @@ const Draft = Named.extend({
   /** What this one is called from now on. */
   to: Revision,
 });
-const Publish = z.object({ revision: Revision, note: Words(200).default('') });
+const Publish = z.object({
+  revision: Revision,
+  note: Words(200).default(''),
+  /** The keys of the warnings that someone saw. */
+  seen: z.array(z.string().max(200)).max(1000).default([]),
+});
 const PutBack = z.object({ revision: Revision, version: z.uuid() });
 /** Which version. Without one, it is the draft. */
 const Which = z.object({ version: z.union([z.uuid(), z.literal('newest')]).optional() });
@@ -139,11 +145,13 @@ interface Options {
   timeZone: () => Promise<string>;
   currentLine: CurrentLine;
   following: EmailFollowing['current'];
+  /** What plugins look at before someone publishes an email. */
+  checks: EmailCheck[];
 }
 
 /** The routes to write emails, at `/auth/api/emails`. The emails of Vocator itself are in `emails/`. */
 export function emailsRouter(options: Options) {
-  const { db, allow, maker, mail, timeZone, currentLine, following } = options;
+  const { db, allow, maker, mail, timeZone, currentLine, following, checks } = options;
   const router = Router();
   const { sources, values } = maker.plugins;
   /** Who an email is shown for. With `nobody`, only the words for an empty field show. */
@@ -298,9 +306,40 @@ export function emailsRouter(options: Options) {
     response.status(201).json({ id });
   });
 
+  const findSurroundings = async () => ({
+    publicUrl: maker.publicUrl,
+    line: await currentLine(),
+    following: await following(),
+    sample: await readSample(db, sources, maker.publicUrl),
+  });
+  type Surroundings = Awaited<ReturnType<typeof findSurroundings>>;
+
+  /** What plugins say about the draft. */
+  async function warningsOfPlugins(id: string, surroundings: Surroundings) {
+    if (!checks.length) {
+      return [];
+    }
+    const { draft, ...email } = await findDraft(db, maker, id);
+    return askPlugins(checks, { ...email, id, draft }, surroundings);
+  }
+
+  /** What to look at before publishing the draft. */
+  router.get('/:id/warnings', allow('emails.edit'), async (request, response) => {
+    const { id } = Id.parse(request.params);
+    const surroundings = await findSurroundings();
+    const { content, ...email } = await findDraft(db, maker, id);
+    response.json([
+      ...findWarnings(email, content.blocks, surroundings),
+      ...(await askPlugins(checks, { ...email, id }, surroundings)),
+    ]);
+  });
+
   router.post('/:id/publish', allow('emails.edit'), async (request, response) => {
     const { id } = Id.parse(request.params);
-    const { revision, note } = Publish.parse(request.body);
+    const { revision, note, seen } = Publish.parse(request.body);
+    // Before the transaction, so nobody waits for a plugin, and its mistakes undo nothing.
+    const surroundings = await findSurroundings();
+    const ofPlugins = await warningsOfPlugins(id, surroundings);
     const version = await db.transaction().execute(async (transaction) => {
       await lockHtml(transaction, 'one');
       const email = await lock(transaction, id, revision);
@@ -316,6 +355,11 @@ export function emailsRouter(options: Options) {
       }
       const used = await themeOf(transaction, email.draft);
       const { content, html, plain } = await finish(transaction, email.draft, used, maker);
+      // A synced pattern or a setting can be different since someone looked.
+      const warnings = findWarnings({ ...email, html, plain }, content.blocks, surroundings);
+      if ([...warnings, ...ofPlugins].some(({ keys }) => keys.some((key) => !seen.includes(key)))) {
+        throw fail(409, 'This email has warnings that nobody saw yet.', 'new-warnings');
+      }
       const version = await transaction
         .insertInto('emailVersions')
         .values({
@@ -603,6 +647,14 @@ export async function findEmail(db: Kysely<Database>, maker: Maker, id: string, 
     const { subject, preview, replyTo, sender, data } = withSources(found.content);
     return { ...found, subject, preview, replyTo, sender, data, ...(await findHtml(db, version)) };
   }
+  const { name, kind, draft, html, plain } = await findDraft(db, maker, id);
+  const { subject, preview, replyTo, sender, data } = draft;
+  const about = { name, kind, number: undefined, subject, preview, replyTo, sender, data };
+  return { ...about, html, plain };
+}
+
+/** The draft and its HTML. `content` also has what is in its synced patterns. */
+async function findDraft(db: Kysely<Database>, maker: Maker, id: string) {
   const email = await db
     .selectFrom('emails')
     .select(['name', 'kind', 'draft'])
@@ -613,10 +665,8 @@ export async function findEmail(db: Kysely<Database>, maker: Maker, id: string, 
   }
   const { name, kind } = email;
   const draft = await readContent(db, email.draft);
-  const { subject, preview, replyTo, sender, data } = draft;
-  const { html, plain } = await finish(db, draft, await themeOf(db, draft), maker);
-  const about = { name, kind, number: undefined, subject, preview, replyTo, sender, data };
-  return { ...about, html, plain };
+  const { content, html, plain } = await finish(db, draft, await themeOf(db, draft), maker);
+  return { name, kind, draft, content, html, plain };
 }
 
 /** Also what MJML says about code that someone wrote. */
@@ -664,7 +714,7 @@ async function insert(
 async function lock(transaction: Kysely<Database>, id: string, revision: string) {
   const email = await transaction
     .selectFrom('emails')
-    .select(['name', 'draft', 'revision', 'publishedRevision'])
+    .select(['name', 'kind', 'draft', 'revision', 'publishedRevision'])
     .where('id', '=', id)
     .forUpdate()
     .executeTakeFirst();
