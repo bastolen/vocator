@@ -137,7 +137,10 @@ export function Dialog({
         floating,
         'm-auto w-(--width) max-w-[calc(100vw-32px)] overflow-y-auto p-0',
         'max-sm:mt-auto max-sm:mb-0 max-sm:w-full max-sm:max-w-full max-sm:rounded-t-[18px] max-sm:rounded-b-none',
-        'max-sm:max-h-[calc(100dvh-48px)] max-sm:pb-[env(safe-area-inset-bottom)] max-sm:open:animate-[slide-up_0.25s_ease-out]',
+        'max-sm:max-h-[calc(100dvh-48px)] max-sm:pb-[env(safe-area-inset-bottom)]',
+        // Not on an iPhone. It scrolls to the field that gets the focus while the dialog is still on its
+        // way up, and then that field ends up above the screen. Only iOS knows this property.
+        'max-sm:not-supports-[-webkit-touch-callout:none]:open:animate-[slide-up_0.25s_ease-out]',
       )}
       style={{ '--width': `${widths[width]}px` } as CSSProperties}
     >
