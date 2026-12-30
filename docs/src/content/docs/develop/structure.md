@@ -157,6 +157,8 @@ sidebar:
   date. A step of a plugin gets the same numbers as one of Vocator.
   A run on the route for suspected spam has an entry and no contact, so it goes away with the entry. `campaign-spam.ts` checks
   that its steps work without a contact. On the canvas, that route and the normal one are the two paths of the start.
+- **Warnings before publishing.** `email-warnings.ts` finds them in the finished HTML, so patterns, code and blocks of
+  plugins count too. What keeps an email from being published is in `findProblems` of `email-content.ts`.
 - **Finished HTML.** `finished-html.ts` keeps the HTML of published versions, each only once. A version can
   have several over time, and the newest is what people get. HTML never changes. Start with `lockHtml` in
   every transaction that adds or deletes some, so publishing an email and a pattern at the same time works.

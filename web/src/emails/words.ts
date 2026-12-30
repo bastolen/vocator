@@ -426,6 +426,17 @@ const en = {
   publish: 'Publish',
   publishTitle: (number: string) => `Publish version ${number}`,
   publishText: 'You can go on with the draft after this. It does not change what you publish now.',
+  warningsTitle: (number: string) => `Publish version ${number} with warnings?`,
+  warningsText: 'Nothing is published yet. Go back to change the email, or publish it as it is.',
+  backToEmail: 'Go back',
+  publishAnyway: 'Publish anyway',
+  noDefault: (fields: string, count: number) =>
+    count === 1
+      ? `${fields} has no default text. Whoever has no ${fields} gets an empty space there.`
+      : `${fields} have no default text. Whoever has nothing filled in there gets an empty space.`,
+  tooLargeForGmail: (size: string, isMarketing: boolean) =>
+    `This email is ${size} KB. Gmail cuts off the end above about 102 KB, so people may not see ${isMarketing ? 'the unsubscribe link' : 'all of it'}.`,
+  goToPlace: (place: string) => `Go to ${place}`,
   whatIsNew: 'What is new',
   whatIsNewHint: 'If you want to, for whoever looks at the versions later.',
   published: (number: string) => `Version ${number} is published`,
@@ -889,6 +900,18 @@ const nl: typeof en = {
   publishTitle: (number) => `Versie ${number} publiceren`,
   publishText:
     'Je kunt daarna verder met het concept. Wat je nu publiceert, verandert daar niet door.',
+  warningsTitle: (number) => `Versie ${number} publiceren met waarschuwingen?`,
+  warningsText:
+    'Er is nog niets gepubliceerd. Ga terug om de e-mail te wijzigen, of publiceer hem zoals hij is.',
+  backToEmail: 'Terug',
+  publishAnyway: 'Toch publiceren',
+  noDefault: (fields, count) =>
+    count === 1
+      ? `${fields} heeft geen standaardtekst. Wie geen ${fields} heeft, krijgt daar een lege plek.`
+      : `${fields} hebben geen standaardtekst. Wie daar niets heeft ingevuld, krijgt een lege plek.`,
+  tooLargeForGmail: (size, isMarketing) =>
+    `Deze e-mail is ${size} KB. Gmail kapt het einde af boven ongeveer 102 KB, dus misschien zien mensen ${isMarketing ? 'de link om uit te schrijven niet' : 'niet alles'}.`,
+  goToPlace: (place) => `Ga naar ${place}`,
   whatIsNew: 'Wat er nieuw is',
   whatIsNewHint: 'Als je wilt, voor wie later naar de versies kijkt.',
   published: (number) => `Versie ${number} is gepubliceerd`,

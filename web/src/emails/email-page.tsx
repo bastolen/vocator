@@ -4,6 +4,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router';
 
 import {
   api,
+  ApiError,
   MergeFieldsContext,
   useApi,
   useMergeFields,
@@ -30,7 +31,7 @@ import { renameCampaign } from '../../../server/src/utm.ts';
 import { EntryChoice } from '../forms/entry-choice.tsx';
 import { Named } from '../forms/form-menu.tsx';
 import { EmailSections } from '../plugin-parts.tsx';
-import { useTask } from '../use-task.ts';
+import { useQuickTask, useTask } from '../use-task.ts';
 import { words } from '../words.ts';
 import { Details } from './details.tsx';
 import { nameOf, useDraft, type Email, type Problem, type Version } from './draft.ts';
@@ -40,6 +41,7 @@ import { KindOf } from './kind.tsx';
 import { useMergeSources } from './merge-fields.ts';
 import { NotSaved, useLeave, useSay } from './not-saved.tsx';
 import { isDraft, Preview, useVersions } from './preview.tsx';
+import { Publish, type PublishWarning } from './publish.tsx';
 import { resultWords } from './results-words.ts';
 import { Results } from './results.tsx';
 import { sendWords } from './send-words.ts';
@@ -198,6 +200,10 @@ function EditEmail({ email, reload, canEmail }: Props) {
   const [noName, setNoName] = useState(false);
   /** What was still missing when someone wanted to publish. `round` makes the list come back. */
   const [wanted, setWanted] = useState<{ problems: Problem[]; round: number }>();
+  /** What someone has to see before they publish, as of when they chose to. */
+  const [warnings, setWarnings] = useState<PublishWarning[]>([]);
+  const [isChecking, setIsChecking] = useState(false);
+  const quickly = useQuickTask();
   const { id, versions } = email;
   const newest = versions[0]?.number ?? null;
   // While something is not saved, the revision is still the one before it.
@@ -223,8 +229,11 @@ function EditEmail({ email, reload, canEmail }: Props) {
     if (revision === email.publishedRevision) {
       return void toast({ kind: 'info', title: text.nothingNew });
     }
+    await check();
     setOpen('publish');
   }
+
+  const check = async () => setWarnings(await api<PublishWarning[]>(`/emails/${id}/warnings`));
 
   const { content, problems } = state;
   const say = useSay(content.blocks);
@@ -239,6 +248,10 @@ function EditEmail({ email, reload, canEmail }: Props) {
 
   /** The field to go to. It can be on another tab, which has to be there first. */
   const [aim, setAim] = useState<string>();
+  const goToPlace = (at: string) => {
+    go(['subject', 'preview', 'replyTo'].includes(at) ? 'details' : 'editor');
+    setAim(at);
+  };
   useEffect(() => {
     if (aim && goTo(aim)) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- The field is only there after the draw before this.
@@ -303,7 +316,16 @@ function EditEmail({ email, reload, canEmail }: Props) {
           <Button kind="second" icon={PaperPlaneTiltIcon} onClick={() => setOpen('test')}>
             {text.sendTest}
           </Button>
-          <Button onClick={publish}>{text.publish}</Button>
+          <Button
+            busy={isChecking}
+            onClick={async () => {
+              setIsChecking(true);
+              await quickly(publish);
+              setIsChecking(false);
+            }}
+          >
+            {text.publish}
+          </Button>
         </>
       }
     >
@@ -317,10 +339,7 @@ function EditEmail({ email, reload, canEmail }: Props) {
             field: problem.at.replace(/-link$/, ''),
             text: say(problem),
           }))}
-          onGo={(field) => {
-            go(['subject', 'preview', 'replyTo'].includes(field) ? 'details' : 'editor');
-            setAim(field);
-          }}
+          onGo={goToPlace}
         />
       )}
       <Tabs
@@ -382,20 +401,35 @@ function EditEmail({ email, reload, canEmail }: Props) {
         />
       )}
       {open === 'publish' && (
-        <Publish
-          number={number((newest ?? 0) + 1)}
-          onClose={() => setOpen(undefined)}
-          onPublish={async (note) => {
-            const { revision } = draft.get();
-            const made = await api<{ number: number }>(`/emails/${id}/publish`, {
-              json: { revision, note },
-            });
-            setOpen(undefined);
-            setWanted(undefined);
-            reload();
-            toast({ title: text.published(number(made.number)) });
-          }}
-        />
+        <MergeFieldsContext value={fields}>
+          <Publish
+            number={number((newest ?? 0) + 1)}
+            warnings={warnings}
+            isMarketing={email.kind === 'marketing'}
+            onClose={() => setOpen(undefined)}
+            onGo={(at) => {
+              setOpen(undefined);
+              goToPlace(at);
+            }}
+            onPublish={async (note) => {
+              const { revision } = draft.get();
+              const seen = warnings.flatMap(({ keys }) => keys);
+              const json = { revision, note, seen };
+              const made = await api<{ number: number }>(`/emails/${id}/publish`, { json }).catch(
+                async (error) => {
+                  if (error instanceof ApiError && error.code === 'new-warnings') {
+                    await check();
+                  }
+                  throw error;
+                },
+              );
+              setOpen(undefined);
+              setWanted(undefined);
+              reload();
+              toast({ title: text.published(number(made.number)) });
+            }}
+          />
+        </MergeFieldsContext>
       )}
       {open === 'test' && (
         <SendTest
@@ -412,50 +446,6 @@ function EditEmail({ email, reload, canEmail }: Props) {
         />
       )}
     </Page>
-  );
-}
-
-function Publish({
-  number,
-  onClose,
-  onPublish,
-}: {
-  number: string;
-  onClose: () => void;
-  onPublish: (note: string) => Promise<void>;
-}) {
-  const text = useWords(emailWords);
-  const own = useWords(words);
-  const [note, setNote] = useState('');
-  const { busy, run, problem } = useTask();
-  return (
-    <Dialog
-      large
-      open
-      onClose={onClose}
-      onSubmit={() => run(() => onPublish(note))}
-      title={text.publishTitle(number)}
-      intro={text.publishText}
-      actions={
-        <>
-          <Button type="button" kind="second" onClick={onClose}>
-            {own.cancel}
-          </Button>
-          <Button busy={busy}>{text.publish}</Button>
-        </>
-      }
-    >
-      <Field
-        label={text.whatIsNew}
-        hint={text.whatIsNewHint}
-        error={problem}
-        autoComplete="off"
-        height={44}
-        maxLength={200}
-        value={note}
-        onChange={(event) => setNote(event.target.value)}
-      />
-    </Dialog>
   );
 }
 

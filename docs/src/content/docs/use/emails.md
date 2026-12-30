@@ -545,6 +545,16 @@ You always write in the draft. Next to the name of the email you see whether it 
 **Publish** turns the draft into the next version. You can write down what is new in it. If something is
 missing, such as a subject, Vocator shows what to change first.
 
+Before it publishes, Vocator warns you about:
+
+- **A merge tag without a default text.** Whoever has nothing filled in there gets an empty space. Write
+  [what to use then](#when-it-is-empty) after the `|`. The email address and the links that Vocator makes are always there.
+- **An email that is too large for Gmail.** Gmail cuts off the end above about 102 KB, often with the unsubscribe link in
+  it. Vocator warns from 100 KB. Only the text, the links and the design count, and pictures do not. Delete some blocks to make it smaller.
+
+A plugin can add warnings too. Each warning has a link to the place in the email. With **Go back** nothing is published,
+and with **Publish anyway** the email is published as it is. The warnings do not come back when you send it.
+
 What you change in the draft never changes a version. It keeps its number, its date and the name of who published it, also after that
 person is deleted. Only a synced [pattern](patterns.md) in it can change, when someone publishes that pattern. You go on in the draft, and publish again when it is ready.
 

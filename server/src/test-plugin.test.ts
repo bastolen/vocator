@@ -152,6 +152,7 @@ test.each([
   ['server', 'EmailBlock'],
   ['server', 'PageBlock'],
   ['server', 'DrawTools'],
+  ['server', 'EmailWarning'],
   ['server', 'FormQuestion'],
   ['server', 'FormTools'],
   ['server', 'CampaignStep'],
@@ -327,6 +328,13 @@ test('it brings a theme and patterns for emails', async () => {
   const patterns = JSON.stringify(await read('/patterns/ready'));
   expect(patterns).toContain('"Test pattern"');
   expect(patterns).toContain('"Test lines"');
+});
+
+test('it warns before someone publishes an email', async () => {
+  const { id } = await read('/emails', { json: { name: 'For test-plugin' } });
+  expect(await read(`/emails/${id}/warnings`)).toMatchObject([
+    { kind: 'plugin', keys: ['test-plugin:name'], plugin: 'Test plugin', at: 'subject' },
+  ]);
 });
 
 test('it keeps emails, and hears what happens to them', async () => {

@@ -116,6 +116,16 @@ const plugin: ServerPlugin = async (vocator) => {
       ? { text: 'The test plugin holds it back', texts: { nl: 'De testplugin houdt hem tegen' } }
       : undefined;
   });
+  // With "test-plugin" in the name of an email.
+  vocator.addEmailWarning('name', ({ name }) =>
+    name.includes('test-plugin')
+      ? {
+          text: 'The test plugin has a warning about this email.',
+          texts: { nl: 'De testplugin heeft een waarschuwing over deze e-mail.' },
+          at: 'subject',
+        }
+      : undefined,
+  );
   vocator.whenEmailSent(({ contactId, name }) =>
     log(db, 'whenEmailSent', { contactId, detail: name }),
   );

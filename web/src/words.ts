@@ -242,6 +242,7 @@ const en = {
       'With this change, an email that has this pattern gets too long. Make the pattern shorter.',
     'draft-changed': 'Someone else changed this in the meantime. Reload the page to see it.',
     'nothing-new': 'Nothing has changed since the last version.',
+    'new-warnings': 'There are new warnings about this email. Look at them before you publish it.',
     'not-finished': 'This email is not finished yet.',
     'too-many-tests': 'You can send 20 tests in an hour. Try again later.',
     'cannot-email': 'This Vocator cannot send email yet.',
@@ -1213,6 +1214,8 @@ const nl: typeof en = {
     'draft-changed':
       'Iemand anders heeft dit intussen gewijzigd. Herlaad de pagina om het te zien.',
     'nothing-new': 'Er is niets gewijzigd sinds de laatste versie.',
+    'new-warnings':
+      'Er zijn nieuwe waarschuwingen over deze e-mail. Bekijk ze voordat je hem publiceert.',
     'not-finished': 'Deze e-mail is nog niet af.',
     'too-many-tests': 'Je kunt 20 tests per uur sturen. Probeer het later opnieuw.',
     'cannot-email': 'Deze Vocator kan nog geen e-mail versturen.',
