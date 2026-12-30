@@ -101,6 +101,11 @@
   min-height: 44px;
 }
 
+/* Safari ignores `min-height` on a dropdown. A website that sets a height itself still wins. */
+:where(.vocator-form select.vf-field) {
+  height: max(44px, 1.5em + 18px);
+}
+
 .vocator-form textarea.vf-field {
   min-height: 96px;
   resize: vertical;
