@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router';
 import { afterEach, expect, test, vi } from 'vitest';
-import { page, userEvent } from 'vitest/browser';
+import { page, server, userEvent } from 'vitest/browser';
 
 import { LanguageProvider } from '@vocator/ui-kit';
 
@@ -98,6 +98,9 @@ test('a rule keeps its "not" when the one before it goes away', async () => {
   await expect.element(page.getByText('not', { exact: true })).toBeVisible();
 });
 
+// Safari only goes to a button with Option.
+const tab = server.browser === 'webkit' ? '{Alt>}{Tab}{/Alt}' : '{Tab}';
+
 test('makes a rule with only the keyboard', async () => {
   open({ match: 'all', rules: [] });
   await page.getByRole('button', { name: 'Add a rule' }).click();
@@ -105,8 +108,7 @@ test('makes a rule with only the keyboard', async () => {
   await userEvent.keyboard('{Enter}');
   await expect.element(page.getByRole('option', { name: 'City' })).toBeVisible();
   await userEvent.keyboard('city{Enter}');
-  await userEvent.tab();
-  await userEvent.tab();
+  await userEvent.keyboard(`${tab}${tab}`);
   await userEvent.keyboard('Utrecht');
   expect(rules.rules).toEqual([city('Utrecht')]);
 });
@@ -172,6 +174,7 @@ const select = async (label: string, option: string) => {
 test('a rule about emails starts with any email, at least one, at any time', async () => {
   open({ match: 'all', rules: [] });
   await page.getByRole('button', { name: 'Add a rule' }).click();
+  await expect.element(page.getByRole('button', { name: /What the rule is about/ })).toHaveFocus();
   await userEvent.keyboard('{Enter}');
   await expect.element(page.getByRole('option', { name: 'Received an email' })).toBeVisible();
   await userEvent.keyboard('received{Enter}');
@@ -289,6 +292,7 @@ test('who may not see emails sees that there is a rule, and cannot make one', as
   expect(document.body.textContent).not.toContain('Autumn');
   expect(page.getByRole('combobox').elements()).toHaveLength(0);
   await page.getByRole('button', { name: 'Add a rule' }).click();
+  await expect.element(page.getByRole('button', { name: /What the rule is about/ })).toHaveFocus();
   await userEvent.keyboard('{Enter}');
   await expect.element(page.getByRole('option', { name: 'City' })).toBeVisible();
   expect(page.getByRole('option', { name: 'Received an email' }).elements()).toHaveLength(0);

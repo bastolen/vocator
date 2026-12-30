@@ -236,6 +236,13 @@
     -webkit-font-smoothing: antialiased;
   }
 
+  /* Easy to read, and an iPhone zooms in on a field with smaller text. */
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
   :focus-visible {
     outline: 2px solid var(--color-action);
     outline-offset: 2px;
@@ -250,6 +257,12 @@
   th {
     text-align: start;
   }
+  /* On a phone, nothing that comes into view stops behind the menu at the bottom. */
+  @media (width < 40rem) {
+    :where(:root:not([data-keyboard]):has([data-tab-bar])) {
+      scroll-padding-bottom: calc(80px + max(16px, env(safe-area-inset-bottom)));
+    }
+  }
   /* Keeps what you reach with the keyboard above a bar at the bottom. */
   :root:has([data-sticky]) {
     scroll-padding-bottom: 120px;
@@ -257,6 +270,43 @@
 
   dialog::backdrop {
     background: light-dark(rgb(42 7 24 / 0.62), rgb(0 0 0 / 0.62));
+  }
+
+  /* Safari on an iPhone colors the part below its address bar like what is right above it. It does not do
+     that for something almost as high as the screen, and not while there is a backdrop, and then keeps the
+     color of the menu at the bottom. So a dialog opens a bit lower, with a shadow for a backdrop, and
+     becomes itself a moment later. Only iOS knows this property. */
+  @supports (-webkit-touch-callout: none) {
+    dialog[data-opening] {
+      max-height: 80dvh !important;
+      box-shadow: 0 0 0 100vmax light-dark(rgb(42 7 24 / 0.62), rgb(0 0 0 / 0.62)) !important;
+    }
+
+    dialog[data-opening]::backdrop {
+      display: none;
+    }
+
+    /* Nothing of a dialog shows right above the keyboard, also not the backdrop. So while someone types in
+       a dialog, the page itself gets darker. */
+    @media (width < 40rem) {
+      [data-keyboard]:has(dialog:modal) {
+        body {
+          position: relative;
+        }
+
+        body::after {
+          position: absolute;
+          inset: 0;
+          z-index: 100;
+          background: light-dark(rgb(42 7 24 / 0.62), rgb(0 0 0 / 0.62));
+          content: '';
+        }
+
+        dialog::backdrop {
+          display: none;
+        }
+      }
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {

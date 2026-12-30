@@ -1,7 +1,7 @@
 import { ArrowCounterClockwiseIcon, PlusIcon } from '@phosphor-icons/react';
 import { useRef, useState } from 'react';
 
-import { Button, Field, Section, useWords } from '@vocator/ui-kit';
+import { afterDraw, Button, Field, Section, useWords } from '@vocator/ui-kit';
 
 import { utmTags, type Utm } from '../../../server/src/email-content.ts';
 import { campaignOf, splitLink } from '../../../server/src/utm.ts';
@@ -30,9 +30,7 @@ export function UtmTags({
   const follows = utm.campaign === campaignOf(name);
 
   const goTo = (tag: Tag) =>
-    requestAnimationFrame(() =>
-      rows.current?.querySelector<HTMLElement>(`[data-tag=${tag}] input`)?.focus(),
-    );
+    afterDraw(() => rows.current?.querySelector<HTMLElement>(`[data-tag=${tag}] input`)?.focus());
 
   return (
     <Section title={text.utm} intro={text.utmIntro}>

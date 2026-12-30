@@ -14,17 +14,17 @@ export interface FieldProps {
   hideLabel?: boolean;
   /** Marks the field without a text of its own, when a `Notice` above the form says what is wrong. */
   invalid?: boolean;
-  /** A higher field with larger text: 44 for a dialog or a short form, 48 for the login screen. */
+  /** A higher field: 44 for a dialog or a short form, 48 for the login screen. */
   height?: 44 | 48;
 }
 
 export type Labelled<T> = FieldProps & Omit<T, keyof FieldProps>;
 
 export const box =
-  'min-h-10 w-full rounded-control border bg-field px-3 text-body text-text placeholder:text-text-muted disabled:border-line disabled:bg-surface-strong disabled:text-disabled-text max-sm:min-h-11 max-sm:text-base';
+  'min-h-10 w-full rounded-control border bg-field px-3 text-base text-text placeholder:text-text-muted disabled:border-line disabled:bg-surface-strong disabled:text-disabled-text max-sm:min-h-11';
 
 /** The style for the `height` of a field. */
-export const tall = (height?: number) => (height ? { minHeight: height, fontSize: 16 } : undefined);
+export const tall = (height?: number) => (height ? { minHeight: height } : undefined);
 
 export const edge = (error?: string | boolean) =>
   error ? 'border-danger shadow-[0_0_0_1px_var(--color-danger)]' : 'border-control-border';

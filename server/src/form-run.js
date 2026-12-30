@@ -245,8 +245,17 @@ function runForm(main, { canFetch, read, onNew, leave, goUp }) {
     if (!canFetch) {
       return form.submit();
     }
+    // What someone types after this does not come along, so the questions wait for the answer. A step
+    // stays on the page, and sends everything again at the end.
+    const questions = next === undefined ? form.querySelectorAll('.vf-block:not(.vf-buttons)') : [];
+    const wait = (isWaiting) => questions.forEach((question) => (question.inert = isWaiting));
     try {
       const body = new URLSearchParams(new FormData(form));
+      wait(true);
+      // Safari lets someone go on in the field that they were in.
+      if (document.activeElement?.closest('[inert]')) {
+        document.activeElement.blur();
+      }
       // Only when the script for websites is there, and may know who this is.
       const visitor = window.vo?.visitor?.();
       if (visitor && next === undefined) {
@@ -260,6 +269,7 @@ function runForm(main, { canFetch, read, onNew, leave, goUp }) {
         headers: { 'Vocator-Form': next === undefined ? 'script' : 'step' },
       });
       const { html, page, isRight } = await response.json();
+      wait(false);
       if (isRight) {
         for (const old of form.querySelectorAll('.vf-error, .vf-wrong:not([data-failed])')) {
           old.remove();
@@ -283,6 +293,7 @@ function runForm(main, { canFetch, read, onNew, leave, goUp }) {
       main.querySelector('[autofocus]')?.focus();
       goUp();
     } catch {
+      wait(false);
       const failed = form.querySelector('[data-failed]');
       failed.textContent = form.dataset.failed;
       failed.hidden = false;

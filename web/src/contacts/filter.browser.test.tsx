@@ -1,7 +1,7 @@
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, expect, test, vi } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 
 import { LanguageProvider } from '@vocator/ui-kit';
 
@@ -66,7 +66,9 @@ test('the list changes when someone asks for it, and the focus stays on the butt
   open(city);
   await page.getByRole('textbox').fill('Breda');
   expect(readFilter(hash)).toEqual(city);
-  await button('Show contacts').click();
+  // With the keyboard, because a click does not give a button the focus in Safari.
+  (button('Show contacts').element() as HTMLElement).focus();
+  await userEvent.keyboard('{Enter}');
   await vi.waitFor(() => expect(readFilter(hash)?.rules).toMatchObject([{ value: 'Breda' }]));
   await expect.element(button('Show contacts')).toHaveFocus();
 });

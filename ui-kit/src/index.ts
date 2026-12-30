@@ -1,4 +1,5 @@
 export * from './components/actions.tsx';
+export { afterDraw } from './components/after-draw.ts';
 export { cx, Glyph, IconTile, type Icon, type Tone } from './components/base.tsx';
 export * from './components/campaign.tsx';
 export * from './components/charts.tsx';

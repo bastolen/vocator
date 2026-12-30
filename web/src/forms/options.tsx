@@ -14,6 +14,7 @@ import { useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react
 import { createPortal } from 'react-dom';
 
 import {
+  afterDraw,
   Button,
   cx,
   Dialog,
@@ -74,7 +75,7 @@ function useOptions({ block, tools }: Props) {
 
   /** The field is only there after the next draw. In a long list it can be out of sight. */
   const focus = (index: number) =>
-    requestAnimationFrame(() =>
+    afterDraw(() =>
       (
         list.current?.querySelector<HTMLElement>(`[data-option="${index}"]`) ??
         list.current?.querySelector<HTMLElement>('[data-all]')
@@ -255,7 +256,7 @@ export function OptionsOnForm({ block, tools, onAll }: Props & { onAll: () => vo
                 keys(index, leave)(event);
               }}
               onPaste={paste(index)}
-              className="min-w-0 resize-none overflow-hidden bg-transparent outline-none [grid-area:1/1] placeholder:text-(--vf-muted)"
+              className="min-w-0 resize-none overflow-hidden bg-transparent text-[length:inherit] outline-none [grid-area:1/1] placeholder:text-(--vf-muted)"
             />
           </span>
           {isSelected && options.length > 1 && (

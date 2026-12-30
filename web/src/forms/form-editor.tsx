@@ -16,6 +16,7 @@ import {
 import { flushSync } from 'react-dom';
 
 import {
+  afterDraw,
   Button,
   cx,
   Dialog,
@@ -240,7 +241,7 @@ export function FormEditor({
     const block = make(type);
     show(insert(now.current, block, closestPlace(now.current, block, place)), block.id);
     // Someone who adds a question wants to type. The menu gives the focus back to its button first.
-    requestAnimationFrame(() => write(block.id, 'end') || focus(block.id));
+    afterDraw(() => write(block.id, 'end') || focus(block.id));
   }
 
   function drop(what: Dragged<FormAdded>, to: Target) {

@@ -2,6 +2,7 @@ import { ArrowDownIcon, ArrowUpIcon, PlusIcon, TrashIcon } from '@phosphor-icons
 import { useRef, useState } from 'react';
 
 import {
+  afterDraw,
   Button,
   Field,
   IconButton,
@@ -53,7 +54,7 @@ export function SocialBlock({
     tools.change({ ...block, links: links.with(index, { ...sure(links[index]), ...change }) });
   /** After the menu, or a button that went away, gave the focus back. */
   const focus = (index: number, what: string) =>
-    requestAnimationFrame(() => {
+    afterDraw(() => {
       const next = list.current?.children[index]?.querySelector<HTMLElement>(what);
       if (next?.checkVisibility()) {
         next.focus();

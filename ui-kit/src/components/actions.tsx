@@ -149,12 +149,15 @@ export function IconButton({
   );
 }
 
-/** The small dark label under a button. */
+/**
+ * The small dark label under a button. Not on a touch screen: there the focus often goes to a button by
+ * itself, such as in a dialog that opens, and the label would stay in front of what is below it.
+ */
 export function TipText({ children }: { children: ReactNode }) {
   return (
     <span
       aria-hidden
-      className="absolute top-full left-1/2 z-10 mt-2 hidden w-max max-w-56 -translate-x-1/2 animate-[appear_0.15s_0.3s_both] rounded-md bg-toast px-2.5 py-1.5 text-start text-small font-medium whitespace-normal text-white group-hover/tip:block group-focus-visible/tip:block before:absolute before:inset-x-0 before:-top-2 before:h-2 in-data-[tips=off]:hidden!"
+      className="absolute top-full left-1/2 z-10 mt-2 hidden w-max max-w-56 -translate-x-1/2 animate-[appear_0.15s_0.3s_both] rounded-md bg-toast px-2.5 py-1.5 text-start text-small font-medium whitespace-normal text-white group-hover/tip:block before:absolute before:inset-x-0 before:-top-2 before:h-2 in-data-[tips=off]:hidden! pointer-fine:group-focus-visible/tip:block"
     >
       {children}
     </span>
@@ -265,7 +268,7 @@ export function BulkBar({ label, children, onClose }: BulkBarProps) {
       data-surface="wine"
       data-sticky
       // On a phone it stays above the `TabBar`.
-      className="sticky bottom-6 z-10 mx-auto flex w-max max-w-full flex-wrap items-center gap-1 rounded-float py-2 ps-[18px] pe-2 shadow-float max-sm:bottom-[calc(72px+max(16px,env(safe-area-inset-bottom)))]"
+      className="sticky bottom-6 z-10 mx-auto flex w-max max-w-full flex-wrap items-center gap-1 rounded-float py-2 ps-[18px] pe-2 shadow-float max-sm:bottom-[calc(72px+max(16px,env(safe-area-inset-bottom)))] max-sm:in-data-keyboard:bottom-3"
     >
       <span role="status" className="me-3 text-[15px] font-semibold">
         {label}

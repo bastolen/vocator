@@ -279,6 +279,7 @@ test('extra data gives merge tags, and shows its example in the inbox', async ()
   const sent = open('page', { draft: { ...draft, subject } });
   await page.getByRole('button', { name: 'Add extra data' }).click();
   // The place to type is ready.
+  await expect.element(page.getByRole('textbox', { name: 'Name' }).last()).toHaveFocus();
   await userEvent.keyboard('Order número');
   const row = page.getByRole('group', { name: 'order_numero' });
   await expect.element(row.getByRole('textbox', { name: 'Name' })).toHaveValue('order_numero');
@@ -292,6 +293,7 @@ test('extra data gives merge tags, and shows its example in the inbox', async ()
 
   // The second one with the same name is not saved.
   await page.getByRole('button', { name: 'Add extra data' }).click();
+  await expect.element(page.getByRole('textbox', { name: 'Name' }).last()).toHaveFocus();
   await userEvent.keyboard('order_number');
   await expect.element(page.getByText('There is already extra data with this name.')).toBeVisible();
   expect(sure(saved(sent)).body.content.data).toEqual(data);

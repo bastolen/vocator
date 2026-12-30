@@ -65,11 +65,30 @@ export function Dialog({
   const text = useText();
 
   useEffect(() => {
-    if (open) {
-      dialog.current?.showModal();
-    } else {
-      dialog.current?.close();
+    const own = dialog.current;
+    if (!open) {
+      own?.close();
+      return;
     }
+    if (!own) {
+      return;
+    }
+    own.toggleAttribute('data-opening', true);
+    own.showModal();
+    const opened = setTimeout(() => own.removeAttribute('data-opening'), 100);
+    // The browser scrolls to all of what gets the focus. When that is high, the title is out of sight,
+    // so the dialog goes back to its top if that still shows where it begins.
+    const { top } = (document.activeElement ?? own).getBoundingClientRect();
+    if (top - own.getBoundingClientRect().top + own.scrollTop > own.clientHeight / 2) {
+      return () => clearTimeout(opened);
+    }
+    own.scrollTop = 0;
+    // Safari only scrolls a moment later.
+    const timer = setTimeout(() => (own.scrollTop = 0));
+    return () => {
+      clearTimeout(opened);
+      clearTimeout(timer);
+    };
   }, [open]);
 
   // Closing gives the focus back to the button that opened it. That also has to happen when the
@@ -137,7 +156,10 @@ export function Dialog({
         floating,
         'm-auto w-(--width) max-w-[calc(100vw-32px)] overflow-y-auto p-0',
         'max-sm:mt-auto max-sm:mb-0 max-sm:w-full max-sm:max-w-full max-sm:rounded-t-[18px] max-sm:rounded-b-none',
-        'max-sm:max-h-[calc(100dvh-48px)] max-sm:pb-[env(safe-area-inset-bottom)] max-sm:open:animate-[slide-up_0.25s_ease-out]',
+        'max-sm:max-h-[calc(100dvh-48px)] max-sm:pb-[env(safe-area-inset-bottom)]',
+        // Not on an iPhone. It scrolls to the field that gets the focus while the dialog is still on its
+        // way up, and then that field ends up above the screen. Only iOS knows this property.
+        'max-sm:not-supports-[-webkit-touch-callout:none]:open:animate-[slide-up_0.25s_ease-out]',
       )}
       style={{ '--width': `${widths[width]}px` } as CSSProperties}
     >
