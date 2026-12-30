@@ -67,30 +67,36 @@ function Exit({ rules }: { rules: RuleGroup }) {
 /** Always the same list, so nothing is worked out again. */
 const noAnswers: [] = [];
 
+/** What the names of steps come from, for a run of someone. */
+export function useRunTools(
+  { form: id, names }: Pick<Run, 'form' | 'names'>,
+  steps: CampaignStep[],
+  choices: CampaignChoices,
+) {
+  const { language, locale } = useLanguage();
+  const form = choices.forms.find((form) => form.id === id);
+  // Always the same list, so nothing is worked out again.
+  const sentData = useMemo(() => eventFieldsOf(names ?? [], { type: 'event' }), [names]);
+  const tools = {
+    ...{ language, locale, ...ownTools(choices, language, steps) },
+    fields: [...(form?.fields ?? []), ...sentData, ...choices.contact],
+  };
+  return { form, sentData, tools };
+}
+
 function Steps({ run, choices }: { run: Run; choices: CampaignChoices }) {
   const text = useWords(campaignWords);
   const own = useWords(actionWords);
   const sent = useWords(sentWords);
-  const { language, locale, date } = useLanguage();
+  const { date } = useLanguage();
   const kinds = useStepKinds();
-  const form = choices.forms.find(({ id }) => id === run.form);
-  const { names } = run;
-  // Always the same list, so nothing is worked out again.
-  const sentData = useMemo(() => eventFieldsOf(names ?? [], { type: 'event' }), [names]);
+  const { form, sentData, tools } = useRunTools(
+    run,
+    run.steps.flatMap(({ step }) => (step ? [step as CampaignStep] : [])),
+    choices,
+  );
   const subjects = useMemo(() => eventSubjects(sentData), [sentData]);
-  const { say } = useSayWho(names ? subjects : (form?.subjects ?? noAnswers));
-  const tools = {
-    ...{
-      language,
-      locale,
-      ...ownTools(
-        choices,
-        language,
-        run.steps.flatMap(({ step }) => (step ? [step as CampaignStep] : [])),
-      ),
-    },
-    fields: [...(form?.fields ?? []), ...sentData, ...choices.contact],
-  };
+  const { say } = useSayWho(run.names ? subjects : (form?.subjects ?? noAnswers));
 
   function taken(step: CampaignStep, path: string): string {
     const index = step.paths?.findIndex(({ id }) => id === path) ?? -1;

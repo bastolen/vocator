@@ -108,6 +108,33 @@ change them.
   then the owner decides who sees it.
 - **Segments** shows the [segments](segments.md) that someone is in. You can add or remove them here too.
 
+## What is planned
+
+Below the details you see what is going to happen with this person in [campaigns](campaigns.md) and
+[broadcasts](emails.md#send-it-to-segments), with the soonest first. Select an item to open the campaign at that step, or the broadcast. The menu of
+the item does the same. With nothing planned, **Planned** is not there.
+
+- Of each campaign that they are in, you see the next step, with what kind of step it is and when Vocator expects it. What comes
+  after that is not in the list, because a split or an answer can still change it.
+- During a wait, you see the step after the wait.
+- When someone is in the same campaign twice, it is in the list twice.
+- A broadcast is there when this person is in one of its segments now, and can get the email. Who gets it is only decided when it
+  starts, so until then it says **Gets this if nothing changes**.
+
+Sometimes it is not just a time:
+
+| What you see        | What it means                                                                                                                                                                         |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Now**             | It is the turn of this step                                                                                                                                                           |
+| **at the latest**   | The campaign [waits until](campaigns.md#wait-until) something happens, and goes on then or at this time                                                                               |
+| **Waits until**     | This person got enough marketing emails, and can get this one then                                                                                                                    |
+| **Tries again**     | The step did not work, and Vocator tries it again then                                                                                                                                |
+| **Paused**          | The campaign or the broadcast is paused. Nothing happens until someone continues it                                                                                                   |
+| **Needs attention** | The step does not work since that day, and Vocator does not try it again. Open the campaign to solve it. With **Campaign paused** below it, someone also has to continue the campaign |
+
+You see campaigns when your role lets you see campaigns, and broadcasts when it lets you see emails. When a step, a time or a
+broadcast would say something about a sensitive field, you only see that with **See sensitive fields**.
+
 ## Send an email
 
 **Send email** sends a published email to this contact. See

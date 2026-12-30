@@ -98,6 +98,7 @@ import { forSearchEngines, notFoundPage, pagesRouter, publicPages } from './page
 import { patternsRouter } from './patterns.ts';
 import { adminOnly, createAllow, listPermissions } from './permissions.ts';
 import { mediaRouter, picturesRouter } from './pictures.ts';
+import { plannedRouter } from './planned.ts';
 import { createPluginBlocks } from './plugin-blocks.ts';
 import { retirePluginThemes, savePluginThemes } from './plugin-themes.ts';
 import {
@@ -542,6 +543,7 @@ export async function createApp({
       ...{ vault, hosts: allowedHosts.current },
     }),
   );
+  api.use('/contacts', plannedRouter({ db, allow, from: { campaigns, broadcasts } }));
   api.use(
     '/merge-sources',
     mergeSourcesRouter(db, maker.plugins.sources, (id) => startSources(db, questions, starts, id)),

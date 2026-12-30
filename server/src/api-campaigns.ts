@@ -3,16 +3,18 @@ import { z } from 'zod';
 
 import type { ApiRequest, Database } from '@vocator/plugin-kit/server';
 
-import { contactExample, saveAll, SentContact } from './api-contacts.ts';
+import { contactExample, existing, saveAll, SentContact } from './api-contacts.ts';
 import { refuse, type ApiErrorCode } from './api-errors.ts';
 import { apiRequest, Page, pageOf, readCursor, type ApiTools } from './api-request.ts';
 import { byApp } from './by.ts';
-import { stepsOf, type CampaignContent } from './campaign-content.ts';
+import { stepsOf, type CampaignContent, type EmailSettings } from './campaign-content.ts';
 import { endRunsOf, goOn, pause } from './campaign-control.ts';
 import { eventFields, givenWith, learn, valuesIn } from './campaign-events.ts';
 import { statusOf } from './campaign-live.ts';
+import { plannedStates } from './campaign-planned.ts';
 import { readResults } from './campaign-results.ts';
 import { currentId } from './contacts.ts';
+import { readPlanned, type Planned } from './planned.ts';
 import { sure } from './sure.ts';
 
 const Id = z.object({ id: z.uuid().describe('The ID of the campaign.') });
@@ -81,6 +83,44 @@ const Results = z.object({
       }),
     )
     .describe('Why runs ended, and where.'),
+});
+
+const Named = z.object({ id: z.uuid(), name: z.string() });
+
+const PlannedItem = z.object({
+  type: z
+    .enum(['campaign', 'broadcast'])
+    .describe('`campaign` is the next step of a run, and `broadcast` is an email to segments.'),
+  run: z.uuid().nullable().describe('The ID of the run, for a campaign.'),
+  campaign: Named.nullable(),
+  broadcast: z.object({ id: z.uuid(), email: Named }).nullable(),
+  status: z
+    .enum(plannedStates)
+    .describe(
+      '`planned` happens at the time in `at`. `waiting` goes on when something happens, and at that time at the latest. `full` waits because this person got enough marketing emails, and `retry` tries a step again that did not work. `paused` waits for someone who continues the campaign, and `failed` for someone who solves the problem. With `hidden`, the step would say something about a sensitive field.',
+    ),
+  paused: z
+    .boolean()
+    .describe(
+      'Whether the campaign or the broadcast is paused. Nothing happens then until someone continues it, also with the status `failed` or `hidden`.',
+    ),
+  failingSince: Time.nullable().describe(
+    'Since when the step does not work, for `retry` and `failed`.',
+  ),
+  at: Time.nullable().describe(
+    'When Vocator expects the step. Empty when nobody knows, or when it would say something about a sensitive field.',
+  ),
+  step: z
+    .object({
+      id: z.string(),
+      type: z.string().describe('Such as `email` or `tags`, or a step of a plugin.'),
+      name: z.string().nullable().describe('What someone called the step.'),
+      email: z
+        .object({ id: z.uuid(), name: z.string() })
+        .nullable()
+        .describe('The email that this step sends.'),
+    })
+    .nullable(),
 });
 
 const example = {
@@ -265,6 +305,41 @@ export const campaignRequests = (tools: ApiTools): Record<string, ApiRequest> =>
     },
   }),
 
+  'contacts.planned': apiRequest({
+    ...{ method: 'GET', path: '/contacts/{id}/planned' },
+    permission: ['contacts.view', 'campaigns.view'],
+    title: 'Get what is planned for a contact',
+    description:
+      'Gives the next step of the contact in each campaign, and the broadcasts that this contact gets, with the soonest first and those without a time last. During a wait, that is the step after it. What comes after the next step is not in it, because that can still change. Who gets a broadcast is only decided when it starts, so that can change too. Broadcasts are only in it for an app that may see emails.',
+    params: z.object({ id: z.uuid().describe('The ID of the contact.') }),
+    answer: z.object({ data: z.array(PlannedItem) }),
+    example: {
+      answer: {
+        data: [
+          {
+            ...{ type: 'campaign', run: '0199f1e2-7d35-7c18-a0f4-3b9d5e6c2a81' },
+            campaign: { id: example.id, name: example.name },
+            broadcast: null,
+            ...{ status: 'planned', paused: false, failingSince: null },
+            at: '2027-01-16T14:30:00.000Z',
+            step: {
+              ...{ id: 'review', type: 'email', name: null },
+              email: { id: '0199f1e1-0c4d-7f0a-b3a5-6d1c9e2f8a77', name: 'How do you like it?' },
+            },
+          },
+        ],
+      },
+    },
+    async run({ app, db, params }) {
+      const id = await existing(db, params.id, app);
+      const planned = await readPlanned(db, app, id, {
+        campaigns: sure(tools.campaigns),
+        broadcasts: sure(tools.broadcasts),
+      });
+      return { data: await toPlanned(db, planned) };
+    },
+  }),
+
   'campaigns.pause': apiRequest({
     ...{ method: 'POST', path: '/campaigns/{id}/pause', permission: 'campaigns.run', status: 200 },
     title: 'Pause a campaign',
@@ -382,4 +457,38 @@ function toResults(
       };
     }),
   };
+}
+
+async function toPlanned(
+  db: Kysely<Database>,
+  planned: Planned[],
+): Promise<z.infer<typeof PlannedItem>[]> {
+  const emailOf = (one: Planned) =>
+    one.type === 'campaign' && one.step?.type === 'email'
+      ? (one.step.settings as EmailSettings).email
+      : undefined;
+  const ids = planned.flatMap((one) => emailOf(one) ?? []);
+  const emails = ids.length
+    ? await db.selectFrom('emails').select(['id', 'name']).where('id', 'in', ids).execute()
+    : [];
+  return planned.map((one) => {
+    const common = {
+      ...{ type: one.type, status: one.state, paused: one.paused },
+      at: one.at?.toISOString() ?? null,
+    };
+    if (one.type === 'broadcast') {
+      const { id, email } = one;
+      const none = { run: null, campaign: null, failingSince: null, step: null };
+      return { ...common, ...none, broadcast: { id, email } };
+    }
+    const { run, campaign, failingSince, step } = one;
+    return {
+      ...{ ...common, run, campaign, broadcast: null },
+      failingSince: failingSince?.toISOString() ?? null,
+      step: step && {
+        ...{ id: step.id, type: step.type, name: step.name?.trim() || null },
+        email: emails.find(({ id }) => id === emailOf(one)) ?? null,
+      },
+    };
+  });
 }

@@ -87,6 +87,40 @@ makes the steps. A dot goes one level deeper, and a number takes one item of a l
 live: how many runs did each step, which paths they took, and what came of the emails. Use `version` for an older one, and `days` for
 the runs of the last 7 or 30 days.
 
+## See what is planned for a contact
+
+`GET /contacts/{id}/planned` gives the next step of a contact in each campaign, with the soonest first. A service desk can use it
+to show which email someone gets next. The app needs **View** for contacts and **View** for campaigns. With **View** for emails, it
+also gets the broadcasts that this contact gets if nothing changes.
+
+```json
+{
+  "data": [
+    {
+      "type": "campaign",
+      "run": "0199f1e2-7d35-7c18-a0f4-3b9d5e6c2a81",
+      "campaign": { "id": "0199f1e0-5b1e-7a42-9c6d-2e8f4a7b1c30", "name": "After an order" },
+      "broadcast": null,
+      "status": "planned",
+      "paused": false,
+      "failingSince": null,
+      "at": "2027-01-16T14:30:00.000Z",
+      "step": {
+        "id": "review",
+        "type": "email",
+        "name": null,
+        "email": { "id": "0199f1e1-0c4d-7f0a-b3a5-6d1c9e2f8a77", "name": "How do you like it?" }
+      }
+    }
+  ]
+}
+```
+
+`status` says how sure `at` is, for example that the campaign is paused. It means the same as in
+[the list in Vocator](../use/contacts.md#what-is-planned). When `paused` is `true`, nothing happens until someone continues the
+campaign or the broadcast, also when `status` is `failed`. With `type` as `broadcast`, `broadcast` has the ID and the email, and
+`run`, `campaign` and `step` are `null`.
+
 ## Pause, continue and end
 
 - `POST /campaigns/{id}/pause` pauses a campaign, and `POST /campaigns/{id}/continue` ends the pause.

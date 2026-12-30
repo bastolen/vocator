@@ -19,6 +19,9 @@ import { readSubjects, type PluginRules } from './rule-query.ts';
 import { allRules, comparedWith, type RuleGroup } from './rules.ts';
 import { segmentsIn } from './segment-uses.ts';
 
+/** What someone sees of a step. */
+export type ShownStep = Pick<CampaignStep, 'id' | 'type' | 'name' | 'kind' | 'settings' | 'paths'>;
+
 /** A step that was done, for the timeline of a contact. */
 export interface StepDone extends Pick<
   StepDetails,
@@ -26,7 +29,7 @@ export interface StepDone extends Pick<
 > {
   at: Date;
   /** Nothing when the step is gone. */
-  step?: Pick<CampaignStep, 'id' | 'type' | 'name' | 'kind' | 'settings' | 'paths'>;
+  step?: ShownStep;
   path?: string;
   /** The path would give away the value of a sensitive field. */
   hidden?: true;
@@ -86,11 +89,7 @@ export async function readRuns(
     const steps = new Map(allSteps(content.steps).map((step) => [step.id, step]));
     shown.set(id, {
       ...{ campaign: campaignId, version: number, form: formOf(content.start) },
-      ...(context.given?.start === 'event' && {
-        names: Object.entries(context.given.types).map(([name, type]) => ({
-          ...{ name, type: type as EventType },
-        })),
-      }),
+      ...namesFrom(context),
       ...{ endedAt: run.endedAt, reason: run.reason, failed: run.failed },
       ...(run.reason === 'exit' &&
         exitOf(content, run.exitRule, (rules) => isClosed(rules, context))),
@@ -115,6 +114,16 @@ export async function readRuns(
   return shown;
 }
 
+/** The names of what another system sent with the start. */
+export const namesFrom = ({ given }: Context): { names?: EventName[] } =>
+  given?.start === 'event'
+    ? {
+        names: Object.entries(given.types).map(([name, type]) => ({
+          ...{ name, type: type as EventType },
+        })),
+      }
+    : {};
+
 /** With one rule that was enough, only that one. */
 export function exitOf(
   { exits }: CampaignContent,
@@ -130,7 +139,14 @@ export function exitOf(
 }
 
 /** The names of the paths are needed, and what comes after them is not. */
-const withoutSteps = ({ id, type, name, kind, settings, paths }: CampaignStep) => ({
+export const withoutSteps = ({
+  id,
+  type,
+  name,
+  kind,
+  settings,
+  paths,
+}: CampaignStep): ShownStep => ({
   ...{ id, type, name, kind, settings },
   paths: paths?.map(({ id }) => ({ id, steps: [] })),
 });
