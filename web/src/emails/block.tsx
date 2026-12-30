@@ -3,6 +3,7 @@ import type { Editor } from '@tiptap/core';
 import { Fragment, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 
 import {
+  afterDraw,
   cx,
   Field,
   IconButton,
@@ -205,7 +206,7 @@ function TurnInto({
           icon: blockIcons[type],
           // The menu gives the focus back to its button first.
           onSelect: () =>
-            requestAnimationFrame(() =>
+            afterDraw(() =>
               tools.swap(block.id, [turnInto(block, type, tools.blocks)], block.id, 'end'),
             ),
         }))}

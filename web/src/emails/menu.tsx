@@ -1,7 +1,15 @@
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, TrashIcon } from '@phosphor-icons/react';
 import { useRef } from 'react';
 
-import { Button, Field, IconButton, Switch, useLanguage, useWords } from '@vocator/ui-kit';
+import {
+  afterDraw,
+  Button,
+  Field,
+  IconButton,
+  Switch,
+  useLanguage,
+  useWords,
+} from '@vocator/ui-kit';
 
 import {
   linkProblem,
@@ -30,7 +38,7 @@ export function MenuBlock({ block, label, tools }: { block: MenuOf; label: strin
     tools.change({ ...block, links: links.with(index, { ...sure(links[index]), ...change }) });
   /** After a button that went away or moved. */
   const focus = (index: number, what: string) =>
-    requestAnimationFrame(() => {
+    afterDraw(() => {
       const next = list.current?.children[index]?.querySelector<HTMLElement>(what);
       if (next?.checkVisibility()) {
         next.focus();
@@ -40,8 +48,15 @@ export function MenuBlock({ block, label, tools }: { block: MenuOf; label: strin
     });
   function add() {
     put([...links, { text: '', link: '' }]);
-    // From the button on the page, the settings only open after this.
-    setTimeout(() => focus(links.length, 'input'), 50);
+    afterDraw(() => {
+      const go = () => focus(links.length, 'input');
+      // From the button on the page, the settings only open after this.
+      if (list.current?.checkVisibility()) {
+        go();
+      } else {
+        setTimeout(go, 50);
+      }
+    });
   }
   function move(from: number, by: number) {
     put(links.toSpliced(from, 1).toSpliced(from + by, 0, sure(links[from])));

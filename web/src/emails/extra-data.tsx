@@ -1,7 +1,7 @@
 import { PlusIcon, TrashIcon } from '@phosphor-icons/react';
 import { useRef, useState } from 'react';
 
-import { Button, Field, IconButton, Section, useWords } from '@vocator/ui-kit';
+import { afterDraw, Button, Field, IconButton, Section, useWords } from '@vocator/ui-kit';
 
 import { mostExtraData, type ExtraData as Row } from '../../../server/src/email-content.ts';
 import { sure } from '../sure.ts';
@@ -31,7 +31,7 @@ export function ExtraData({ data, onChange }: { data: Row[]; onChange: (data: Ro
   const change = (index: number, part: Partial<Row>) =>
     save(rows.map((row, at) => (at === index ? { ...row, ...part } : row)));
   const goTo = (what: string) =>
-    requestAnimationFrame(() => list.current?.querySelector<HTMLElement>(what)?.focus());
+    afterDraw(() => list.current?.querySelector<HTMLElement>(what)?.focus());
 
   return (
     <Section title={text.extraData} intro={text.extraDataIntro}>

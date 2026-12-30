@@ -19,6 +19,7 @@ import { flushSync } from 'react-dom';
 
 import { useUser } from '@vocator/plugin-kit/screen';
 import {
+  afterDraw,
   Button,
   cx,
   Dialog,
@@ -352,7 +353,7 @@ export function Editor({
   function showNew(next: Block[], id: string) {
     show(next, id);
     // Someone who adds text wants to type. The menu gives the focus back to its button first.
-    requestAnimationFrame(() => {
+    afterDraw(() => {
       const element = canvas.current?.querySelector<HTMLElement>(`[data-block="${id}"]`);
       (element?.querySelector<HTMLElement>('.tiptap') ?? element)?.focus();
     });

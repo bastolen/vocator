@@ -14,6 +14,7 @@ import { useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react
 import { createPortal } from 'react-dom';
 
 import {
+  afterDraw,
   Button,
   cx,
   Dialog,
@@ -74,7 +75,7 @@ function useOptions({ block, tools }: Props) {
 
   /** The field is only there after the next draw. In a long list it can be out of sight. */
   const focus = (index: number) =>
-    requestAnimationFrame(() =>
+    afterDraw(() =>
       (
         list.current?.querySelector<HTMLElement>(`[data-option="${index}"]`) ??
         list.current?.querySelector<HTMLElement>('[data-all]')

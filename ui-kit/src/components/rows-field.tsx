@@ -2,6 +2,7 @@ import { PlusIcon, TrashIcon } from '@phosphor-icons/react';
 import { useRef } from 'react';
 
 import { Button, IconButton } from './actions.tsx';
+import { afterDraw } from './after-draw.ts';
 import { FieldFrame, type FieldProps } from './field-frame.tsx';
 import { Field } from './fields.tsx';
 import { useLanguage, useText } from './language.tsx';
@@ -41,7 +42,7 @@ export function RowsField({
   const rows = given.length || !required ? given : [''];
   /** Goes to a row, or to the button when there is none. */
   const focus = (index: number) =>
-    requestAnimationFrame(() => {
+    afterDraw(() => {
       const inputs = place.current?.querySelectorAll('input');
       const button = place.current?.querySelector<HTMLElement>('[data-add]');
       (inputs?.[index] ?? button)?.focus();

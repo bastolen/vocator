@@ -50,6 +50,7 @@ import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 
 
 import { useMergeFields } from '@vocator/plugin-kit/screen';
 import {
+  afterDraw,
   Button,
   ColorChoices,
   IconButton,
@@ -416,7 +417,7 @@ export function TextButtons({
   const fields = useMergeFields();
   function add(field: string) {
     // The menu gives the focus back to its button first.
-    requestAnimationFrame(() => insertField(editor, fields, field));
+    afterDraw(() => insertField(editor, fields, field));
   }
   return (
     <>

@@ -9,6 +9,7 @@ import {
 } from 'react';
 
 import { Button, IconButton } from './actions.tsx';
+import { afterDraw } from './after-draw.ts';
 import { cx } from './base.tsx';
 import { box, edge, FieldFrame, type FieldProps } from './field-frame.tsx';
 import { useText } from './language.tsx';
@@ -157,7 +158,7 @@ export function MergeTextField({
     }
     // The menu gives the focus back to its button first.
     else {
-      requestAnimationFrame(write);
+      afterDraw(write);
     }
   }
 
