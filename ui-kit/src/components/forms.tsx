@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 
-import { Button, IconButton } from './actions.tsx';
+import { Button, IconButton, KeepPlace } from './actions.tsx';
 import { cx, Glyph, IconTile, type Icon } from './base.tsx';
 import { box, edge, FieldFrame, type FieldProps, type Labelled } from './field-frame.tsx';
 import { useLanguage, useText } from './language.tsx';
@@ -117,26 +117,25 @@ export interface SaveBarProps {
 /** Stays at the bottom of a long form while there is something to save. */
 export function SaveBar({ changed, busy, onSave, onUndo, saveLabel }: SaveBarProps) {
   const text = useText();
-  if (!changed) {
-    return null;
-  }
   return (
-    <div
-      role="region"
-      aria-label={text.changes}
-      data-sticky
-      className="sticky bottom-4 z-10 flex w-full flex-wrap items-center gap-2 rounded-card bg-float py-2.5 ps-4 pe-2.5 shadow-float motion-safe:animate-[rise_0.16s_ease-out] max-sm:ps-2.5 max-sm:[&>button]:grow max-sm:[&>span]:px-1.5"
-    >
-      <span role="status" className="grow font-medium max-sm:basis-full">
-        {text.notSaved}
-      </span>
-      <Button type="button" kind="quiet" onClick={onUndo} disabled={busy}>
-        {text.undoChanges}
-      </Button>
-      <Button type="button" onClick={onSave} busy={busy}>
-        {busy ? text.saving : (saveLabel ?? text.saveChanges)}
-      </Button>
-    </div>
+    <KeepPlace show={changed}>
+      <div
+        role="region"
+        aria-label={text.changes}
+        data-sticky
+        className="sticky bottom-4 z-10 flex w-full flex-wrap items-center gap-2 rounded-card bg-float py-2.5 ps-4 pe-2.5 shadow-float motion-safe:animate-[rise_0.16s_ease-out] max-sm:ps-2.5 max-sm:[&>button]:grow max-sm:[&>span]:px-1.5"
+      >
+        <span role="status" className="grow font-medium max-sm:basis-full">
+          {text.notSaved}
+        </span>
+        <Button type="button" kind="quiet" onClick={onUndo} disabled={busy}>
+          {text.undoChanges}
+        </Button>
+        <Button type="button" onClick={onSave} busy={busy}>
+          {busy ? text.saving : (saveLabel ?? text.saveChanges)}
+        </Button>
+      </div>
+    </KeepPlace>
   );
 }
 

@@ -10,6 +10,7 @@ import {
   Content,
   Empty,
   Glyph,
+  KeepPlace,
   Notice,
   Page,
   PeopleDots,
@@ -205,11 +206,11 @@ function OneSegment({ segment, reload }: { segment: Segment; reload: () => void 
       >
         {mayEdit && !phone && (
           <div className="flex min-h-[38px] justify-end gap-2.5">
-            {changed && (
+            <KeepPlace show={changed}>
               <Button kind="second" disabled={busy} onClick={undo}>
                 {text.undo}
               </Button>
-            )}
+            </KeepPlace>
             {(changed || tab === 'rules') && (
               <Button disabled={!changed} busy={busy} onClick={save}>
                 {text.save}

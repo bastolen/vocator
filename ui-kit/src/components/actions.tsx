@@ -1,5 +1,5 @@
 import { CaretDownIcon, CircleNotchIcon, XIcon } from '@phosphor-icons/react';
-import type { ComponentProps, ReactNode } from 'react';
+import { useState, type ComponentProps, type FocusEvent, type ReactNode } from 'react';
 import { Link, NavLink } from 'react-router';
 
 import { cx, Glyph, type Icon } from './base.tsx';
@@ -25,6 +25,58 @@ const sizes = {
 
 const off = 'cursor-default text-disabled-text';
 
+/**
+ * A button that switches off while it has the focus, such as Save once it is saved, would throw the
+ * focus away: a keyboard or a screen reader starts at the top of the page again. So it only says that
+ * it is off, and does nothing, until the focus goes somewhere else.
+ */
+function useStaysReachable(props: ComponentProps<'button'>): ComponentProps<'button'> {
+  const [focused, setFocused] = useState(false);
+  const waits = props.disabled && focused;
+  return {
+    ...props,
+    ...(waits && {
+      disabled: false,
+      'aria-disabled': true,
+      onClick: (event) => event.preventDefault(),
+    }),
+    onFocus: (event) => {
+      setFocused(true);
+      props.onFocus?.(event);
+    },
+    onBlur: (event) => {
+      setFocused(false);
+      props.onBlur?.(event);
+    },
+  };
+}
+
+/** Goes around buttons that go away once they are used, and keeps the focus where they were. */
+export function KeepPlace({ show, children }: { show: boolean; children: ReactNode }) {
+  const [focused, setFocused] = useState(false);
+  if (!show) {
+    return focused ? (
+      <span
+        ref={(place) => place?.focus({ preventScroll: true })}
+        tabIndex={-1}
+        className="sr-only"
+        onBlur={() => setFocused(false)}
+      />
+    ) : null;
+  }
+  return (
+    <div
+      className="contents"
+      onFocus={() => setFocused(true)}
+      onBlur={({ currentTarget, relatedTarget }: FocusEvent) =>
+        setFocused(currentTarget.contains(relatedTarget as Node | null))
+      }
+    >
+      {children}
+    </div>
+  );
+}
+
 export interface ButtonProps extends ComponentProps<'button'> {
   /** main: what you came to do, one per screen. danger: only inside a dialog. */
   kind?: 'main' | 'second' | 'quiet' | 'danger';
@@ -47,6 +99,7 @@ export function Button({
   ...props
 }: ButtonProps) {
   const { disabled } = props;
+  const reachable = useStaysReachable(props);
   const look = cx(
     button,
     sizes[size],
@@ -78,9 +131,9 @@ export function Button({
   return (
     // eslint-disable-next-line react/button-has-type -- Whoever uses it gives the type.
     <button
-      {...props}
+      {...reachable}
       aria-busy={busy || undefined}
-      onClick={busy ? (event) => event.preventDefault() : props.onClick}
+      onClick={busy ? (event) => event.preventDefault() : reachable.onClick}
       className={look}
     >
       {inside}
@@ -112,6 +165,7 @@ export function IconButton({
   className,
   ...props
 }: IconButtonProps) {
+  const reachable = useStaysReachable(props);
   const look = cx(
     button,
     'group/tip relative size-[38px] max-sm:size-11',
@@ -143,7 +197,7 @@ export function IconButton({
     );
   }
   return (
-    <button type="button" {...props} aria-label={label} className={look}>
+    <button type="button" {...reachable} aria-label={label} className={look}>
       {inside}
     </button>
   );
