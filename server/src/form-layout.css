@@ -80,6 +80,47 @@
   cursor: progress;
 }
 
+.vocator-form .vf-send[aria-disabled='true']::after {
+  content: '';
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-inline-start: 0.6em;
+  border: 2px solid currentcolor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+  vertical-align: -0.125em;
+  animation: vf-turn 0.8s linear infinite;
+}
+
+@keyframes vf-turn {
+  to {
+    rotate: 1turn;
+  }
+}
+
+/* While the form is being sent, this lies over it and catches every click. The answers stay readable. */
+.vocator-form[data-sending] {
+  position: relative;
+}
+
+.vocator-form[data-sending]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  background: currentcolor;
+  opacity: 0.12;
+  cursor: progress;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vocator-form .vf-send[aria-disabled='true']::after {
+    animation-duration: 3s;
+  }
+}
+
 .vocator-form .vf-title {
   display: block;
   margin-bottom: 6px;

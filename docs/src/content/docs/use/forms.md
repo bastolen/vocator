@@ -160,6 +160,13 @@ With the look of the website, the preview is plain, because Vocator does not kno
 You can fill in the form there to try the steps, the conditions and the messages. Nothing is saved, and no contact
 changes. Visitors do not see hidden fields, so those are listed above the page.
 
+## While sending
+
+While a form is being sent, the button shows that it is busy and the form gets a bit darker. Nobody can click in it until
+it is done. Sending the same form more than once gives one entry.
+
+What someone types while the form is being sent does not go along. It stays in the form when sending did not work.
+
 ## After sending
 
 On the tab **Form** you choose what visitors get **After sending**: a message in the place of the form, or another page.
