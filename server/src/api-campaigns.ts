@@ -301,7 +301,7 @@ export const campaignRequests = (tools: ApiTools): Record<string, ApiRequest> =>
       if (!contact) {
         throw refuse('no-contact');
       }
-      await endRunsOf(db, params.id, contact.id);
+      await endRunsOf(db, params.id, contact.id, 'app');
     },
   }),
 

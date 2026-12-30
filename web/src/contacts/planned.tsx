@@ -1,14 +1,19 @@
-import { DotsThreeIcon, FlowArrowIcon, MegaphoneIcon } from '@phosphor-icons/react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { DotsThreeIcon, FlowArrowIcon, MegaphoneIcon, SignOutIcon } from '@phosphor-icons/react';
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { Link, useNavigate } from 'react-router';
 
-import { useApi } from '@vocator/plugin-kit/screen';
+import { api, useApi, useUser } from '@vocator/plugin-kit/screen';
 import {
+  Button,
   Content,
+  Dialog,
   IconButton,
   IconTile,
   Menu,
+  Notice,
   Section,
+  toast,
   useLanguage,
   useWords,
   type Icon,
@@ -22,7 +27,9 @@ import { useRunTools } from '../campaigns/run-steps.tsx';
 import { describe, useStepKinds } from '../campaigns/steps.tsx';
 import { useChoices } from '../campaigns/use-choices.ts';
 import { campaignWords } from '../campaigns/words.ts';
+import { useTask } from '../use-task.ts';
 import { useWhen } from '../when.ts';
+import { words } from '../words.ts';
 import { plannedWords } from './planned-words.ts';
 
 /** As the browser gets it. */
@@ -35,12 +42,24 @@ type ShownBroadcast = InBrowser<PlannedBroadcast>;
 type Shown = ShownStep | ShownBroadcast;
 
 /** What is going to happen with a contact in campaigns and broadcasts. With nothing planned, it is not there. */
-export function Planned({ contact }: { contact: { id: string } }) {
+export function Planned({
+  contact,
+  name,
+  onChanged,
+}: {
+  contact: { id: string };
+  name: string;
+  /** Gives a new `contact`, so the timeline is up to date too. */
+  onChanged: () => void;
+}) {
   const text = useWords(plannedWords);
   const planned = useApi<Shown[]>(`/contacts/${contact.id}/planned`);
   const { reload } = planned;
   // Someone can have added this person to a campaign.
   const before = useRef(contact);
+  const { may } = useUser();
+  const list = useRef<HTMLDivElement>(null);
+  const [leaving, setLeaving] = useState<Campaign>();
   useEffect(() => {
     if (before.current !== contact) {
       before.current = contact;
@@ -53,13 +72,97 @@ export function Planned({ contact }: { contact: { id: string } }) {
   return (
     <Section title={text.planned}>
       <Content {...planned} kind="text">
-        {(items) => <Items items={items} />}
+        {(items) => (
+          <div ref={list} tabIndex={-1} className="rounded-control outline-offset-4">
+            <Items items={items} onTakeOut={may('campaigns.run') ? setLeaving : undefined} />
+            {leaving && (
+              <TakeOut
+                {...{ contact, name, campaign: leaving }}
+                onClose={() => setLeaving(undefined)}
+                onDone={() => {
+                  // Nothing behind the dialog can get the focus while it is open.
+                  flushSync(() => setLeaving(undefined));
+                  onChanged();
+                  const isLast = items.every(
+                    (item) => item.type === 'campaign' && item.campaign.id === leaving.id,
+                  );
+                  // The menu goes away with the item, and the list with its last item.
+                  const next = isLast ? document.getElementById('content') : list.current;
+                  next?.focus({ preventScroll: true });
+                }}
+              />
+            )}
+          </div>
+        )}
       </Content>
     </Section>
   );
 }
 
-function Items({ items }: { items: Shown[] }) {
+type Campaign = ShownStep['campaign'];
+
+/** Asks first, and then ends everything of this person in the campaign. */
+function TakeOut({
+  contact,
+  name,
+  campaign,
+  onClose,
+  onDone,
+}: {
+  contact: { id: string };
+  name: string;
+  campaign: Campaign;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const text = useWords(plannedWords);
+  const own = useWords(words);
+  const { busy, run, problem } = useTask();
+  const title = `\u2068${campaign.name}\u2069`;
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      onSubmit={() =>
+        run(async () => {
+          const path = `/campaigns/${campaign.id}/people/${contact.id}`;
+          const { wasIn } = await api<{ wasIn: boolean }>(path, { method: 'DELETE' });
+          toast(
+            wasIn
+              ? { title: text.takenOut(name, title) }
+              : { kind: 'info', title: text.wasOut(name, title) },
+          );
+          onDone();
+        })
+      }
+      title={text.takeOutTitle(name, title)}
+      intro={text.takeOutText}
+      icon={SignOutIcon}
+      tone="bad"
+      actions={
+        <>
+          <Button type="button" kind="second" onClick={onClose}>
+            {own.cancel}
+          </Button>
+          <Button kind="danger" busy={busy}>
+            {text.takeOut}
+          </Button>
+        </>
+      }
+    >
+      <p className="text-small text-text-muted">{text.startAgain}</p>
+      {problem && <Notice tone="bad">{problem}</Notice>}
+    </Dialog>
+  );
+}
+
+interface ItemsProps {
+  items: Shown[];
+  /** Not for who may not run campaigns. */
+  onTakeOut?: (campaign: Campaign) => void;
+}
+
+function Items({ items, onTakeOut }: ItemsProps) {
   const [, setRound] = useState(0);
   // "In 5 minutes" changes while someone looks at it.
   useEffect(() => {
@@ -68,37 +171,41 @@ function Items({ items }: { items: Shown[] }) {
   }, []);
   // Whoever may only see emails cannot ask for these.
   return items.some(({ type }) => type === 'campaign') ? (
-    <WithChoices items={items} />
+    <WithChoices {...{ items, onTakeOut }} />
   ) : (
     <Lines items={items} />
   );
 }
 
 /** The names of the steps come from what they are about. */
-function WithChoices({ items }: { items: Shown[] }) {
+function WithChoices({ items, onTakeOut }: ItemsProps) {
   const choices = useChoices();
   return (
     <Content {...choices} kind="text">
-      {(choices) => <Lines items={items} choices={choices} />}
+      {(choices) => <Lines {...{ items, choices, onTakeOut }} />}
     </Content>
   );
 }
 
-function Lines({ items, choices }: { items: Shown[]; choices?: CampaignChoices }) {
+function Lines({ items, choices, onTakeOut }: ItemsProps & { choices?: CampaignChoices }) {
   return (
     <ol className="-mt-2 flex flex-col divide-y divide-line">
       {items.map((item) =>
         item.type === 'broadcast' ? (
           <Broadcast key={item.id} item={item} />
         ) : (
-          choices && <Step key={item.run} item={item} choices={choices} />
+          choices && <Step key={item.run} {...{ item, choices, onTakeOut }} />
         ),
       )}
     </ol>
   );
 }
 
-function Step({ item, choices }: { item: ShownStep; choices: CampaignChoices }) {
+function Step({
+  item,
+  choices,
+  onTakeOut,
+}: Pick<ItemsProps, 'onTakeOut'> & { item: ShownStep; choices: CampaignChoices }) {
   const text = useWords(plannedWords);
   const own = useWords(campaignWords);
   const kinds = useStepKinds();
@@ -114,6 +221,15 @@ function Step({ item, choices }: { item: ShownStep; choices: CampaignChoices }) 
       icon={shown?.icon ?? FlowArrowIcon}
       title={shown?.title ?? campaign.name}
       open={{ label: text.toCampaign, icon: FlowArrowIcon }}
+      more={
+        onTakeOut && [
+          'divider',
+          {
+            ...{ label: text.takeOut, icon: SignOutIcon, danger: true },
+            onSelect: () => onTakeOut(campaign),
+          },
+        ]
+      }
     >
       {shown ? (
         <>
@@ -151,10 +267,12 @@ interface LineProps {
   title: string;
   /** What the menu calls the same as a click on the line. */
   open: { label: string; icon: Icon };
+  /** What else is in the menu. */
+  more?: ComponentProps<typeof Menu>['items'];
   children: ReactNode;
 }
 
-function Line({ item, to, icon, title, open, children }: LineProps) {
+function Line({ item, to, icon, title, open, more = [], children }: LineProps) {
   const text = useWords(plannedWords);
   const navigate = useNavigate();
   return (
@@ -174,7 +292,7 @@ function Line({ item, to, icon, title, open, children }: LineProps) {
       </Link>
       <Menu
         align="end"
-        items={[{ ...open, onSelect: () => void navigate(to) }]}
+        items={[{ ...open, onSelect: () => void navigate(to) }, ...more]}
         trigger={(trigger) => (
           <IconButton
             {...trigger}

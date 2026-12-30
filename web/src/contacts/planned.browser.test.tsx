@@ -27,8 +27,12 @@ const item = (name: string, more: object) => ({
 let stop = () => {};
 afterEach(() => stop());
 
-function open(items: object[] | number) {
-  vi.spyOn(window, 'fetch').mockImplementation(async (path) => {
+function open(items: object[] | number, { may = (_: string): boolean => true } = {}) {
+  const onChanged = vi.fn();
+  vi.spyOn(window, 'fetch').mockImplementation(async (path, init) => {
+    if (init?.method === 'DELETE') {
+      return Response.json({ wasIn: true });
+    }
     if (String(path).endsWith('/choices')) {
       return Response.json(choices);
     }
@@ -38,9 +42,9 @@ function open(items: object[] | number) {
   });
   const place = document.body.appendChild(document.createElement('div'));
   const root = createRoot(place);
-  const user = { may: () => true } as unknown as CurrentUser;
+  const user = { may } as unknown as CurrentUser;
   const router = createMemoryRouter([
-    { path: '/', element: <Planned contact={{ id: 'ada' }} /> },
+    { path: '/', element: <Planned {...{ contact: { id: 'ada' }, name: 'Ada', onChanged }} /> },
     { path: '*', element: <p>Somewhere else</p> },
   ]);
   root.render(
@@ -55,7 +59,7 @@ function open(items: object[] | number) {
     place.remove();
     vi.restoreAllMocks();
   };
-  return { router, place };
+  return { router, place, onChanged };
 }
 
 test('each item is one link to the step in the campaign', async () => {
@@ -120,6 +124,7 @@ test('a broadcast has a line too, and its menu goes to it', async () => {
     vi.mocked(window.fetch).mock.calls.some(([path]) => String(path).includes('choices')),
   ).toBe(false);
   await page.getByRole('button', { name: /^More for/ }).click();
+  expect(page.getByRole('menuitem').elements()).toHaveLength(1);
   await page.getByRole('menuitem', { name: 'Go to broadcast' }).click();
   expect(router.state.location).toMatchObject({
     ...{ pathname: '/emails/e', search: '?tab=send&broadcast=b' },
@@ -135,6 +140,40 @@ test('a broadcast that is paused or started says so', async () => {
   const started = page.getByRole('link', { name: /Going out.*Broadcast/ });
   await expect.element(started).toBeVisible();
   expect(started.element().textContent).not.toContain('nothing changes');
+});
+
+test('takes someone out of a campaign after a question', async () => {
+  const { onChanged } = open([item('Welcome', {}), newsletter]);
+  const more = page.getByRole('button', { name: /^More for .*Your first evening/ });
+  const takeOut = page.getByRole('menuitem', { name: 'Take out of campaign' });
+  const dialog = page.getByRole('dialog', { name: /Take Ada out of .*Welcome/ });
+  const deleted = () =>
+    vi
+      .mocked(window.fetch)
+      .mock.calls.filter(([, init]) => init?.method === 'DELETE')
+      .map(([path]) => String(path));
+  await more.click();
+  await takeOut.click();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  expect(deleted()).toEqual([]);
+  await more.click();
+  await takeOut.click();
+  await dialog.getByRole('button', { name: 'Take out of campaign' }).click();
+  await vi.waitFor(() => expect(onChanged).toHaveBeenCalledOnce());
+  expect(deleted()).toEqual([expect.stringContaining('/campaigns/c/people/ada')]);
+  await expect.element(dialog).not.toBeInTheDocument();
+  // The item goes away, so the keyboard goes on in the list.
+  expect(document.activeElement).not.toBe(document.body);
+  expect(document.activeElement?.contains(page.getByText('January newsletter').element())).toBe(
+    true,
+  );
+});
+
+test('who may not run campaigns cannot take someone out', async () => {
+  open([item('Welcome', {})], { may: (permission) => permission !== 'campaigns.run' });
+  await page.getByRole('button', { name: /^More for/ }).click();
+  await expect.element(page.getByRole('menuitem', { name: 'Go to campaign' })).toBeVisible();
+  expect(page.getByRole('menuitem').elements()).toHaveLength(1);
 });
 
 test('with nothing planned, there is no list', async () => {
