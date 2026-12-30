@@ -3,8 +3,9 @@
 Thanks for wanting to help! This guide covers how to set up the project and get a change merged.
 
 By contributing you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md), and that your
-contributions are licensed under the project's licence, [GPL-3.0-or-later](LICENSE). Security
-issues go through the [security policy](SECURITY.md), not public issues.
+contributions are licensed under the project's licence, [GPL-3.0-or-later](LICENSE), including its
+[exception for plugins](PLUGIN_EXCEPTION.md). Security issues go through the
+[security policy](SECURITY.md), not public issues.
 
 ## Getting started
 
