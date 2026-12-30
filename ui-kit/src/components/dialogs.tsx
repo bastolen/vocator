@@ -73,17 +73,22 @@ export function Dialog({
     if (!own) {
       return;
     }
+    own.toggleAttribute('data-opening', true);
     own.showModal();
+    const opened = setTimeout(() => own.removeAttribute('data-opening'), 100);
     // The browser scrolls to all of what gets the focus. When that is high, the title is out of sight,
     // so the dialog goes back to its top if that still shows where it begins.
     const { top } = (document.activeElement ?? own).getBoundingClientRect();
     if (top - own.getBoundingClientRect().top + own.scrollTop > own.clientHeight / 2) {
-      return;
+      return () => clearTimeout(opened);
     }
     own.scrollTop = 0;
     // Safari only scrolls a moment later.
     const timer = setTimeout(() => (own.scrollTop = 0));
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(opened);
+      clearTimeout(timer);
+    };
   }, [open]);
 
   // Closing gives the focus back to the button that opened it. That also has to happen when the

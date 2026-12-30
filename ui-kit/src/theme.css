@@ -266,6 +266,21 @@
     background: light-dark(rgb(42 7 24 / 0.62), rgb(0 0 0 / 0.62));
   }
 
+  /* Safari on an iPhone colors the part below its address bar like what is right above it. It does not do
+     that for something almost as high as the screen, and not while there is a backdrop, and then keeps the
+     color of the menu at the bottom. So a dialog opens a bit lower, with a shadow for a backdrop, and
+     becomes itself a moment later. Only iOS knows this property. */
+  @supports (-webkit-touch-callout: none) {
+    dialog[data-opening] {
+      max-height: 80dvh !important;
+      box-shadow: 0 0 0 100vmax light-dark(rgb(42 7 24 / 0.62), rgb(0 0 0 / 0.62)) !important;
+    }
+
+    dialog[data-opening]::backdrop {
+      display: none;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     *,
     ::before,
