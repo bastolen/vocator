@@ -285,6 +285,28 @@
     dialog[data-opening]::backdrop {
       display: none;
     }
+
+    /* Nothing of a dialog shows right above the keyboard, also not the backdrop. So while someone types in
+       a dialog, the page itself gets darker. */
+    @media (width < 40rem) {
+      [data-keyboard]:has(dialog:modal) {
+        body {
+          position: relative;
+        }
+
+        body::after {
+          position: absolute;
+          inset: 0;
+          z-index: 100;
+          background: light-dark(rgb(42 7 24 / 0.62), rgb(0 0 0 / 0.62));
+          content: '';
+        }
+
+        dialog::backdrop {
+          display: none;
+        }
+      }
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {
