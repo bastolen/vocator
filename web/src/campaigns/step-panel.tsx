@@ -72,6 +72,8 @@ function Panel({
         'flex flex-col gap-5',
         // The buttons below it stay in view.
         !phone && '-mx-5 -my-1 min-h-0 grow overflow-y-auto px-5 py-1',
+        // A dialog gives it the focus when it opens. The line around the dialog itself is enough then.
+        phone && 'outline-none',
       )}
     >
       {children}
