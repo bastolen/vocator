@@ -40,6 +40,7 @@ import type { PluginQuestions } from './form-questions.ts';
 import { networkOf, type Visit } from './form-visits.ts';
 import type { Movers } from './merge-contacts.ts';
 import { isOpen, retryDays } from './open-actions.ts';
+import type { ScoreRules } from './point-rules.ts';
 import { readFormFields } from './read-form-fields.ts';
 import { sure } from './sure.ts';
 import { setContactable } from './unsubscribing.ts';
@@ -90,6 +91,7 @@ interface Work {
   actions: FormActions;
   counts: FormCounts;
   movers: Movers;
+  scores: ScoreRules;
   /** Looks for duplicates of who was changed. */
   checkFew: () => Promise<unknown>;
   /** Starts the campaigns of the form, in the transaction that gives the entry to a contact. */
@@ -117,6 +119,7 @@ export function createEntryWork({
   actions,
   counts,
   movers,
+  scores,
   checkFew,
   startCampaigns,
   startSpam,
@@ -314,6 +317,9 @@ export function createEntryWork({
         ...{ reason: consent.text, details: { form, ...(app && { app }) } },
       });
     }
+    await scores.give(transaction, contactId, [{ kind: 'form:sent' }], {
+      ...{ kind: 'form.sent', about: ['form', 'entry'], id },
+    });
     if (!noCampaigns) {
       const types = typesOf(published, questions);
       await startCampaigns(transaction, formId, {

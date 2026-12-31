@@ -22,6 +22,7 @@ import { mostActions, type FormAction } from '../../../server/src/form-content.t
 import type { FormResultDays } from '../../../server/src/form-counts.ts';
 import type { FormUse } from '../../../server/src/page-forms.ts';
 import { OwnCategories } from '../categories/own-categories.tsx';
+import { FormPoints } from '../scores/form-points.tsx';
 import { sure } from '../sure.ts';
 import { useWide } from '../use-phone.ts';
 import { useTask } from '../use-task.ts';
@@ -56,6 +57,7 @@ export function FormDetails({ form, published, reload, ...actions }: Props) {
         {wide && about}
         <OwnCategories kind="forms" id={form.id} />
         <Actions {...actions} />
+        <FormPoints actions={actions.actions} />
         <Uses id={form.id} />
       </Stack>
     </div>

@@ -9,6 +9,7 @@ import {
   type FieldChange,
   type NoteSettings,
   type OwnerSettings,
+  type ScoreSettings,
   type SubscriptionSettings,
   type TagsSettings,
 } from './campaign-content.ts';
@@ -35,6 +36,8 @@ import type { Maker } from './plugin-blocks.ts';
 import { sensitiveSegments } from './rule-access.ts';
 import type { PluginRules } from './rule-query.ts';
 import { withContext } from './run-values.ts';
+import { goneScores, isFinished, toPoints } from './score-changes.ts';
+import { changeWithLine } from './score-points.ts';
 import { segmentToFill } from './segment-import.ts';
 import { chooseByHand } from './segments.ts';
 import { dayIn } from './time-zone.ts';
@@ -58,7 +61,15 @@ declare module '@vocator/plugin-kit/server' {
  * so a change never happens twice, also not when the server stops halfway.
  */
 
-export const changeTypes = ['fields', 'tags', 'owner', 'segment', 'subscription', 'note'] as const;
+export const changeTypes = [
+  'fields',
+  'tags',
+  'owner',
+  'segment',
+  'score',
+  'subscription',
+  'note',
+] as const;
 export const changesContact = ({ type }: CampaignStep) =>
   (changeTypes as readonly string[]).includes(type);
 
@@ -185,6 +196,14 @@ export function createContactSteps(tools: ChangeTools): Record<string, Change> {
       await chooseByHand(db, { ...segment, sensitive }, contactId, way, by);
     },
 
+    async score({ changes }: ScoreSettings, { db, contactId, run }) {
+      if ((await goneScores(db, changes)).length) {
+        throw new CannotGoOn('A score is not there any more.');
+      }
+      const line = { kind: 'campaign.started', about: ['campaign', 'run'], id: run };
+      await changeWithLine(db, contactId, toPoints(changes), line, await timeZone());
+    },
+
     subscription: ({ way, reason }: SubscriptionSettings, { db, contactId, campaign, run }) =>
       setContactable(db, contactId, way, { reason, details: { campaign: { ...campaign, run } } }),
 
@@ -272,6 +291,9 @@ export async function checkSteps(
       if (changes.some(({ field }) => sensitive.includes(field))) {
         throw notYours();
       }
+    }
+    if (type === 'score' && !user.may('scores.view')) {
+      throw notYours();
     }
     // What is in it can leave Vocator, as with an email to contacts.
     if (type === 'colleague' && settings.to === 'address' && !user.may('emails.send')) {
@@ -560,6 +582,18 @@ export const changeProblems = {
         'This segment was deleted. Choose another one.',
         'Dit segment is verwijderd. Kies een ander.',
       ),
+    ];
+  },
+
+  async score({ changes }: ScoreSettings, { db }: { db: Kysely<Database> }) {
+    if (!isFinished(changes)) {
+      return [say('Choose a score and fill in the points.', 'Kies een score en vul de punten in.')];
+    }
+    if (!(await goneScores(db, changes)).length) {
+      return [];
+    }
+    return [
+      say('A score was deleted. Choose another one.', 'Een score is verwijderd. Kies een andere.'),
     ];
   },
 

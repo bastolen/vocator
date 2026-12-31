@@ -51,6 +51,13 @@ export interface PluginEditorBlock extends PluginBlockInfo, PageBlockInfo {
 }
 
 /** A way to start a campaign. The code of the plugin says when it happens. */
+/** Something that people do, for the rules of scores. */
+export interface PluginScoreRule {
+  key: string;
+  title: string;
+  titles: Record<string, string>;
+}
+
 export interface PluginCampaignStart {
   key: string;
   title: string;
@@ -275,6 +282,10 @@ export interface ActivityKind {
  *     "fields": [{ "name": "total", "title": "Total", "type": "number" }]
  *   }]
  *
+ * It can add things that people do for the rules of scores, which give points for them:
+ *
+ *   "scoreRules": [{ "key": "ordered", "title": "Orders something", "titles": { "nl": "Bestelt iets" } }]
+ *
  * It can look for spam in the entries of forms. The title says why something is spam:
  *
  *   "spamChecks": [{ "key": "words", "title": "Words of spammers" }]
@@ -367,6 +378,7 @@ export interface Plugin extends PluginPermissions {
   /** The steps that it adds to campaigns. */
   campaignSteps: PluginBlockInfo[];
   campaignStarts: PluginCampaignStart[];
+  scoreRules: PluginScoreRule[];
   spamChecks: PluginSpamCheck[];
   parts: PluginPart[];
   setupSteps: PluginSetupStep[];
@@ -537,33 +549,35 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
           ? 'A plugin with campaign steps needs both server.ts and screen.tsx.'
           : vocator.campaignStarts?.length && !existsSync(serverFile)
             ? 'A plugin that starts campaigns needs server.ts.'
-            : vocator.questions?.length && !hasBoth
-              ? 'A plugin with questions needs both server.ts and screen.tsx.'
-              : vocator.setupSteps?.length && !hasBoth
-                ? 'A plugin with steps of the setup needs both server.ts and screen.tsx.'
-                : vocator.parts?.length && !existsSync(join(screenDir, 'index.js'))
-                  ? 'A plugin with parts needs screen.tsx.'
-                  : dashboardParts.length && !existsSync(serverFile)
-                    ? 'A plugin with a part of the dashboard needs server.ts.'
-                    : vocator.fieldTypes?.length && !existsSync(join(screenDir, 'index.js'))
-                      ? 'A plugin with types of fields needs screen.tsx.'
-                      : vocator.comparisons?.length && !existsSync(serverFile)
-                        ? 'A plugin with comparisons needs server.ts.'
-                        : vocator.spamChecks?.length && !existsSync(serverFile)
-                          ? 'A plugin with spam checks needs server.ts.'
-                          : vocator.rules?.length && !existsSync(serverFile)
-                            ? 'A plugin with rules needs server.ts.'
-                            : vocator.contactActions?.length && !existsSync(serverFile)
-                              ? 'A plugin with contact actions needs server.ts.'
-                              : vocator.binKinds?.length && !existsSync(serverFile)
-                                ? 'A plugin with kinds for the bin needs server.ts.'
-                                : vocator.formActions?.length && !existsSync(serverFile)
-                                  ? 'A plugin with form actions needs server.ts.'
-                                  : vocator.importSources?.length && !existsSync(serverFile)
-                                    ? 'A plugin with import sources needs server.ts.'
-                                    : vocator.exportFormats?.length && !existsSync(serverFile)
-                                      ? 'A plugin with export formats needs server.ts.'
-                                      : undefined);
+            : vocator.scoreRules?.length && !existsSync(serverFile)
+              ? 'A plugin with rules for scores needs server.ts.'
+              : vocator.questions?.length && !hasBoth
+                ? 'A plugin with questions needs both server.ts and screen.tsx.'
+                : vocator.setupSteps?.length && !hasBoth
+                  ? 'A plugin with steps of the setup needs both server.ts and screen.tsx.'
+                  : vocator.parts?.length && !existsSync(join(screenDir, 'index.js'))
+                    ? 'A plugin with parts needs screen.tsx.'
+                    : dashboardParts.length && !existsSync(serverFile)
+                      ? 'A plugin with a part of the dashboard needs server.ts.'
+                      : vocator.fieldTypes?.length && !existsSync(join(screenDir, 'index.js'))
+                        ? 'A plugin with types of fields needs screen.tsx.'
+                        : vocator.comparisons?.length && !existsSync(serverFile)
+                          ? 'A plugin with comparisons needs server.ts.'
+                          : vocator.spamChecks?.length && !existsSync(serverFile)
+                            ? 'A plugin with spam checks needs server.ts.'
+                            : vocator.rules?.length && !existsSync(serverFile)
+                              ? 'A plugin with rules needs server.ts.'
+                              : vocator.contactActions?.length && !existsSync(serverFile)
+                                ? 'A plugin with contact actions needs server.ts.'
+                                : vocator.binKinds?.length && !existsSync(serverFile)
+                                  ? 'A plugin with kinds for the bin needs server.ts.'
+                                  : vocator.formActions?.length && !existsSync(serverFile)
+                                    ? 'A plugin with form actions needs server.ts.'
+                                    : vocator.importSources?.length && !existsSync(serverFile)
+                                      ? 'A plugin with import sources needs server.ts.'
+                                      : vocator.exportFormats?.length && !existsSync(serverFile)
+                                        ? 'A plugin with export formats needs server.ts.'
+                                        : undefined);
   return {
     packageName,
     version,
@@ -594,6 +608,9 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
         ...{ key, title, titles },
         ...(permission && { permission: `${vocator.id}.${permission}` }),
       }),
+    ),
+    scoreRules: (problem ? [] : ((vocator as Manifest).scoreRules ?? [])).map(
+      ({ key, title, titles = {} }) => ({ key, title, titles }),
     ),
     campaignStarts: (problem ? [] : ((vocator as Manifest).campaignStarts ?? [])).map(
       ({ key, title, titles = {}, fields = [] }) => ({
@@ -738,6 +755,7 @@ interface Manifest {
     titles?: Record<string, string>;
     permission?: string;
   }[];
+  scoreRules?: { key: string; title: string; titles?: Record<string, string> }[];
   campaignStarts?: {
     key: string;
     title: string;
@@ -956,6 +974,9 @@ function findQuickActionMistake({ quickActions = [], permissions }: Manifest) {
 
 const givenTypes = ['text', 'number', 'date', 'date-time', 'yes-no'];
 
+const findScoreRuleMistake = ({ scoreRules }: Manifest) =>
+  findKeyMistake('rule of a score', scoreRules);
+
 function findStartMistake({ campaignStarts = [] }: Manifest) {
   const mistake = findKeyMistake('start', campaignStarts);
   if (mistake) {
@@ -985,7 +1006,7 @@ function findStartMistake({ campaignStarts = [] }: Manifest) {
 }
 
 function findKeyMistake(
-  what: 'block' | 'step' | 'start' | 'step of the setup' | 'quick action',
+  what: 'block' | 'step' | 'start' | 'rule of a score' | 'step of the setup' | 'quick action',
   parts: NonNullable<Manifest['campaignSteps']> = [],
   permissions: Manifest['permissions'] = [],
 ) {
@@ -1372,6 +1393,7 @@ function findMistake(manifest: Manifest) {
     findBlockMistake(manifest) ??
     findStepMistake(manifest) ??
     findStartMistake(manifest) ??
+    findScoreRuleMistake(manifest) ??
     findQuestionMistake(manifest) ??
     findSpamCheckMistake(manifest) ??
     findSetupMistake(manifest) ??

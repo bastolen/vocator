@@ -231,7 +231,7 @@ export function useStepKinds() {
         ...{ ...own, type, title: titles[type], icon: screen.icon as Icon },
         ...{
           screen: screen as CampaignStepScreen<Unchecked>,
-          mayAdd: !permission || may(permission),
+          mayAdd: (!permission || may(permission)) && (type !== 'score' || may('scores.view')),
         },
       })),
       {

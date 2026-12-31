@@ -143,6 +143,9 @@ export function formsRouter(options: Options) {
         : [],
       tags: tags.map(({ name }) => name),
       colleagues: await possibleColleagues(db),
+      scores: user.may('scores.view')
+        ? await db.selectFrom('scores').select(['id', 'title as name']).orderBy('id').execute()
+        : [],
       // An action always sends the newest version, so a draft is no choice.
       emails: user.may('emails.send')
         ? await db

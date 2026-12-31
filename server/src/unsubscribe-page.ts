@@ -11,6 +11,7 @@ import { stylesOf } from './form-page.ts';
 import type { FormLook } from './form-style.ts';
 import { formPageHeaders } from './headers.ts';
 import { exampleCode } from './merge-sources.ts';
+import type { ScoreRules } from './point-rules.ts';
 import { sure } from './sure.ts';
 import { defaultTheme, formLookOf } from './themes.ts';
 import { setContactable } from './unsubscribing.ts';
@@ -28,7 +29,7 @@ const Sent = z.object({
  * Where people unsubscribe, at `/unsubscribe/<code>`. The code in their email is all they need.
  * Opening the page changes nothing, because security scanners open every link.
  */
-export function unsubscribeRouter(db: Kysely<Database>) {
+export function unsubscribeRouter(db: Kysely<Database>, scores: ScoreRules) {
   const router = Router();
   const languageOf = (request: express.Request): Language =>
     request.acceptsLanguages('en', 'nl') === 'nl' ? 'nl' : 'en';
@@ -86,7 +87,7 @@ export function unsubscribeRouter(db: Kysely<Database>) {
       }
       const way = what === 'undo' ? 'subscribed' : 'unsubscribed';
       await db.transaction().execute(async (transaction) => {
-        await setContactable(transaction, contactId, way, { details: { email } });
+        await setContactable(transaction, contactId, way, { scores, details: { email } });
         await transaction
           .updateTable('sentEmails')
           .set({ unsubscribedAt: what === 'undo' ? null : sql`coalesce(unsubscribed_at, now())` })

@@ -70,7 +70,7 @@ import { ShownValue } from '../fields/field-value.tsx';
 import type { ContactField } from '../fields/use-fields.ts';
 import { ShownAnswer, useTitleOf } from '../forms/shown-answer.tsx';
 import { useContactEventTypes } from '../plugin-parts.tsx';
-import { useShownTitle } from '../scores/use-scores.ts';
+import { useShownTitle, withSign } from '../scores/use-scores.ts';
 import { sure } from '../sure.ts';
 import { useWhen } from '../when.ts';
 import { words } from '../words.ts';
@@ -758,7 +758,7 @@ function useItem(
         const score = isolate(nameOf(points.title));
         return 'set' in points
           ? text.pointsSet(score, number(points.set))
-          : text.points(number(points.add, { signDisplay: 'always' }), score);
+          : text.points(withSign(points.add, locale), score);
       });
 
   return (events: ContactEvent[]): TimelineEvent => {
@@ -780,19 +780,7 @@ function useItem(
     ];
     return {
       ...rest,
-      detail: points.length
-        ? stack(
-            detail,
-            <Tags>
-              {points.map((words, index) => (
-                // eslint-disable-next-line react/no-array-index-key -- The same one can be there twice, and it has no state.
-                <Tag key={index} wrap>
-                  {words}
-                </Tag>
-              ))}
-            </Tags>,
-          )
-        : detail,
+      ...{ detail, labels: points },
       id: event.id,
       title: <bdi>{title}</bdi>,
       why: reasonOf(event),
@@ -977,9 +965,13 @@ function useReason(fields: ContactField[]) {
       const title = text.emailLink(isolate(details.email.name));
       return { icon: EnvelopeSimpleIcon, title, detail: stack(...more) };
     }
-    if (kind === 'contact.added' && details.website) {
+    if ((kind === 'contact.added' || kind === 'score.level') && details.website) {
       const title = text.byVisiting(isolate(details.website));
       return { icon: GlobeIcon, title, detail: stack(...more) };
+    }
+    if (details.email && kind === 'score.level') {
+      const title = text.becauseOfEmail(isolate(details.email.name));
+      return { icon: EnvelopeSimpleIcon, title, detail: stack(...more) };
     }
     if (details.email && kind.startsWith('contact.')) {
       const name = isolate(details.email.name);

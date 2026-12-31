@@ -46,6 +46,7 @@ You never have to line up anything, because Vocator places the steps itself.
 | **Change tags**         | Adds and removes tags                                                                       |
 | **Change owner**        | Gives the contact another owner, or none                                                    |
 | **Change segments**     | Adds the contact to a [segment](segments.md), or removes them from it                       |
+| **Change score**        | Adds points to one or more [scores](scores.md), or takes them away                          |
 | **Change subscription** | Unsubscribes the contact from marketing emails, or subscribes them again                    |
 | **Add a note**          | Writes a note in the timeline                                                               |
 | **Start campaign**      | Starts another campaign for this person, or this one again                                  |
@@ -153,6 +154,8 @@ Give each path a percentage. Together they have to be 100%. **Divide evenly** ma
   any more, or may not see contacts, misses a turn.
 - **Change segments** does the same as adding or removing someone by hand. What a colleague or an app chose for this person
   stays.
+- **Change score** can change several scores at once. The points show in the timeline of the contact, on the line of the
+  campaign. See also [how to take points away from people who do nothing](scores.md#take-points-away-from-people-who-do-nothing).
 - **Change subscription** needs a reason to subscribe someone again. The reason is in the timeline.
 - **Add a note** can have [merge tags](emails.md#merge-tags), such as a remark from the form.
 

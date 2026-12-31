@@ -18,7 +18,17 @@ const days = Array.from({ length: 30 }, (_, n) => ({
 const results = { seen: 3000, started: 600, sent: 435, spam: 61, days };
 const uses = { uses: [{ kind: 'page', id: 'p', name: 'Open day' }], hidden: 0 };
 
-const choices = { segments: [{ id: 's', name: 'Course news' }], tags: [], colleagues: [] };
+const scores = [
+  { id: '01939d3e-0000-7000-8000-000000000001', title: 'Donor', levels: [] },
+  { id: '01939d3e-0000-7000-8000-000000000002', title: 'Engagement', levels: [] },
+];
+const formRules = [
+  { id: 'r', scoreId: scores[1]?.id, title: 'Engagement', points: 2, often: 'day' },
+];
+const choices = {
+  ...{ segments: [{ id: 's', name: 'Course news' }], tags: [], colleagues: [], emails: [] },
+  scores: scores.map(({ id, title }) => ({ id, name: title })),
+};
 let now: FormAction[] = [];
 
 function Screen({ may, ...props }: { may: boolean; description: string; published: boolean }) {
@@ -53,6 +63,9 @@ async function open(description = '', may = true, published = true) {
     }
     if (path.endsWith('/action-choices')) {
       return Response.json(choices);
+    }
+    if (path.includes('/scores')) {
+      return Response.json(path.endsWith('/form-rules') ? { rules: formRules } : { scores });
     }
     return Response.json(path.includes('/results') ? results : path.endsWith('/uses') ? uses : {});
   });
@@ -117,6 +130,46 @@ test('someone edits an action in a dialog, and Undo brings a removed one back', 
   await vi.waitFor(() => expect(now).toEqual([]));
   await page.getByRole('button', { name: 'Undo' }).click();
   await vi.waitFor(() => expect(now).toMatchObject([{ id: 'a', way: 'out' }]));
+});
+
+test('a form changes several scores, and shows what every form gives as well', async () => {
+  now = [];
+  await open();
+  await expect.element(page.getByText('(once a day)')).toBeVisible();
+  await page.getByRole('button', { name: 'Add an action' }).click();
+  await page.getByRole('menuitem', { name: 'Change score' }).click();
+  const choose = async (at: number, field: string, option: string) => {
+    await page.getByRole('combobox', { name: field }).nth(at).click();
+    await page.getByRole('option', { name: option }).click();
+  };
+  await choose(0, 'Score', 'Donor');
+  const save = page.getByRole('button', { name: 'Save' });
+  await save.click();
+  await expect.element(page.getByText('Fill in a whole number from 1.')).toBeVisible();
+  await page.getByRole('spinbutton', { name: 'Points' }).fill('5');
+  await page.getByRole('button', { name: 'Change another score' }).click();
+  await choose(1, 'What to do', 'Take away');
+  await page.getByRole('spinbutton', { name: 'Points' }).nth(1).fill('10');
+  await save.click();
+  const [donor, engagement] = scores.map(({ id }) => id);
+  await vi.waitFor(() =>
+    expect(now).toMatchObject([
+      {
+        type: 'score',
+        changes: [
+          { score: donor, way: 'add', points: 5 },
+          { score: engagement, way: 'take', points: 10 },
+        ],
+      },
+    ]),
+  );
+  await expect
+    .element(page.getByText('\u2066+5\u2069 ⁨Donor⁩, \u2066-10\u2069 ⁨Engagement⁩'))
+    .toBeVisible();
+  await expect.element(page.getByText('People get both.')).toBeVisible();
+  await expect
+    .element(page.getByRole('link', { name: 'Donor' }))
+    .toHaveAttribute('href', `/contacts/scores/${donor}`);
 });
 
 test('who may only look cannot change it, and a draft has no results yet', async () => {

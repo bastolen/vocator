@@ -29,10 +29,11 @@ const plugin: ServerPlugin = async (vocator) => {
   const give: Give = async (db, contactId, { points, reason, userId, why }) => {
     const now = await addPoints(db, contactId, points, reason);
     await log(db, 'points', { contactId, userId, detail: reason });
-    await vocator.addContactEvent(db, {
+    const event = await vocator.addContactEvent(db, {
       ...{ contactId, kind: 'points', userId, why },
       ...{ what: String(points), detail: reason },
     });
+    await vocator.giveScorePoints(db, 'points', { contactId, event });
     return now;
   };
   /** The same, and starts the campaigns that begin with it. */

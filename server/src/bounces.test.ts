@@ -286,6 +286,12 @@ test('per person, an open from the service counts when Vocator did not see one',
   const { mail, numbers } = await mailTo(ada, 'person');
   expect(mail).not.toHaveProperty('TrackOpens');
   expect(mail).not.toHaveProperty('EventPayload');
+  const [score] = (await (await admin('/auth/api/scores')).json()).scores;
+  const rule = { kind: 'email:opened', details: {}, points: 5, often: 'every' };
+  const json = { rules: { saved: [rule], deleted: [] } };
+  expect((await admin(`/auth/api/scores/${score.id}`, { method: 'PATCH', json })).ok).toBe(true);
+  await sql`update score_rules set created_at = now() - interval '1 hour'`.execute(db);
+  onTestFinished(async () => void (await sql`delete from score_rules`.execute(db)));
   const id = sure(mail.CustomID);
   // A program, and nothing at all, are not people.
   await tell(id, { event: 'open', agent: 'curl/8.0' });
@@ -299,6 +305,7 @@ test('per person, an open from the service counts when Vocator did not see one',
   expect(events).toHaveLength(1);
   expect(events[0]?.details.reportedBy).toMatchObject({ title: 'Mailjet' });
   expect(events[0]).not.toHaveProperty('device');
+  expect(events[0]?.details).toMatchObject({ points: [{ title: score.title, add: 5 }] });
   const saved = await db.selectFrom('contactEvents').selectAll().execute();
   expect(JSON.stringify(saved)).not.toMatch(/192\.0\.2\.1|Safari/);
 });

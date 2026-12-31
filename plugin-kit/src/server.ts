@@ -1374,9 +1374,9 @@ export interface PluginContext {
   /**
    * Adds something to the timeline of a contact. Give it the transaction of the change, so there is
    * never one without the other. Everyone who sees the contact can read it. When the contact did it
-   * themselves, call `contactWasActive` too.
+   * themselves, call `contactWasActive` too. It gives the ID of the line.
    */
-  addContactEvent(db: Kysely<Database>, event: NewContactEvent): Promise<void>;
+  addContactEvent(db: Kysely<Database>, event: NewContactEvent): Promise<string>;
   /**
    * Adds a field to contacts, the first time that the plugin starts. The field and its values stay
    * when the plugin is gone, and a field that people deleted does not come back. The values are in
@@ -1588,6 +1588,19 @@ export interface PluginContext {
    * `campaign:run` does those.
    */
   startCampaigns(db: Kysely<Database>, key: string, start: CampaignStart): Promise<void>;
+  /**
+   * Gives the points of the rules in scores that are about this, by its key under `scoreRules` in the
+   * package.json. Give it the transaction that saves what happened, and the ID that `addContactEvent`
+   * gave. The points show on that line in the timeline:
+   *
+   *   const event = await addContactEvent(db, { contactId, kind: 'ordered', what: 'A mug' });
+   *   await giveScorePoints(db, 'ordered', { contactId, event });
+   */
+  giveScorePoints(
+    db: Kysely<Database>,
+    key: string,
+    given: { contactId: string; event: string },
+  ): Promise<void>;
   /** Looks for spam in the entries of forms, by its key under `spamChecks` in the package.json. */
   addSpamCheck(key: string, check: SpamCheck): void;
 }

@@ -22,6 +22,7 @@ import type {
   NoteSettings,
   OtherSettings,
   OwnerSettings,
+  ScoreSettings,
   SegmentSettings,
   SubscriptionSettings,
   TagsSettings,
@@ -33,6 +34,7 @@ import { useMergeSources } from '../emails/merge-fields.ts';
 import { ValueField } from '../fields/field-value.tsx';
 import { useFields, type ContactField } from '../fields/use-fields.ts';
 import { actionWords as formWords } from '../forms/action-words.ts';
+import { ScoreChangeFields, newChange } from '../scores/change-fields.tsx';
 import { sure } from '../sure.ts';
 import { actionWords } from './action-words.ts';
 import { useCampaign, type OwnTools } from './context.ts';
@@ -104,6 +106,16 @@ function changeOf(field: string, how: FieldChange['how']): FieldChange {
     return { field, how, days: 0 };
   }
   return how === 'empty' ? { field, how } : { field, how, value: null };
+}
+
+export function ScoreFields({ settings: { changes }, onChange, tools }: Props<ScoreSettings>) {
+  return (
+    <ScoreChangeFields
+      changes={changes.length ? changes : [newChange()]}
+      scores={tools.scores}
+      onChange={(changes) => onChange({ changes })}
+    />
+  );
 }
 
 /** There is nothing to choose, so it only says what goes with the contact. */

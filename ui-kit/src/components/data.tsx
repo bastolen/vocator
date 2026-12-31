@@ -12,7 +12,7 @@ import { Link } from 'react-router';
 import { Button, IconButton } from './actions.tsx';
 import { cx, Glyph, IconTile, type Icon } from './base.tsx';
 import { Checkbox } from './fields.tsx';
-import { Avatar } from './labels.tsx';
+import { Avatar, Tag } from './labels.tsx';
 import { useLanguage, useText } from './language.tsx';
 import { sure } from './sure.ts';
 
@@ -260,6 +260,8 @@ export interface TimelineEvent {
   title: ReactNode;
   /** Always visible under the title, such as tags or a line of text. */
   detail?: ReactNode;
+  /** Something small that came with it, such as "+5 Donor". At the end of the line, before the time. */
+  labels?: string[];
   /** Such as "09:42". */
   time: string;
   icon?: Icon;
@@ -306,14 +308,18 @@ export function Timeline({
   const change = onOpen ?? setOwn;
   // The reason has a column in a wide timeline. All days share it, so everything stays in line.
   const hasReasons = days.some(({ events }) => events.some(({ why }) => why));
+  const hasLabels = days.some(({ events }) => events.some(({ labels }) => labels?.length));
   const wide = (names: string) => hasReasons && names;
   return (
     <div className="@container">
       <div
         className={cx(
           'flex flex-col gap-6',
+          wide('@min-[640px]:grid @min-[640px]:gap-x-3'),
           wide(
-            '@min-[640px]:grid @min-[640px]:grid-cols-[32px_minmax(0,1fr)_minmax(0,210px)_auto] @min-[640px]:gap-x-3',
+            hasLabels
+              ? '@min-[640px]:grid-cols-[32px_minmax(0,1fr)_minmax(0,190px)_fit-content(170px)_auto]'
+              : '@min-[640px]:grid-cols-[32px_minmax(0,1fr)_minmax(0,210px)_auto]',
           ),
         )}
       >
@@ -337,6 +343,7 @@ export function Timeline({
                   key={event.id}
                   event={event}
                   wide={hasReasons}
+                  hasLabels={hasLabels}
                   isOpen={ids.includes(event.id)}
                   onOpen={(isOpen) =>
                     change(isOpen ? [...ids, event.id] : ids.filter((id) => id !== event.id))
@@ -355,11 +362,14 @@ export function Timeline({
 function TimelineItem({
   event,
   wide,
+  hasLabels,
   isOpen,
   onOpen,
 }: {
   event: TimelineEvent;
   wide: boolean;
+  /** Whether any line has them, so there is a column for them. */
+  hasLabels: boolean;
   isOpen: boolean;
   onOpen: (isOpen: boolean) => void;
 }) {
@@ -416,7 +426,7 @@ function TimelineItem({
       <div
         className={cx(
           'col-start-3 row-start-1 flex items-start justify-end gap-1 pt-1.5',
-          wide && '@min-[640px]:col-start-4',
+          wide && (hasLabels ? '@min-[640px]:col-start-5' : '@min-[640px]:col-start-4'),
         )}
       >
         {/* As high as the first line, and before the time, so all times stay in one line. */}
@@ -425,6 +435,22 @@ function TimelineItem({
           {event.time}
         </time>
       </div>
+      {event.labels && event.labels.length > 0 && (
+        <div
+          className={cx(
+            'col-start-2 flex min-w-0 flex-wrap content-start gap-1 pt-1.5',
+            wide &&
+              '@min-[640px]:col-start-4 @min-[640px]:row-span-2 @min-[640px]:row-start-1 @min-[640px]:justify-end',
+          )}
+        >
+          {event.labels.map((label, index) => (
+            // eslint-disable-next-line react/no-array-index-key -- The same one can be there twice, and it has no state.
+            <Tag key={index} wrap>
+              {label}
+            </Tag>
+          ))}
+        </div>
+      )}
       {(event.detail || (fold && !text)) && (
         <div className={cx(under, wide && '@min-[640px]:col-end-3 @min-[640px]:row-start-2')}>
           {event.detail && (

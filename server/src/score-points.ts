@@ -8,6 +8,7 @@ import { addEvent, type ContactChanges, type ShownPoints } from './contact-event
 import { currentId, mayDo, noContact } from './contacts.ts';
 import { Words } from './email-content.ts';
 import { fail } from './errors.ts';
+import { mostAtOnce } from './score-changes.ts';
 import { levelAt, mostPoints, noScore, readScores, type Level } from './scores.ts';
 import { sure } from './sure.ts';
 import { dayIn } from './time-zone.ts';
@@ -20,9 +21,6 @@ declare module '@vocator/plugin-kit/server' {
     contactScoreDays: { contactId: string; scoreId: string; day: string; points: number };
   }
 }
-
-/** The most points that one change can add or take away. */
-export const mostAtOnce = 1_000_000;
 
 /** Points to add, which can be below zero, or what the score becomes. */
 export type PointChange = { scoreId: string } & ({ add: number } | { set: number });
@@ -155,6 +153,69 @@ export async function tellLevels(
   }
 }
 
+/** A line in the timeline: its id, or what it is about, such as the click with this id. */
+export type Line = string | { kind: string; about: string[]; id: string };
+
+/**
+ * Changes points because of something that has a line in the timeline already. The points come on that
+ * line, and after it there is a line for each new level. Give it the transaction of what happened.
+ */
+export async function changeWithLine(
+  db: Kysely<Database>,
+  contactId: string,
+  changes: PointChange[],
+  line: Line,
+  timeZone: string,
+): Promise<Changed[]> {
+  const changed = await changePoints(db, contactId, changes, timeZone);
+  if (!changed.length) {
+    return changed;
+  }
+  // The contact is locked now, so nobody else changes this line.
+  const found = await db
+    .selectFrom('contactEvents')
+    .select(['id', 'contactId', 'userId', 'details'])
+    .where('contactId', '=', await currentId(db, contactId))
+    .$if(typeof line === 'string', (query) => query.where('id', '=', line as string))
+    .$if(typeof line !== 'string', (query) => {
+      const { kind, about, id } = line as Exclude<Line, string>;
+      return query
+        .where('kind', '=', kind)
+        .where(sql<boolean>`details #>> ${sql.val(`{${about.join(',')}}`)}::text[] = ${id}`);
+    })
+    .orderBy('id', 'desc')
+    .limit(1)
+    .executeTakeFirst();
+  const { points = [], ...details } = (found?.details ?? {}) as ContactChanges;
+  if (found) {
+    await db
+      .updateTable('contactEvents')
+      .set({
+        details: { ...details, points: addUp([...points, ...changed.map(({ shown }) => shown)]) },
+      })
+      .where('id', '=', found.id)
+      .execute();
+  }
+  const { form, email, campaign, plugin, app, website } = details;
+  const cause = { form, email, campaign, plugin, app, website, userId: found?.userId ?? undefined };
+  await tellLevels(db, found?.contactId ?? contactId, changed, cause);
+  return changed;
+}
+
+/** One label for each score, because a visit can give points for many pages. */
+function addUp(all: ShownPoints[]) {
+  const sums: ShownPoints[] = [];
+  for (const points of all) {
+    const same = sums.find(({ title }) => title === points.title);
+    if (same && 'add' in same && 'add' in points) {
+      same.add += points.add;
+    } else {
+      sums.push({ ...points });
+    }
+  }
+  return sums.filter((points) => !('add' in points) || points.add);
+}
+
 /** Changes points because of the scores themselves, so each of them is a line in the timeline. */
 export async function saveChange(
   db: Kysely<Database>,
@@ -197,6 +258,7 @@ export const forgetDays = (db: Kysely<Database>) =>
 async function forgetScores(db: Kysely<Database>, contactId: string) {
   // The days go with it.
   await db.deleteFrom('contactScores').where('contactId', '=', contactId).execute();
+  await db.deleteFrom('scoreRuleContacts').where('contactId', '=', contactId).execute();
   await db
     .deleteFrom('contactEvents')
     .where('contactId', '=', contactId)
@@ -231,6 +293,12 @@ export async function mergeScores(
     await forgetScores(db, contactId);
     return [];
   }
+  // What counted once for one of them does not count again.
+  await sql`
+    insert into score_rule_contacts (rule_id, contact_id, day)
+    select rule_id, ${contactId}, day from score_rule_contacts where contact_id = ${oldId}
+    on conflict (rule_id, contact_id)
+      do update set day = greatest(score_rule_contacts.day, excluded.day)`.execute(db);
   const { rows: added } = await sql<{ scoreId: string; before: number | null; after: number }>`
     insert into contact_scores (contact_id, score_id, points)
     select ${contactId}, score_id, points from contact_scores where contact_id = ${oldId}

@@ -37,6 +37,7 @@ import { fail, isTaken } from './errors.ts';
 import { FieldName, type FieldValue } from './field-types.ts';
 import { phoneWays } from './fuzzy.ts';
 import { mostAlike } from './match-kinds.ts';
+import type { ScoreRules } from './point-rules.ts';
 import { aboutRules, checkUse } from './rule-access.ts';
 import { makeRoom, toCondition, type PluginRules } from './rule-query.ts';
 import { Rules } from './rules.ts';
@@ -123,11 +124,22 @@ interface Options {
   /** The default country. */
   country: () => Promise<string | undefined>;
   following: EmailFollowing['current'];
+  scores: ScoreRules;
 }
 
 /** The routes of contacts, at `/auth/api/contacts`. What someone types is never in an address. */
 export function contactsRouter(options: Options) {
-  const { db, allow, fieldTypes, ways, rules: plugins, timeZone, country, following } = options;
+  const {
+    db,
+    allow,
+    fieldTypes,
+    ways,
+    rules: plugins,
+    timeZone,
+    country,
+    following,
+    scores,
+  } = options;
   const router = Router();
 
   // Also the number of the page is in here, so this is a POST that changes nothing.
@@ -413,7 +425,9 @@ export function contactsRouter(options: Options) {
       if (!contact) {
         throw noContact();
       }
-      const changed = await setContactable(transaction, id, way, { reason, userId: user.id });
+      const changed = await setContactable(transaction, id, way, {
+        ...{ reason, userId: user.id, scores },
+      });
       if (!changed || way === 'unsubscribed' || way === 'subscribed') {
         return;
       }

@@ -101,7 +101,7 @@ const Draft = z.object({
   to: Revision,
 });
 const Use = z.object({
-  type: z.enum(['email', 'form', 'field', 'segment', 'campaign', 'score']),
+  type: z.enum(['email', 'form', 'field', 'segment', 'campaign']),
   id: z.string().max(200),
 });
 
@@ -109,7 +109,7 @@ const Use = z.object({
 const deletes = {
   ...{ email: 'emails.delete', form: 'forms.delete' },
   ...{ field: 'fields.delete', segment: 'segments.delete' },
-  ...{ campaign: 'campaigns.delete', score: 'scores.edit' },
+  campaign: 'campaigns.delete',
 } as const;
 
 /** What someone can choose in a campaign. */
@@ -132,6 +132,7 @@ export interface CampaignChoices {
   users: { id: string; name: string }[];
   /** Only for who may see contacts. */
   tags: string[];
+  scores: { id: string; name: string }[];
   /** What plugins add. */
   starts: (PluginStart & { subjects: Subject[] })[];
   /** Of the campaign that someone has open, when another system starts it. The editor asks for it. */
@@ -285,9 +286,12 @@ export function campaignsRouter({
           .execute()
       : [];
     const broken = new Set((await brokenSegments(db, rules)).map(({ id }) => id));
+    const scores = user.may('scores.view')
+      ? await db.selectFrom('scores').select(['id', 'title as name']).orderBy('id').execute()
+      : [];
     const choices: CampaignChoices = {
       segments: segments.map((segment) => ({ ...segment, broken: broken.has(segment.id) })),
-      ...{ campaigns, users, tags: tags.map(({ name }) => name) },
+      ...{ scores, campaigns, users, tags: tags.map(({ name }) => name) },
       starts: [...starts.values()].map((start) => ({
         ...start,
         subjects: givenSubjects(start),
@@ -726,10 +730,14 @@ const contactFields = async (db: Kysely<Database>): Promise<CampaignField[]> =>
   (await readFields(db)).map(({ name, title, type }) => ({ id: `contact:${name}`, title, type }));
 
 /** There are never so many campaigns that the database has to look inside them. */
-async function findUses(db: Kysely<Database>, steps: CampaignSteps, { type, id }: CampaignUse) {
+export async function findUses(
+  db: Kysely<Database>,
+  steps: CampaignSteps,
+  { type, id }: CampaignUse,
+) {
   const campaigns = await db
     .selectFrom('campaigns')
-    .select(['name', 'draft'])
+    .select(['id', 'name', 'draft'])
     .where('deletedAt', 'is', null)
     .orderBy((row) => row.fn('lower', ['name']))
     // One that looks at itself goes away with it.

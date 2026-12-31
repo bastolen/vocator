@@ -9,6 +9,7 @@ import { contactWasActive } from './contacts.ts';
 import type { Devices } from './devices.ts';
 import { liveEmailId } from './emails.ts';
 import type { Movers } from './merge-contacts.ts';
+import type { Happened, ScoreRules } from './point-rules.ts';
 import type { EventKind } from './tracking-place.ts';
 import { hashOf, lockBrowser, recognize, useCode } from './visitors.ts';
 
@@ -88,6 +89,7 @@ interface Followed {
   /** From the link in an email that they clicked. */
   from?: string;
   movers: Movers;
+  scores: ScoreRules;
   request: Request;
   devices: Devices;
   /** Whether this person said yes. Without it, Vocator follows everyone. */
@@ -102,7 +104,19 @@ interface Followed {
  */
 export const follow = (
   db: Kysely<Database>,
-  { code, website, isLanding, page, event, agreed, mayAdd, from, movers, ...more }: Followed,
+  {
+    code,
+    website,
+    isLanding,
+    page,
+    event,
+    agreed,
+    mayAdd,
+    from,
+    movers,
+    scores,
+    ...more
+  }: Followed,
 ) =>
   db.transaction().execute(async (transaction): Promise<ContactVisit | undefined> => {
     const codeHash = hashOf(code);
@@ -152,12 +166,12 @@ export const follow = (
       });
     }
     return addToVisit(transaction, {
-      ...{ contactId, browserId, website, sentId, page, event },
+      ...{ contactId, browserId, website, sentId, page, event, scores },
       saveDevice: () => more.devices.save(transaction, contactId, more.request, more.hasTouch),
     });
   });
 
-interface Added extends Pick<Followed, 'website' | 'page' | 'event'> {
+interface Added extends Pick<Followed, 'website' | 'page' | 'event' | 'scores'> {
   contactId: string;
   /** Nothing for a visit in an app, which a plugin adds. */
   browserId?: string;
@@ -172,7 +186,18 @@ interface Added extends Pick<Followed, 'website' | 'page' | 'event'> {
 /** Everything that adds to a visit goes through here: the script, and plugins. Give it a transaction. */
 export async function addToVisit(
   db: Kysely<Database>,
-  { contactId, browserId, website, page, sentId = null, event, plugin, saveDevice, ...more }: Added,
+  {
+    contactId,
+    browserId,
+    website,
+    page,
+    sentId = null,
+    event,
+    plugin,
+    saveDevice,
+    scores,
+    ...more
+  }: Added,
 ): Promise<ContactVisit> {
   // A clock that is wrong would otherwise keep a visit open.
   const at = more.at && more.at.getTime() < Date.now() ? more.at : new Date();
@@ -205,6 +230,25 @@ export async function addToVisit(
       .execute();
   }
   await contactWasActive(db, contactId, at);
+  const address = page && [page.address, `${website}${page.address}`];
+  const happened: Happened[] = [
+    ...(address ? [{ kind: 'visit:page', values: { page: address } }] : []),
+    ...(event?.kind === 'event'
+      ? [
+          {
+            kind: 'visit:event',
+            values: { name: [event.name], value: Object.values(event.details) },
+          },
+        ]
+      : []),
+  ];
+  const line = { kind: 'visitor.visited', about: ['visit'], id: visitId };
+  await scores.give(
+    db,
+    contactId,
+    happened.map((one) => ({ ...one, at: more.at && at })),
+    line,
+  );
   return {
     ...{ contactId, website, at },
     ...(page && {

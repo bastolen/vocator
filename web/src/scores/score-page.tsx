@@ -26,7 +26,9 @@ import {
 import { useKeepTyped } from '../form-screen.tsx';
 import { useTask } from '../use-task.ts';
 import { words } from '../words.ts';
+import { AlsoChangedBy, Rules, ShownRules } from './rules.tsx';
 import { ScoreMenu } from './score-menu.tsx';
+import { changedRules, readPoints, toRow, type ScoreRules } from './use-rules.ts';
 import { isolate, useShownTitle, type Level, type Score } from './use-scores.ts';
 import { scoreWords } from './words.ts';
 
@@ -41,19 +43,24 @@ export function ScorePage() {
   const mayEdit = useUser().may('scores.edit');
   const scores = useApi<{ scores: Score[] }>('/scores');
   const score = scores.data?.scores.find((score) => score.id === id);
-  if (score) {
+  const rules = useApi<ScoreRules>(score && `/scores/${score.id}/rules`);
+  if (score && rules.data) {
     return mayEdit ? (
       <EditScore
         // Starts again with what the server has, after saving and when someone else changed it.
-        key={JSON.stringify(score)}
+        key={JSON.stringify([score, rules.data.rules])}
         score={score}
-        reload={scores.reload}
+        rules={rules.data}
+        reload={() => {
+          scores.reload();
+          rules.reload();
+        }}
       />
     ) : (
-      <ShownScore score={score} />
+      <ShownScore score={score} rules={rules.data} />
     );
   }
-  if (scores.data) {
+  if (scores.data && !score) {
     return (
       <Page title={text.gone} back={back}>
         <Empty
@@ -66,13 +73,13 @@ export function ScorePage() {
   }
   return (
     <Page title={own.scores} back={back}>
-      <Content {...scores}>{() => null}</Content>
+      <Content {...((score ? rules : scores) as typeof rules)}>{() => null}</Content>
     </Page>
   );
 }
 
 /** For whoever may only see it. */
-function ShownScore({ score }: { score: Score }) {
+function ShownScore({ score, rules }: { score: Score; rules: ScoreRules }) {
   const text = useWords(scoreWords);
   const { number } = useLanguage();
   const shown = useShownTitle();
@@ -94,6 +101,8 @@ function ShownScore({ score }: { score: Score }) {
             }))}
           />
         </Section>
+        <ShownRules data={rules} />
+        <AlsoChangedBy data={rules} />
       </div>
     </Page>
   );
@@ -121,7 +130,15 @@ let lastKey = 0;
  * The form for a score and its levels. It says what is wrong after the first try to save, and asks
  * first when other levels would move contacts.
  */
-function EditScore({ score, reload }: { score: Score; reload: () => void }) {
+function EditScore({
+  score,
+  rules,
+  reload,
+}: {
+  score: Score;
+  rules: ScoreRules;
+  reload: () => void;
+}) {
   const text = useWords(scoreWords);
   const own = useWords(words);
   const navigate = useNavigate();
@@ -133,6 +150,7 @@ function EditScore({ score, reload }: { score: Score; reload: () => void }) {
     rows: score.levels.map(({ id, title, least }): Row => ({
       ...{ key: id, id, title: shown(title), least: String(least ?? '') },
     })),
+    rules: rules.rules.map(toRow),
   }));
   const [values, setValues] = useState(first);
   const [checked, setChecked] = useState(false);
@@ -169,7 +187,10 @@ function EditScore({ score, reload }: { score: Score; reload: () => void }) {
     };
   }
   const errors = rows.map(errorsOf);
-  const isWrong = !title.trim() || errors.some(({ title, least }) => title || least);
+  const isWrong =
+    !title.trim() ||
+    errors.some(({ title, least }) => title || least) ||
+    values.rules.some(({ points }) => !readPoints(points));
 
   /** The levels for the server, from low to high. What nobody changed stays in its own language. */
   function levelsToSave() {
@@ -206,6 +227,7 @@ function EditScore({ score, reload }: { score: Score; reload: () => void }) {
           ...(title !== first.title && { title }),
           ...(description !== first.description && { description }),
           ...(hasOther && { levels }),
+          rules: changedRules(values.rules, rules.rules),
         },
       });
       setMoving(undefined);
@@ -342,6 +364,13 @@ function EditScore({ score, reload }: { score: Score; reload: () => void }) {
             </Button>
           )}
         </Section>
+        <Rules
+          rows={values.rules}
+          data={rules}
+          isWrong={checked}
+          onChange={(rules) => change({ rules })}
+        />
+        <AlsoChangedBy data={rules} />
       </form>
       {moving !== undefined && (
         <Dialog

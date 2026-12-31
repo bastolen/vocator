@@ -23,6 +23,7 @@ import preview from '../.storybook/preview.tsx';
  * - Put what someone wrote in `text`. Only the start of a long one shows.
  * - Right under the title of a screen, set `heading` to `h2`. Inside a `Section`, leave it out.
  * - Put what people can do with one line in `actions`, as a menu with three dots.
+ * - Put something small that came with it in `labels`, such as "+5 Donor".
  * - Without `why`, use `person` when the title says who did it, and `icon` when it matters what it was.
  */
 const meta = preview.meta({
@@ -57,6 +58,31 @@ export const Examples = meta.story(function Example() {
               title: 'Noor added a note',
               detail: 'Would like to come with a friend.',
             },
+          ],
+        },
+      ]}
+    />
+  );
+});
+
+/** With something small that came with it. In a narrow timeline it is under the title. */
+export const WithLabels = meta.story(function Example() {
+  return (
+    <Timeline
+      days={[
+        {
+          title: 'Today',
+          events: [
+            {
+              id: '1',
+              time: '09:42',
+              icon: CursorClickIcon,
+              title: 'Clicked “See the courses”',
+              detail: 'In Autumn open evening',
+              why: { icon: EnvelopeOpenIcon, title: 'Autumn open evening' },
+              labels: ['+5 Donor', '+15 Engagement'],
+            },
+            { id: '2', time: '09:40', icon: EnvelopeOpenIcon, title: 'Opened Autumn open evening' },
           ],
         },
       ]}
