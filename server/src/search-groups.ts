@@ -433,6 +433,22 @@ export const coreGroups = (
     },
   },
   {
+    ...{ id: 'scores', title: 'Scores', titles: { nl: 'Scores' }, icon: 'score' },
+    permission: 'scores.view',
+    list: { text: 'All scores', texts: { nl: 'Alle scores' }, to: '/contacts/scores' },
+    async find({ db, matches }) {
+      const rows = await db
+        .selectFrom('scores')
+        .select(['id', 'title', 'description'])
+        .where(matches('scores.title'))
+        .limit(mostFound)
+        .execute();
+      return rows.map(({ id, title, description }) => ({
+        ...{ title, detail: description || undefined, to: `/contacts/scores/${id}` },
+      }));
+    },
+  },
+  {
     ...{ id: 'themes', title: 'Themes', titles: { nl: 'Thema’s' }, icon: 'theme' },
     permission: 'themes.manage',
     list: { text: 'All themes', texts: { nl: 'Alle thema’s' }, to: '/settings/themes' },

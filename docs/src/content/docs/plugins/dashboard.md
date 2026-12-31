@@ -129,15 +129,15 @@ addAttention('unpaid', {
 });
 ```
 
-| Setting                | What it is for                                                                                                                                                                                     |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `level`                | `bad` when something does not work, `warning` when it soon will not, and `info` for the rest. The worst comes first                                                                                |
-| `icon`                 | `command`, `import`, `file`, `people`, `email`, `key`, `money`, `calendar`, `connection`, `campaign`, `segment`, `form`, `page`, `theme`, `field`, `role`, `plugin`, `folder`, `list` or `warning` |
-| `text` and `texts`     | What is going on, in a few words, and in other languages                                                                                                                                           |
-| `detail` and `details` | One line that helps. It is not there on a phone                                                                                                                                                    |
-| `values`               | What comes in the place of `{count}`: a text, a number, a moment as `{ at: date }`, or code as `{ code: 'text' }`                                                                                  |
-| `action` and `actions` | The words on the button                                                                                                                                                                            |
-| `to`                   | The screen that it opens                                                                                                                                                                           |
+| Setting                | What it is for                                                                                                                                                                                              |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `level`                | `bad` when something does not work, `warning` when it soon will not, and `info` for the rest. The worst comes first                                                                                         |
+| `icon`                 | `command`, `import`, `file`, `people`, `email`, `key`, `money`, `calendar`, `connection`, `campaign`, `segment`, `form`, `page`, `theme`, `field`, `role`, `plugin`, `folder`, `score`, `list` or `warning` |
+| `text` and `texts`     | What is going on, in a few words, and in other languages                                                                                                                                                    |
+| `detail` and `details` | One line that helps. It is not there on a phone                                                                                                                                                             |
+| `values`               | What comes in the place of `{count}`: a text, a number, a moment as `{ at: date }`, or code as `{ code: 'text' }`                                                                                           |
+| `action` and `actions` | The words on the button                                                                                                                                                                                     |
+| `to`                   | The screen that it opens                                                                                                                                                                                    |
 
 Put things of the same kind together in one line with a number, because there is room for five. The
 [example plugin](https://github.com/bastolen/vocator/tree/main/examples/hello) has a part and a line.

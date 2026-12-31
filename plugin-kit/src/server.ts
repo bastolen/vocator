@@ -762,6 +762,7 @@ export type AttentionIcon =
   | 'role'
   | 'plugin'
   | 'folder'
+  | 'score'
   | 'list'
   | 'warning';
 

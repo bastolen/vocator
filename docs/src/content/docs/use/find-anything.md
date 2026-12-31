@@ -15,7 +15,7 @@ It is empty each time you open it, and then shows the main screens and what you 
 | Kind                                                     | What it searches in                                                                    |
 | -------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | Contacts                                                 | Name, email address, phone, external ID, ID and [searchable fields](contact-fields.md) |
-| Segments, campaigns, forms and categories                | Name                                                                                   |
+| Segments, campaigns, forms, categories and scores        | Name                                                                                   |
 | Emails                                                   | Name and subject, and the name of a [broadcast](emails.md#send-it-to-segments)         |
 | Landing pages                                            | Name and address                                                                       |
 | Users                                                    | Name and email address                                                                 |

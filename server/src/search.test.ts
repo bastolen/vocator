@@ -21,7 +21,7 @@ afterEach(() => vi.restoreAllMocks());
 beforeEach(async () => {
   // Much faster than emptying the tables with everything that points to them.
   for (const table of [
-    ...['contacts', 'segments', 'campaigns', 'emails', 'forms', 'pages', 'categories'],
+    ...['contacts', 'segments', 'campaigns', 'emails', 'forms', 'pages', 'categories', 'scores'],
   ]) {
     await sql`delete from ${sql.table(table)}`.execute(db);
   }
@@ -60,6 +60,7 @@ async function addOneOfAll() {
   await addContact({ email: 'zebra@example.com', firstName: 'Zebra', lastName: 'Jones' });
   await add(admin, 'segments', { name: 'Zebra people', rules: { match: 'all', rules: [] } });
   await add(admin, 'categories', { name: 'Zebra category' });
+  await add(admin, 'scores', { name: 'zebra', title: 'Zebra score' });
   await addCampaign('Zebra campaign');
   await db
     .insertInto('emails')
@@ -88,11 +89,11 @@ test('it finds everything with a name, and says where it is', async () => {
   await addOneOfAll();
   const found = await find('zebra');
   expect(found.map(({ id }) => id)).toEqual([
-    ...['contacts', 'segments', 'campaigns', 'emails', 'forms', 'pages', 'categories'],
+    ...['contacts', 'segments', 'campaigns', 'emails', 'forms', 'pages', 'categories', 'scores'],
   ]);
   for (const { id, results } of found) {
     expect(results, id).toHaveLength(1);
-    expect(sure(results[0]).to).toMatch(new RegExp(`^/${id}/[\\w-]{36}$`));
+    expect(sure(results[0]).to).toMatch(new RegExp(`/${id}/[\\w-]{36}$`));
   }
   const details = Object.fromEntries(found.map(({ id, results }) => [id, results[0]]));
   expect(details.contacts?.detail).toBe('zebra@example.com');
@@ -121,6 +122,7 @@ test('nobody gets what their role does not allow, or a hint that there is more',
     'contacts.edit': ['imports'],
     'segments.view': ['segments'],
     'categories.view': ['categories'],
+    'scores.view': ['scores'],
     'campaigns.view': ['campaigns'],
     'emails.view': ['emails'],
     'forms.view': ['forms'],

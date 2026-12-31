@@ -1,6 +1,7 @@
 import {
   BrowserIcon,
   CalendarBlankIcon,
+  ChartLineUpIcon,
   CoinsIcon,
   EnvelopeSimpleIcon,
   FileCsvIcon,
@@ -34,6 +35,7 @@ export const pluginIcons: Record<AttentionIcon, Icon> = {
   ...{
     plugin: PuzzlePieceIcon,
     folder: FolderSimpleIcon,
+    score: ChartLineUpIcon,
     list: ListBulletsIcon,
     warning: WarningIcon,
   },
