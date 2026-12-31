@@ -1,5 +1,42 @@
 # Changelog
 
+## [0.2.0](https://github.com/bastolen/vocator/compare/v0.1.0...v0.2.0) (2026-12-31)
+
+
+### Features
+
+* add a library for pictures and PDFs ([#150](https://github.com/bastolen/vocator/issues/150)) ([86e745b](https://github.com/bastolen/vocator/commit/86e745ba35a8640116087d2b7eeee0059255c55a))
+* add scores with levels to contacts ([#140](https://github.com/bastolen/vocator/issues/140)) ([6631d76](https://github.com/bastolen/vocator/commit/6631d7627160087fe177c4a236132cebc767a27f))
+* add test mode ([#136](https://github.com/bastolen/vocator/issues/136)) ([050a220](https://github.com/bastolen/vocator/commit/050a22007f8305da4856b868a8d8861464ff58ce))
+* find anything from every screen ([#142](https://github.com/bastolen/vocator/issues/142)) ([adf83b0](https://github.com/bastolen/vocator/commit/adf83b04610c6053c4bd68a49403c68a01411d92))
+* fix links in new emails and synced patterns ([#134](https://github.com/bastolen/vocator/issues/134)) ([33fd02c](https://github.com/bastolen/vocator/commit/33fd02cd2a2e8bcdf65b4cb648e85565c86462c9))
+* fix links in sent emails ([#133](https://github.com/bastolen/vocator/issues/133)) ([4969b73](https://github.com/bastolen/vocator/commit/4969b73cfa563ad2df9b1c608f6122b00c1f6d36))
+* give every form entry a contact ([#144](https://github.com/bastolen/vocator/issues/144)) ([3ecfd2e](https://github.com/bastolen/vocator/commit/3ecfd2ef24c773454de750f4ba8ec4f5b271769a))
+* give points with rules, forms and campaigns ([#149](https://github.com/bastolen/vocator/issues/149)) ([c3e5373](https://github.com/bastolen/vocator/commit/c3e537378ae1dcd894e4d41df8e3c3ccd9a810f4))
+* keep items together in categories ([#137](https://github.com/bastolen/vocator/issues/137)) ([e7ae5fd](https://github.com/bastolen/vocator/commit/e7ae5fd40fc4c4daf79333a260bc434d5ccec2ad))
+* let a link go to the website in a contact field ([#135](https://github.com/bastolen/vocator/issues/135)) ([3263058](https://github.com/bastolen/vocator/commit/3263058ec60f7225102aa3cb53383f24a1e734ae))
+* make the alt text of pictures optional ([#127](https://github.com/bastolen/vocator/issues/127)) ([afc10a1](https://github.com/bastolen/vocator/commit/afc10a1a3685797d02d85d55c2c9daf508bd29bc))
+* move import and export of contacts to a menu ([#147](https://github.com/bastolen/vocator/issues/147)) ([c4331d3](https://github.com/bastolen/vocator/commit/c4331d3426634aed1c9db36e4ceb5f4601fa67cc))
+* open and close the parts of the developer tools ([#141](https://github.com/bastolen/vocator/issues/141)) ([faa4bd5](https://github.com/bastolen/vocator/commit/faa4bd553b0d4318dffb88abee02a027a4b49479))
+* restore deleted emails and templates from a bin ([#139](https://github.com/bastolen/vocator/issues/139)) ([109f836](https://github.com/bastolen/vocator/commit/109f836e6703122603278fa31f727c9297ccef88))
+* restore forms, pages, campaigns and segments from the bin ([#145](https://github.com/bastolen/vocator/issues/145)) ([b93fa76](https://github.com/bastolen/vocator/commit/b93fa76777743cf632a6a1305c561c5d689db722))
+* show clear pages when something is broken ([#153](https://github.com/bastolen/vocator/issues/153)) ([a6587db](https://github.com/bastolen/vocator/commit/a6587db7e36369b21422f8774d7fa596dec07dd6))
+* show Dot in the setup and in empty lists ([#154](https://github.com/bastolen/vocator/issues/154)) ([1dd00d7](https://github.com/bastolen/vocator/commit/1dd00d73076c9756c0f2760add40aa62b0dfd136))
+* show warnings before an email is published ([#128](https://github.com/bastolen/vocator/issues/128)) ([c5a0984](https://github.com/bastolen/vocator/commit/c5a09849ee47380c0124799a11403c374d289604))
+* show what is planned for a contact ([#125](https://github.com/bastolen/vocator/issues/125)) ([6e5cea6](https://github.com/bastolen/vocator/commit/6e5cea653a4e78542ca67f4b1b03b05dd3f0a396))
+* show what mail services report about emails ([#143](https://github.com/bastolen/vocator/issues/143)) ([0a233a4](https://github.com/bastolen/vocator/commit/0a233a43a15a2389b6b7cfa87b0b6e7ccc17d2b9))
+* take a contact out of a campaign, and let plugins add planned lines ([#129](https://github.com/bastolen/vocator/issues/129)) ([6ad6aa5](https://github.com/bastolen/vocator/commit/6ad6aa5a70a2674841a4b9c39dfada345b467b1a))
+* use scores in lists, segments, campaigns, the API and plugins ([#148](https://github.com/bastolen/vocator/issues/148)) ([82f8c6c](https://github.com/bastolen/vocator/commit/82f8c6c866a28821449fcc979fc30d7fffa6548e))
+
+
+### Bug Fixes
+
+* fit the login on a phone without scrolling ([#146](https://github.com/bastolen/vocator/issues/146)) ([3921099](https://github.com/bastolen/vocator/commit/3921099adb5cdae11b785c8fd0fdbf592b64321e))
+* keep answering when many people open an email at once ([#155](https://github.com/bastolen/vocator/issues/155)) ([8d73908](https://github.com/bastolen/vocator/commit/8d73908e140238827bd0c1643472bf14ed37e6da))
+* make the red in dark mode stronger ([#131](https://github.com/bastolen/vocator/issues/131)) ([cce07e0](https://github.com/bastolen/vocator/commit/cce07e0197d70b335aae8307fe3a5cad1363331e))
+* show the score graph in Safari ([#157](https://github.com/bastolen/vocator/issues/157)) ([c32d818](https://github.com/bastolen/vocator/commit/c32d8188b280bc283db445adadbbb6b3794b7c24))
+* show the score graph when points fall on one day ([#152](https://github.com/bastolen/vocator/issues/152)) ([2feda3d](https://github.com/bastolen/vocator/commit/2feda3dfd98fafd3133feda6e87d695ecfbd09cd))
+
 ## 0.1.0 (2026-12-30)
 
 
