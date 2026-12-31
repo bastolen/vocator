@@ -76,6 +76,9 @@ sidebar:
   transaction, with `addEvent` or in the same query. The value of a sensitive field is never in it.
   `timeline-runs.ts` finds the segments that belong in one item. On the screen, `web/src/contacts/timeline.tsx` says
   for each kind of event what happened in `useItem`, and who did it or what caused it in `useReason`.
+- **The bin.** What people delete keeps its row, with a time in `deleted_at`, and `bin_items` says who did it. So every query for a
+  list, a choice or a page has `where('deletedAt', 'is', null)`. Each kind has a `BinKind` next to its routes, such as
+  `formInBin`, which restores it or deletes it for good. `bin-content.test.ts` checks that a deleted item is nowhere.
 - **Categories.** `category-kinds.ts` has every kind of item that can be in a category: those of Vocator and those of plugins.
   `category-links.ts` is for features that have such items, for a copy and for the API. A trigger takes an item of Vocator
   out of its categories when it is deleted. On the screen, `web/src/categories/tools.tsx` has the field and the filter.

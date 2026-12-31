@@ -201,7 +201,7 @@ Both are in the menu with the three dots. A copy has the same rules and the same
 choices by hand. The people that the rules choose come in with the next update.
 
 You cannot delete a segment while another one has a rule about it. Vocator shows which ones. Deleting a segment does
-not delete contacts.
+not delete contacts. For 30 days you can restore it from the [bin](bin.md#segments), with its rules and your choices by hand.
 
 ## Who sees what
 

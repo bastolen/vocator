@@ -409,7 +409,7 @@ sent before stop working when you change it.
 ### Delete a picture
 
 You cannot delete a picture that is in a published version or in a synced [pattern](patterns.md). Vocator
-shows where it is.
+shows where it is. That also counts for what is in the [bin](bin.md), because someone can restore it.
 
 Before you delete another picture, Vocator shows which drafts, templates and patterns have it. A draft then says at
 the block that its picture was deleted, and you can only publish it after you choose another one. The same

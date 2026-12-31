@@ -113,4 +113,6 @@ A synced pattern cannot have another synced pattern in it. A normal one can.
 ## Delete a pattern
 
 Before you delete a synced pattern, Vocator shows which emails, landing pages, templates and other patterns have it. They keep
-the content as normal blocks, also in published versions. You cannot undo this.
+the content as normal blocks, also in published versions.
+
+For 30 days you can restore a pattern from the [bin](bin.md#patterns-and-themes). What had a synced pattern then follows it again.

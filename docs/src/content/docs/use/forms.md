@@ -344,6 +344,6 @@ Vocator keeps the draft and the published version, and no older ones.
 
 ## Duplicate, rename or delete a form
 
-Open the menu with the three dots. A copy starts as a draft, with everything that is in the draft of the form. When you
-delete a form, all its [entries](form-entries.md) go too, and you cannot undo that. The contacts stay. Vocator shows which
+Open the menu with the three dots. A copy starts as a draft, with everything that is in the draft of the form. A deleted
+form goes in the [bin](bin.md#forms) with all its [entries](form-entries.md), and you can restore it for 30 days. The contacts stay. Vocator shows which
 landing pages and patterns have the form, because visitors do not see it there any more.

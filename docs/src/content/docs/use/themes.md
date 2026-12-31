@@ -58,4 +58,4 @@ When you delete a theme, nobody can choose it or its templates any more. Before 
 emails, pages and forms use it. Those keep their look, and you can go on with them. Published versions stay as they
 are too. If the theme was the one for everything new, that gets the look of Vocator again.
 
-You cannot undo this. To use the theme again, upload the file again.
+For 30 days you can restore the theme from the [bin](bin.md#patterns-and-themes), with its templates and patterns.
