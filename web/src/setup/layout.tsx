@@ -17,6 +17,7 @@ import type { OwnStep, SetupStep } from '../../../server/src/setup.ts';
 import type { ScreenProps } from '../login/layout.tsx';
 import { LargeMark } from '../mark.tsx';
 import { sure } from '../sure.ts';
+import { useFieldAboveKeyboard } from '../use-field-above-keyboard.ts';
 import { useScreenTitle } from '../use-screen-title.ts';
 import { useTask } from '../use-task.ts';
 import { words } from '../words.ts';
@@ -53,8 +54,9 @@ export function SetupProgress({ children, ...progress }: Progress & { children: 
 /** What every step looks like, with the list of steps next to it. On a phone that list folds. */
 export function SetupLayout({ title, intro, icon, tone = 'wine', children }: ScreenProps) {
   const heading = useScreenTitle(title);
+  useFieldAboveKeyboard();
   return (
-    <div className="flex min-h-screen max-lg:flex-col">
+    <div className="flex min-h-screen max-lg:flex-col max-sm:min-h-svh">
       <header
         data-surface="wine"
         className="relative overflow-hidden px-5 pt-4 pb-4 lg:sticky lg:top-0 lg:h-screen lg:w-[400px] lg:shrink-0 lg:overflow-y-auto lg:px-9 lg:pt-10"
@@ -63,7 +65,14 @@ export function SetupLayout({ title, intro, icon, tone = 'wine', children }: Scr
           plain
           className="pointer-events-none fixed -start-[57px] -bottom-[85px] w-[547px] max-lg:hidden ltr:[clip-path:inset(0_147px_0_0)] rtl:[clip-path:inset(0_0_0_147px)]"
         />
-        <img src="/assets/logo.svg" alt="Vocator" className="relative w-[110px] lg:w-[150px]" />
+        <img
+          src="/assets/logo.svg"
+          alt="Vocator"
+          className="relative w-[110px] max-sm:max-w-[calc(100%-56px)] lg:w-[150px]"
+        />
+        <div className="absolute end-5 top-1.5 sm:hidden">
+          <ModeButton />
+        </div>
         <Steps />
       </header>
       <main className="flex min-w-0 grow flex-col px-5 py-8 sm:max-lg:mx-auto sm:max-lg:w-[600px] lg:px-20 lg:pt-[72px] lg:pb-24">
@@ -83,7 +92,9 @@ export function SetupLayout({ title, intro, icon, tone = 'wine', children }: Scr
           {intro && <p className="mt-1 text-lead text-text-muted">{intro}</p>}
           {children}
         </div>
-        <ModeButton />
+        <div className="contents max-sm:hidden">
+          <ModeButton />
+        </div>
       </main>
     </div>
   );
