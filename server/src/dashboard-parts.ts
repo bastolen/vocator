@@ -2,6 +2,7 @@ import { sql, type SqlBool } from 'kysely';
 
 import type { AttentionRow } from '@vocator/plugin-kit/server';
 
+import { daysToRestore } from './bin.ts';
 import { pauseClosed } from './broadcast-people.ts';
 import { readCommands } from './commands-routes.ts';
 import type { CommandName } from './commands.ts';
@@ -10,9 +11,14 @@ import { titleOf } from './contacts.ts';
 import { mostRows, type LoadTools, type Source } from './dashboard.ts';
 import type { DomainCheck } from './domain-check.ts';
 import { hiddenReasons } from './duplicates-routes.ts';
+import { findProblems } from './email-content.ts';
+import { findPluginProblems } from './email-render.ts';
+import { liveEmailId } from './emails.ts';
 import { fewRows } from './import-work.ts';
 import { listImports } from './imports.ts';
+import { readKnown } from './merge-sources.ts';
 import { isOpen, retryDays } from './open-actions.ts';
+import type { PluginBlocks } from './plugin-blocks.ts';
 import type { ActivityKind, Plugin } from './plugins.ts';
 import { sure } from './sure.ts';
 import { dayIn, startOfDay } from './time-zone.ts';
@@ -295,6 +301,10 @@ const consequences: Partial<Record<CommandName, { text: string; nl: string }>> =
     text: 'Old visits and anonymous visitors of websites are not deleted.',
     nl: 'Oude bezoeken en anonieme bezoekers van websites worden niet verwijderd.',
   },
+  'bin:clean-up': {
+    text: 'What has been in the bin for 30 days is not deleted for good.',
+    nl: 'Wat 30 dagen in de prullenbak zit, wordt niet definitief verwijderd.',
+  },
   'bounce:read': {
     text: 'Vocator does not hear which emails came back.',
     nl: 'Vocator hoort niet welke e-mails terugkwamen.',
@@ -367,6 +377,11 @@ async function brokenCommands(
         select from website_browsers join contacts on contacts.id = contact_id
         where not known and last_view_at < now() - interval '1 day' * ${keep.visitorDays}::int
           and not exists (select from form_entries where contact_id = contacts.id)
+      )),
+      ('bin:clean-up', exists (
+        -- Contact fields wait for another command, and what is of a plugin for that plugin.
+        select from bin_items where kind <> 'field' and kind not like '%:%'
+          and deleted_at < now() - interval '1 day' * ${daysToRestore + 1}::int
       ))
     ) work(command, waits) where waits`.execute(db);
   const waiting = rows.map(({ command }) => command);
@@ -477,9 +492,10 @@ async function pausedBroadcasts({ db }: LoadTools): Promise<AttentionRow[]> {
   await pauseClosed(db);
   const paused = await db
     .selectFrom('broadcasts')
-    .select(['emailId', 'name', 'problem'])
+    .select(['name', 'problem'])
+    .select(liveEmailId('broadcasts.emailId').as('emailId'))
     .where('status', '=', 'paused')
-    .where('emailId', 'is not', null)
+    .where(liveEmailId('broadcasts.emailId'), 'is not', null)
     .orderBy('createdAt', 'desc')
     .limit(100)
     .execute();
@@ -498,6 +514,43 @@ async function pausedBroadcasts({ db }: LoadTools): Promise<AttentionRow[]> {
       ...{ action: 'Open broadcast', actions: { nl: 'Broadcast openen' } },
     };
   });
+}
+
+/** Published emails with a merge tag or a block that is gone, for example after someone restored them. */
+async function brokenEmails({ db }: LoadTools, plugins: PluginBlocks): Promise<AttentionRow[]> {
+  const emails = await db
+    .selectFrom('emails')
+    .innerJoin('emailVersions', 'emailVersions.emailId', 'emails.id')
+    .distinctOn('emails.id')
+    .select(['emails.id', 'name', 'content'])
+    .where('deletedAt', 'is', null)
+    .where('publishedRevision', 'is not', null)
+    .orderBy('emails.id', 'desc')
+    .orderBy('number', 'desc')
+    .execute();
+  const known = await readKnown(db, plugins.sources);
+  const rows: AttentionRow[] = [];
+  for (const { id, name, content } of emails) {
+    const wrong = [
+      ...findProblems(content, known),
+      ...(await findPluginProblems(content, plugins)),
+    ].find(({ problem }) => problem === 'tag' || problem === 'plugin');
+    if (wrong && rows.length < 100) {
+      const isTag = wrong.problem === 'tag';
+      rows.push({
+        ...{ level: 'warning', icon: 'email', to: `/emails/${id}` },
+        text: '{name} misses something',
+        texts: { nl: '{name} mist iets' },
+        detail: isTag ? 'The merge tag {what} is gone.' : 'A block of the plugin {what} is gone.',
+        details: {
+          nl: isTag ? 'De merge tag {what} is weg.' : 'Een blok van de plugin {what} is weg.',
+        },
+        values: { name, what: wrong.detail ?? '' },
+        ...{ action: 'Open email', actions: { nl: 'E-mail openen' } },
+      });
+    }
+  }
+  return rows;
 }
 
 /** The campaigns that are live, with the most runs in progress first. */
@@ -657,6 +710,7 @@ export const coreAttention = (
   domains: Pick<DomainCheck, 'wrong'>,
   /** How many days visits stay. */
   keep: () => Promise<{ visitDays: number; visitorDays: number }>,
+  plugins: PluginBlocks,
 ): Source<AttentionRow[]>[] => [
   {
     ...{ id: 'attention/domain', version: '1', permission: 'mail.view' },
@@ -673,6 +727,10 @@ export const coreAttention = (
     load: failedImports,
   },
   { id: 'attention/form-entries', version: '1', permission: 'entries.view', load: failedEntries },
+  {
+    ...{ id: 'attention/emails', version: '1', permission: 'emails.view' },
+    load: (tools) => brokenEmails(tools, plugins),
+  },
   { id: 'attention/broadcasts', version: '1', permission: 'emails.view', load: pausedBroadcasts },
   { id: 'attention/campaigns', version: '1', permission: 'campaigns.view', load: stuckCampaigns },
   {

@@ -597,7 +597,7 @@ export async function createApp({
     ...{ db, allow, timeZone: zone },
     ...{
       parts: coreParts(activityDays, installed),
-      attention: coreAttention(domains, tracking.read),
+      attention: coreAttention(domains, tracking.read, maker.plugins),
     },
   });
   api.use('/dashboard', dashboard.router);
