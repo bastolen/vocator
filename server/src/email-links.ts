@@ -16,7 +16,9 @@ import { changeLinks } from './link-content.ts';
 import { matchPlaces, placesIn, type LinkPlace } from './link-places.ts';
 import { withSources } from './old-fields.ts';
 import { readContent } from './pattern-blocks.ts';
+import { fixPattern, readPattern, type PatternToFix } from './pattern-fixes.ts';
 import type { InPattern } from './pattern-links.ts';
+import { notAllowed } from './permissions.ts';
 import { keepPictures } from './pictures.ts';
 import type { Maker } from './plugin-blocks.ts';
 import { checkAddress, findLink, saveFixes, tagsFor, type By, type Place } from './sent-links.ts';
@@ -33,6 +35,11 @@ const Fix = Which.extend({
   places: z.array(z.string().max(300)).min(1).max(1000),
   /** Also in the draft when that has other changes. Without other changes, it always gets it. */
   draft: z.boolean().default(false),
+  /** The synced patterns that change too, which someone agreed to, and whether their draft does. */
+  patterns: z
+    .array(z.object({ id: z.uuid(), draft: z.boolean().default(false) }))
+    .max(100)
+    .default([]),
   /** What the new version says about itself, in the language of who does it. */
   note: Words(500).default(''),
 });
@@ -108,12 +115,32 @@ export function emailLinksRouter({ db, allow, maker }: Options) {
     } satisfies LinkToFix);
   });
 
+  /** What else changes with the patterns, before someone agrees to it. */
+  router.post('/:id/links/patterns', allow('emails.edit'), async ({ params, body }, response) => {
+    const { id } = Id.parse(params);
+    const { now, places: keys } = Which.extend({ places: Fix.shape.places }).parse(body);
+    const { places, inPattern } = await findLink(db, id, now, maker);
+    const chosen = places.filter(({ key }) => keys.includes(key));
+    const found: PatternToFix[] = [];
+    for (const link of linksOf(chosen, places, inPattern)) {
+      const pattern = await readPattern(db, { ...link, now, emailId: id }, maker);
+      if (pattern) {
+        found.push(pattern);
+      }
+    }
+    response.json(found);
+  });
+
   router.post('/:id/links/fix', allow('emails.edit'), async (request, response) => {
     const { id } = Id.parse(request.params);
     const fix = Fix.parse(request.body);
     const { user, ip } = request;
+    if (fix.patterns.length && !user.may('patterns.edit')) {
+      throw notAllowed();
+    }
     const by = { userId: user.id, name: user.name, ip };
-    const { fixed } = await fixLink(db, maker, { ...fix, id, by });
+    const mayPages = user.may('pages.edit');
+    const { fixed } = await fixLink(db, maker, { ...fix, id, by, mayPages });
     if (!fixed) {
       throw fail(409, 'This link is another one by now.', 'link-changed');
     }
@@ -121,6 +148,20 @@ export function emailLinksRouter({ db, allow, maker }: Options) {
   });
 
   return router;
+}
+
+/** Which places in which patterns are chosen. When these are all of them, no key has to be the same. */
+function linksOf(chosen: Place[], all: Place[], inPattern: Map<Place, InPattern>) {
+  const keysOf = (places: Place[]) =>
+    Map.groupBy(
+      places.flatMap((place) => inPattern.get(place) ?? []),
+      ({ id }) => id,
+    );
+  const every = keysOf(all);
+  return [...keysOf(chosen)].map(([id, some]) => ({
+    id,
+    ...(some.length < sure(every.get(id)).length && { keys: new Set(some.map(({ key }) => key)) }),
+  }));
 }
 
 const namesOf = (db: Kysely<Database>, patterns: InPattern[]) =>
@@ -164,21 +205,36 @@ interface NewFix {
   places?: string[];
   /** Also in a draft with other changes. */
   draft?: boolean;
+  /** The synced patterns that change too. Links in other ones stay as they are. */
+  patterns?: { id: string; draft: boolean }[];
+  /** Whether landing pages with such a pattern can change. */
+  mayPages?: boolean;
   note?: string;
   by: By;
 }
 
 /**
  * Gives a link another address in everything that was sent of an email, in the live version and in the
- * draft. The way back is the same, to the old address.
+ * draft. A link in a synced pattern changes everywhere that the pattern is. The way back is the same, to
+ * the old address.
  */
 export const fixLink = (
   db: Kysely<Database>,
   maker: Maker,
-  { id, now, address: written, places: keys, draft = false, note = '', by }: NewFix,
+  {
+    id,
+    now,
+    address: written,
+    places: keys,
+    draft = false,
+    patterns: agreed = [],
+    mayPages = false,
+    note = '',
+    by,
+  }: NewFix,
 ): Promise<FixedLink> =>
   db.transaction().execute(async (transaction) => {
-    await lockHtml(transaction, 'one');
+    await lockHtml(transaction, agreed.length ? 'all' : 'one');
     const address = linkName({ address: piecesOf(written) });
     // Publishing waits for this, so a new version always gets the fixes.
     const email = await transaction
@@ -192,7 +248,10 @@ export const fixLink = (
     }
     const { html, places, inPattern } = await findLink(transaction, id, now, maker);
     const chosen = places.filter(({ key }) => !keys || keys.includes(key));
-    const left = chosen.filter((place) => inPattern.has(place));
+    const left = chosen.filter((place) => {
+      const pattern = inPattern.get(place);
+      return pattern && !agreed.some(({ id }) => id === pattern.id);
+    });
     if (keys && left.length) {
       throw fail(409, 'This link is in a synced pattern.', 'link-in-pattern');
     }
@@ -210,6 +269,12 @@ export const fixLink = (
     const change = { address, by, note, maker };
     const version = await publishFix(transaction, id, inLive, change);
     await fixDraft(transaction, { id, ...email }, inLive, { ...change, draft, version });
+    const names: string[] = [];
+    for (const link of linksOf(wrong, places, inPattern)) {
+      const inDraft = agreed.some((pattern) => pattern.id === link.id && pattern.draft);
+      const how = { address, by, mayPages, maker, draft: inDraft };
+      names.push(await fixPattern(transaction, { ...link, now }, how));
+    }
     const fixed = new Set(wrong.map(({ key }) => key)).size;
     await record(transaction, {
       kind: 'email.link-fixed',
@@ -219,6 +284,7 @@ export const fixLink = (
         link: [now, address],
         ...(fixed > 1 && { places: fixed }),
         ...(version && { version: version.number }),
+        ...(names.length && { patterns: names.join(', ') }),
         ...(by.plugin && { plugin: by.plugin }),
       },
       address: by.ip,

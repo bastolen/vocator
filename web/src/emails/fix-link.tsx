@@ -5,6 +5,7 @@ import {
   MergeFieldsContext,
   useApi,
   useMergeFields,
+  useUser,
   type ApiError,
 } from '@vocator/plugin-kit/screen';
 import {
@@ -22,7 +23,9 @@ import {
 
 import type { LinkToFix } from '../../../server/src/email-links.ts';
 import type { EmailLink } from '../../../server/src/email-results.ts';
+import type { PatternToFix } from '../../../server/src/pattern-fixes.ts';
 import { isolate } from '../activity-sentence.ts';
+import { Names } from '../patterns/pattern-menu.tsx';
 import { useTask } from '../use-task.ts';
 import { words } from '../words.ts';
 import { fixLinkWords } from './fix-link-words.ts';
@@ -80,15 +83,18 @@ function FixForm({ emailId, link, found, onClose, onFixed }: Props & { found: Li
     found.old ? found.places.filter(({ wasFixed }) => !wasFixed).map(({ key }) => key) : [],
   );
   const [inDraft, setInDraft] = useState<boolean>();
+  /** The synced patterns that change too, once someone agrees to it. */
+  const [patterns, setPatterns] = useState<PatternToFix[]>();
   const [wrong, setWrong] = useState<'empty' | 'same' | 'noPlaces' | 'noChoice'>();
   const { busy, run, error, problem, clear } = useTask();
 
   const { locale } = useLanguage();
+  const mayPatterns = useUser().may('patterns.edit');
   const namesOf = (ids: string[]) =>
     new Intl.ListFormat(locale).format(
       found.patterns.filter(({ id }) => ids.includes(id)).map(({ name }) => isolate(name)),
     );
-  const open = found.places.filter(({ patterns }) => !patterns.length);
+  const open = found.places.filter(({ patterns }) => mayPatterns || !patterns.length);
   // The live version can always change, also when clicks do not go through Vocator.
   const reason = !open.length
     ? {
@@ -101,6 +107,8 @@ function FixForm({ emailId, link, found, onClose, onFixed }: Props & { found: Li
   const chosen = open.filter(({ key }) => !off.includes(key));
   const asksDraft = chosen.some(({ key }) => found.draft.includes(key));
   const isOfAddress = ofAddress.includes((error as ApiError | undefined)?.code ?? '');
+
+  const inPatterns = chosen.some(({ patterns }) => patterns.length);
 
   async function save() {
     const typed = complete(address);
@@ -118,20 +126,34 @@ function FixForm({ emailId, link, found, onClose, onFixed }: Props & { found: Li
     if (mistake) {
       return;
     }
-    await fix();
+    if (inPatterns) {
+      await run(async () => {
+        const json = { now: link.now, places };
+        setPatterns(await api<PatternToFix[]>(`/emails/${emailId}/links/patterns`, { json }));
+      });
+      return;
+    }
+    await fix([]);
   }
 
   const places = chosen.map(({ key }) => key);
-  async function fix() {
+  async function fix(patterns: { id: string; draft: boolean }[]) {
     const json = {
       ...{ now: link.now, address: complete(address), note: text.note },
-      ...{ places, draft: asksDraft && inDraft },
+      ...{ places, patterns, draft: asksDraft && inDraft },
     };
     if (await run(() => api(`/emails/${emailId}/links/fix`, { json }))) {
       toast({ title: text.fixed });
       onClose();
       onFixed();
+    } else {
+      // The first step shows what is wrong with the address.
+      setPatterns(undefined);
     }
+  }
+
+  if (patterns) {
+    return <AlsoPatterns patterns={patterns} busy={busy} onClose={onClose} onAgree={fix} />;
   }
 
   return (
@@ -150,7 +172,7 @@ function FixForm({ emailId, link, found, onClose, onFixed }: Props & { found: Li
             <Button type="button" kind="second" onClick={onClose}>
               {own.cancel}
             </Button>
-            <Button busy={busy}>{own.save}</Button>
+            <Button busy={busy}>{inPatterns ? text.next : own.save}</Button>
           </>
         )
       }
@@ -189,6 +211,7 @@ function FixForm({ emailId, link, found, onClose, onFixed }: Props & { found: Li
             {found.places.length > 1 && (
               <Places
                 places={found.places}
+                mayPatterns={mayPatterns}
                 namesOf={namesOf}
                 off={off}
                 onChange={setOff}
@@ -227,12 +250,14 @@ function FixForm({ emailId, link, found, onClose, onFixed }: Props & { found: Li
 /** Every place with this address, to leave out the ones that are right. */
 function Places({
   places,
+  mayPatterns,
   namesOf,
   off,
   onChange,
   error,
 }: {
   places: LinkToFix['places'];
+  mayPatterns: boolean;
   namesOf: (patterns: string[]) => string;
   off: string[];
   onChange: (off: string[]) => void;
@@ -254,12 +279,13 @@ function Places({
       <p className="text-small text-text-muted">{text.placesHint}</p>
       <div className="mt-1 flex flex-col">
         {places.map(({ key, patterns }, index) => {
-          const isShut = patterns.length > 0;
+          const isShut = patterns.length > 0 && !mayPatterns;
+          const hint = isShut ? text.notInPattern : text.inPattern;
           return (
             <Checkbox
               key={key}
               label={nameOf(index)}
-              hint={isShut ? text.notInPattern(namesOf(patterns)) : undefined}
+              hint={patterns.length ? hint(namesOf(patterns)) : undefined}
               disabled={isShut}
               checked={!isShut && !off.includes(key)}
               onChange={({ target }) =>
@@ -271,6 +297,96 @@ function Places({
       </div>
       {error && <Mistake>{error}</Mistake>}
     </fieldset>
+  );
+}
+
+/** Says what else changes with a synced pattern, before anything does. */
+function AlsoPatterns({
+  patterns,
+  busy,
+  onClose,
+  onAgree,
+}: {
+  patterns: PatternToFix[];
+  busy: boolean;
+  onClose: () => void;
+  onAgree: (patterns: { id: string; draft: boolean }[]) => Promise<void>;
+}) {
+  const text = useWords(fixLinkWords);
+  const own = useWords(words);
+  const mayPages = useUser().may('pages.edit');
+  const [inDraft, setInDraft] = useState<Record<string, boolean>>({});
+  const [wrong, setWrong] = useState(false);
+  const [first] = patterns;
+  const isOne = patterns.length === 1;
+  const isShut = !mayPages && patterns.some(({ isLive }) => isLive);
+
+  function agree() {
+    const isMissing = patterns.some(({ id, draft }) => draft && inDraft[id] === undefined);
+    setWrong(isMissing);
+    if (!isMissing) {
+      void onAgree(patterns.map(({ id }) => ({ id, draft: inDraft[id] ?? false })));
+    }
+  }
+
+  return (
+    <Dialog
+      large
+      open
+      title={first && isOne ? text.fixPattern(isolate(first.name)) : text.fixPatterns}
+      intro={text.patternText}
+      onClose={onClose}
+      onSubmit={() => (isShut ? onClose() : agree())}
+      actions={
+        isShut ? (
+          <Button>{own.close}</Button>
+        ) : (
+          <>
+            <Button type="button" kind="second" onClick={onClose}>
+              {own.cancel}
+            </Button>
+            <Button busy={busy}>{text.fixEverywhere}</Button>
+          </>
+        )
+      }
+    >
+      <Stack>
+        {isShut && <Notice title={text.notPages} />}
+        {patterns.map(({ id, name, draft, emails, pages }) => (
+          <div key={id} className="flex flex-col gap-3">
+            {!isOne && <h3 className="font-semibold">{text.patternName(isolate(name))}</h3>}
+            {emails.length + pages.length === 0 && <p>{text.changeNothing}</p>}
+            {emails.length + pages.length > 0 && <p>{text.changeToo}</p>}
+            {emails.length > 0 && (
+              <div>
+                <p className="text-small font-semibold">{text.emails}</p>
+                <Names names={emails} />
+              </div>
+            )}
+            {pages.length > 0 && (
+              <div>
+                <p className="text-small font-semibold">{text.pages}</p>
+                <Names names={pages} />
+              </div>
+            )}
+            {draft && !isShut && (
+              <div>
+                <Radios<'' | 'yes' | 'no'>
+                  label={text.inPatternDraft(isolate(name))}
+                  options={[
+                    { value: 'yes', label: text.draftYes, detail: text.draftYesText },
+                    { value: 'no', label: text.draftNo, detail: text.draftNoText },
+                  ]}
+                  value={inDraft[id] === undefined ? '' : inDraft[id] ? 'yes' : 'no'}
+                  onChange={(value) => setInDraft({ ...inDraft, [id]: value === 'yes' })}
+                />
+                {wrong && inDraft[id] === undefined && <Mistake>{text.noChoice}</Mistake>}
+              </div>
+            )}
+          </div>
+        ))}
+      </Stack>
+    </Dialog>
   );
 }
 

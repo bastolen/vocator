@@ -7,6 +7,7 @@ import { emailEvents } from './email-events.ts';
 import type { LinkToFix } from './email-links.ts';
 import type { EmailResults } from './email-results.ts';
 import type { SendMail } from './mail.ts';
+import type { PatternToFix } from './pattern-fixes.ts';
 import type { Part } from './rules.ts';
 import { sure } from './sure.ts';
 import { createTestDatabase, startVocator, type Send } from './testing.ts';
@@ -360,6 +361,144 @@ test('the new address can have the merge tags of the email, and no others', asyn
   for (const bad of ['javascript:alert(1)', 'mailto:ada@example.com', '/shop', 'https://']) {
     expect(await fix(email, bad, row), bad).toBe('link-wrong');
   }
+});
+
+async function makePattern(blocks: Block[], name = 'Footer') {
+  const json = { name, synced: true, content: { format: 3, blocks } };
+  const made = await admin('/auth/api/patterns', { json });
+  const { id } = (await made.json()) as { id: string };
+  expect(made.status).toBe(201);
+  const block: Block = { id: `p-${name}`, type: 'pattern', pattern: id };
+  return { id, block };
+}
+const readPattern = async (id: string) =>
+  (await (await admin(`/auth/api/patterns/${id}`)).json()) as {
+    draft: Content;
+    revision: string;
+    publishedRevision: string;
+  };
+async function savePattern(id: string, blocks: Block[]) {
+  const { revision } = await readPattern(id);
+  const json = { content: { format: 3, blocks }, from: [revision], to: newRevision() };
+  expect((await admin(`/auth/api/patterns/${id}`, { method: 'PUT', json })).status).toBe(200);
+}
+async function publishPattern(id: string) {
+  const { revision } = await readPattern(id);
+  const response = await admin(`/auth/api/patterns/${id}/publish`, { json: { revision } });
+  expect(response.status).toBe(200);
+}
+const lookPatterns = async (id: string, now = wrong) => {
+  const places = (await look(id, now)).places.map(({ key }) => key);
+  const response = await admin(`/auth/api/emails/${id}/links/patterns`, { json: { now, places } });
+  return (await response.json()) as PatternToFix[];
+};
+
+test('a link in a synced pattern changes everywhere, once someone agrees', async () => {
+  const { id, block } = await makePattern([button('Order'), button('Foot')]);
+  const email = await publish([button('Order'), block, button('End')]);
+  const other = await publish([block, button('Own')]);
+  const [one, two] = [await sendTo(email), await sendTo(other)];
+
+  const { places, patterns } = await look(email, wrong);
+  expect(patterns).toEqual([{ id, name: 'Footer' }]);
+  expect(places.map(({ key, patterns }) => [key, patterns])).toEqual([
+    ['1 Order', []],
+    ['2 Order', [id]],
+    ['1 Foot', [id]],
+    ['1 End', []],
+  ]);
+  expect(await lookPatterns(email)).toEqual([
+    {
+      ...{ id, name: 'Footer', draft: false, pages: [], isLive: false },
+      emails: [{ id: other, name: 'News' }],
+    },
+  ]);
+  expect(await fix(email, right)).toBe('link-in-pattern');
+  expect(await goTo(two.links[0])).toBe(`${wrong}?utm_source=news`);
+
+  expect(await fix(email, right, { patterns: [{ id }] })).toBe('fixed');
+  for (const link of [one.links[1], one.links[2], one.links[3], two.links[0], two.links[1]]) {
+    expect(await goTo(link)).toBe(`${right}?utm_source=news`);
+  }
+  // Its own button has nothing to do with the pattern.
+  expect(await goTo(two.links[2])).toBe(`${wrong}?utm_source=news`);
+  const after = await readPattern(id);
+  expect(linksOf(after.draft)).toEqual([right, right]);
+  expect(after.revision).toBe(after.publishedRevision);
+  expect((await readEmail(other)).versions).toHaveLength(1);
+  const later = await sendTo(other);
+  expect(await goTo(later.links[0])).toBe(`${right}?utm_source=news`);
+
+  await fix(email, wrong, { now: right, patterns: [{ id }] });
+  expect(linksOf((await readPattern(id)).draft)).toEqual([wrong, wrong]);
+  for (const link of [one.links[1], two.links[0], later.links[0]]) {
+    expect(await goTo(link)).toBe(`${wrong}?utm_source=news`);
+  }
+});
+
+test('only the chosen places in a pattern change, also when two patterns touch', async () => {
+  const first = await makePattern([button('Order'), button('Foot')]);
+  const second = await makePattern([button('Order')], 'Social');
+  const email = await publish([first.block, second.block]);
+  const other = await publish([first.block]);
+  const [one, two] = [await sendTo(email), await sendTo(other)];
+  expect((await look(email, wrong)).places.map(({ key, patterns }) => [key, patterns])).toEqual([
+    ['1 Order', [first.id]],
+    ['1 Foot', [first.id]],
+    ['2 Order', [second.id]],
+  ]);
+  await fix(email, right, { places: ['1 Foot'], patterns: [{ id: first.id }] });
+  const opens = async ({ links }: { links: string[] }) =>
+    Promise.all(links.map(async (link) => (await goTo(link))?.split('?')[0]));
+  expect(await opens(one)).toEqual([wrong, right, wrong]);
+  expect(await opens(two)).toEqual([wrong, right]);
+  expect(linksOf((await readPattern(first.id)).draft)).toEqual([wrong, right]);
+  expect(linksOf((await readPattern(second.id)).draft)).toEqual([wrong]);
+});
+
+test('other changes in the draft of a pattern stay unpublished', async () => {
+  const { id, block } = await makePattern([button('Order')]);
+  const email = await publish([block]);
+  const { links } = await sendTo(email);
+  await savePattern(id, [button('Order'), button('More', 'https://example.com/more')]);
+  expect(await lookPatterns(email)).toMatchObject([{ draft: true, emails: [] }]);
+
+  await fix(email, right, { patterns: [{ id, draft: true }] });
+  expect(linksOf((await readPattern(id)).draft)).toEqual([right, 'https://example.com/more']);
+  expect((await sendTo(email)).links).toHaveLength(1);
+
+  await fix(email, wrong, { now: right, patterns: [{ id, draft: false }] });
+  expect(await goTo(links[0])).toBe(`${wrong}?utm_source=news`);
+  expect(linksOf((await readPattern(id)).draft)).toEqual([right, 'https://example.com/more']);
+});
+
+test('a draft of a pattern that kept the old address opens the new one once it is live', async () => {
+  const { id, block } = await makePattern([button('Order')]);
+  const email = await publish([block]);
+  await savePattern(id, [button('Order'), button('More', 'https://example.com/more')]);
+  await fix(email, right, { patterns: [{ id, draft: false }] });
+  expect(linksOf((await readPattern(id)).draft)).toEqual([wrong, 'https://example.com/more']);
+  await publishPattern(id);
+  expect(await goTo((await sendTo(email)).links[0])).toBe(`${right}?utm_source=news`);
+});
+
+test('someone who puts the old address back in a pattern gets that one', async () => {
+  const { id, block } = await makePattern([button('Order')]);
+  const email = await publish([block]);
+  await fix(email, right, { patterns: [{ id }] });
+  await savePattern(id, [button('Order')]);
+  await publishPattern(id);
+  expect(await goTo((await sendTo(email)).links[0])).toBe(`${wrong}?utm_source=news`);
+});
+
+test('a link in a pattern takes the permission to edit patterns', async () => {
+  const { id, block } = await makePattern([button('Order')]);
+  const email = await publish([block]);
+  const noPatterns = await vocator.logInWithRole({ 'emails.view': 'all', 'emails.edit': 'all' });
+  const json = { now: wrong, address: right, places: ['1 Order'], patterns: [{ id }] };
+  const response = await noPatterns(`/auth/api/emails/${email}/links/fix`, { json });
+  expect(response.status).toBe(403);
+  expect(linksOf((await readPattern(id)).draft)).toEqual([wrong]);
 });
 
 test('an email without Follow clicks says that its links cannot be fixed', async () => {

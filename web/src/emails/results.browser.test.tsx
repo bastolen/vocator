@@ -8,6 +8,7 @@ import { LanguageProvider } from '@vocator/ui-kit';
 
 import type { LinkToFix } from '../../../server/src/email-links.ts';
 import type { EmailResults } from '../../../server/src/email-results.ts';
+import type { PatternToFix } from '../../../server/src/pattern-fixes.ts';
 import '../style.css';
 import type { Email } from './draft.ts';
 import { Results, ResultsSummary } from './results.tsx';
@@ -66,6 +67,7 @@ const linkToFix: LinkToFix = {
 
 interface Options {
   toFix?: Partial<LinkToFix>;
+  patterns?: PatternToFix[];
   numbers?: Partial<EmailResults['numbers']>;
   may?: (permission: string) => boolean;
   brief?: boolean;
@@ -80,12 +82,16 @@ function open({
   search = '',
   wasSent = true,
   toFix,
+  patterns = [],
 }: Options = {}) {
   const asked: string[] = [];
   const sent: unknown[] = [];
   vi.spyOn(window, 'fetch').mockImplementation(async (input, init) => {
     const path = String(input).replace('/auth/api', '');
     asked.push(path);
+    if (path.includes('/links/patterns')) {
+      return Response.json(patterns);
+    }
     if (path.includes('/links/fix')) {
       if (init?.method === 'POST') {
         sent.push(JSON.parse(String(init.body)));
@@ -237,7 +243,7 @@ test('a link gets a new address, and asks nothing else when it is there once', a
     .toEqual([
       {
         ...{ now: school, address: 'https://school.example/right', note: 'Link fixed' },
-        ...{ places: ['1 Order now'], draft: false },
+        ...{ places: ['1 Order now'], patterns: [], draft: false },
       },
     ]);
   await expect.poll(loads).toBeGreaterThan(before);
@@ -330,6 +336,51 @@ const inFooter: Partial<LinkToFix> = {
   patterns: [{ id: 'p1', name: 'Footer' }],
   places: [{ key: '1 a', kind: 'text', label: 'a', patterns: ['p1'], wasFixed: false }],
 };
+const footer: PatternToFix = {
+  ...{ id: 'p1', name: 'Footer', draft: true, isLive: true },
+  emails: [{ id: 'e2', name: 'Winter' }],
+  pages: [{ id: 'l1', name: 'Open day' }],
+};
+async function goToPatterns() {
+  await fixButton(school).click();
+  await newAddress().fill('https://school.example/right');
+  await page.getByRole('button', { name: 'Next' }).click();
+  await expect
+    .element(page.getByRole('dialog', { name: /Change the pattern .*Footer.* too/ }))
+    .toBeVisible();
+}
+
+test('a link in a synced pattern first says what changes with it', async () => {
+  const { sent } = open({ toFix: inFooter, patterns: [footer] });
+  await goToPatterns();
+  await expect.element(page.getByText('Winter')).toBeVisible();
+  await expect.element(page.getByText('Open day')).toBeVisible();
+  await page.getByRole('button', { name: 'Fix everywhere' }).click();
+  await expect.element(page.getByText('Choose yes or no.')).toBeVisible();
+  expect(sent).toEqual([]);
+  await page.getByRole('radio', { name: /No/ }).click();
+  await page.getByRole('button', { name: 'Fix everywhere' }).click();
+  await expect
+    .poll(() => sent)
+    .toMatchObject([{ places: ['1 a'], patterns: [{ id: 'p1', draft: false }] }]);
+});
+
+test('without a yes for the pattern, nothing changes', async () => {
+  const { sent } = open({ toFix: inFooter, patterns: [footer] });
+  await goToPatterns();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
+  expect(sent).toEqual([]);
+});
+
+test('a pattern on a published landing page takes the permission to edit those', async () => {
+  const may = (permission: string) => permission !== 'pages.edit';
+  open({ toFix: inFooter, patterns: [footer], may });
+  await goToPatterns();
+  await expect.element(page.getByText(/permission to edit landing pages/)).toBeVisible();
+  expect(page.getByRole('button', { name: 'Fix everywhere' }).query()).toBeNull();
+});
+
 test('only who may edit emails can fix a link', async () => {
   open({ may: (permission) => permission !== 'emails.edit' });
   await expect.element(page.getByRole('rowheader', { name: school })).toBeVisible();

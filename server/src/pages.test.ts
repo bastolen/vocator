@@ -645,3 +645,37 @@ test('a pattern with a menu does not get in an email', async () => {
   // The preview shows it as a page, because an email would leave it out.
   expect(await (await both(`${patterns}/${pattern}/preview`)).text()).toContain('<nav');
 });
+
+test('a link that someone fixes in an email changes on the pages with that pattern', async () => {
+  const both = await vocator.logInWithRole(withRights);
+  const [wrong, right] = ['https://example.com/wrong', 'https://example.com/right'];
+  const text = [{ type: 'text' as const, text: 'Order' }];
+  const button = { ...{ id: 'b', type: 'button', link: wrong }, text };
+  const json = { name: 'Order', synced: true, content: { format: 3, blocks: [button] } };
+  const { id: pattern } = await answer(both(patterns, { json }), 201);
+  const block = { ...{ id: 'p', type: 'pattern', pattern } } as Block;
+  const page = await live('With a button', 'with-button', block);
+
+  const emails = '/auth/api/emails';
+  const { id } = await answer(both(emails, { json: { name: 'News' } }), 201);
+  const { revision } = await answer(both(`${emails}/${id}`));
+  const to = newRevision();
+  const draft = { ...{ format: 3, subject: text, preview: [], utm: {} }, blocks: [block] };
+  await answer(
+    both(`${emails}/${id}`, put({ name: 'News', content: draft, from: [revision], to })),
+  );
+  await answer(both(`${emails}/${id}/publish`, { json: { revision: to, note: '' } }), 201);
+
+  const which = { now: wrong, places: ['1 Order'] };
+  const found = await answer(both(`${emails}/${id}/links/patterns`, { json: which }));
+  expect(found).toMatchObject([{ isLive: true, pages: [{ id: page, name: 'With a button' }] }]);
+  const fix = { json: { ...which, address: right, patterns: [{ id: pattern }] } };
+  const { 'pages.edit': _, ...less } = withRights;
+  const without = await vocator.logInWithRole(less);
+  expect((await without(`${emails}/${id}/links/fix`, fix)).status).toBe(403);
+  expect(await (await visit('/with-button')).text()).toContain(wrong);
+  await answer(both(`${emails}/${id}/links/fix`, fix));
+  const shown = await (await visit('/with-button')).text();
+  expect(shown).toContain(right);
+  expect(shown).not.toContain(wrong);
+});

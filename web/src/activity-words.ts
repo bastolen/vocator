@@ -76,6 +76,7 @@ const en = {
     template: 'Template',
     synced: 'Synced',
     emails: 'Emails that changed',
+    pages: 'Landing pages that changed',
     perMinute: 'Requests per minute',
     roles: 'Roles it may give',
     lastDay: 'Last day',
@@ -85,6 +86,7 @@ const en = {
     returnAddresses: 'Return addresses',
     link: 'Address',
     places: 'Places in the email',
+    patterns: 'Synced patterns',
     plugin: 'Plugin',
   } as Record<string, string>,
   /** What someone used besides their password. */
@@ -575,6 +577,10 @@ const en = {
       label: 'Pattern published',
       sentence: (who, what) => `${who} published the pattern ${what}`,
     },
+    'pattern.link-fixed': {
+      label: 'Link in a synced pattern fixed',
+      sentence: (who, what) => `${who} fixed a link in the pattern ${what}`,
+    },
     'pattern.discarded': {
       label: 'Changes to a pattern discarded',
       sentence: (who, what) => `${who} discarded the draft of the pattern ${what}`,
@@ -940,6 +946,7 @@ const nl: typeof en = {
     template: 'Template',
     synced: 'Gesynchroniseerd',
     emails: 'E-mails die zijn gewijzigd',
+    pages: 'Landingspagina’s die zijn gewijzigd',
     perMinute: 'Verzoeken per minuut',
     roles: 'Rollen die de app mag geven',
     lastDay: 'Laatste dag',
@@ -949,6 +956,7 @@ const nl: typeof en = {
     returnAddresses: 'Adressen om naar terug te gaan',
     link: 'Adres',
     places: 'Plekken in de e-mail',
+    patterns: 'Gesynchroniseerde patronen',
     plugin: 'Plugin',
   },
   steps: { app: 'authenticator-app', email: 'code per e-mail', backup: 'back-upcode' },
@@ -1457,6 +1465,10 @@ const nl: typeof en = {
     'pattern.published': {
       label: 'Patroon gepubliceerd',
       sentence: (who, what) => `${who} heeft het patroon ${what} gepubliceerd`,
+    },
+    'pattern.link-fixed': {
+      label: 'Link in een gesynchroniseerd patroon hersteld',
+      sentence: (who, what) => `${who} heeft een link in het patroon ${what} hersteld`,
     },
     'pattern.discarded': {
       label: 'Wijzigingen in een patroon weggegooid',

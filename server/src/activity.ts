@@ -128,6 +128,7 @@ export const kinds = [
   'pattern.made',
   'pattern.renamed',
   'pattern.published',
+  'pattern.link-fixed',
   'pattern.discarded',
   'pattern.deleted',
   'form.made',
