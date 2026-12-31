@@ -6,7 +6,7 @@ import { ColorField, cx, useLanguage, useWords } from '@vocator/ui-kit';
 import { standardOverlay, type Cover } from '../../../server/src/email-content.ts';
 import { contrast } from '../../../server/src/email-style.ts';
 import { PictureField } from '../pictures/picture-field.tsx';
-import type { Picture } from '../pictures/use-upload.ts';
+import type { LibraryFile } from '../pictures/use-upload.ts';
 import { sure } from '../sure.ts';
 import { finalOf, Frame, type BlockComponent, type Tools } from './block-parts.tsx';
 import { boxCss, classesOf, mergeStyle } from './look.ts';
@@ -127,7 +127,7 @@ export function CoverBlock({
 }
 
 function Backdrop({ id, radius }: { id: string; radius?: number }) {
-  const { data } = useApi<Picture>(`/pictures/${id}`);
+  const { data } = useApi<LibraryFile>(`/files/${id}`);
   return (
     <span
       aria-hidden

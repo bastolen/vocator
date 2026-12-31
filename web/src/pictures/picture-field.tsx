@@ -5,7 +5,7 @@ import { useApi } from '@vocator/plugin-kit/screen';
 import { Button, Field, FileField, Loading, Notice, useWords } from '@vocator/ui-kit';
 
 import { PictureDialog } from './picture-dialog.tsx';
-import { accept, useUpload, type Picture } from './use-upload.ts';
+import { accept, useUpload, type LibraryFile } from './use-upload.ts';
 import { pictureWords } from './words.ts';
 
 /** How a block refers to a picture. */
@@ -44,7 +44,7 @@ export function PictureField({
   const [choosing, setChoosing] = useState(false);
   const frame = useRef<HTMLDivElement>(null);
   const id = value?.picture;
-  const use = ({ id, alt }: Picture) => onChange({ picture: id, alt: alt || undefined });
+  const use = ({ id, alt }: LibraryFile) => onChange({ picture: id, alt: alt || undefined });
   const { progress, upload, problem } = useUpload(use);
 
   const before = useRef(id);
@@ -141,7 +141,7 @@ export function PictureField({
 /** The picture as it is now. */
 function Shown({ picture, alt, label }: ChosenPicture & { label: string }) {
   const text = useWords(pictureWords);
-  const { state, data, onRetry } = useApi<Picture>(`/pictures/${picture}`);
+  const { state, data, onRetry } = useApi<LibraryFile>(`/files/${picture}`);
   if (state === 'failed') {
     return (
       <Notice

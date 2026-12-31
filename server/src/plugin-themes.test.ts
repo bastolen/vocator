@@ -107,7 +107,7 @@ test('a plugin brings a theme with templates, patterns and pictures, without any
   const made = await (await send('/auth/api/emails', { json })).json();
   const { draft, content = draft } = await get(`/emails/${made.id}`);
   expect(content.theme).toBe(theme.id);
-  expect(await db.selectFrom('pictures').select('id').execute()).toContainEqual({
+  expect(await db.selectFrom('mediaFiles').select('id').execute()).toContainEqual({
     id: content.blocks[0].picture,
   });
 });

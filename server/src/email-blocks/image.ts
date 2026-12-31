@@ -2,7 +2,7 @@ import { goodLink, only, px, writeBorder } from '../email-attributes.ts';
 import type { Image, Video } from '../email-content.ts';
 import type { Media, Node, PutLink } from '../email-render.ts';
 import type { Final } from '../email-style.ts';
-import { playPath } from '../picture-limits.ts';
+import { playPath, withoutPlay } from '../media-address.ts';
 
 /** For a block that has nothing to show yet. */
 export const nothing: Node = { tagName: 'mj-raw' };
@@ -48,9 +48,10 @@ export const plainImage = ({ alt, link }: { alt?: string; link?: string }, putLi
  * MJML only writes a height that a phone would keep when the picture gets smaller. This writes it
  * where it only says how much room to keep free. It also keeps a border inside the width.
  */
-export const withHeights = (html: string, { pictures }: Media) =>
-  html.replace(/<img\b[^>]*>/g, (img) => {
-    const found = pictures.get(img.match(/\/media\/([\da-f-]{36})[.-]/)?.[1] ?? '');
+export function withHeights(html: string, { pictures }: Media) {
+  const byPath = new Map([...pictures.values()].map((picture) => [picture.path, picture]));
+  return html.replace(/<img\b[^>]*>/g, (img) => {
+    const found = byPath.get(withoutPlay(img.match(/\/media\/[\w.-]+/)?.[0] ?? ''));
     const width = Number(img.match(/\swidth="(\d+)"/)?.[1]);
     if (!found || !width) {
       return img;
@@ -62,6 +63,7 @@ export const withHeights = (html: string, { pictures }: Media) =>
         .replace(/style="(?=[^"]*border:[1-9])/, 'style="box-sizing:border-box;')
     );
   });
+}
 
 export const heightOf = (picture: { width: number; height: number }, width: number) =>
   Math.max(1, Math.round((width * picture.height) / picture.width));

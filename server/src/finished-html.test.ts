@@ -32,6 +32,8 @@ async function makeEmail(versions = 1, on = db) {
   return { id, versions: rows.map(({ id }) => id) };
 }
 
+const maker = { publicUrl: 'https://vocator.example.com' };
+
 const counted = async () => {
   const count = async (table: 'emailHtml' | 'emailVersionHtml') =>
     (await db.selectFrom(table).select('id').execute()).length;
@@ -42,18 +44,18 @@ test('the same HTML is stored once, and earlier HTML stays', async () => {
   const one = await makeEmail();
   const other = await makeEmail();
   const [version] = one.versions;
-  expect(await keepHtml(db, sure(version), finished('Old'))).toBe(true);
-  expect(await keepHtml(db, sure(version), finished('Old'))).toBe(false);
-  expect(await keepHtml(db, sure(other.versions[0]), finished('Old'))).toBe(true);
+  expect(await keepHtml(db, sure(version), finished('Old'), maker)).toBe(true);
+  expect(await keepHtml(db, sure(version), finished('Old'), maker)).toBe(false);
+  expect(await keepHtml(db, sure(other.versions[0]), finished('Old'), maker)).toBe(true);
   expect(await counted()).toEqual([1, 2]);
 
-  await keepHtml(db, sure(version), finished('New'));
+  await keepHtml(db, sure(version), finished('New'), maker);
   expect(await findHtml(db, sure(version))).toEqual(finished('New'));
   expect(await findHtml(db, sure(other.versions[0]))).toEqual(finished('Old'));
   // The other words with the same plain text are another email.
-  await keepHtml(db, sure(version), { ...finished('New'), html: ['<b>New</b>'] });
+  await keepHtml(db, sure(version), { ...finished('New'), html: ['<b>New</b>'] }, maker);
   // Back to how it was before does not store it again.
-  await keepHtml(db, sure(version), finished('Old'));
+  await keepHtml(db, sure(version), finished('Old'), maker);
   expect(await findHtml(db, sure(version))).toEqual(finished('Old'));
   expect(await counted()).toEqual([3, 5]);
 
@@ -99,7 +101,7 @@ test('versions from before keep their HTML when the tables come', async () => {
     }
     expect(await old.selectFrom('emailHtml').select('id').execute()).toHaveLength(2);
     // The hash is the same as that of new HTML.
-    expect(await keepHtml(old, sure(ids[0]), sure(all[0]))).toBe(false);
+    expect(await keepHtml(old, sure(ids[0]), sure(all[0]), maker)).toBe(false);
   } finally {
     await old.destroy();
     await sql`drop database ${sql.id(name)}`.execute(db);

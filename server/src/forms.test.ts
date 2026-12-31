@@ -256,15 +256,15 @@ test('a contact field stays while a form fills it, also in columns', async () =>
   await answer(admin(address, remove));
 });
 
-test('a picture stays while a published form shows it', async () => {
+test('a form goes on without a picture that is gone', async () => {
   const admin = await vocator.logInAsAdmin();
   const file = sharp({ create: { width: 60, height: 40, channels: 3, background: '#4a0d2b' } });
   const body = (await file.png().toBuffer()) as BodyInit;
-  const headers = { 'Content-Type': 'image/png', 'Picture-Name': 'Clay' };
+  const headers = { 'Content-Type': 'image/png', 'File-Name': 'Clay' };
   // Whoever makes forms can add pictures, also without seeing emails.
-  const upload = send('/auth/api/pictures', { method: 'POST', body, headers });
+  const upload = send('/auth/api/files', { method: 'POST', body, headers });
   const picture = await answer(upload, 201);
-  await answer(send(`/auth/api/pictures/${picture.id}`));
+  await answer(send(`/auth/api/files/${picture.id}`));
   // Nobody has to write an alt text.
   const image: FormLeaf = { id: 'clay', type: 'image', picture: picture.id };
   const id = await make('With a picture');
@@ -272,24 +272,23 @@ test('a picture stays while a published form shows it', async () => {
   await publish(id);
   const html = await (await fetch(`${vocator.publicUrl}/e/forms/${id}`)).text();
   expect(html).toContain(`<img src="${picture.path}" alt=""`);
-  const address = `/auth/api/pictures/${picture.id}`;
+  const address = `/auth/api/files/${picture.id}`;
   expect((await answer(admin(`${address}/uses`))).forms).toEqual([
     { id, name: 'With a picture', published: true, inBin: false },
   ]);
-  await expectRefused(admin(address, remove), 409, 'picture-in-version');
-  await save(id, content(course));
-  await publish(id);
-  await save(id, content(image, course));
   await answer(admin(address, remove));
   expect((await read(id)).problems).toEqual([{ at: 'clay', problem: 'gone' }]);
+  const after = await fetch(`${vocator.publicUrl}/e/forms/${id}`);
+  expect(after.status).toBe(200);
+  expect(await after.text()).not.toContain(picture.path);
 });
 
 test('visitors see a text and a picture while the form is being sent', async () => {
   const admin = await vocator.logInAsAdmin();
   const file = sharp({ create: { width: 60, height: 40, channels: 3, background: '#4a0d2b' } });
   const body = (await file.png().toBuffer()) as BodyInit;
-  const headers = { 'Content-Type': 'image/png', 'Picture-Name': 'Clay' };
-  const picture = await answer(send('/auth/api/pictures', { method: 'POST', body, headers }), 201);
+  const headers = { 'Content-Type': 'image/png', 'File-Name': 'Clay' };
+  const picture = await answer(send('/auth/api/files', { method: 'POST', body, headers }), 201);
   const id = await make('With a picture while sending');
   const sending = { text: 'Please <wait>', picture: picture.id };
   await save(id, { ...content(course), sending });
@@ -299,8 +298,7 @@ test('visitors see a text and a picture while the form is being sent', async () 
   expect(html).toContain(`<div class="vf-sending"><div><img src="${picture.path}" alt=""`);
   expect(html).toContain('<p role="status" data-text="Please &lt;wait&gt;"></p>');
 
-  const address = `/auth/api/pictures/${picture.id}`;
-  await expectRefused(admin(address, remove), 409, 'picture-in-version');
+  const address = `/auth/api/files/${picture.id}`;
   await save(id, content(course));
   await publish(id);
   expect(await shown()).not.toContain('class="vf-sending"');

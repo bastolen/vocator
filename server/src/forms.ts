@@ -14,14 +14,15 @@ import { possibleColleagues } from './colleagues.ts';
 import { Words } from './email-content.ts';
 import { fail } from './errors.ts';
 import type { FormActions } from './form-actions.ts';
-import { FormContent, newForm, picturesIn, questionsIn } from './form-content.ts';
+import { FormContent, formLeaves, newForm, picturesIn, questionsIn } from './form-content.ts';
 import type { FormCounts } from './form-counts.ts';
 import { findFormProblems, type FormProblem } from './form-problems.ts';
 import type { PluginQuestions } from './form-questions.ts';
 import type { FormLook } from './form-style.ts';
 import { countries } from './fuzzy.ts';
+import { findPictures, missesFile, sitesOf } from './media-files.ts';
 import { findFormUses } from './page-forms.ts';
-import { keepFormPictures } from './pictures.ts';
+import type { Maker } from './plugin-blocks.ts';
 import { readFormFields } from './read-form-fields.ts';
 import { sure } from './sure.ts';
 import { defaultTheme, formLookOf } from './themes.ts';
@@ -52,7 +53,6 @@ declare module '@vocator/plugin-kit/server' {
       changedBy: string | null;
       changedAt: Generated<Date>;
     };
-    formPictures: { formId: string; pictureId: string };
   }
 }
 
@@ -81,12 +81,12 @@ interface Options {
   counts: FormCounts;
   /** Which ones may show the forms. Without any, that is every website. */
   websites: () => Promise<string[]>;
-  publicUrl: string;
+  maker: Maker;
 }
 
 /** The routes of forms, at `/auth/api/forms`. */
 export function formsRouter(options: Options) {
-  const { db, allow, questions, actions, counts, websites, publicUrl } = options;
+  const { db, allow, questions, actions, counts, websites, maker } = options;
   const router = Router();
 
   router.get('/', allow('forms.view'), async ({ user }, response) => {
@@ -180,8 +180,8 @@ export function formsRouter(options: Options) {
     response.json({
       ...{ ...form, problems: await problemsOf(db, form.draft) },
       /** Where visitors get it. */
-      address: `${publicUrl}/e/forms/${id}`,
-      script: `${publicUrl}/e/form.js`,
+      address: `${maker.publicUrl}/e/forms/${id}`,
+      script: `${maker.publicUrl}/e/form.js`,
       /** Which websites may show all forms. Whoever places one has to know, also without the settings. */
       websites: await websites(),
     });
@@ -358,7 +358,6 @@ export function formsRouter(options: Options) {
         .where('id', '=', id)
         .where('deletedAt', 'is', null)
         .execute();
-      await keepFormPictures(transaction, id, form.draft);
       await write(transaction, request, 'form.published', { id, name: form.name });
     });
     response.json({ id });
@@ -448,21 +447,21 @@ export function formsRouter(options: Options) {
   }
 
   const problemsOf = (db: Kysely<Database>, content: FormContent) =>
-    problemsIn(db, content, { questions, actions });
+    problemsIn(db, content, { questions, actions, maker });
 
   return router;
 }
 
-type ProblemTools = Pick<Options, 'questions' | 'actions'>;
+type ProblemTools = Pick<Options, 'questions' | 'actions' | 'maker'>;
 
 const problemsIn = async (
   db: Kysely<Database>,
   content: FormContent,
-  { questions, actions }: ProblemTools,
+  { questions, actions, maker }: ProblemTools,
 ): Promise<FormProblem[]> => [
   ...findFormProblems(content, await readFormFields(db), questions.baseOf),
   ...questions.findProblems(content.blocks),
-  ...(await findGonePictures(db, content)),
+  ...(await findGone(db, content, maker)),
   ...(await actions.findProblems(db, content)),
 ];
 
@@ -538,28 +537,33 @@ function checkNames(published: FormContent, content: FormContent) {
   }
 }
 
-/** The places where a picture was that someone deleted. */
-async function findGonePictures(
+/** The places with a picture that is gone, or a link to a file that is. */
+async function findGone(
   db: Kysely<Database>,
-  content: FormContent,
+  { blocks, sending, after }: FormContent,
+  maker: Maker,
 ): Promise<FormProblem[]> {
-  const shown = picturesIn(content);
-  if (!shown.length) {
-    return [];
-  }
-  const found = await db
-    .selectFrom('pictures')
-    .select('id')
-    .where(
-      'id',
-      'in',
-      shown.map(({ picture }) => picture),
-    )
-    .execute();
-  const there = new Set(found.map(({ id }) => id));
-  return shown.flatMap(({ at, picture }) =>
-    there.has(picture) ? [] : [{ at, problem: 'gone' as const }],
+  const shown = picturesIn({ blocks, sending });
+  const found = await findPictures(
+    db,
+    shown.map(({ picture }) => picture),
   );
+  const problems: FormProblem[] = shown.flatMap(({ at, picture }) =>
+    found.get(picture)?.isThere ? [] : [{ at, problem: 'gone' as const }],
+  );
+  const sites = await sitesOf(maker);
+  const texts = [
+    ...formLeaves(blocks).map((block) => ({ at: block.id, value: block as unknown })),
+    after.type === 'page'
+      ? { at: 'after-link', value: after.link }
+      : { at: 'after-text', value: after.text },
+  ];
+  for (const { at, value } of texts) {
+    if (await missesFile(db, value, sites)) {
+      problems.push({ at, problem: 'file-gone' });
+    }
+  }
+  return problems;
 }
 
 const newRevision = () => crypto.randomUUID().replaceAll('-', '');

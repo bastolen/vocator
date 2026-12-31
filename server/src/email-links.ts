@@ -19,7 +19,6 @@ import { readContent } from './pattern-blocks.ts';
 import { fixPattern, readPattern, type PatternToFix } from './pattern-fixes.ts';
 import type { InPattern } from './pattern-links.ts';
 import { notAllowed } from './permissions.ts';
-import { keepPictures } from './pictures.ts';
 import type { Maker } from './plugin-blocks.ts';
 import { checkAddress, findLink, saveFixes, tagsFor, type By, type Place } from './sent-links.ts';
 import { sure } from './sure.ts';
@@ -340,8 +339,7 @@ async function publishFix(
     .returning(['id', 'number'])
     .executeTakeFirstOrThrow();
   const same = placesIn(made).filter(({ number }) => !changed.has(number));
-  await keepHtml(transaction, version.id, made, new Set(same.map(({ number }) => number)));
-  await keepPictures(transaction, version.id, made);
+  await keepHtml(transaction, version.id, made, maker, new Set(same.map(({ number }) => number)));
   return { number: version.number, content };
 }
 

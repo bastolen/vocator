@@ -1,10 +1,9 @@
 import { crc32, deflateSync } from 'node:zlib';
 
-import { sql } from 'kysely';
 import sharp from 'sharp';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 
-import { networks, type Content } from './email-content.ts';
+import { networks } from './email-content.ts';
 import { pictureLimits } from './picture-limits.ts';
 import { sure } from './sure.ts';
 import { createTestDatabase, startVocator, type Send } from './testing.ts';
@@ -13,7 +12,7 @@ const { db, drop } = await createTestDatabase();
 let vocator: Awaited<ReturnType<typeof startVocator>>;
 let send: Send;
 
-const path = '/auth/api/pictures';
+const path = '/auth/api/files';
 const rights = { 'emails.view': 'all', 'emails.edit': 'all', 'emails.delete': 'all' } as const;
 
 beforeAll(async () => {
@@ -35,12 +34,13 @@ interface Picture {
   height: number;
   size: number;
   path: string;
+  hidden: boolean;
 }
 
 const file = (body: Uint8Array, name = 'Clay.jpg') => ({
   method: 'POST',
   body: body as BodyInit,
-  headers: { 'Content-Type': 'image/jpeg', 'Picture-Name': encodeURIComponent(name) },
+  headers: { 'Content-Type': 'image/jpeg', 'File-Name': encodeURIComponent(name) },
 });
 const remove = { method: 'DELETE' };
 const put = (json: unknown) => ({ method: 'PUT', json });
@@ -139,7 +139,8 @@ test('upload, change and delete, with entries in the activity log', async () => 
     width: 60,
     height: 40,
   });
-  expect(picture.path).toBe(`/media/${picture.id}.jpg`);
+  expect(picture.path).toBe('/media/ecran-dete.jpg');
+  expect(picture.hidden).toBe(false);
   expect(picture).not.toHaveProperty('data');
 
   const change = put({ name: ' Studio ', alt: 'A wheel' });
@@ -167,12 +168,12 @@ test('upload, change and delete, with entries in the activity log', async () => 
     .orderBy('id')
     .execute();
   expect(entries.map((entry) => Object.values(entry))).toEqual([
-    ['picture.added', 'Someone', 'Écran d’été', {}],
+    ['file.added', 'Someone', 'Écran d’été', {}],
     [
-      ...['picture.changed', 'Someone', 'Studio'],
+      ...['file.changed', 'Someone', 'Studio'],
       { name: ['Écran d’été', 'Studio'], alt: ['', 'A wheel'] },
     ],
-    ['picture.deleted', 'Someone', 'Studio', {}],
+    ['file.deleted', 'Someone', 'Studio', {}],
   ]);
 });
 
@@ -184,22 +185,25 @@ test('a name can be anything, and a strange one does not stop the upload', async
     saved.push((await upload(picture, name)).name);
   }
   expect(saved).toEqual(['a/bc', '.png', '%', 'x'.repeat(200), 'Picture']);
-  const wrong = { ...file(picture), headers: { 'Content-Type': 'x/y', 'Picture-Name': '%zz' } };
+  const wrong = { ...file(picture), headers: { 'Content-Type': 'x/y', 'File-Name': '%zz' } };
   expect((await (await send(path, wrong)).json()).name).toBe('Picture');
 });
 
 test('the list has the newest first, in pages, and finds a name', async () => {
-  await db.deleteFrom('pictures').execute();
+  await db.deleteFrom('mediaFiles').execute();
   const data = await blank().png().toBuffer();
   const made = { type: 'png', width: 60, height: 40, size: data.length } as const;
   for (let index = 1; index <= 25; index++) {
     await db
-      .insertInto('pictures')
-      .values({ ...made, name: index === 3 ? '100%_Clay' : `Photo ${index}`, createdBy: null })
+      .insertInto('mediaFiles')
+      .values({
+        ...{ ...made, name: index === 3 ? '100%_Clay' : `Photo ${index}`, createdBy: null },
+        ...{ address: `photo-${index}.png`, stored: `pictures/${index}.png` },
+      })
       .execute();
   }
   const list = async (query = '') => (await send(`${path}${query}`)).json();
-  const names = ({ pictures }: { pictures: Picture[] }) => pictures.map(({ name }) => name);
+  const names = ({ files }: { files: Picture[] }) => files.map(({ name }) => name);
   const first = await list();
   expect(first.total).toBe(25);
   expect(names(first)).toEqual(Array.from({ length: 20 }, (_, index) => `Photo ${25 - index}`));
@@ -222,11 +226,11 @@ test('only what is really a picture gets in, whatever its name is', async () => 
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"><script/></svg>';
   const tiff = await blank().tiff().toBuffer();
   const avif = await blank().avif().toBuffer();
-  const wrong = [Buffer.from(svg), Buffer.from('<html>'), Buffer.from('%PDF-1.7'), tiff, avif];
+  const wrong = [Buffer.from(svg), Buffer.from('<html>'), tiff, avif];
   for (const body of [...wrong, Buffer.alloc(0), Buffer.from([0xff, 0xd8])]) {
-    await expectRefused(send(path, file(body, 'photo.jpg')), 400, 'no-picture-file');
+    await expectRefused(send(path, file(body, 'photo.jpg')), 400, 'no-library-file');
   }
-  await expectRefused(send(path, { json: { a: 1 } }), 400, 'no-picture-file');
+  await expectRefused(send(path, { json: { a: 1 } }), 400, 'no-library-file');
   // The start of a picture with something else behind it.
   for (const start of ['\xff\xd8\xff', '\x89PNG\r\n\x1a\n', 'GIF89a', 'RIFF\0\0\0\0WEBP']) {
     const body = Buffer.concat([Buffer.from(start, 'latin1'), Buffer.from(svg.repeat(9))]);
@@ -365,7 +369,7 @@ test('everyone can load a picture, with fixed headers and without cookies', asyn
     'content-type': 'image/png',
     'x-content-type-options': 'nosniff',
     'content-security-policy': "default-src 'none'; frame-ancestors 'none'; sandbox",
-    'cache-control': 'public, max-age=31536000, immutable',
+    'cache-control': 'public, no-cache',
     'cross-origin-resource-policy': 'cross-origin',
   });
   expect((await send(picture.path)).headers.getSetCookie()).toEqual([]);
@@ -379,7 +383,8 @@ test('everyone can load a picture, with fixed headers and without cookies', asyn
 });
 
 test('a wrong address says the same as a picture that does not exist', async () => {
-  const { id } = await upload(await blank().png().toBuffer());
+  const { path } = await upload(await blank().png().toBuffer(), 'Wrong');
+  const name = path.replace(/^\/media\/|\.png$/g, '');
   const ask = async (address: string, init?: RequestInit) => {
     const response = await fetch(vocator.publicUrl + address, init);
     const headers = Object.fromEntries(response.headers);
@@ -393,16 +398,18 @@ test('a wrong address says the same as a picture that does not exist', async () 
     ['/media'],
     ['/media/'],
     ['/media/', page],
-    [`/media/${id}`],
-    [`/media/${id}.jpg`],
-    [`/media/${id}.PNG`],
-    [`/media/${id.toUpperCase()}.png`],
-    [`/media/${id}.png/x`],
+    [`/media/${name}`],
+    [`/media/${name}.jpg`],
+    [`/media/${name}.PNG`],
+    [`/media/${name.toUpperCase()}.png`],
+    [`/media/${name}.png/x`],
     ['/media/1.png'],
+    ['/media/trashed/wrong.png'],
+    ['/media/trashed'],
     ['/media/%27.png'],
     ['/media/..%2f..%2fpackage.json'],
-    [`/media/${id}.png`, { method: 'POST' }],
-    [`/media/${id}.png`, { method: 'DELETE' }],
+    [`/media/${name}.png`, { method: 'POST' }],
+    [`/media/${name}.png`, { method: 'DELETE' }],
     [`/media/${crypto.randomUUID()}.png`, page],
   ] as [string, RequestInit?][]) {
     expect(await ask(address, init), address).toEqual(missing);
@@ -433,173 +440,9 @@ test('pictures load from an address that is not on the IP list', async () => {
   }
 });
 
-/** An email whose code has these pictures. */
-const content = (...pictures: string[]): Content => ({
-  format: 3,
-  subject: [{ type: 'text', text: 'Clay' }],
-  preview: [],
-  blocks: [],
-  mjml: `<mjml><mj-body><mj-section><mj-column>${pictures
-    .map((address) => `<mj-image src="${address}" alt="" />`)
-    .join('')}</mj-column></mj-section></mj-body></mjml>`,
-});
-
-async function email(name: string, draft: Content) {
-  const { id } = await (await send('/auth/api/emails', { json: { name } })).json();
-  return { id, revision: await save(id, name, draft) };
-}
-
-async function save(id: string, name: string, draft: Content) {
-  const { revision } = await (await send(`/auth/api/emails/${id}`)).json();
-  const to = crypto.randomUUID().replaceAll('-', '');
-  const json = { name, content: draft, from: [revision], to };
-  expect((await send(`/auth/api/emails/${id}`, put(json))).status).toBe(200);
-  return to;
-}
-
-const publish = (id: string, revision: string) =>
-  send(`/auth/api/emails/${id}/publish`, { json: { revision } });
-
-test('a picture in a published version stays, and one in a draft can go', async () => {
-  const data = await blank().png().toBuffer();
-  const [kept, drafted] = [await upload(data), await upload(data)];
-  const elsewhere = `https://example.com/media/${crypto.randomUUID()}.png`;
-  const { id, revision } = await email('Spring', content(kept.path, kept.path, elsewhere));
-  const uses = async (picture: Picture) => (await send(`${path}/${picture.id}/uses`)).json();
-  expect(await uses(kept)).toEqual({
-    ...{ versions: [], templates: [], patterns: [], forms: [], pages: [] },
-    drafts: [{ id, name: 'Spring' }],
-  });
-  expect((await publish(id, revision)).status).toBe(201);
-
-  await publish(id, await save(id, 'Spring', content(kept.path, drafted.path, '/x')));
-  await save(id, 'Spring', content(drafted.path));
-  await email('Summer', content(drafted.path));
-  expect(await uses(kept)).toEqual({
-    versions: [{ id, name: 'Spring', numbers: [1, 2], inBin: false }],
-    ...{ drafts: [], templates: [], patterns: [], forms: [], pages: [] },
-  });
-  await expectRefused(send(`${path}/${kept.id}`, remove), 409, 'picture-in-version');
-  expect((await fetch(vocator.publicUrl + kept.path)).status).toBe(200);
-  await expect(sql`delete from pictures where id = ${kept.id}`.execute(db)).rejects.toThrow();
-
-  const other = await upload(data);
-  const summer = await email('Autumn', content(other.path));
-  expect((await send(`${path}/${other.id}`, remove)).status).toBe(200);
-  // Code can have an address of any website, so Vocator does not judge that.
-  expect((await publish(summer.id, summer.revision)).status).toBe(201);
-
-  // The email can still come back from the bin.
-  expect((await send(`/auth/api/emails/${id}`, remove)).status).toBe(200);
-  expect(await uses(kept)).toMatchObject({ versions: [{ id, inBin: true }], drafts: [] });
-  await expectRefused(send(`${path}/${kept.id}`, remove), 409, 'picture-in-version');
-  // Without it, nothing needs the picture any more.
-  expect((await send(`/auth/api/bin/email/${id}`, remove)).status).toBe(200);
-  expect(await uses(kept)).toEqual({
-    ...{ versions: [], drafts: [] },
-    ...{ templates: [], patterns: [], forms: [], pages: [] },
-  });
-  expect((await send(`${path}/${kept.id}`, remove)).status).toBe(200);
-});
-
-/** An email with every block that has a picture. */
-const withBlocks = (...[image, gallery, cover, video]: Picture[]): Content => {
-  const link = 'https://example.com/';
-  const words = [{ type: 'text' as const, text: 'Clay' }];
-  return {
-    ...{ format: 3, subject: words, preview: [] },
-    blocks: [
-      { id: 'i', type: 'image', picture: sure(image).id, alt: '' },
-      {
-        id: 'g',
-        type: 'gallery',
-        perRow: 2,
-        pictures: [{ picture: sure(gallery).id, alt: 'A cup' }],
-      },
-      {
-        ...{ id: 'c', type: 'cover', picture: sure(cover).id },
-        blocks: [{ id: 'h', type: 'heading', text: words }],
-      },
-      { id: 'v', type: 'video', picture: sure(video).id, alt: 'Watch the video', link },
-    ],
-  };
-};
-
-test('every block with a picture counts as a use, in drafts, versions and templates', async () => {
-  const data = await blank().png().toBuffer();
-  const pictures = [await upload(data), await upload(data), await upload(data), await upload(data)];
-  const { id, revision } = await email('Blocks', withBlocks(...pictures));
-  const template = await send('/auth/api/templates', { json: { email: id, name: 'Start' } });
-  const templates = [{ id: (await template.json()).id, name: 'Start' }];
-  const uses = async ({ id }: Picture) => (await send(`${path}/${id}/uses`)).json();
-  for (const picture of pictures) {
-    expect(await uses(picture)).toEqual({
-      ...{ versions: [], templates, patterns: [], forms: [], pages: [] },
-      drafts: [{ id, name: 'Blocks' }],
-    });
-  }
-
-  expect((await publish(id, revision)).status).toBe(201);
-  const { html } = await (await send(`/auth/api/emails/${id}/html`)).json();
-  for (const [index, { id }] of pictures.entries()) {
-    expect(html).toContain(`${vocator.publicUrl}/media/${id}${index === 3 ? '-play.jpg' : '.png'}`);
-    await expectRefused(send(`${path}/${id}`, remove), 409, 'picture-in-version');
-  }
-  expect((await send(`/auth/api/emails/${id}`, remove)).status).toBe(200);
-  expect((await send(`/auth/api/bin/email/${id}`, remove)).status).toBe(200);
-
-  // Only the template has them now, and that does not keep them.
-  expect(await uses(sure(pictures[0]))).toEqual({
-    ...{ versions: [], drafts: [] },
-    ...{ templates, patterns: [], forms: [], pages: [] },
-  });
-  expect((await send(`${path}/${sure(pictures[1]).id}`, remove)).status).toBe(200);
-  const json = { name: 'From the template', template: sure(templates[0]).id };
-  const made = await (await send('/auth/api/emails', { json })).json();
-  const { problems } = await (await send(`/auth/api/emails/${made.id}`)).json();
-  expect(problems).toEqual([{ at: expect.not.stringMatching(/^g$/), problem: 'gone', place: 1 }]);
-});
-
-test('a draft says right away which block lost its picture', async () => {
-  const data = await blank().png().toBuffer();
-  const pictures = [await upload(data), await upload(data), await upload(data), await upload(data)];
-  const content = withBlocks(...pictures);
-  const { id, revision } = await email('Gone', content);
-  const problems = async () => (await (await send(`/auth/api/emails/${id}`)).json()).problems;
-  expect(await problems()).toEqual([]);
-  for (const { id } of pictures) {
-    await send(`${path}/${id}`, remove);
-  }
-  const gone = [
-    { at: 'i', problem: 'gone' },
-    { at: 'g', problem: 'gone', place: 1 },
-    { at: 'c', problem: 'gone' },
-    { at: 'v', problem: 'gone' },
-  ];
-  expect(await problems()).toEqual(gone);
-  await expectRefused(publish(id, revision), 409, 'picture-gone');
-  // Saving says it too, and the preview still works.
-  const json = { name: 'Gone', content, from: [revision], to: 'a'.repeat(32) };
-  expect(await (await send(`/auth/api/emails/${id}`, put(json))).json()).toEqual({
-    problems: gone,
-  });
-  expect((await send(`/auth/api/emails/${id}/preview`)).status).toBe(200);
-  // In the order of the email, whatever is wrong.
-  const blocks = content.blocks.map((block) =>
-    block.type === 'gallery' || block.type === 'video' ? { ...block, link: 'x' } : block,
-  );
-  await save(id, 'Gone', { ...content, subject: [], blocks } as Content);
-  expect((await problems()).map(({ at }: { at: string }) => at)).toEqual([
-    ...['subject', 'i', 'g', 'c', 'v-link', 'v'],
-  ]);
-  // The blocks behind code are not in the email.
-  await save(id, 'Gone', { ...content, mjml: '<mjml><mj-body></mj-body></mjml>' });
-  expect(await problems()).toEqual([]);
-});
-
 test('a picture with a play button, as long as the picture is there', async () => {
   const wide = await upload(await blank(1800, 900, '#808080').jpeg().toBuffer());
-  const play = `/media/${wide.id}-play.jpg`;
+  const play = `${wide.path}.play.jpg`;
   const [one, other] = await Promise.all([load(play), load(play)]);
   expect(one.equals(other)).toBe(true);
   const { data, info } = await sharp(one).raw().toBuffer({ resolveWithObject: true });
@@ -612,13 +455,13 @@ test('a picture with a play button, as long as the picture is there', async () =
 
   const answer = await fetch(vocator.publicUrl + play);
   expect(answer.headers.get('content-type')).toBe('image/jpeg');
-  expect(answer.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
+  expect(answer.headers.get('cache-control')).toBe('public, no-cache');
   for (const made of [
     await upload(await animation('gif')),
     await upload(await blank(60, 40, '#0000', 4).png().toBuffer()),
     await upload(await blank(1, 1).png().toBuffer()),
   ]) {
-    const { format } = await sharp(await load(`/media/${made.id}-play.jpg`)).metadata();
+    const { format } = await sharp(await load(`${made.path}.play.jpg`)).metadata();
     expect(format).toBe('jpeg');
   }
 
@@ -626,37 +469,11 @@ test('a picture with a play button, as long as the picture is there', async () =
   expect((await send(`${path}/${wide.id}`, remove)).status).toBe(200);
   for (const address of [
     play,
-    `/media/${wide.id}-play.png`,
+    `${wide.path}.play.png`,
     `/media/${crypto.randomUUID()}-play.jpg`,
+    '/media/nothing.jpg.play.jpg',
   ]) {
     expect((await fetch(vocator.publicUrl + address)).status).toBe(404);
-  }
-});
-
-test('code with the address of a play button keeps the picture too', async () => {
-  const picture = await upload(await blank().png().toBuffer());
-  const { id, revision } = await email('Play', content(`/media/${picture.id}-play.jpg`));
-  expect((await publish(id, revision)).status).toBe(201);
-  await expectRefused(send(`${path}/${picture.id}`, remove), 409, 'picture-in-version');
-});
-
-test('publishing and deleting at the same moment never leaves a version without its picture', async () => {
-  const data = await blank().png().toBuffer();
-  for (let round = 0; round < 10; round++) {
-    const picture = await upload(data);
-    const { id, revision } = await email('Race', content(picture.path));
-    await Promise.all([publish(id, revision), send(`${path}/${picture.id}`, remove)]);
-    const { versions } = await (await send(`${path}/${picture.id}/uses`)).json();
-    const { status } = await fetch(vocator.publicUrl + picture.path);
-    expect(status).toBe(versions.length ? 200 : 404);
-  }
-});
-
-test('a picture never changes, also not in the database', async () => {
-  const { id } = await upload(await blank().png().toBuffer());
-  for (const change of [sql`type = 'gif'`, sql`id = gen_random_uuid()`]) {
-    const statement = sql`update pictures set ${change} where id = ${id}`;
-    await expect(statement.execute(db)).rejects.toThrow('never changes');
   }
 });
 

@@ -6,7 +6,7 @@ import { Button, cx, IconButton, Segmented, useLanguage, useWords } from '@vocat
 
 import { perRow as counts, type Gallery } from '../../../server/src/email-content.ts';
 import { PictureField } from '../pictures/picture-field.tsx';
-import type { Picture } from '../pictures/use-upload.ts';
+import type { LibraryFile } from '../pictures/use-upload.ts';
 import { Buttons, finalOf, Frame, type Tools } from './block-parts.tsx';
 import { movePicture } from './blocks.ts';
 import { LinkField } from './link-field.tsx';
@@ -47,7 +47,7 @@ export function GalleryBlock({
     tools.change({ ...block, pictures }, step ? '' : undefined);
   const tile = (index: number) => grid.current?.querySelectorAll<HTMLElement>('button')[index];
 
-  function add({ id, alt }: Picture) {
+  function add({ id, alt }: LibraryFile) {
     set([...pictures, { picture: id, alt: alt || undefined }]);
     setLast(count);
   }

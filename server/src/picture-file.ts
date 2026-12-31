@@ -114,7 +114,7 @@ function inTurn<T>(work: () => Promise<T>): Promise<T> {
 }
 
 /** Looks at how the file begins. Its name and what the browser says can be anything. */
-function kindOf(file: Buffer): PictureType | 'webp' | undefined {
+export function kindOf(file: Buffer): PictureType | 'webp' | undefined {
   const start = file.toString('latin1', 0, 12);
   if (start.startsWith('\xff\xd8\xff')) {
     return 'jpg';

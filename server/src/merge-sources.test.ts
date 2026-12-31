@@ -235,7 +235,7 @@ test('a version from before still fills in its fields, also after putting it bac
     html: ['Hi ', { field: 'firstName', fallback: 'you' }, { address, utm: {} }],
     plain: ['Hi'],
   };
-  await keepHtml(db, version, old as never);
+  await keepHtml(db, version, old as never, { publicUrl: vocator.publicUrl });
 
   const { versions } = await json(`/emails/${id}`);
   expect(versions[0]).toMatchObject({ number: 2, note: 'Old', subject: [field('contact:email')] });

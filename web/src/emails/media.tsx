@@ -7,9 +7,9 @@ import { cx, Glyph, NumberField, useWords } from '@vocator/ui-kit';
 
 import type { Image, Video } from '../../../server/src/email-content.ts';
 import type { Final } from '../../../server/src/email-style.ts';
-import { playPath } from '../../../server/src/picture-limits.ts';
+import { playPath } from '../../../server/src/media-address.ts';
 import { PictureDialog } from '../pictures/picture-dialog.tsx';
-import type { Picture } from '../pictures/use-upload.ts';
+import type { LibraryFile } from '../pictures/use-upload.ts';
 import { pictureWords } from '../pictures/words.ts';
 import { boxCss, classesOf } from './look.ts';
 import { mediaWords } from './media-words.ts';
@@ -33,7 +33,7 @@ export function EmailPicture({
   style?: CSSProperties;
 }) {
   const text = useWords(pictureWords);
-  const { state, data } = useApi<Picture>(`/pictures/${id}`);
+  const { state, data } = useApi<LibraryFile>(`/files/${id}`);
   if (!data) {
     const failed = state === 'failed';
     return (
@@ -51,11 +51,11 @@ export function EmailPicture({
     <img
       src={play ? playPath(data.path) : data.path}
       alt={alt}
-      width={data.width}
-      height={data.height}
+      width={data.width ?? undefined}
+      height={data.height ?? undefined}
       draggable={false}
       className="block h-auto max-w-full"
-      style={{ width: width === 'full' ? '100%' : (width ?? data.width), ...style }}
+      style={{ width: width === 'full' ? '100%' : (width ?? data.width ?? undefined), ...style }}
     />
   );
 }
@@ -68,7 +68,7 @@ export function ChoosePicture({
   onChoose,
 }: {
   onClose: () => void;
-  onChoose: (picture: Picture) => void;
+  onChoose: (picture: LibraryFile) => void;
 }) {
   return createPortal(
     <div
@@ -97,7 +97,7 @@ export function NoPicture({
 }: {
   /** Without a box around it, for on a background. */
   bare?: boolean;
-  onChoose: (picture: Picture) => void;
+  onChoose: (picture: LibraryFile) => void;
 }) {
   const text = useWords(mediaWords);
   const [open, setOpen] = useState(false);

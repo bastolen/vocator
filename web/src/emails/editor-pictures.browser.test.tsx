@@ -353,19 +353,19 @@ test('an alt text can stay empty, also behind a link', async () => {
 const listed = (id: string) => ({
   ...saved(id),
   size: 1,
-  type: 'image/png',
+  type: 'png',
   createdAt: '2026-01-01T00:00:00Z',
 });
 
 test('another thumbnail does not bring back the alt text that someone took out', async () => {
   vi.mocked(window.fetch).mockImplementation(async (path) =>
     Response.json(
-      /\/pictures\/[\da-f-]+$/.test(String(path))
+      /\/files\/[\da-f-]+$/.test(String(path))
         ? saved(String(path).slice(-one.length))
         : String(path).endsWith('/pages')
           ? { pages: [], publicUrl: '' }
-          : String(path).includes('/pictures')
-            ? { pictures: [one, two].map(listed), total: 2 }
+          : String(path).includes('/files')
+            ? { files: [one, two].map(listed), total: 2, publicUrl: '' }
             : [],
     ),
   );

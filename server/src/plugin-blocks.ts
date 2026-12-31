@@ -40,6 +40,8 @@ export function createPluginBlocks(): PluginBlocks {
 export interface Maker {
   /** The address of this Vocator, for the pictures in an email. */
   publicUrl: string;
+  /** Also the address of the landing pages, because links to files can have that one too. */
+  sites?: () => Promise<string[]>;
   plugins: PluginBlocks;
 }
 
