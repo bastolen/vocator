@@ -52,7 +52,7 @@ export async function mergeSegments(
   }
   const segments = await db
     .selectFrom('segments')
-    .select(['id', 'name'])
+    .select(['id', 'name', 'deletedAt'])
     .where('id', 'in', ids)
     .orderBy('id')
     .execute();
@@ -110,7 +110,8 @@ export async function mergeSegments(
 
     // The timelines come together, so it also has what the other contact joined.
     const isNews = staysIn ? !wasIn : wasIn || oldWasIn;
-    if (!isNews) {
+    // One in the bin only keeps the choices, for when someone restores it.
+    if (!isNews || segment.deletedAt) {
       continue;
     }
     const details = movedDetails(segment, sensitive, 'merge');

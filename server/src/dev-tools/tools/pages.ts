@@ -22,6 +22,7 @@ export default {
       .selectFrom('forms')
       .select('id')
       .where('published', 'is not', null)
+      .where('deletedAt', 'is', null)
       .limit(5)
       .execute();
     const pages = await Promise.all(

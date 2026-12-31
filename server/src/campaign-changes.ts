@@ -161,6 +161,7 @@ export function createContactSteps(tools: ChangeTools): Record<string, Change> {
           .selectFrom('segments')
           .select(['id', 'name'])
           .where('id', '=', id)
+          .where('deletedAt', 'is', null)
           .forUpdate()
           .executeTakeFirst());
       if (!segment) {
@@ -549,6 +550,7 @@ export const changeProblems = {
       .selectFrom('segments')
       .select('id')
       .where('id', '=', segment)
+      .where('deletedAt', 'is', null)
       .executeTakeFirst();
     if (found) {
       return [];

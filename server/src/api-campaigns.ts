@@ -416,7 +416,8 @@ const campaigns = (db: Kysely<Database>) =>
         .whereRef('campaignRuns.campaignId', '=', 'campaigns.id')
         .where('endedAt', 'is', null)
         .as('runsNow'),
-    );
+    )
+    .where('deletedAt', 'is', null);
 type Row = Awaited<ReturnType<ReturnType<typeof campaigns>['execute']>>[number];
 
 async function oneCampaign(db: Kysely<Database>, id: string) {

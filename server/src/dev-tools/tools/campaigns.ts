@@ -30,8 +30,18 @@ export default {
       .where('deletedAt', 'is', null)
       .limit(100)
       .execute();
-    const forms = await db.selectFrom('forms').select('id').limit(100).execute();
-    const segments = await db.selectFrom('segments').select('id').limit(100).execute();
+    const forms = await db
+      .selectFrom('forms')
+      .select('id')
+      .where('deletedAt', 'is', null)
+      .limit(100)
+      .execute();
+    const segments = await db
+      .selectFrom('segments')
+      .select('id')
+      .where('deletedAt', 'is', null)
+      .limit(100)
+      .execute();
     const id = () => crypto.randomUUID().replaceAll('-', '');
     const email = (): CampaignStep => ({
       ...{ id: id(), type: 'email', settings: emails.length ? { email: pick(emails).id } : {} },

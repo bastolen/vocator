@@ -440,7 +440,8 @@ const readSegments = (db: Kysely<Database>) =>
   db
     .selectFrom('segments')
     .select(['id', 'name', 'description', 'rules', 'people', 'withEmail', 'withPhone'])
-    .select(['createdAt', 'rulesChangedAt', 'updatedAt']);
+    .select(['createdAt', 'rulesChangedAt', 'updatedAt'])
+    .where('deletedAt', 'is', null);
 type Row = Awaited<ReturnType<ReturnType<typeof readSegments>['execute']>>[number];
 
 function toSegment(row: Row, closed: Set<string>): Omit<z.infer<typeof Segment>, 'categories'> {

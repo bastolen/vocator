@@ -392,6 +392,7 @@ export const formRequests = (tools: ApiTools): Record<string, ApiRequest> => {
           .selectFrom('forms')
           .select('id')
           .where('id', '=', id)
+          .where('deletedAt', 'is', null)
           .executeTakeFirst();
         if (!form) {
           throw refuse('no-form');
@@ -433,6 +434,7 @@ const readForms = (db: Kysely<Database>) =>
     .selectFrom('forms')
     .select(['id', 'name', 'publishedAt'])
     .select(sql<FormContent>`published`.as('published'))
+    .where('deletedAt', 'is', null)
     .where('published', 'is not', null);
 
 async function findForm(db: Kysely<Database>, id: string) {
@@ -608,6 +610,7 @@ const readEntries = (db: Kysely<Database>, formId: string) =>
     .innerJoin('forms', 'forms.id', 'formId')
     .select(['formEntries.id', 'formEntries.createdAt', 'answers', 'labels', 'consents', 'fields'])
     .select(['notKept', 'contactId', 'app', 'spam', 'address', 'page', 'utm', 'published'])
+    .where('forms.deletedAt', 'is', null)
     .where('formId', '=', formId);
 
 type EntryRow = Awaited<ReturnType<ReturnType<typeof readEntries>['execute']>>[number];

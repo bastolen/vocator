@@ -127,6 +127,17 @@ export function createEntryWork({
     { answers, labels, consents }: ReadAnswers,
     { address, spam, app, browserId }: From & { app?: AppName },
   ) {
+    // Someone can delete the form while a visitor sends it.
+    const isThere = await transaction
+      .selectFrom('forms')
+      .select('id')
+      .where('id', '=', form.id)
+      .where('deletedAt', 'is', null)
+      .forKeyShare()
+      .executeTakeFirst();
+    if (!isThere) {
+      return;
+    }
     const entry = await transaction
       .insertInto('formEntries')
       .values({
@@ -211,11 +222,20 @@ export function createEntryWork({
         .innerJoin('forms', 'forms.id', 'formId')
         .select(['answers', 'labels', 'consents', 'formEntries.fields as went'])
         .select(['contactId', 'spam', 'app', 'noCampaigns', 'browserId'])
-        .select(['forms.id as formId', 'name', 'published'])
+        .select(['forms.id as formId', 'name', 'published', 'deletedAt'])
         .where('formEntries.id', '=', id)
         .forUpdate('formEntries')
         .executeTakeFirst();
       if (!entry?.published || entry.contactId || entry.spam) {
+        return false;
+      }
+      if (entry.deletedAt) {
+        // After someone restores the form, `form:entry:retry` goes on with it.
+        await transaction
+          .updateTable('formEntries')
+          .set({ problem: 'failed' })
+          .where('id', '=', id)
+          .execute();
         return false;
       }
       const { answers, labels, consents, went, formId } = entry;
@@ -315,14 +335,16 @@ export function createEntryWork({
   /** The command `form:entry:retry`. An entry of the last minute can still be busy. */
   async function retryAll(signal: AbortSignal, log: Pick<Console, 'log' | 'error'>) {
     const { rows } = await sql<{ id: string }>`
-      select id from form_entries where spam is null and created_at < now() - interval '1 minute' and (
-        (problem = 'failed' and created_at > now() - ${retryDays} * interval '1 day')
-        or id in (
+      select form_entries.id from form_entries join forms on forms.id = form_id
+      where spam is null and forms.deleted_at is null
+        and form_entries.created_at < now() - interval '1 minute' and (
+        (problem = 'failed' and form_entries.created_at > now() - ${retryDays} * interval '1 day')
+        or form_entries.id in (
           select entry_id from form_entry_actions
           where ${isOpen} and added_at < now() - interval '1 minute'
             and added_at > now() - ${retryDays} * interval '1 day'
         )
-      ) order by id`.execute(db);
+      ) order by form_entries.id`.execute(db);
     let failures = 0;
     let tried = 0;
     for (const { id } of rows) {
@@ -501,6 +523,10 @@ const Keep = z.object({ days: z.int().min(1).max(3650).nullable() });
 const wentWrong = sql<SqlBool>`(problem is not null or exists (
   select from form_entry_actions where entry_id = form_entries.id and status = 'failed'
 ))`;
+/** Nobody works on the entries of a form that is in the bin. */
+const hasForm = sql<SqlBool>`exists (
+  select from forms where forms.id = form_id and forms.deleted_at is null
+)`;
 /** How many entries an export reads at once. */
 const batch = 500;
 
@@ -601,6 +627,7 @@ export function entriesRouter({ db, allow, work, confirmChanges, timeZone }: Opt
         .selectFrom('forms')
         .select(['name', 'published', 'keepDays'])
         .where('id', '=', id)
+        .where('deletedAt', 'is', null)
         .executeTakeFirst();
       if (!form) {
         throw noForm();
@@ -656,6 +683,7 @@ export function entriesRouter({ db, allow, work, confirmChanges, timeZone }: Opt
         .selectFrom('forms')
         .select(['name', 'published'])
         .where('id', '=', id)
+        .where('deletedAt', 'is', null)
         .executeTakeFirst();
       if (!form) {
         throw noForm();
@@ -777,6 +805,7 @@ export function entriesRouter({ db, allow, work, confirmChanges, timeZone }: Opt
         .selectFrom('forms')
         .select('keepDays')
         .where('id', '=', id)
+        .where('deletedAt', 'is', null)
         .forUpdate()
         .executeTakeFirst();
       if (!form) {
@@ -822,6 +851,7 @@ export function entriesRouter({ db, allow, work, confirmChanges, timeZone }: Opt
       .select(columns)
       .select(['contactId', 'forms.name as formName', 'published'])
       .where('formEntries.id', '=', entryId)
+      .where('forms.deletedAt', 'is', null)
       .where('formId', '=', id)
       .executeTakeFirst();
     if (!entry) {
@@ -861,6 +891,7 @@ export function entriesRouter({ db, allow, work, confirmChanges, timeZone }: Opt
       .select('id')
       .where('id', '=', entry)
       .where('formId', '=', id)
+      .where(hasForm)
       .where('spam', 'is', null)
       .executeTakeFirst();
     if (!found) {
@@ -879,6 +910,7 @@ export function entriesRouter({ db, allow, work, confirmChanges, timeZone }: Opt
         .set({ spam: null })
         .where('id', '=', entry)
         .where('formId', '=', id)
+        .where(hasForm)
         .where('spam', 'is not', null)
         .returning('createdAt')
         .executeTakeFirst();
@@ -901,6 +933,7 @@ export function entriesRouter({ db, allow, work, confirmChanges, timeZone }: Opt
         .deleteFrom('formEntries')
         .where('id', '=', entry)
         .where('formId', '=', id)
+        .where(hasForm)
         .returning('id')
         .executeTakeFirst();
       if (deleted) {
@@ -951,7 +984,8 @@ export async function namesIn(db: Kysely<Database>, actions: FormAction[]) {
     return new Map<string, string>();
   }
   const { rows } = await sql<{ id: string; name: string }>`
-    select id, name from segments where id = any(${ids}::uuid[])
+    select id, name from segments
+      where id = any(${ids}::uuid[]) and deleted_at is null
     union all select id, name from users where id = any(${ids}::uuid[])
     union all select id, name from emails
       where id = any(${ids}::uuid[]) and deleted_at is null`.execute(db);

@@ -1,5 +1,3 @@
-import type { Kysely } from 'kysely';
-
 import type {
   CampaignRun,
   CampaignStep as StepWork,
@@ -7,11 +5,11 @@ import type {
   CampaignStepProblem,
   CampaignStepTools,
   CampaignUse,
-  Database,
   Unchecked,
 } from '@vocator/plugin-kit/server';
 
 import { Email } from './auth.ts';
+import { findBroken } from './broken-segments.ts';
 import { changeProblems, hasText, say, tagsIn } from './campaign-changes.ts';
 import {
   ColleagueSettings,
@@ -44,7 +42,6 @@ import { responseProblems, type FollowedEmail } from './campaign-responses.ts';
 import type { RunTools, StepResult } from './campaign-runs.ts';
 import { systemProblems, tagsOfSystem } from './campaign-system.ts';
 import type { StepRun } from './campaign-work.ts';
-import { isGoodCondition } from './form-conditions.ts';
 import { questionsIn } from './form-content.ts';
 import { isStoppedByTest } from './outgoing.ts';
 import { findUser } from './permissions.ts';
@@ -309,18 +306,6 @@ const usesOfRules = (rules: RuleGroup): CampaignUse[] => [
   ...emailsIn(rules).map((id) => ({ type: 'email' as const, id })),
 ];
 
-/** Which of these groups have a rule about something that is not there any more. */
-export async function findBroken(db: Kysely<Database>, groups: RuleGroup[], subjects: Subject[]) {
-  const wanted = groups.flatMap(segmentsIn);
-  const segments = wanted.length
-    ? await db.selectFrom('segments').select('id').where('id', 'in', wanted).execute()
-    : [];
-  const known = new Set(segments.map(({ id }) => id));
-  return groups.filter(
-    (rules) => !isGoodCondition(rules, subjects) || segmentsIn(rules).some((id) => !known.has(id)),
-  );
-}
-
 /** Chooses a path by the answers of the form and by what Vocator knows about the contact. */
 const split = {
   settings: SplitSettings,
@@ -422,6 +407,7 @@ const until = {
           .selectFrom('segments')
           .select('id')
           .where('id', '=', settings.segment)
+          .where('deletedAt', 'is', null)
           .executeTakeFirst();
         return found ? [] : [gone('This segment was deleted.', 'Dit segment is verwijderd.')];
       }
@@ -433,6 +419,7 @@ const until = {
           .selectFrom('forms')
           .select('published')
           .where('id', '=', settings.form)
+          .where('deletedAt', 'is', null)
           .executeTakeFirst();
         if (!form) {
           return [gone('This form was deleted.', 'Dit formulier is verwijderd.')];
@@ -534,6 +521,7 @@ const other: StepWork<OtherSettings> = {
       .selectFrom('campaigns')
       .select('id')
       .where('id', '=', campaign)
+      .where('deletedAt', 'is', null)
       .executeTakeFirst();
     if (found) {
       return [];

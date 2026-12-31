@@ -196,22 +196,30 @@ export function picturesRouter({ db, allow }: Options) {
       .execute();
     const ofThemes = await db
       .selectFrom('themePatterns')
-      .select(['id', sql<string>`about->>'name'`.as('name')])
+      .innerJoin('themes', 'themes.id', 'themeId')
+      .select(['themePatterns.id', sql<string>`about->>'name'`.as('name')])
       .where(has('theme_patterns.content'))
+      .where('deletedAt', 'is', null)
       .execute();
     const ready = ofThemes.map((pattern) => ({ ...pattern, published: false }));
+    // The draft of one in the bin does not keep a picture, but what was published does.
+    const isUsed = sql<boolean>`(
+      (deleted_at is null and ${has('draft')}) or (published is not null and ${has('published')})
+    )`;
     const forms = await db
       .selectFrom('forms')
       .select(['id', 'name'])
       .select(sql<boolean>`published is not null and ${has('published')}`.as('published'))
-      .where((row) => row.or([has('draft'), has('published')]))
+      .select(sql<boolean>`deleted_at is not null`.as('inBin'))
+      .where(isUsed)
       .orderBy('name')
       .execute();
     const pages = await db
       .selectFrom('pages')
       .select(['id', 'name'])
       .select(sql<boolean>`published is not null and ${has('published')}`.as('published'))
-      .where((row) => row.or([has('draft'), has('published')]))
+      .select(sql<boolean>`deleted_at is not null`.as('inBin'))
+      .where(isUsed)
       .orderBy('name')
       .execute();
     response.json({

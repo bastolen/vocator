@@ -58,6 +58,7 @@ export async function campaignSubjects(db: Kysely<Database>): Promise<Subject[]>
   const campaigns = await db
     .selectFrom('campaigns')
     .select(['id', 'name'])
+    .where('deletedAt', 'is', null)
     .orderBy((row) => row.fn('lower', ['name']))
     .execute();
   const options = campaigns.map(({ id, name }) => ({ value: id, label: name }));
@@ -342,7 +343,12 @@ const without = (is: Rule['is'], any: Sql) =>
   is === 'none' ? sql`not coalesce(${any}, false)` : any;
 
 function ofList(is: Rule['is'], ids: string[] = [], table: string, column: string): Sql {
-  const own = sql`select from ${sql.table(table)} where contact_id = contacts.id`;
+  // A segment in the bin has nobody in it, until someone restores it.
+  const isThere = sql`and segment_id <> all(
+    array(select id from segments where deleted_at is not null)
+  )`;
+  const own = sql`select from ${sql.table(table)} where contact_id = contacts.id
+    ${table === 'segment_members' ? isThere : sql``}`;
   if (is === 'empty') {
     return sql`not exists (${own})`;
   }

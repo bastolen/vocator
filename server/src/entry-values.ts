@@ -22,6 +22,7 @@ export async function readEntrySource(db: Kysely<Database>): Promise<MergeSource
   const forms = await db
     .selectFrom('forms')
     .select(['id', 'name', 'draft', 'published'])
+    .where('deletedAt', 'is', null)
     .orderBy((row) => row.fn('lower', ['name']))
     .orderBy('id')
     .execute();
@@ -85,6 +86,7 @@ export async function readEntryValues(
     .select(['answers', 'labels', 'consents', 'formEntries.fields', 'notKept', 'published'])
     .select(sql<string | null>`contacts.fields ->> 'language'`.as('language'))
     .where('formEntries.id', '=', entryId)
+    .where('forms.deletedAt', 'is', null)
     .where('spam', 'is', null)
     .executeTakeFirst();
   if (!entry) {

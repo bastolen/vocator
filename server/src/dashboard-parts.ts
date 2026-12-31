@@ -171,7 +171,8 @@ async function views({ db, timeZone }: LoadTools): Promise<DashboardViews> {
     from (
       select day, views from website_page_views where day >= ${from}::date
       union all
-      select day, views from page_views where day >= ${from}::date
+      select day, views from page_views join pages on pages.id = page_id
+      where day >= ${from}::date and deleted_at is null
     ) counted
     group by day`.execute(db);
   const { rows: pages } = await sql<DashboardViews['pages'][number]>`
@@ -182,7 +183,7 @@ async function views({ db, timeZone }: LoadTools): Promise<DashboardViews> {
       union all
       select id, null, '/' || case when is_home then '' else address end, name, sum(views)::int
       from pages join page_views on page_id = id
-      where day >= ${from}::date group by id
+      where day >= ${from}::date and deleted_at is null group by id
     ) every_page
     order by views desc, website nulls first, address limit ${mostRows}`.execute(db);
   const byDay = new Map(rows.map(({ day, views }) => [day, views]));
@@ -195,7 +196,7 @@ async function segments({ db, timeZone }: LoadTools) {
   const { rows } = await sql<DashboardSegment>`
     select id, name, people, updated_at, points
     from (
-      select id, name, people, updated_at from segments
+      select id, name, people, updated_at from segments where deleted_at is null
       order by people desc, lower(name) limit ${mostRows}
     ) largest
     cross join lateral (
@@ -231,6 +232,7 @@ async function formEntries({ db, reach }: LoadTools): Promise<DashboardEntry[]> 
     .select(['formEntries.id', 'formEntries.createdAt', 'forms.id as formId', 'forms.name'])
     .select(['contacts.id as contactId', 'firstName', 'lastName', 'email', 'externalId'])
     .where('formEntries.spam', 'is', null)
+    .where('forms.deletedAt', 'is', null)
     .orderBy('formEntries.createdAt', 'desc')
     .orderBy('formEntries.id', 'desc')
     .limit(mostRows)
@@ -340,7 +342,8 @@ async function brokenCommands(
           and step is not null and paused_at is null
       )),
       ('segment:update', exists (
-        select from segments where updated_at is null or rules_changed_at > updated_at
+        select from segments where deleted_at is null
+          and (updated_at is null or rules_changed_at > updated_at)
       )),
       ('bulk-change:run', exists (
         select from bulk_changes where ended_at is null and total > 500
@@ -358,8 +361,10 @@ async function brokenCommands(
       ))
       ,
       ('form:entry:retry', exists (
-        select from form_entry_actions where ${isOpen} and added_at < now() - interval '10 minutes'
-          and added_at > now() - ${retryDays} * interval '1 day'
+        select from form_entry_actions
+          join form_entries on form_entries.id = entry_id join forms on forms.id = form_id
+        where ${isOpen} and added_at < now() - interval '10 minutes'
+          and added_at > now() - ${retryDays} * interval '1 day' and forms.deleted_at is null
       )),
       ('bounce:read', exists (
         select from bounce_mailboxes where checked_at is null and since < now() - interval '1 day'
@@ -448,7 +453,8 @@ async function failedEntries({ db }: LoadTools): Promise<AttentionRow[]> {
   const { rows } = await sql<{ id: string; name: string; count: number; newest: Date }>`
     select forms.id, forms.name, count(*)::int as count, max(form_entries.created_at) as newest
     from form_entries join forms on forms.id = form_id
-    where spam is null and form_entries.created_at > now() - interval '7 days' and (
+    where forms.deleted_at is null
+    and spam is null and form_entries.created_at > now() - interval '7 days' and (
       problem is not null or exists (
         select from form_entry_actions where entry_id = form_entries.id and status = 'failed'
       )
@@ -553,6 +559,48 @@ async function brokenEmails({ db }: LoadTools, plugins: PluginBlocks): Promise<A
   return rows;
 }
 
+const brokenKinds = ['segments', 'forms', 'pages', 'campaigns'] as const;
+type BrokenKind = (typeof brokenKinds)[number];
+
+/** Finds the ones of each kind that miss something they need. */
+export type BrokenParts = Record<BrokenKind, () => Promise<{ id: string; name: string }[]>>;
+
+/** What it is shows on its own page. */
+const missing = (
+  { id, name }: { id: string; name: string },
+  row: Pick<AttentionRow, 'icon' | 'to' | 'action' | 'actions'>,
+): AttentionRow => ({
+  ...{ ...row, to: `${row.to}/${id}`, level: 'warning', values: { name } },
+  ...{ text: '{name} misses something', texts: { nl: '{name} mist iets' } },
+  detail: 'Something that it needs is gone.',
+  details: { nl: 'Iets wat nodig is, is weg.' },
+});
+const brokenRow: Record<BrokenKind, (item: { id: string; name: string }) => AttentionRow> = {
+  segments: (item) => ({
+    ...missing(item, {
+      ...{ icon: 'people', to: '/segments' },
+      ...{ action: 'Open segment', actions: { nl: 'Segment openen' } },
+    }),
+    detail: 'A rule is about something that is gone.',
+    details: { nl: 'Een regel gaat over iets wat weg is.' },
+  }),
+  forms: (item) =>
+    missing(item, {
+      ...{ icon: 'form', to: '/forms' },
+      ...{ action: 'Open form', actions: { nl: 'Formulier openen' } },
+    }),
+  pages: (item) =>
+    missing(item, {
+      ...{ icon: 'file', to: '/pages' },
+      ...{ action: 'Open landing page', actions: { nl: 'Landingspagina openen' } },
+    }),
+  campaigns: (item) =>
+    missing(item, {
+      ...{ icon: 'campaign', to: '/campaigns' },
+      ...{ action: 'Open campaign', actions: { nl: 'Campagne openen' } },
+    }),
+};
+
 /** The campaigns that are live, with the most runs in progress first. */
 async function liveCampaigns({ db }: LoadTools) {
   const { rows } = await sql<DashboardCampaign>`
@@ -563,7 +611,7 @@ async function liveCampaigns({ db }: LoadTools) {
       -- Suspected spam is not in the numbers.
       from campaign_runs where campaign_id = campaigns.id and contact_id is not null
     ) runs
-    where live_version is not null
+    where live_version is not null and deleted_at is null
     order by runs_now desc, started desc, lower(name) limit ${mostRows}`.execute(db);
   return rows;
 }
@@ -582,7 +630,7 @@ async function stuckCampaigns({ db }: LoadTools): Promise<AttentionRow[]> {
       select count(*)::int as failed from campaign_runs
       where campaign_id = campaigns.id and ended_at is null and failed
     ) runs
-    where paused_at is not null or failed > 0
+    where deleted_at is null and (paused_at is not null or failed > 0)
     order by by_itself desc, paused_at is null, lower(name) limit 100`.execute(db);
   return rows.map(({ id, name, pausedAt, byItself, failed }): AttentionRow => {
     const page: Pick<AttentionRow, 'icon' | 'to' | 'action' | 'actions'> = {
@@ -711,6 +759,7 @@ export const coreAttention = (
   /** How many days visits stay. */
   keep: () => Promise<{ visitDays: number; visitorDays: number }>,
   plugins: PluginBlocks,
+  broken: BrokenParts,
 ): Source<AttentionRow[]>[] => [
   {
     ...{ id: 'attention/domain', version: '1', permission: 'mail.view' },
@@ -731,6 +780,10 @@ export const coreAttention = (
     ...{ id: 'attention/emails', version: '1', permission: 'emails.view' },
     load: (tools) => brokenEmails(tools, plugins),
   },
+  ...brokenKinds.map((kind) => ({
+    ...{ id: `attention/broken-${kind}`, version: '1', permission: `${kind}.view` },
+    load: async () => (await broken[kind]()).slice(0, 100).map(brokenRow[kind]),
+  })),
   { id: 'attention/broadcasts', version: '1', permission: 'emails.view', load: pausedBroadcasts },
   { id: 'attention/campaigns', version: '1', permission: 'campaigns.view', load: stuckCampaigns },
   {

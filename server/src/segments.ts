@@ -4,6 +4,8 @@ import { z } from 'zod';
 
 import type { Database, PluginContext, User } from '@vocator/plugin-kit/server';
 
+import { freeName, putInBin, type BinKind } from './bin.ts';
+import { brokenSegments } from './broken-segments.ts';
 import { byPerson, recordBy, type By } from './by.ts';
 import { endLeft, startJoined } from './campaign-segments.ts';
 import { refuseWhileLive } from './campaign-uses.ts';
@@ -43,6 +45,8 @@ declare module '@vocator/plugin-kit/server' {
       withPhone: Generated<number>;
       joined: Generated<number>;
       left: Generated<number>;
+      /** Since when it is in the bin. */
+      deletedAt: ColumnType<Date | null, never, Date | null>;
     };
     segmentCounts: {
       segmentId: string;
@@ -74,7 +78,8 @@ interface Point {
   left: number;
 }
 
-const Name = Words(100).pipe(z.string().trim().min(1));
+const mostName = 100;
+const Name = Words(mostName).pipe(z.string().trim().min(1));
 const Description = Words(500).pipe(z.string().trim());
 export const NewSegment = z.object({
   name: Name,
@@ -113,14 +118,17 @@ export function segmentsRouter({ db, allow, rules: pluginRules, timeZone, follow
       .selectFrom('segments')
       .select(['id', 'name', 'description', 'rules', 'rulesChangedAt', 'updatedAt'])
       .select(['people', 'withEmail', 'withPhone'])
+      .where('deletedAt', 'is', null)
       .orderBy((row) => row.fn('lower', ['name']))
       .execute();
     const closed = await findClosed(db, user, pluginRules);
+    const broken = new Set((await brokenSegments(db, pluginRules)).map(({ id }) => id));
     response.json(
       segments.map(({ rules, ...segment }) => ({
         ...segment,
         hasRules: rules.rules.length > 0,
         closed: closed.has(segment.id),
+        broken: broken.has(segment.id),
       })),
     );
   });
@@ -158,6 +166,7 @@ export function segmentsRouter({ db, allow, rules: pluginRules, timeZone, follow
       .select(['segments.id', 'segments.name', 'member.joinedAt', 'choice.included'])
       .select(['choice.chosenAt', 'users.name as chosenBy'])
       .select(sql<string | null>`choice.chosen_app ->> 'name'`.as('chosenByApp'))
+      .where('segments.deletedAt', 'is', null)
       .where((row) =>
         row.or([row('member.contactId', 'is not', null), row('choice.contactId', 'is not', null)]),
       )
@@ -177,6 +186,7 @@ export function segmentsRouter({ db, allow, rules: pluginRules, timeZone, follow
       .select(['segments.people', 'segments.withEmail', 'segments.withPhone'])
       .select(['segments.joined', 'segments.left'])
       .where('segments.id', '=', id)
+      .where('segments.deletedAt', 'is', null)
       .executeTakeFirst();
     if (!segment) {
       throw noSegment();
@@ -194,6 +204,7 @@ export function segmentsRouter({ db, allow, rules: pluginRules, timeZone, follow
   /** How many people were in it, joined and left in each hour, day, week or month, for the graph. */
   router.get('/:id/history', allow('segments.view'), async ({ params }, response) => {
     const { id } = Id.parse(params);
+    await checkThere(db, id);
     const { since } = await db
       .selectFrom('segmentCounts')
       .select((row) => row.fn.min('at').as('since'))
@@ -248,6 +259,7 @@ export function segmentsRouter({ db, allow, rules: pluginRules, timeZone, follow
           .selectFrom('segments')
           .select(['name', 'description', 'rules'])
           .where('id', '=', from)
+          .where('deletedAt', 'is', null)
           .executeTakeFirst();
         if (!old) {
           throw noSegment();
@@ -285,6 +297,7 @@ export function segmentsRouter({ db, allow, rules: pluginRules, timeZone, follow
   /** The other segments with a rule about this one. */
   router.get('/:id/use', allow('segments.view'), async ({ params }, response) => {
     const { id } = Id.parse(params);
+    await checkThere(db, id);
     response.json({ segments: await usersOf(db, id) });
   });
 
@@ -384,6 +397,7 @@ export const changeSegment = (
       .selectFrom('segments')
       .select(['name', 'rules'])
       .where('id', '=', id)
+      .where('deletedAt', 'is', null)
       .forUpdate()
       .executeTakeFirst();
     if (!old) {
@@ -425,18 +439,54 @@ export async function deleteSegment(
   await refuseWhileLive(db, { type: 'segment', id });
   const sensitive = await sensitiveSegments(db, plugins);
   const deleted = await db
-    .deleteFrom('segments')
+    .updateTable('segments')
+    .set({ deletedAt: sql`now()` })
     .where('id', '=', id)
-    .returning('name')
+    .where('deletedAt', 'is', null)
+    .returning(['name', 'createdBy'])
     .executeTakeFirst();
   if (!deleted) {
     throw noSegment();
   }
+  // Its rules can be gone before the timelines are, such as with a field that someone deletes too.
   if (sensitive.has(id)) {
     await hideMoves(db, id);
   }
-  await recordBy(db, by, 'segment.deleted', { id, name: deleted.name });
+  const { name, createdBy } = deleted;
+  await putInBin(db, { kind: 'segment', id, name, ownerId: createdBy }, by);
+  await recordBy(db, by, 'segment.deleted', { id, name });
 }
+
+/** The next `segment:update` finds out who is in it now. Who was added or removed by hand stays so. */
+export const segmentInBin: BinKind = {
+  ...{ id: 'segment', permission: 'segments.delete' },
+  async restore(db, id) {
+    await lockRules(db);
+    const { name } = await db
+      .selectFrom('segments')
+      .select('name')
+      .where('id', '=', id)
+      .executeTakeFirstOrThrow();
+    const others = await db
+      .selectFrom('segments')
+      .select('name')
+      .where('deletedAt', 'is', null)
+      .execute();
+    const free = freeName(
+      name,
+      others.map((other) => other.name),
+      mostName,
+    );
+    await db
+      .updateTable('segments')
+      // Until the update, it still has who was in it before.
+      .set({ name: free, deletedAt: null, rulesChangedAt: sql`clock_timestamp()` })
+      .where('id', '=', id)
+      .execute();
+    return free;
+  },
+  erase: (db, id) => db.deleteFrom('segments').where('id', '=', id).execute(),
+};
 
 /** The segment that `chooseByHand` needs, if this person or app may look into it. */
 export async function openByHand(db: Kysely<Database>, id: string, by: By, plugins: PluginRules) {
@@ -445,6 +495,7 @@ export async function openByHand(db: Kysely<Database>, id: string, by: By, plugi
     .selectFrom('segments')
     .select(['id', 'name'])
     .where('id', '=', id)
+    .where('deletedAt', 'is', null)
     .forUpdate()
     .executeTakeFirst();
   if (!segment) {
@@ -542,15 +593,20 @@ async function checkReader(db: Kysely<Database>, user: User, plugins: PluginRule
   if (!user.may('segments.view')) {
     throw notAllowed();
   }
+  await checkThere(db, id);
+  await checkOpen(db, user, plugins, id);
+}
+
+async function checkThere(db: Kysely<Database>, id: string) {
   const segment = await db
     .selectFrom('segments')
     .select('id')
     .where('id', '=', id)
+    .where('deletedAt', 'is', null)
     .executeTakeFirst();
   if (!segment) {
     throw noSegment();
   }
-  await checkOpen(db, user, plugins, id);
 }
 
 /** An anonymous visitor is no contact yet, so they cannot be in a segment. */
@@ -586,6 +642,7 @@ async function checkRules(
   if (!id || !wanted.length) {
     return;
   }
+  // With those in the bin, because someone can restore them.
   const segments = await db.selectFrom('segments').select(['id', 'rules']).execute();
   const others = new Map(segments.map(({ id, rules }) => [id, segmentsIn(rules)]));
   if (reaches(others, wanted, id)) {

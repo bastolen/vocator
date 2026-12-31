@@ -5,6 +5,8 @@ import { z } from 'zod';
 import type { Database, PluginContext } from '@vocator/plugin-kit/server';
 
 import { record, type Kind } from './activity.ts';
+import { putInBin, type BinKind } from './bin.ts';
+import { byPerson } from './by.ts';
 import { refuseWhileLive } from './campaign-uses.ts';
 import { copyCategories } from './category-links.ts';
 import { possibleColleagues } from './colleagues.ts';
@@ -20,6 +22,7 @@ import { countries } from './fuzzy.ts';
 import { findFormUses } from './page-forms.ts';
 import { keepFormPictures } from './pictures.ts';
 import { readFormFields } from './read-form-fields.ts';
+import { sure } from './sure.ts';
 import { defaultTheme, formLookOf } from './themes.ts';
 
 declare module '@vocator/plugin-kit/server' {
@@ -41,6 +44,8 @@ declare module '@vocator/plugin-kit/server' {
       ownHtml: Generated<boolean>;
       /** After how many days its entries are deleted. Empty keeps them. */
       keepDays: number | null;
+      /** Since when it is in the bin. */
+      deletedAt: ColumnType<Date | null, never, Date | null>;
       createdBy: string | null;
       createdAt: Generated<Date>;
       changedBy: string | null;
@@ -90,6 +95,7 @@ export function formsRouter(options: Options) {
       .select(['forms.id', 'forms.name', 'changedAt', 'publishedAt', 'users.name as changedBy'])
       .select(sql<boolean>`published_revision is distinct from revision`.as('changed'))
       .select(sql<boolean>`published is not null`.as('published'))
+      .where('forms.deletedAt', 'is', null)
       .$if(user.may('entries.view'), (query) =>
         query.select(({ selectFrom }) =>
           selectFrom('formEntries')
@@ -128,11 +134,12 @@ export function formsRouter(options: Options) {
       db
         .selectFrom(table)
         .select(['id', 'name'])
-        .orderBy((row) => row.fn('lower', ['name']))
-        .execute();
-    const tags = user.may('contacts.view') ? await names('tags') : [];
+        .orderBy((row) => row.fn('lower', ['name']));
+    const tags = user.may('contacts.view') ? await names('tags').execute() : [];
     response.json({
-      segments: user.may('segments.view') ? await names('segments') : [],
+      segments: user.may('segments.view')
+        ? await names('segments').where('deletedAt', 'is', null).execute()
+        : [],
       tags: tags.map(({ name }) => name),
       colleagues: await possibleColleagues(db),
       // An action always sends the newest version, so a draft is no choice.
@@ -150,7 +157,9 @@ export function formsRouter(options: Options) {
 
   /** How many people saw it, started and sent it in the last days. */
   router.get('/:id/results', allow('forms.view'), async ({ params, query }, response) => {
-    response.json(await counts.read(Id.parse(params).id, Period.parse(query).days));
+    const { id } = Id.parse(params);
+    await check(id);
+    response.json(await counts.read(id, Period.parse(query).days));
   });
 
   router.get('/:id', allow('forms.view'), async (request, response) => {
@@ -162,6 +171,7 @@ export function formsRouter(options: Options) {
       .select(['published', 'publishedRevision', 'publishedAt', 'ownHtml'])
       .select(['changedAt', 'changedBy as changedById', 'users.name as changedBy'])
       .where('forms.id', '=', id)
+      .where('forms.deletedAt', 'is', null)
       .executeTakeFirst();
     if (!form) {
       throw noForm();
@@ -179,6 +189,7 @@ export function formsRouter(options: Options) {
   /** The landing pages and patterns with this form. The names are only for who may see those. */
   router.get('/:id/uses', allow('forms.view'), async ({ params, user }, response) => {
     const { id } = Id.parse(params);
+    await check(id);
     const uses = await findFormUses(db, id);
     const shown = uses.filter(({ kind }) => user.may(`${kind}s.view`));
     response.json({ uses: shown, hidden: uses.length - shown.length });
@@ -193,6 +204,7 @@ export function formsRouter(options: Options) {
         .selectFrom('forms')
         .select(['revision', 'published'])
         .where('id', '=', id)
+        .where('deletedAt', 'is', null)
         .forUpdate()
         .executeTakeFirst();
       if (!form) {
@@ -222,6 +234,7 @@ export function formsRouter(options: Options) {
         .selectFrom('forms')
         .select('name')
         .where('id', '=', id)
+        .where('deletedAt', 'is', null)
         .forUpdate()
         .executeTakeFirst();
       if (!old) {
@@ -248,6 +261,7 @@ export function formsRouter(options: Options) {
         .selectFrom('forms')
         .select(['name', 'description'])
         .where('id', '=', id)
+        .where('deletedAt', 'is', null)
         .forUpdate()
         .executeTakeFirst();
       if (!old) {
@@ -271,6 +285,7 @@ export function formsRouter(options: Options) {
         .selectFrom('forms')
         .select(['name', 'ownHtml'])
         .where('id', '=', id)
+        .where('deletedAt', 'is', null)
         .forUpdate()
         .executeTakeFirst();
       if (!old) {
@@ -294,6 +309,7 @@ export function formsRouter(options: Options) {
         .selectFrom('forms')
         .select(['name', 'description', 'draft', 'ownHtml', 'keepDays'])
         .where('id', '=', from)
+        .where('deletedAt', 'is', null)
         .executeTakeFirst();
       if (!form) {
         throw noForm();
@@ -317,6 +333,7 @@ export function formsRouter(options: Options) {
         .selectFrom('forms')
         .select(['name', 'draft', 'revision', 'published', 'publishedRevision'])
         .where('id', '=', id)
+        .where('deletedAt', 'is', null)
         .forUpdate()
         .executeTakeFirst();
       if (!form) {
@@ -338,6 +355,7 @@ export function formsRouter(options: Options) {
         .set({ published: form.draft, publishedRevision: revision, publishedAt: new Date() })
         .set({ publishedLook: look && JSON.stringify(look) })
         .where('id', '=', id)
+        .where('deletedAt', 'is', null)
         .execute();
       await keepFormPictures(transaction, id, form.draft);
       await write(transaction, request, 'form.published', { id, name: form.name });
@@ -372,6 +390,7 @@ export function formsRouter(options: Options) {
         .set({ draft: form.published, revision: next, publishedRevision: next })
         .set({ changedBy: request.user.id, changedAt: sql`now()` })
         .where('id', '=', id)
+        .where('deletedAt', 'is', null)
         .execute();
       await write(transaction, request, 'form.discarded', { id, name: form.name });
     });
@@ -382,7 +401,16 @@ export function formsRouter(options: Options) {
     const { id } = Id.parse(request.params);
     await db.transaction().execute(async (transaction) => {
       // Nobody can send it any more from here on.
-      await transaction.selectFrom('forms').select('id').where('id', '=', id).forUpdate().execute();
+      const form = await transaction
+        .selectFrom('forms')
+        .select(['name', 'createdBy'])
+        .where('id', '=', id)
+        .where('deletedAt', 'is', null)
+        .forUpdate()
+        .executeTakeFirst();
+      if (!form) {
+        return;
+      }
       await refuseWhileLive(transaction, { type: 'form', id });
       const entry = await transaction
         .selectFrom('formEntries')
@@ -393,29 +421,76 @@ export function formsRouter(options: Options) {
         const text = 'This form has entries, and you may not delete those.';
         throw fail(403, text, 'form-has-entries');
       }
-      const form = await transaction
-        .deleteFrom('forms')
+      const { name, createdBy } = form;
+      await transaction
+        .updateTable('forms')
+        .set({ deletedAt: sql`now()` })
         .where('id', '=', id)
-        .returning('name')
-        .executeTakeFirst();
-      if (form) {
-        await write(transaction, request, 'form.deleted', { id, name: form.name });
-      }
+        .execute();
+      const item = { kind: 'form', id, name, ownerId: createdBy };
+      await putInBin(transaction, item, byPerson(request));
+      await write(transaction, request, 'form.deleted', { id, name });
     });
     response.json({ id });
   });
 
-  async function problemsOf(db: Kysely<Database>, content: FormContent): Promise<FormProblem[]> {
-    return [
-      ...findFormProblems(content, await readFormFields(db), questions.baseOf),
-      ...questions.findProblems(content.blocks),
-      ...(await findGonePictures(db, content)),
-      ...(await actions.findProblems(db, content)),
-    ];
+  async function check(id: string) {
+    const form = await db
+      .selectFrom('forms')
+      .select('id')
+      .where('id', '=', id)
+      .where('deletedAt', 'is', null)
+      .executeTakeFirst();
+    if (!form) {
+      throw noForm();
+    }
   }
+
+  const problemsOf = (db: Kysely<Database>, content: FormContent) =>
+    problemsIn(db, content, { questions, actions });
 
   return router;
 }
+
+type ProblemTools = Pick<Options, 'questions' | 'actions'>;
+
+const problemsIn = async (
+  db: Kysely<Database>,
+  content: FormContent,
+  { questions, actions }: ProblemTools,
+): Promise<FormProblem[]> => [
+  ...findFormProblems(content, await readFormFields(db), questions.baseOf),
+  ...questions.findProblems(content.blocks),
+  ...(await findGonePictures(db, content)),
+  ...(await actions.findProblems(db, content)),
+];
+
+/** The published forms that miss something now, which was there when someone published them. */
+export async function brokenForms(db: Kysely<Database>, tools: ProblemTools) {
+  const forms = await db
+    .selectFrom('forms')
+    .select(['id', 'name', 'published'])
+    .where('published', 'is not', null)
+    .where('deletedAt', 'is', null)
+    .orderBy((row) => row.fn('lower', ['name']))
+    .execute();
+  const broken: { id: string; name: string }[] = [];
+  for (const { id, name, published } of forms) {
+    if ((await problemsIn(db, sure(published), tools)).length) {
+      broken.push({ id, name });
+    }
+  }
+  return broken;
+}
+
+/** Its entries wait with it. Whoever may restore it does not see them there. */
+export const formInBin: BinKind = {
+  ...{ id: 'form', permission: 'forms.delete' },
+  async restore(db, id) {
+    await db.updateTable('forms').set({ deletedAt: null }).where('id', '=', id).execute();
+  },
+  erase: (db, id) => db.deleteFrom('forms').where('id', '=', id).execute(),
+};
 
 async function add(
   db: Kysely<Database>,

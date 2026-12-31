@@ -45,12 +45,13 @@ import { createBin, putInBin, type BinKind } from './bin.ts';
 import { createMailboxes } from './bounce-mailbox.ts';
 import { createBounces } from './bounces.ts';
 import { createBroadcasts } from './broadcasts.ts';
+import { brokenSegments } from './broken-segments.ts';
 import { createBulkChanges, type ContactActions } from './bulk-changes.ts';
 import { toPluginStart, type PluginStarts } from './campaign-plugin-starts.ts';
 import { createCampaignRuns } from './campaign-runs.ts';
 import { createCampaignSteps } from './campaign-steps.ts';
 import { createStepRuns } from './campaign-work.ts';
-import { campaignsRouter, startSources } from './campaigns.ts';
+import { brokenCampaigns, campaignInBin, campaignsRouter, startSources } from './campaigns.ts';
 import { categoriesRouter } from './categories.ts';
 import { createCategoryKinds } from './category-kinds.ts';
 import { copyCategories, forgetItem } from './category-links.ts';
@@ -91,7 +92,7 @@ import { createPluginQuestions } from './form-questions.ts';
 import { formPreviewRouter, publicFormsRouter } from './form-routes.ts';
 import { createSpamChecks, createVisits } from './form-visits.ts';
 import { openFormWebsites } from './form-websites.ts';
-import { formsRouter } from './forms.ts';
+import { brokenForms, formInBin, formsRouter } from './forms.ts';
 import { generalRouter } from './general.ts';
 import { checkAnswers, refuseOpenRoutes } from './guards.ts';
 import { securityHeaders } from './headers.ts';
@@ -107,8 +108,15 @@ import { connectRouter, oauthPlaces, tokenRouter } from './oauth.ts';
 import { createCallSystem } from './outgoing.ts';
 import { pluginPath } from './page-plugins.ts';
 import { checkPath, openPageSite } from './page-site.ts';
-import { forSearchEngines, notFoundPage, pagesRouter, publicPages } from './pages.ts';
-import { patternsRouter } from './patterns.ts';
+import {
+  forSearchEngines,
+  notFoundPage,
+  brokenPages,
+  pageInBin,
+  pagesRouter,
+  publicPages,
+} from './pages.ts';
+import { patternInBin, patternsRouter } from './patterns.ts';
 import { adminOnly, createAllow, listPermissions } from './permissions.ts';
 import { mediaRouter, picturesRouter } from './pictures.ts';
 import { plannedRouter } from './planned.ts';
@@ -144,7 +152,7 @@ import { contactScoresRouter } from './score-points.ts';
 import { scoresRouter } from './scores.ts';
 import { createVault, encryptAgain } from './secrets.ts';
 import { securityRouter } from './security.ts';
-import { segmentsRouter } from './segments.ts';
+import { segmentInBin, segmentsRouter } from './segments.ts';
 import { createSending } from './sending.ts';
 import { sentEmailsRouter, viewRouter } from './sent-emails.ts';
 import { serverRouter } from './server-status.ts';
@@ -154,7 +162,7 @@ import { sure } from './sure.ts';
 import { noticeTestMode } from './test-mode-end.ts';
 import { testModeRouter } from './test-mode-routes.ts';
 import { openTestMode } from './test-mode.ts';
-import { templateInBin, templatesRouter, themesRouter } from './themes.ts';
+import { templateInBin, templatesRouter, themeInBin, themesRouter } from './themes.ts';
 import { openTimeZone } from './time-zone.ts';
 import { timelineRouter } from './timeline.ts';
 import { scriptPath } from './tracking-place.ts';
@@ -588,7 +596,10 @@ export async function createApp({
   const categoryKinds = createCategoryKinds();
   api.use('/categories', categoriesRouter({ db, allow, kinds: categoryKinds }));
   const bin = createBin({ db, allow });
-  [emailInBin, templateInBin, fieldInBin(checkNow)].forEach(bin.add);
+  [
+    ...[emailInBin, formInBin, pageInBin, campaignInBin, segmentInBin],
+    ...[patternInBin, templateInBin, themeInBin, fieldInBin(checkNow)],
+  ].forEach(bin.add);
   api.use('/bin', bin.router);
   api.use('/pictures', picturesRouter({ db, allow }));
   api.use('/themes', themesRouter({ db, allow, plugins: installed }));
@@ -604,7 +615,16 @@ export async function createApp({
     ...{ db, allow, timeZone: zone },
     ...{
       parts: coreParts(activityDays, installed),
-      attention: coreAttention(domains, tracking.read, maker.plugins),
+      attention: coreAttention(domains, tracking.read, maker.plugins, {
+        segments: () => brokenSegments(db, rules),
+        forms: () => brokenForms(db, { questions, actions: formActions }),
+        pages: () => brokenPages(db, maker.plugins),
+        campaigns: () =>
+          brokenCampaigns({
+            ...{ db, steps, starts, questions, rules, timeZone: zone },
+            ...{ following: following.current, hosts: allowedHosts.current },
+          }),
+      }),
     },
   });
   api.use('/dashboard', dashboard.router);
