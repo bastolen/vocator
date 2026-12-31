@@ -1,8 +1,16 @@
 import { sql, type Kysely } from 'kysely';
 import { z } from 'zod';
 
-import type { ApiRequest, ApiSchema, Database } from '@vocator/plugin-kit/server';
+import type { ApiApp, ApiRequest, ApiSchema, Database } from '@vocator/plugin-kit/server';
 
+import {
+  category,
+  exampleCategories,
+  inCategory,
+  ownCategories,
+  withCategories,
+  withItsCategories,
+} from './api-category-filter.ts';
 import { Contact, contactExample, contactMaker, readContacts } from './api-contacts.ts';
 import { refuse } from './api-errors.ts';
 import { apiRequest, Page, pageOf, readCursor, type ApiTools } from './api-request.ts';
@@ -92,6 +100,7 @@ const Segment = z.object({
   withPhone: z.int().describe('How many of them have a phone number.'),
   createdAt: Time,
   rulesChangedAt: Time,
+  categories: ownCategories,
   updatedAt: Time.nullable().describe(
     'When Vocator last looked who fits the rules. When that is before `rulesChangedAt`, the people still fit the old rules.',
   ),
@@ -156,6 +165,7 @@ const example = {
     ],
   },
   ...{ closed: false, people: 128, withEmail: 120, withPhone: 64 },
+  categories: exampleCategories,
   createdAt: '2027-01-14T09:30:00.000Z',
   rulesChangedAt: '2027-01-14T09:30:00.000Z',
   updatedAt: '2027-01-14T09:45:00.000Z',
@@ -167,24 +177,28 @@ export const segmentRequests = (tools: ApiTools): Record<string, ApiRequest> => 
     ...{ method: 'GET', path: '/segments', permission: 'segments.view' },
     title: 'List segments',
     description: 'Gives all segments with their rules, with the oldest first.',
-    query: Page,
+    query: Page.extend({ category }),
     answer: pageOf(Segment),
     example: { answer: { data: [example], next: null } },
-    async run({ app, db, query: { after } }) {
+    async run({ app, db, query: { after, category } }) {
       const [from] = readCursor(after, z.tuple([z.uuid()])) ?? [];
       const rows = await readSegments(db)
+        .$if(category !== undefined, (query) =>
+          query.where(inCategory(app, 'segments', sure(category), 'segments.id')),
+        )
         .$if(from !== undefined, (query) => query.where('id', '>', sure(from)))
         .orderBy('id')
         .limit(tools.pageSize + 1)
         .execute();
       const closed = await findClosed(db, app, tools.rules);
-      return tools.page(
+      const page = tools.page(
         rows,
         '/segments',
-        {},
+        { category },
         ({ id }) => [id],
         (row) => toSegment(row, closed),
       );
+      return { ...page, data: await withCategories(db, app, 'segments', page.data) };
     },
   }),
 
@@ -196,7 +210,7 @@ export const segmentRequests = (tools: ApiTools): Record<string, ApiRequest> => 
     answer: Segment,
     example: { answer: example },
     run: async ({ app, db, params }) =>
-      oneSegment(db, params.id, await findClosed(db, app, tools.rules)),
+      shownSegment(db, app, params.id, await findClosed(db, app, tools.rules)),
   }),
 
   'segments.add': apiRequest({
@@ -211,11 +225,18 @@ export const segmentRequests = (tools: ApiTools): Record<string, ApiRequest> => 
     answer: Segment,
     example: {
       body: { name: example.name, description: example.description, rules: example.rules },
-      answer: { ...example, people: 0, withEmail: 0, withPhone: 0, updatedAt: null },
+      answer: {
+        ...example,
+        categories: [],
+        people: 0,
+        withEmail: 0,
+        withPhone: 0,
+        updatedAt: null,
+      },
     },
     async run({ app, db, address, body }) {
       const id = await addSegment(db, body, byApp(app, address), tools.rules);
-      return oneSegment(db, id, new Set());
+      return shownSegment(db, app, id);
     },
   }),
 
@@ -233,7 +254,7 @@ export const segmentRequests = (tools: ApiTools): Record<string, ApiRequest> => 
     example: { body: { name: example.name }, answer: example },
     async run({ app, db, address, params, body }) {
       await changeSegment(db, params.id, body, byApp(app, address), tools.rules);
-      return oneSegment(db, params.id, new Set());
+      return shownSegment(db, app, params.id);
     },
   }),
 
@@ -422,7 +443,7 @@ const readSegments = (db: Kysely<Database>) =>
     .select(['createdAt', 'rulesChangedAt', 'updatedAt']);
 type Row = Awaited<ReturnType<ReturnType<typeof readSegments>['execute']>>[number];
 
-function toSegment(row: Row, closed: Set<string>): z.infer<typeof Segment> {
+function toSegment(row: Row, closed: Set<string>): Omit<z.infer<typeof Segment>, 'categories'> {
   const { id, name, description, rules, people, withEmail, withPhone } = row;
   return {
     ...{ id, name, description, closed: closed.has(id), people, withEmail, withPhone },
@@ -432,6 +453,13 @@ function toSegment(row: Row, closed: Set<string>): z.infer<typeof Segment> {
     updatedAt: row.updatedAt?.toISOString() ?? null,
   };
 }
+
+const shownSegment = async (
+  db: Kysely<Database>,
+  app: ApiApp,
+  id: string,
+  closed = new Set<string>(),
+) => withItsCategories(db, app, 'segments', await oneSegment(db, id, closed));
 
 async function oneSegment(db: Kysely<Database>, id: string, closed: Set<string>) {
   const row = await readSegments(db).where('id', '=', id).executeTakeFirst();

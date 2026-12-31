@@ -3,6 +3,14 @@ import { z } from 'zod';
 
 import type { ApiRequest, Database } from '@vocator/plugin-kit/server';
 
+import {
+  category,
+  exampleCategories,
+  inCategory,
+  ownCategories,
+  withCategories,
+  withItsCategories,
+} from './api-category-filter.ts';
 import { apiRequest, Page, pageOf, readCursor, type ApiTools } from './api-request.ts';
 import { fill, fillHtml, fillSubject } from './email-render.ts';
 import { Theme } from './email-style.ts';
@@ -23,6 +31,7 @@ const Email = z.object({
   changed: z.boolean().describe('Whether the draft is different from the last version.'),
   changedAt: Time,
   changedBy: by,
+  categories: ownCategories,
 });
 const Version = z.object({
   id: z.uuid(),
@@ -74,6 +83,7 @@ const example = {
   email: {
     id: '0199f200-1a2b-7c3d-8e4f-5a6b7c8d9e0f',
     ...{ name: 'Open day', version: 2, changed: false, changedAt, changedBy: 'Noor Bakker' },
+    categories: exampleCategories,
   },
   version: {
     id: '0199f201-7b1c-7d2e-9f30-1a2b3c4d5e6f',
@@ -108,15 +118,19 @@ export const emailRequests = (tools: ApiTools): Record<string, ApiRequest> => ({
     ...{ method: 'GET', path: '/emails', permission: 'emails.view' },
     title: 'List emails',
     description: 'Gives the emails that people made in Vocator, with the oldest first.',
-    query: Page,
+    query: Page.extend({ category }),
     answer: pageOf(Email),
     example: { answer: { data: [example.email], next: null } },
-    async run({ db, query: { after } }) {
+    async run({ app, db, query: { after, category } }) {
       const rows = await readEmails(db)
+        .$if(category !== undefined, (query) =>
+          query.where(inCategory(app, 'emails', sure(category), 'emails.id')),
+        )
         .$if(after !== undefined, (query) => query.where('emails.id', '>', idIn(after)))
         .limit(tools.pageSize + 1)
         .execute();
-      return tools.page(rows, '/emails', {}, ({ id }) => [id], withTime);
+      const page = tools.page(rows, '/emails', { category }, ({ id }) => [id], withTime);
+      return { ...page, data: await withCategories(db, app, 'emails', page.data) };
     },
   }),
 
@@ -138,7 +152,7 @@ export const emailRequests = (tools: ApiTools): Record<string, ApiRequest> => ({
         data: [{ name: 'order_number', example: '1042' }],
       },
     },
-    async run({ db, params: { id } }) {
+    async run({ app, db, params: { id } }) {
       const email = await readEmails(db).where('emails.id', '=', id).executeTakeFirst();
       if (!email) {
         throw noEmail();
@@ -150,7 +164,8 @@ export const emailRequests = (tools: ApiTools): Record<string, ApiRequest> => ({
         .orderBy('number', 'desc')
         .execute();
       return {
-        ...{ ...withTime(email), data: await readData(db, id) },
+        ...(await withItsCategories(db, app, 'emails', withTime(email))),
+        data: await readData(db, id),
         versions: versions.map(({ createdAt, ...version }) => ({
           ...version,
           publishedAt: createdAt.toISOString(),
