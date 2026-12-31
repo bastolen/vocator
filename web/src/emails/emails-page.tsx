@@ -1,5 +1,4 @@
 import { EnvelopeSimpleIcon, PlusIcon } from '@phosphor-icons/react';
-import { useState } from 'react';
 
 import { useApi, useUser } from '@vocator/plugin-kit/screen';
 import {
@@ -22,12 +21,12 @@ import { BinMenu } from '../bin/bin-menu.tsx';
 import { withCategories } from '../categories/column.tsx';
 import { useCategoryFilter } from '../categories/tools.tsx';
 import { useListAddress } from '../list-address.ts';
+import { useOpenOver } from '../over.ts';
 import { usePhone } from '../use-phone.ts';
 import { useWhen } from '../when.ts';
 import { words } from '../words.ts';
 import { EmailMenu } from './email-menu.tsx';
 import { matches } from './find.ts';
-import { NewEmail } from './new-email.tsx';
 import { emailWords } from './words.ts';
 
 interface Row {
@@ -53,10 +52,10 @@ export function EmailsPage() {
   const { words: wanted, typed, type } = useListAddress();
   const categories = useCategoryFilter('emails');
   const { number } = useLanguage();
-  const [making, setMaking] = useState(false);
+  const openOver = useOpenOver();
   const mayEdit = me.may('emails.edit');
   const make = (
-    <Button icon={PlusIcon} onClick={() => setMaking(true)}>
+    <Button icon={PlusIcon} onClick={() => openOver('/emails/new')}>
       {text.newEmail}
     </Button>
   );
@@ -173,7 +172,6 @@ export function EmailsPage() {
           );
         }}
       </Content>
-      {making && <NewEmail onClose={() => setMaking(false)} />}
     </Page>
   );
 }

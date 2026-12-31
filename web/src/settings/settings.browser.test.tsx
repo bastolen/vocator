@@ -41,6 +41,7 @@ const shop = {
   ...{ activity: [], questions: [], campaignSteps: [], campaignStarts: [], spamChecks: [] },
   ...{ contactEvents: [], contactActions: [], formActions: [], exportFormats: [], themes: [] },
   ...{ mergeSources: [], comparisons: [], rules: [], importSources: [], description: '' },
+  quickActions: [],
   screen: `data:text/javascript,${encodeURIComponent(
     "export const parts = { shop: { Part: () => 'The shop' }, taxes: { Part: () => 'All taxes' } }",
   )}`,

@@ -226,7 +226,7 @@ function another(actions: ContactActions = new Map()) {
   const timeZone = async () => 'UTC';
   return createBulkChanges({
     ...{ db, allow: allow as never, confirmChanges, rules: new Map(), timeZone, actions },
-    ...{ checkFew: async () => {}, addToCampaign: async () => 0 },
+    ...{ checkFew: async () => {}, addToCampaign: async () => 0, country: async () => undefined },
   });
 }
 const statusOf = (id: string) =>

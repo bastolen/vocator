@@ -41,7 +41,9 @@ const en = {
   moreWays: 'More ways',
   whatDoesItMean: (word: string) => `What does “${word}” mean?`,
   findAnything: 'Find anything',
-  findPlaceholder: 'People, campaigns, emails',
+  results: (count: number, shown: string) =>
+    plural('en', count, { one: `${shown} result`, other: `${shown} results` }),
+  chooseKey: 'Choose',
   fewerLetters: 'Nothing found. Try fewer letters.',
   open: 'Open',
   escapeKey: 'esc',
@@ -191,7 +193,9 @@ const nl: Words = {
   moreWays: 'Meer manieren',
   whatDoesItMean: (word) => `Wat betekent “${word}”?`,
   findAnything: 'Alles doorzoeken',
-  findPlaceholder: 'Mensen, campagnes, e-mails',
+  results: (count, shown) =>
+    plural('nl', count, { one: `${shown} resultaat`, other: `${shown} resultaten` }),
+  chooseKey: 'Kiezen',
   fewerLetters: 'Niets gevonden. Probeer minder letters.',
   open: 'Openen',
   escapeKey: 'esc',
