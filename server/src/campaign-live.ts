@@ -8,7 +8,7 @@ import type { Kind } from './activity.ts';
 import { byPerson } from './by.ts';
 import { checkSteps } from './campaign-changes.ts';
 import { stepsOf, type CampaignContent, type CampaignProblem } from './campaign-content.ts';
-import { countRuns, findToChange, goOn, pause, type Counted } from './campaign-control.ts';
+import { countRuns, findToChange, goOn, pause, takeOut, type Counted } from './campaign-control.ts';
 import { endRuns } from './campaign-ends.ts';
 import { addFailureRoutes } from './campaign-failures.ts';
 import { noPause, noPlan, type PauseReason } from './campaign-pauses.ts';
@@ -16,7 +16,7 @@ import { addResultRoutes } from './campaign-results.ts';
 import type { CampaignRuns } from './campaign-runs.ts';
 import { countPresent, holdSegment, startPresent } from './campaign-segments.ts';
 import { momentOf } from './campaign-time.ts';
-import { noContact } from './contacts.ts';
+import { currentId, noContact } from './contacts.ts';
 import { fail } from './errors.ts';
 import type { PluginRules } from './rule-query.ts';
 import { sure } from './sure.ts';
@@ -42,6 +42,7 @@ export const Continue = z.object({
   startKept: z.boolean(),
 });
 const Person = z.object({ contact: z.uuid() });
+const OnePerson = Id.extend(Person.shape);
 const Stop = z.object({ endRuns: z.boolean() });
 
 /** How many runs went through it, how many are in it now, and how many people those are. */
@@ -294,6 +295,27 @@ export function addLiveRoutes(router: Router, options: Options) {
       return sure(results[0]);
     });
     response.json({ result });
+  });
+
+  /** Takes one contact out, wherever they are in it and however often. */
+  router.delete('/:id/people/:contact', allow('campaigns.run'), async (request, response) => {
+    const { user } = request;
+    const { id, contact } = OnePerson.parse(request.params);
+    const wasIn = await db.transaction().execute(async (transaction) => {
+      const found = await transaction
+        .selectFrom('contacts')
+        .select('id')
+        .where('id', '=', await currentId(transaction, contact))
+        .where(user.reach('contacts.view', 'contacts.ownerId'))
+        // Before the runs, as a step that changes this contact does.
+        .forKeyShare()
+        .executeTakeFirst();
+      if (!found) {
+        throw noContact();
+      }
+      return takeOut(transaction, id, { contactId: found.id, userId: user.id });
+    });
+    response.json({ wasIn });
   });
 
   router.get('/:id/versions', allow('campaigns.view'), async (request, response) => {

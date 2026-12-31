@@ -20,7 +20,7 @@ allowBuilds:
 overrides:
   css-what@<8.1.0: ^8.1.0
   domutils@<4.1.0: ^4.1.0
-  glob@<14.0.6: ^14.0.6
+  glob@<15.0.14: ^15.0.14
   minimatch@>=4 <11.0.25: ^11.0.25
   parse5@<8.1.1: ^8.1.1
 

@@ -112,7 +112,7 @@ change them.
 
 Below the details you see what is going to happen with this person in [campaigns](campaigns.md) and
 [broadcasts](emails.md#send-it-to-segments), with the soonest first. Select an item to open the campaign at that step, or the broadcast. The menu of
-the item does the same. With nothing planned, **Planned** is not there.
+the item has the same. With nothing planned, **Planned** is not there.
 
 - Of each campaign that they are in, you see the next step, with what kind of step it is and when Vocator expects it. What comes
   after that is not in the list, because a split or an answer can still change it.
@@ -120,6 +120,7 @@ the item does the same. With nothing planned, **Planned** is not there.
 - When someone is in the same campaign twice, it is in the list twice.
 - A broadcast is there when this person is in one of its segments now, and can get the email. Who gets it is only decided when it
   starts, so until then it says **Gets this if nothing changes**.
+- [Plugins](../plugins/add.md) can add lines of their own.
 
 Sometimes it is not just a time:
 
@@ -134,6 +135,16 @@ Sometimes it is not just a time:
 
 You see campaigns when your role lets you see campaigns, and broadcasts when it lets you see emails. When a step, a time or a
 broadcast would say something about a sensitive field, you only see that with **See sensitive fields**.
+
+### Take someone out of a campaign
+
+Choose **Take out of campaign** in the menu of the item. After you confirm, nothing more happens for this person in that campaign,
+also when they are in it more than once. You cannot undo it. An email that is already on its way still goes out.
+
+The timeline says who did it. Whether this person can start the campaign again depends on
+[**Contacts can start this campaign again**](campaigns.md#more-than-once).
+
+You need [**Run**](roles.md#parts-of-vocator) for campaigns. You cannot take someone out of a broadcast.
 
 ## Send an email
 
@@ -219,7 +230,7 @@ The page of a contact has a timeline, with the newest first. It shows:
 - who [exported](export.md) the contact
 - which [forms](form-entries.md) someone sent, with their answers and what changed
 - which [campaigns](campaigns.md#in-the-timeline) this person started, with the steps that they had, if your role lets you
-  see campaigns
+  see campaigns, and who took them out of one
 - which [emails](emails.md#send-it-to-a-contact) were sent, and why one was not. **View email** shows what the contact
   got, if your role lets you see emails
 - which links in those emails someone [clicked](emails.md#clicks), and when they opened an email that counts

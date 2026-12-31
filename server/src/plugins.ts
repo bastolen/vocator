@@ -70,6 +70,7 @@ export const partPlaces = [
   'contact.card',
   'contact.tab',
   'contact.action',
+  'planned.action',
   'contacts.column',
   'dashboard.part',
   'form.place',

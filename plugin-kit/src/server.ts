@@ -740,7 +740,7 @@ interface DashboardSource<Data> {
 /** The numbers of a part of the dashboard. What it looks like is in `screen.tsx`. */
 export type DashboardPart<Data = unknown> = DashboardSource<Data>;
 
-/** The icons for something that needs attention. */
+/** The icons for something that needs attention, or that is planned for a contact. */
 export type AttentionIcon =
   | 'command'
   | 'import'
@@ -782,6 +782,52 @@ export interface AttentionRow {
 export interface AttentionSource extends DashboardSource<AttentionRow[]> {
   /** Only people with this permission see it, such as `webshop.view`. */
   permission?: string;
+}
+
+/** Something that is going to happen with a contact, in the list "Planned" on their page. */
+export interface PlannedLine {
+  icon: AttentionIcon;
+  /** What it is, such as "Order 1042". */
+  title: string;
+  titles?: Record<string, string>;
+  /** What kind of thing it is and where it is from, such as "Delivery · Webshop". */
+  detail: string;
+  details?: Record<string, string>;
+  /** When you expect it. Leave it out when nobody knows. */
+  at?: Date;
+  /** Nothing happens until someone continues it. The list then says "Paused" and no time. */
+  paused?: boolean;
+  /** The choice in the menu that does the same as a click on the line, such as "Go to order". */
+  action: string;
+  actions?: Record<string, string>;
+  /** The screen that it opens, such as `/plugins/webshop/orders/1042`. */
+  to: string;
+  /**
+   * What else is in the menu, by the keys of your parts with the place `planned.action`. Each opens its
+   * `Dialog`. Whoever does not have the permission of one does not see it.
+   */
+  choices?: string[];
+  /** Says to that dialog which line it is about, such as the id of the order. */
+  item?: string;
+}
+
+/** Finds what is planned for a contact. Without anything, it gives an empty list. */
+export interface PlannedSource {
+  /** Only people with this permission see it, such as `webshop.view`. When it is `owned`, use `reach`. */
+  permission?: string;
+  /** `false` when none of the lines belongs to someone, also when the permission is `owned`. */
+  reach?: boolean;
+  /**
+   * Runs each time that someone who may see the contact opens their page, so keep it quick. With an
+   * error, or after five seconds, the list is there without these lines.
+   */
+  load(about: {
+    db: Kysely<Database>;
+    contactId: string;
+    may(permission: string): boolean;
+    /** As `request.user.reach`: selects the rows that a permission covers. */
+    reach(permission: string, ownerColumn: string): Expression<SqlBool>;
+  }): Promise<PlannedLine[]>;
 }
 
 /** A step of the setup, which administrators go through after installing Vocator. */
@@ -1193,6 +1239,11 @@ export interface PluginContext {
   addDashboardPart<Data>(key: string, part: DashboardPart<Data>): void;
   /** Adds something to "Needs attention" on the dashboard. The key is only for the log. */
   addAttention(key: string, source: AttentionSource): void;
+  /**
+   * Adds lines to what is planned for a contact, on their page. Vocator puts them between its own, with
+   * the soonest first. The key is only for the log.
+   */
+  addPlanned(key: string, source: PlannedSource): void;
   /**
    * Says whether a step of the setup is done, by its key under `setupSteps` in the package.json. It comes
    * after the steps of Vocator, before the server check, and can always be skipped.

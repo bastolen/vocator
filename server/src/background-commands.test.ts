@@ -173,12 +173,14 @@ test('PostgreSQL frees the lock of a command that crashed', async () => {
     stdio: 'inherit',
   });
   try {
-    await vi.waitFor(async () => expect(await isRunning(db, 'cleanup:run')).toBe(true), 20_000);
-    expect(await lastRun('cleanup:run')).toMatchObject({
-      running: true,
-      took: null,
-      failed: false,
-    });
+    // It takes the lock before it saves that it started, so the lock alone is too early to look.
+    await vi.waitFor(
+      async () =>
+        expect(await lastRun('cleanup:run')).toMatchObject({
+          ...{ running: true, took: null, failed: false },
+        }),
+      20_000,
+    );
   } finally {
     crashing.kill('SIGKILL');
   }

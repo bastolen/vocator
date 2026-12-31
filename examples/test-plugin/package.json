@@ -309,6 +309,13 @@
         "titles": {
           "nl": "{who} schreef een testnotitie"
         }
+      },
+      {
+        "key": "ended",
+        "title": "Test points ended: {what}",
+        "titles": {
+          "nl": "Testpunten vervallen: {what}"
+        }
       }
     ],
     "contactActions": [
@@ -481,6 +488,15 @@
           "nl": "Testnotitie toevoegen"
         },
         "permission": "contacts.note"
+      },
+      {
+        "place": "planned.action",
+        "key": "end",
+        "title": "End test points now",
+        "titles": {
+          "nl": "Testpunten nu laten vervallen"
+        },
+        "permission": "edit"
       },
       {
         "place": "contacts.column",
