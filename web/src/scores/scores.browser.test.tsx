@@ -44,6 +44,8 @@ const ofContact = {
 
 let sent: { method: string; path: string; body: unknown }[];
 let moved: number;
+/** The segments with a rule about the score. */
+let users: { id: string; name: string }[];
 let shown: object;
 let person: { leftOutOfScoresAt: string | null };
 let stop = () => {};
@@ -53,6 +55,7 @@ async function open(start: string, may = (_: string) => true) {
   await page.viewport(1280, 800);
   sent = [];
   moved = 0;
+  users = [];
   shown = ofContact;
   person = {
     ...{ id: 'one', firstName: 'Anna', lastName: null, email: 'anna@example.com', tags: [] },
@@ -64,10 +67,14 @@ async function open(start: string, may = (_: string) => true) {
     if (options?.body || options?.method === 'DELETE') {
       const body = options.body ? JSON.parse(options.body as string) : undefined;
       sent.push({ method: options.method ?? 'POST', path, body });
-      return Response.json(path.endsWith('/try') ? { contacts: moved } : { id: 'one' });
+      return Response.json(
+        path.endsWith('/try') ? { contacts: moved, segments: users } : { id: 'one' },
+      );
     }
     const answers: Record<string, unknown> = {
       '/scores': { scores: [engagement] },
+      '/scores/one/use': { segments: users, total: users.length },
+      '/campaigns/uses': { count: 0, names: [] },
       '/contacts/one': person,
       '/contacts/about': { owners: [], tags: [], fields: [], groups: [], columns: null },
     };
@@ -139,9 +146,12 @@ test('other limits first say how many contacts get another level', async () => {
   expect(sent).toEqual([]);
 
   moved = 12;
+  users = [{ id: 'loyal', name: 'Loyal people' }];
   await from.nth(1).fill('40');
   await button('Save').click();
   await see('12 contacts get another level');
+  await see(/join or leave a segment .* and start or leave a campaign/);
+  await see('Loyal people');
   const wanted = [sure(levels[0]), sure(levels[1]), { id: 'high', title: 'High', least: 40 }];
   expect(sent).toEqual([
     { method: 'POST', path: '/scores/one/levels/try', body: { levels: wanted } },
@@ -150,6 +160,25 @@ test('other limits first say how many contacts get another level', async () => {
   await expect
     .poll(() => sent[1])
     .toEqual({ method: 'PATCH', path: '/scores/one', body: { levels: wanted } });
+});
+
+test('a score that a segment looks at cannot be deleted', async () => {
+  await open('/contacts/scores/one');
+  users = [{ id: 'loyal', name: 'Loyal people' }];
+  await button(/^More/).click();
+  await page.getByRole('menuitem', { name: 'Delete score' }).click();
+  await see('Loyal people');
+  const dialog = page.getByRole('dialog');
+  await expect
+    .element(dialog.getByRole('button', { name: 'Delete score' }))
+    .not.toBeInTheDocument();
+  await dialog.getByRole('button', { name: 'Close' }).last().click();
+
+  users = [];
+  await button(/^More/).click();
+  await page.getByRole('menuitem', { name: 'Delete score' }).click();
+  await page.getByRole('button', { name: 'Delete score' }).click();
+  await expect.poll(() => sent.at(-1)).toMatchObject({ method: 'DELETE', path: '/scores/one' });
 });
 
 test('levels can be added and removed, but not the lowest one', async () => {

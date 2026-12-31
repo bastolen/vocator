@@ -47,7 +47,7 @@ import { isStoppedByTest } from './outgoing.ts';
 import { findUser } from './permissions.ts';
 import { reasonOf } from './plugin-blocks.ts';
 import { allRules, comparedWith, type RuleGroup, type Subject } from './rules.ts';
-import { emailsIn, segmentsIn } from './segment-uses.ts';
+import { emailsIn, levelsIn, scoresIn, segmentsIn } from './segment-uses.ts';
 import { sure } from './sure.ts';
 import { dayIn } from './time-zone.ts';
 
@@ -304,6 +304,8 @@ const usesOfRules = (rules: RuleGroup): CampaignUse[] => [
   ...campaignsIn(rules).map((id) => ({ type: 'campaign' as const, id })),
   ...segmentsIn(rules).map((id) => ({ type: 'segment' as const, id })),
   ...emailsIn(rules).map((id) => ({ type: 'email' as const, id })),
+  ...scoresIn(rules).map((id) => ({ type: 'score' as const, id })),
+  ...levelsIn(rules).map((id) => ({ type: 'level' as const, id })),
 ];
 
 /** Chooses a path by the answers of the form and by what Vocator knows about the contact. */

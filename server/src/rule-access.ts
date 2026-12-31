@@ -103,9 +103,9 @@ export const findClosed = async (
 export const isOpen = ({ permission }: Subject, user: Pick<User, 'may'>) =>
   !permission || user.may(permission);
 
-/** Someone still sees that there is a rule about it, but not what it chose. */
-const withoutChoices = ({ details = [], ...subject }: Subject): Subject => ({
-  ...{ ...subject, closed: true },
+/** Someone still sees that there is a rule about it, but not what it chose. Nor which score it is. */
+const withoutChoices = ({ details = [], score, ...subject }: Subject): Subject => ({
+  ...{ ...subject, closed: true, ...(score && { title: '', options: [] }) },
   details: details.map((detail) => ({ ...detail, options: [] })),
 });
 

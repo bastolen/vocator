@@ -8,7 +8,7 @@ export function CampaignUses({
   type,
   id,
 }: {
-  type: 'email' | 'form' | 'field' | 'segment' | 'campaign';
+  type: 'email' | 'form' | 'field' | 'segment' | 'campaign' | 'score';
   id: string;
 }) {
   const text = useWords(campaignWords);

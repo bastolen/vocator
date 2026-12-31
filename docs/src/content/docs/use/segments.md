@@ -35,12 +35,28 @@ A rule has three parts: what it is about, what it says, and a value. For example
 - Whether someone [unsubscribed](contacts.md#unsubscribed) or is on do not contact, and the reason
 - Whether Vocator [unsubscribed](contacts.md#addresses-that-do-not-work) them by itself, and why
 - Other segments
+- The points and the level of a [score](#scores)
 - The [emails](#emails) that someone received, opened or clicked in
 - The [websites](#website-visits) that someone visited, and with which device
 - What a [plugin](../plugins/contacts.md#add-a-rule-for-segments) adds
 
 Rules about dates can move along with today, such as **is in the next** 30 days. For a birthday, choose **is today, in
 any year**. Someone born on 29 February has their birthday on 28 February in other years.
+
+### Scores
+
+Each [score](scores.md) has two rules. **Donor (points)** compares the number, such as **is more than** 100. **Donor (level)** has the
+levels to choose from, such as **is one of** High.
+
+- A rule about a level stays about that level when someone gives it another name or limit. The next
+  [update](#when-people-come-in) then moves people.
+- Someone who never got points has zero, so they are in the lowest level. That one also has everyone below zero.
+- [Anonymous contacts](contacts.md#anonymous-contacts) and people who are [left out of
+  scores](scores.md#leave-someone-out-of-scores) have no score. No rule about a score fits them, also not **is not**. Only
+  when you turn a rule around with **not**, they fit.
+
+You need a role that can see scores to make such a rule. Without it, you see that a segment has a rule about a score, but not
+which one.
 
 ### Emails
 

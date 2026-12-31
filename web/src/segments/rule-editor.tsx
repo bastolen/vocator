@@ -1,5 +1,6 @@
 import {
   CalendarBlankIcon,
+  ChartLineUpIcon,
   CheckSquareIcon,
   FunnelSimpleIcon,
   EnvelopeSimpleIcon,
@@ -48,7 +49,7 @@ import { EventRule } from './event-rule.tsx';
 import { useTitleOf } from './rule-titles.ts';
 import { Value } from './rule-value.tsx';
 import type { AboutRules } from './use-segments.ts';
-import { segmentWords } from './words.ts';
+import { closedWords, isAboutScore, segmentWords } from './words.ts';
 
 type Item = Rule | RuleGroup;
 
@@ -246,11 +247,13 @@ function OneRule({
           ? text.groupEmails
           : on.startsWith('visit:')
             ? text.groupVisits
-            : !on.startsWith('contact:')
-              ? text.groupMore
-              : title
-                ? text.groupFields
-                : text.groupPerson;
+            : isAboutScore(on)
+              ? text.groupScores
+              : !on.startsWith('contact:')
+                ? text.groupMore
+                : title
+                  ? text.groupFields
+                  : text.groupPerson;
   const says = (kind: Kind, operator: Operator) =>
     text.operators.of[kind]?.[operator] ?? text.operators.usual[operator];
   const { not } = rule;
@@ -308,12 +311,23 @@ function OneRule({
       </EventRule>
     );
   }
+  const icon = subject.plugin
+    ? PuzzlePieceIcon
+    : isAboutScore(subject.on)
+      ? ChartLineUpIcon
+      : icons[subject.kind];
+  if (subject.closed) {
+    return (
+      <RuleLine icon={icon} label={text.ruleAbout(titleOf(subject))} onRemove={onRemove}>
+        <span>
+          <span className="font-semibold">{titleOf(subject)}</span>
+          <span className="block text-small text-text-muted">{closedWords(text, subject.on)}</span>
+        </span>
+      </RuleLine>
+    );
+  }
   return (
-    <RuleLine
-      icon={subject.plugin ? PuzzlePieceIcon : icons[subject.kind]}
-      label={text.ruleAbout(titleOf(subject))}
-      onRemove={onRemove}
-    >
+    <RuleLine icon={icon} label={text.ruleAbout(titleOf(subject))} onRemove={onRemove}>
       {aboutField}
       <SelectField
         hideLabel

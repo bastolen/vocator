@@ -116,6 +116,10 @@ const en = {
       'A segment has a rule about an option that you remove. Change that segment first.',
     'no-segment': 'This segment does not exist any more.',
     'no-score': 'This score does not exist any more.',
+    'score-in-use':
+      'A segment has a rule about this score, so you cannot delete it. Change that segment first.',
+    'level-in-use':
+      'A segment has a rule about a level that you remove. Change that segment first.',
     'score-title-taken': 'There is already a score with this name.',
     'score-name-taken': 'There is already a score with this API name.',
     'score-points': 'Fill in a number of at most 1,000,000 points.',
@@ -1148,6 +1152,10 @@ const nl: typeof en = {
       'Een segment heeft een regel over een optie die je verwijdert. Wijzig eerst dat segment.',
     'no-segment': 'Dit segment bestaat niet meer.',
     'no-score': 'Deze score bestaat niet meer.',
+    'score-in-use':
+      'Een segment heeft een regel over deze score, dus je kunt hem niet verwijderen. Wijzig eerst dat segment.',
+    'level-in-use':
+      'Een segment heeft een regel over een niveau dat je verwijdert. Wijzig eerst dat segment.',
     'score-title-taken': 'Er is al een score met deze naam.',
     'score-name-taken': 'Er is al een score met deze API-naam.',
     'score-points': 'Vul een aantal van hoogstens 1.000.000 punten in.',

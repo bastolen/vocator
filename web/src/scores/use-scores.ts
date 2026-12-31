@@ -19,6 +19,10 @@ export interface Score {
   levels: Level[];
 }
 
+/** The level that someone has with these points. */
+export const levelOf = (levels: Level[], points: number) =>
+  levels.findLast(({ least }) => least === null || least <= points);
+
 /** What Vocator calls the first score, and the levels of every new one. */
 const dutch: Record<string, string> = {
   ...{ Engagement: 'Betrokkenheid', Low: 'Laag', Medium: 'Gemiddeld', High: 'Hoog' },

@@ -6,8 +6,7 @@ sidebar:
 ---
 
 A score is a number for each contact, such as how involved someone is. Each score has levels, such as Low, Medium and High,
-so you see at once what the number means. Scores have nothing to do with [segments](segments.md) or
-[tags](contacts.md#change-a-contact).
+so you see at once what the number means. You can [use them](#use-a-score) in the list of contacts, segments and campaigns.
 
 You find them in the menu under **Contacts**, at **Scores**. The score **Engagement** is there from the start. What you can
 do depends on your [role](roles.md). Without **View** for scores, nobody sees anything about them.
@@ -32,8 +31,29 @@ names and where they start, add more, and remove them. There can be ten.
 The lowest level has everything below the next one, also below zero. You can change its name, but not remove it. That
 way every contact always has a level.
 
-When you save other limits, some contacts can get another level. Vocator first says how many. Their points stay the same, and
-the [timeline](contacts.md#timeline-and-notes) of each of them says so.
+When you save other limits, some contacts can get another level. Vocator first says how many, and which
+[segments](segments.md#scores) have a rule about these levels. People can join or leave those with the next update, and that can
+start [campaigns](campaigns.md). Their points stay the same, and the [timeline](contacts.md#timeline-and-notes) of each of them
+says that their level changed.
+
+You cannot remove a level while a segment or a live campaign has a rule about it.
+
+## Use a score
+
+| Where                                                           | What you can do                                                       |
+| --------------------------------------------------------------- | --------------------------------------------------------------------- |
+| [List of contacts](contacts.md#find-a-contact)                  | Show a column with the points and the level, and sort on it           |
+| [Filter](contacts.md#filter) and [segments](segments.md#scores) | Find people by their points or their level                            |
+| [Export](export.md#choose-the-columns)                          | Download the points and the level                                     |
+| [Campaigns](campaigns.md)                                       | Split, wait and let people leave early by their points or their level |
+| [API](../api/contacts.md#scores)                                | Read and change scores with another system                            |
+| [Plugins](../plugins/contacts.md#change-scores)                 | Change scores                                                         |
+
+For example, thank people as soon as they are a loyal donor:
+
+1. Make a [segment](segments.md) with the rule **Donor (level)**, **is one of**, **High**.
+2. Make a [campaign](campaigns.md#a-segment) that this segment starts.
+3. Add a step **Email** with your thanks.
 
 ## The scores of a contact
 
@@ -78,6 +98,8 @@ When you [merge two contacts](duplicates.md#merge-two-contacts), Vocator adds up
 the two is left out of scores, the merged contact is too.
 
 ## Delete a score
+
+You cannot delete a score while a segment or a live campaign has a rule about it. Vocator shows which segments.
 
 Choose **Delete score** in the menu with the three dots. Everyone loses their points in it, and its line in the graph. This
 cannot be undone. The timelines still say what changed.

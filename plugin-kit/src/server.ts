@@ -468,8 +468,11 @@ export interface FormTools {
 
 /** Something that a campaign needs. Vocator warns before someone deletes it. */
 export interface CampaignUse {
-  type: 'email' | 'form' | 'field' | 'segment' | 'campaign';
-  /** The id of an email, a form, a segment or another campaign. For a field, the name in a merge tag, such as `contact:birthdate`. */
+  type: 'email' | 'form' | 'field' | 'segment' | 'campaign' | 'score' | 'level';
+  /**
+   * The id of an email, a form, a segment, another campaign or a level of a score. For a field, the
+   * name in a merge tag, such as `contact:birthdate`, and for a score its API name, such as `donor`.
+   */
   id: string;
 }
 

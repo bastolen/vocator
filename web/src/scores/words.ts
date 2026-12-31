@@ -40,7 +40,11 @@ const en = {
       one: '1 contact gets another level',
       other: `${shown} contacts get another level`,
     }),
-  moveText: 'Their points stay the same. The timeline of each of them says so.',
+  moveText:
+    'Their points stay the same. The timeline of each of them says so. People can also join or leave a segment with a rule about these levels, and start or leave a campaign.',
+  /** Above the names of those segments. */
+  moveSegments: 'Segments with a rule about these levels',
+  moveSegmentsText: 'The next update of the segments counts with the new limits.',
   deleteScore: 'Delete score',
   deleteText:
     'Everyone loses their points in this score, and its line in the graph. This cannot be undone. Their timelines still say what changed.',
@@ -124,7 +128,10 @@ const nl: typeof en = {
       one: '1 contact krijgt een ander niveau',
       other: `${shown} contacten krijgen een ander niveau`,
     }),
-  moveText: 'Hun punten blijven gelijk. Het komt in de tijdlijn van elk van hen.',
+  moveText:
+    'Hun punten blijven gelijk. Het komt in de tijdlijn van elk van hen. Mensen kunnen ook in of uit een segment gaan met een regel over deze niveaus, en een campagne starten of verlaten.',
+  moveSegments: 'Segmenten met een regel over deze niveaus',
+  moveSegmentsText: 'De volgende update van de segmenten telt met de nieuwe grenzen.',
   deleteScore: 'Score verwijderen',
   deleteText:
     'Iedereen verliest de punten in deze score, en de lijn in de grafiek. Dit kan niet ongedaan worden gemaakt. In hun tijdlijn blijft staan wat er veranderde.',
