@@ -47,6 +47,7 @@ export {
 } from './components/find-anything.tsx';
 export { FieldFrame, type FieldProps } from './components/field-frame.tsx';
 export { Flag } from './components/flags.tsx';
+export { Dot, type DotProps } from './components/dot.tsx';
 export { RowsField, type RowsFieldProps } from './components/rows-field.tsx';
 export * from './components/forms.tsx';
 export * from './components/labels.tsx';
