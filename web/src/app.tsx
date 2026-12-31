@@ -6,6 +6,7 @@ import { useApi, UserContext, useUser } from '@vocator/plugin-kit/screen';
 import {
   Avatar,
   Content,
+  DotContext,
   FindButton,
   IconButton,
   Menu,
@@ -113,6 +114,7 @@ import { TestModePage } from './settings/test-mode-page.tsx';
 import { ThemesPage } from './settings/themes-page.tsx';
 import { TrackingPage } from './settings/tracking-page.tsx';
 import { UsersPage } from './settings/users-page.tsx';
+import { isDotOn, type DotChoice } from './show-dot.ts';
 import { sure } from './sure.ts';
 import { otherwise, TerminalContext } from './terminal.ts';
 import { TestModeBar } from './test-mode-bar.tsx';
@@ -155,8 +157,9 @@ export interface Plugin {
 export function App() {
   return (
     <WithSession>
-      {({ user, setup, setupReopened, mode, canEmail, testMode, terminal }, reload) =>
-        user && setup && !setupReopened ? (
+      {(session, reload) => {
+        const { user, setup, setupReopened, mode, canEmail, testMode, terminal } = session;
+        return user && setup && !setupReopened ? (
           <Leave to="/auth/setup" />
         ) : user ? (
           <UserContext value={{ ...user, may: (key) => user.admin || key in user.permissions }}>
@@ -172,14 +175,21 @@ export function App() {
                     </>
                   }
                 />
-                <Route path="*" element={<Workspace {...{ mode, canEmail, testMode, reload }} />} />
+                <Route
+                  path="*"
+                  element={
+                    <DotContext value={isDotOn(session)}>
+                      <Workspace {...{ mode, canEmail, testMode, reload }} dot={session} />
+                    </DotContext>
+                  }
+                />
               </Routes>
             </TerminalContext>
           </UserContext>
         ) : (
           <Leave to={loginAddress()} />
-        )
-      }
+        );
+      }}
     </WithSession>
   );
 }
@@ -189,11 +199,13 @@ function Workspace({
   mode,
   canEmail,
   testMode,
+  dot,
   reload,
 }: {
   mode: Mode | null;
   canEmail: boolean;
   testMode: boolean;
+  dot: DotChoice;
   reload: () => void;
 }) {
   useSavedMode(mode);
@@ -293,7 +305,7 @@ function Workspace({
                           ))}
                           <Route
                             path="/settings/account"
-                            element={<AccountPage reload={reload} />}
+                            element={<AccountPage dot={dot} reload={reload} />}
                           />
                           <Route path="/settings/account/security" element={<SecurityPage />} />
                           {user.may('contacts.view') && (
@@ -419,7 +431,10 @@ function Workspace({
                           )}
                           {user.may('general.view') && (
                             <>
-                              <Route path="/settings/general" element={<GeneralPage />} />
+                              <Route
+                                path="/settings/general"
+                                element={<GeneralPage reload={reload} />}
+                              />
                               <Route path="/settings/websites" element={<TrackingPage />} />
                               <Route
                                 path="/settings/websites/forms"

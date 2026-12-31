@@ -9,13 +9,16 @@ import {
   Form,
   LanguageChoice,
   ModeChoice,
+  Notice,
   PasswordField,
   Section,
+  Switch,
   toast,
   useWords,
 } from '@vocator/ui-kit';
 
 import { AddedSections } from '../plugin-parts.tsx';
+import type { DotChoice } from '../show-dot.ts';
 import { useLogOut } from '../use-log-out.ts';
 import { useRoleName } from '../use-role-name.ts';
 import { useTask } from '../use-task.ts';
@@ -24,7 +27,7 @@ import { ConnectedApps } from './connected-apps.tsx';
 import { EmailRequest, RequestDialog, useOwnRequest } from './email-request.tsx';
 import { SettingsPage } from './settings-pages.tsx';
 
-export function AccountPage({ reload }: { reload: () => void }) {
+export function AccountPage({ dot, reload }: { dot: DotChoice; reload: () => void }) {
   const text = useWords(words);
   const user = useUser();
   const roleName = useRoleName();
@@ -39,6 +42,7 @@ export function AccountPage({ reload }: { reload: () => void }) {
           <Section title={text.display} intro={text.displayIntro}>
             <LanguageChoice />
             <ModeChoice />
+            <DotSwitch {...dot} reload={reload} />
           </Section>
           <AddedSections place="account.section" />
         </div>
@@ -123,6 +127,34 @@ function DetailsForm({ reload }: { reload: () => void }) {
         />
       )}
     </div>
+  );
+}
+
+function DotSwitch({ showDot, dotForEveryone, reload }: DotChoice & { reload: () => void }) {
+  const text = useWords(words);
+  const [on, setOn] = useState(showDot);
+  const { run, problem } = useTask();
+
+  async function change(next: boolean) {
+    setOn(next);
+    if (await run(() => api('/account/dot', { method: 'PUT', json: { showDot: next } }))) {
+      reload();
+    } else {
+      setOn(!next);
+    }
+  }
+
+  return (
+    <>
+      <Switch
+        label={text.showDot}
+        hint={dotForEveryone ? text.showDotHint : text.showDotOff}
+        on={dotForEveryone && on}
+        disabled={!dotForEveryone}
+        onChange={(next) => void change(next)}
+      />
+      {problem && <Notice tone="bad" title={problem} />}
+    </>
   );
 }
 

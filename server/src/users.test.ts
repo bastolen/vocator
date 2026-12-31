@@ -510,6 +510,19 @@ test('migrations run once, in order, and a failed one leaves nothing behind', as
   await expect(migrate(db, 'test_migrations', {})).rejects.toThrow('1-things');
 });
 
+test('everyone chooses for themselves whether they see Dot', async () => {
+  const { link } = await invite('without-dot@example.com');
+  const laptop = await vocator.logIn('without-dot@example.com', link);
+  const saved = async (send: Send) => (await (await send('/auth/api/session')).json()).showDot;
+  expect(await saved(laptop)).toBe(true);
+  expect((await laptop('/auth/api/account/dot', put({ showDot: false }))).status).toBe(200);
+  expect((await laptop('/auth/api/account/dot', put({ showDot: 'no' }))).status).toBe(400);
+  expect(await saved(laptop)).toBe(false);
+  const nobody = vocator.browser();
+  expect(await saved(nobody)).toBe(true);
+  expect((await nobody('/auth/api/account/dot', put({ showDot: false }))).status).toBe(401);
+});
+
 test('light or dark is saved in the account, for every device', async () => {
   const { link } = await invite('night@example.com');
   const laptop = await vocator.logIn('night@example.com', link);

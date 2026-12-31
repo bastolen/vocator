@@ -48,6 +48,7 @@ export {
 export { FieldFrame, type FieldProps } from './components/field-frame.tsx';
 export { Flag } from './components/flags.tsx';
 export { Dot, type DotProps } from './components/dot.tsx';
+export { DotContext } from './components/show-dot.ts';
 export { RowsField, type RowsFieldProps } from './components/rows-field.tsx';
 export * from './components/forms.tsx';
 export * from './components/labels.tsx';

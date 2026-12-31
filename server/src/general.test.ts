@@ -154,3 +154,39 @@ test('Vocator does not start with a time zone in .env that does not exist', asyn
     'TIME_ZONE has to be a time zone, such as Europe/Amsterdam',
   );
 });
+
+test('Dot can be turned off for everyone, and .env wins', async () => {
+  const vocator = await start();
+  const admin = await vocator.logInAsAdmin();
+  const choose = (value: string, version: number) => put(admin, { showDot: { value, version } });
+  const forEveryone = async (send: Send) =>
+    (await (await send('/auth/api/session')).json()).dotForEveryone;
+  expect(await read(admin)).toMatchObject({ showDot: { value: 'true', inEnv: false } });
+  expect((await choose('sometimes', 0)).status).toBe(400);
+  expect(await forEveryone(admin)).toBe(true);
+  expect((await choose('false', 0)).status).toBe(200);
+  expect(await read(admin)).toMatchObject({ showDot: { value: 'false', version: 1 } });
+  expect(await forEveryone(admin)).toBe(false);
+  expect((await choose('true', 1)).status).toBe(200);
+  const entries = await db
+    .selectFrom('activity')
+    .select(['kind', 'details'])
+    .where('kind', 'like', 'general.dot-%')
+    .orderBy('at')
+    .execute();
+  expect(entries).toEqual([
+    { kind: 'general.dot-off', details: {} },
+    { kind: 'general.dot-on', details: {} },
+  ]);
+
+  const off = await (await start({ SHOW_DOT: 'false' })).logInAsAdmin();
+  expect(await read(off)).toMatchObject({ showDot: { inEnv: true, value: 'false' } });
+  expect(await forEveryone(off)).toBe(false);
+  expect((await put(off, { showDot: { value: 'true', version: 2 } })).status).toBe(409);
+});
+
+test('Vocator does not start with another word for Dot in .env', async () => {
+  await expect(startVocator({ db, env: { SHOW_DOT: 'maybe' } })).rejects.toThrow(
+    'SHOW_DOT has to be true or false',
+  );
+});

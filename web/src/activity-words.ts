@@ -505,6 +505,14 @@ const en = {
       sentence: (who, _, { from, to }) =>
         `${who} changed after how many days anonymous contacts go from ${from} to ${to}`,
     },
+    'general.dot-on': {
+      label: 'Dot turned on',
+      sentence: (who) => `${who} turned Dot on`,
+    },
+    'general.dot-off': {
+      label: 'Dot turned off for everyone',
+      sentence: (who) => `${who} turned Dot off for everyone`,
+    },
     'general.unsubscribe-line': {
       label: 'Line to unsubscribe changed',
       sentence: (who, _, { to }) =>
@@ -1493,6 +1501,14 @@ const nl: typeof en = {
       label: 'Bewaartijd van anonieme contacten gewijzigd',
       sentence: (who, _, { from, to }) =>
         `${who} heeft gewijzigd na hoeveel dagen anonieme contacten weggaan, van ${from} naar ${to}`,
+    },
+    'general.dot-on': {
+      label: 'Dot aangezet',
+      sentence: (who) => `${who} heeft Dot aangezet`,
+    },
+    'general.dot-off': {
+      label: 'Dot voor iedereen uitgezet',
+      sentence: (who) => `${who} heeft Dot voor iedereen uitgezet`,
     },
     'general.unsubscribe-line': {
       label: 'Regel om uit te schrijven gewijzigd',

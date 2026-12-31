@@ -677,8 +677,18 @@ const en = {
   currentPassword: 'Current password',
   changePassword: 'Change password',
   passwordChanged: 'Your password is changed',
-  display: 'Language and colours',
-  displayIntro: 'The language is only for this browser. Light or dark goes with your account.',
+  display: 'Language, colours and Dot',
+  displayIntro: 'The language is only for this browser. The rest goes with your account.',
+  dot: 'Dot',
+  dotNote: 'In the setup and in empty lists',
+  dotOn: 'On, and people can turn it off for themselves',
+  dotOff: 'Off for everyone',
+  showDot: 'Show Dot',
+  showDotHint:
+    'Dot is the small character in the setup and in empty lists. Error pages always show Dot.',
+  showDotOff: 'Dot is off for everyone, so you cannot change this. Error pages always show Dot.',
+  showDotEveryoneHint:
+    'When this is on, people can still turn it off for themselves. Error pages always show Dot.',
   logOut: 'Sign out',
 
   // Security
@@ -1744,8 +1754,19 @@ const nl: typeof en = {
   currentPassword: 'Huidig wachtwoord',
   changePassword: 'Wachtwoord wijzigen',
   passwordChanged: 'Je wachtwoord is gewijzigd',
-  display: 'Taal en kleuren',
-  displayIntro: 'De taal geldt alleen voor deze browser. Licht of donker hoort bij je account.',
+  display: 'Taal, kleuren en Dot',
+  displayIntro: 'De taal geldt alleen voor deze browser. De rest hoort bij je account.',
+  dot: 'Dot',
+  dotNote: 'In de installatie en in lege lijsten',
+  dotOn: 'Aan, en iedereen kan dit voor zichzelf uitzetten',
+  dotOff: 'Uit voor iedereen',
+  showDot: 'Dot tonen',
+  showDotHint:
+    'Dot is het figuurtje in de installatie en in lege lijsten. Foutpagina’s tonen Dot altijd.',
+  showDotOff:
+    'Dot staat uit voor iedereen, dus je kunt dit niet wijzigen. Foutpagina’s tonen Dot altijd.',
+  showDotEveryoneHint:
+    'Staat dit aan, dan kan iedereen het nog voor zichzelf uitzetten. Foutpagina’s tonen Dot altijd.',
   logOut: 'Uitloggen',
 
   security: 'Beveiliging',
