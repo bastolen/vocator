@@ -101,7 +101,7 @@ const Draft = z.object({
   to: Revision,
 });
 const Use = z.object({
-  type: z.enum(['email', 'form', 'field', 'segment', 'campaign']),
+  type: z.enum(['email', 'form', 'field', 'segment', 'campaign', 'score']),
   id: z.string().max(200),
 });
 
@@ -109,7 +109,7 @@ const Use = z.object({
 const deletes = {
   ...{ email: 'emails.delete', form: 'forms.delete' },
   ...{ field: 'fields.delete', segment: 'segments.delete' },
-  campaign: 'campaigns.delete',
+  ...{ campaign: 'campaigns.delete', score: 'scores.edit' },
 } as const;
 
 /** What someone can choose in a campaign. */

@@ -89,6 +89,50 @@ They can still change contacts with it, so keep the key on the server.
 and [website tracking](../use/website-tracking.md). `GET /contacts` leaves them out, unless you add `anonymous=true`. With an
 email address or external ID, `PATCH /contacts/{id}` makes one a normal contact.
 
+## Scores
+
+With the permission **View** for scores, every contact in an answer has its [scores](../use/scores.md) and the level of each, by the
+API name of the score:
+
+```json
+{
+  "scores": { "donor": 52, "engagement": 0 },
+  "scoreLevels": { "donor": "High", "engagement": "Low" }
+}
+```
+
+Apps that you already have do not get this permission by themselves. To change scores, an app needs it next to **Edit** for
+contacts.
+
+To add points, send them to `POST /contacts/{id}/points`. A number below zero takes points away:
+
+```bash
+curl https://vocator.example.com/api/v1/contacts/0199f1c2-7a30-7c1e-9d5b-3f2a6c8e4b10/points \
+  --header "Authorization: Bearer $VOCATOR_KEY" \
+  --header "Content-Type: application/json" \
+  --header "Idempotency-Key: donation-7001" \
+  --data '{ "points": { "donor": 25, "engagement": -5 }, "reason": "Donation 7001" }'
+```
+
+The answer has the new scores. When two systems send points at the same moment, both count. With an
+[`Idempotency-Key`](limits.md#send-a-change-again), the same request sent twice counts once.
+
+To set a score instead, send `scores` with `PATCH /contacts/{id}` or `POST /contacts`:
+
+```json
+{ "scores": { "donor": 20 } }
+```
+
+- A score that you leave out stays as it is.
+- A score that does not exist is refused with `no-score`, and `errors` or `field` says which one.
+- The timeline has each change, with the name of the app and the reason.
+- Another score is no change of the contact, so `changedAt` stays the same and `changedSince` does not find it.
+- An anonymous contact has no scores. Changing one is refused with `contact-anonymous`.
+- Someone who is [left out of scores](../use/scores.md#leave-someone-out-of-scores) has empty `scores`. What you send for them
+  does nothing, and that is no error.
+
+An app cannot make or change the scores themselves and their levels.
+
 ## Find a contact
 
 `POST /contacts/find` finds someone by `id`, `externalId` or `email`. It is a `POST` that changes nothing, so an email
@@ -128,7 +172,7 @@ An app can write notes, with its own name under them. It can change and delete o
 
 In the [timeline](../use/contacts.md#timeline-and-notes) people see which app added or changed a contact, with what it was and
 what it became. An app that may see contacts can read the timeline too. Segments are only in it when the app may
-see segments. Website visits are not in it, because they have a request of their own.
+see segments, and scores only when it may see scores. Website visits are not in it, because they have a request of their own.
 
 ## Website visits
 

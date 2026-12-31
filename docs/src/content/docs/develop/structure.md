@@ -91,7 +91,8 @@ sidebar:
   give a contact points. It also keeps the day for the graph, adds a line when the level changes, and skips who is left
   out of scores. Points change at the moment that something happens, and are never counted again from the timeline. What
   gives points can put them as `points` in the details of its own event, and the timeline then shows them small on
-  that line.
+  that line. `changeScores` in `change-scores.ts` is for the API and plugins, by the names of scores. `score-rules.ts` has the
+  rules about points and levels, and the order of the list of contacts.
 - **Many contacts at once.** `bulk-changes.ts` works in small parts and keeps in the database how far it is. At most
   500 contacts are done right away, and the command `bulk-change:run` does more.
 - **Commands on a schedule.** The server never works in the background. Work that can take long has a command in

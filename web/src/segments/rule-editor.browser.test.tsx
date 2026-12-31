@@ -298,6 +298,44 @@ test('who may not see emails sees that there is a rule, and cannot make one', as
   expect(page.getByRole('option', { name: 'Received an email' }).elements()).toHaveLength(0);
 });
 
+/** The two rules of a score, as the server gives them. */
+const scores: Subject[] = [
+  { ...subject('score:donor', 'number', 'Donor'), always: true },
+  {
+    ...{ ...subject('level:donor', 'choice', 'Donor'), always: true },
+    options: [
+      { value: 'low-id', label: 'Low' },
+      { value: 'high-id', label: 'High' },
+    ],
+  },
+];
+
+test('a score has a rule about the points and one about the level', async () => {
+  open({ match: 'all', rules: [] }, false, scores);
+  await page.getByRole('button', { name: 'Add a rule' }).click();
+  await userEvent.keyboard('{Enter}');
+  await expect.element(page.getByRole('option', { name: 'Donor (points)' })).toBeVisible();
+  await userEvent.keyboard('donor (level){Enter}');
+  await expect.poll(() => rules.rules).toMatchObject([{ on: 'level:donor', is: 'any' }]);
+  await userEvent.keyboard(`${tab}${tab}{Enter}`);
+  await page.getByRole('checkbox', { name: 'High' }).click();
+  await expect.poll(() => rules.rules).toMatchObject([{ is: 'any', value: ['high-id'] }]);
+});
+
+test('who may not see scores sees that there is a rule, and cannot make one', async () => {
+  const closed = scores.map((one) => ({ ...one, title: '', options: [], closed: true as const }));
+  open({ match: 'all', rules: [{ on: 'level:donor', is: 'any', value: ['high-id'] }] }, false, [
+    ...closed,
+    ...about.subjects,
+  ]);
+  await expect.element(page.getByText(/Your role does not let you see scores/)).toBeVisible();
+  await expect.element(page.getByText('Donor')).not.toBeInTheDocument();
+  await page.getByRole('button', { name: 'Add a rule' }).click();
+  await userEvent.keyboard('{Enter}');
+  await expect.element(page.getByRole('option', { name: 'City' })).toBeVisible();
+  expect(page.getByRole('option', { name: /Donor|score/i }).elements()).toHaveLength(0);
+});
+
 test('says for which emails Vocator does not find out who opened them', async () => {
   const detail = sure(emails.details?.[0]);
   const options = detail.options.map((option) =>

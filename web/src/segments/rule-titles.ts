@@ -6,7 +6,7 @@ import type { Subject } from '../../../server/src/rules.ts';
 import { stopWords } from '../contacts/contactable-words.ts';
 import { contactWords } from '../contacts/words.ts';
 import { words } from '../words.ts';
-import { segmentWords } from './words.ts';
+import { isAboutScore, segmentWords } from './words.ts';
 
 /** The words for what a rule is about. Fields and plugins bring their own title. */
 export function useTitleOf() {
@@ -16,6 +16,13 @@ export function useTitleOf() {
   const stops = useWords(stopWords);
   return useCallback(
     ({ on, title }: Subject) => {
+      if (isAboutScore(on)) {
+        if (!title) {
+          return text.score;
+        }
+        // Without marks around the name, because people type this to find it.
+        return on.startsWith('level:') ? text.scoreLevel(title) : text.scorePoints(title);
+      }
       const titles: Record<string, string> = {
         ...{ 'contact:first_name': contact.firstName, 'contact:last_name': contact.lastName },
         ...{ 'contact:email': own.email, 'contact:phone': contact.phone },

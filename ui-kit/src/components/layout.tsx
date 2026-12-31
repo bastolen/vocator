@@ -390,7 +390,7 @@ export function ListItem({ title, detail, before, after, to, className, ...props
   const inside = (
     <>
       {before}
-      <span className="min-w-0 grow">
+      <span className="min-w-0 grow wrap-anywhere">
         <span className="block font-semibold">
           <bdi>{title}</bdi>
         </span>

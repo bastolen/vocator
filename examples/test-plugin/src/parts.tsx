@@ -72,6 +72,11 @@ function TryTab({ contact, reload }: ContactPartProps) {
     setSaid(text.changed);
     reload();
   }
+  async function score() {
+    await api(`${path}/scores`, { method: 'POST' });
+    setSaid(text.changed);
+    reload();
+  }
 
   return (
     <Stack>
@@ -86,6 +91,9 @@ function TryTab({ contact, reload }: ContactPartProps) {
         ))}
       </div>
       <p role="status">{said}</p>
+      <Button kind="second" onClick={score} className="self-start">
+        {text.scores}
+      </Button>
       <Visits path={path} reload={reload} />
       {useUser().may('emails.view') && <SendEmail path={path} reload={reload} />}
     </Stack>

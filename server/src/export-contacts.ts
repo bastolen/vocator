@@ -23,7 +23,9 @@ import { fail } from './errors.ts';
 import { csv } from './export-csv.ts';
 import type { FieldType, FieldValue } from './field-types.ts';
 import { notAllowed } from './permissions.ts';
-import type { PluginRules } from './rule-query.ts';
+import { makeRoom, type PluginRules } from './rule-query.ts';
+import { joinPoints, pointsOfContact, scoreToSort } from './score-rules.ts';
+import { levelAt, noScore, readScores } from './scores.ts';
 import { sure } from './sure.ts';
 
 /** The kinds of files that plugins make, by `hello:json`. */
@@ -36,7 +38,10 @@ const Export = z.object({
   columns: z
     .array(
       z.object({
-        /** One of `mainColumns`, or the name of a custom field after `field:`. */
+        /**
+         * One of `mainColumns`, the name of a custom field after `field:`, or the API name of a score
+         * after `score:` for its points and after `level:` for its level.
+         */
         id: z.string().max(200),
         /** As the person who exports it reads it. */
         title: Text,
@@ -88,7 +93,11 @@ export function exportRouter(options: Options) {
       const found = await db.transaction().execute(async (transaction) => {
         const tools = { rules, timeZone, country };
         const query = await chosen(transaction, user, target, 'contacts.export', tools);
-        return inOrder(query.select('contacts.id'), order).execute();
+        const scoreId = await scoreToSort(transaction, user, order.sort);
+        if (scoreId) {
+          await makeRoom(transaction);
+        }
+        return inOrder(joinPoints(query, scoreId).select('contacts.id'), order).execute();
       });
       const ids = found.map(({ id }) => id);
       if (!ids.length) {
@@ -151,9 +160,30 @@ async function readColumns(
   forPlugin: boolean,
 ): Promise<Column[]> {
   const fields = await readFields(db);
+  const scores = await readScores(db);
   return asked.map(({ id, title, value: asValue }) => {
     if (Object.hasOwn(mainColumns, id)) {
       return { id, title, ...sure(mainColumns[id]) };
+    }
+    const [, what, scoreName] = /^(score|level):(.*)$/.exec(id) ?? [];
+    if (what) {
+      if (!user.may('scores.view')) {
+        throw notAllowed();
+      }
+      const score = scores.find((score) => score.name === scoreName);
+      if (!score) {
+        throw noScore();
+      }
+      const pointsOf = ({ scores }: Contact) => scores && (scores[score.name] ?? 0);
+      return what === 'score'
+        ? { id, title, type: 'number', read: pointsOf }
+        : {
+            ...{ id, title, type: 'text' },
+            read(contact) {
+              const points = pointsOf(contact);
+              return points === null ? null : levelAt(score.levels, points).title;
+            },
+          };
     }
     const field = fields.find(({ name }) => id === `field:${name}`);
     if (!field) {
@@ -213,6 +243,7 @@ const readContacts = (db: Kysely<Database>, user: User, ids: string[]) =>
     .select(['unsubscribedAt', 'unsubscribedReason', 'unsubscribedCause', 'bouncedReason'])
     .select(['blockedAt', 'blockedReason'])
     .select(tagsOf)
+    .select(pointsOfContact.as('scores'))
     .where('contacts.id', 'in', ids)
     .where(user.reach('contacts.export', 'contacts.ownerId'))
     // In one order, so two exports never wait for each other.

@@ -7,6 +7,7 @@ import { useWords } from '@vocator/ui-kit';
 import type { FieldGroup } from '../../../server/src/contact-field-groups.ts';
 import type { RuleGroup } from '../../../server/src/rules.ts';
 import { useTranslated, type ContactField } from '../fields/use-fields.ts';
+import type { Score } from '../scores/use-scores.ts';
 import { sure } from '../sure.ts';
 import { contactWords } from './words.ts';
 
@@ -31,6 +32,15 @@ export interface OneContact extends Contact {
   mayDelete: boolean;
 }
 
+/** A contact in the list. */
+export interface ListedContact extends Contact {
+  /**
+   * The points by the API name of the score. One that is missing is zero. It is empty for someone
+   * without scores, and not there for who may not see them.
+   */
+  scores?: Record<string, number> | null;
+}
+
 export interface AboutContacts {
   owners: { id: string; name: string }[];
   /** Every tag that a contact has. */
@@ -43,6 +53,8 @@ export interface AboutContacts {
   /** The tabs with fields on the contact page. */
   groups: FieldGroup[];
   maySeeSensitive: boolean;
+  /** Only for who may see scores. */
+  scores?: Score[];
 }
 
 export function useAboutContacts() {
@@ -53,7 +65,8 @@ export function useAboutContacts() {
 
 export interface Search {
   query: string;
-  sort: 'activity' | 'added' | 'name';
+  /** With `score:` and its API name, by the points of a score. */
+  sort: 'activity' | 'added' | 'name' | `score:${string}`;
   down: boolean;
   page: number;
   anonymous: boolean;
@@ -64,7 +77,7 @@ export interface Search {
 }
 
 interface Found {
-  contacts: Contact[];
+  contacts: ListedContact[];
   total: number;
   pageSize: number;
   /** The name of the import that it was about. */
@@ -75,19 +88,22 @@ interface Found {
  * Searches with a POST, because the server should not get names and email addresses in an address. What
  * was found before stays until there is something new, so the list does not flash while someone types.
  */
-export function useSearch(search: Search) {
+export function useSearch(search: Search, isReady = true) {
   const wanted = JSON.stringify(search);
   const [answer, setAnswer] = useState<{ data?: Found; failed?: unknown; of?: string }>({});
   const [round, setRound] = useState(0);
 
   useEffect(() => {
+    if (!isReady) {
+      return;
+    }
     const stop = new AbortController();
     api<Found>('/contacts/search', { json: JSON.parse(wanted), signal: stop.signal }).then(
       (data) => !stop.signal.aborted && setAnswer({ data, of: wanted }),
       (failed) => !stop.signal.aborted && setAnswer({ failed }),
     );
     return () => stop.abort();
-  }, [wanted, round]);
+  }, [wanted, round, isReady]);
 
   const onRetry = useCallback(() => {
     setAnswer({});
@@ -110,12 +126,16 @@ export function useSearch(search: Search) {
   };
 }
 
-/** What a plugin gets. Sensitive fields are not for plugins, also when this person may see them. */
-export const forPlugins = <One extends Contact>(
+/**
+ * What a plugin gets. Sensitive fields are not for plugins, also when this person may see them. They ask
+ * for scores on the server.
+ */
+export const forPlugins = <One extends ListedContact>(
   contact: One,
   fields: ContactField[] = [],
 ): One => ({
   ...contact,
+  scores: undefined,
   fields: Object.fromEntries(
     Object.entries(contact.fields).filter(([name]) =>
       fields.some((field) => field.name === name && !field.sensitive),

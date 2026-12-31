@@ -5,6 +5,7 @@ import { useLanguage } from '@vocator/ui-kit';
 
 import type { RuleGroup, Subject } from '../../../server/src/rules.ts';
 import { useTranslated } from '../fields/use-fields.ts';
+import { useShownTitle } from '../scores/use-scores.ts';
 import { sure } from '../sure.ts';
 
 /** A segment in the list. */
@@ -66,14 +67,18 @@ const start = 'contact:';
 export function useAboutRules(path = '/segments/about') {
   const { data, ...answer } = useApi<AboutRules>(path);
   const { language } = useLanguage();
+  const shown = useShownTitle();
   const named = useMemo(
     () =>
       data?.subjects.map((subject) => ({
         ...subject,
-        title: subject.titles[language] ?? subject.title,
+        title: subject.score ? shown(subject.title) : (subject.titles[language] ?? subject.title),
+        options: subject.score
+          ? subject.options.map(({ value, label }) => ({ value, label: shown(label) }))
+          : subject.options,
         name: subject.on.startsWith(start) ? subject.on.slice(start.length) : '',
       })),
-    [data, language],
+    [data, language, shown],
   );
   const subjects = useTranslated(named);
   return { ...answer, data: data && { ...data, subjects: sure(subjects) } };

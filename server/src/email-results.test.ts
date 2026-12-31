@@ -16,7 +16,8 @@ let owner: Send;
 let viewer: Send;
 
 const browser = 'Mozilla/5.0 (Macintosh) Safari/605';
-const patience = 150;
+/** Long enough for a slow computer to open a few links before Vocator decides who that was. */
+const patience = 750;
 
 beforeAll(async () => {
   vocator = await startVocator({

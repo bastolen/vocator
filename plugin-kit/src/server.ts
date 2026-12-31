@@ -145,6 +145,16 @@ export interface ActivityEntry {
   address?: string;
 }
 
+/** What to do with scores. With both, a score is set first. */
+export interface ScoreChange {
+  /** Points to add by the name of the score, such as `{ donor: 25 }`. Below zero takes them away. */
+  add?: Record<string, number>;
+  /** What a score becomes. */
+  set?: Record<string, number>;
+  /** Why, for in the timeline, such as "Donation 7001". */
+  reason?: string;
+}
+
 /** Something for the timeline of a contact. */
 export interface NewContactEvent {
   contactId: string;
@@ -468,8 +478,11 @@ export interface FormTools {
 
 /** Something that a campaign needs. Vocator warns before someone deletes it. */
 export interface CampaignUse {
-  type: 'email' | 'form' | 'field' | 'segment' | 'campaign';
-  /** The id of an email, a form, a segment or another campaign. For a field, the name in a merge tag, such as `contact:birthdate`. */
+  type: 'email' | 'form' | 'field' | 'segment' | 'campaign' | 'score' | 'level';
+  /**
+   * The id of an email, a form, a segment, another campaign or a level of a score. For a field, the
+   * name in a merge tag, such as `contact:birthdate`, and for a score its API name, such as `donor`.
+   */
   id: string;
 }
 
@@ -1333,6 +1346,24 @@ export interface PluginContext {
     way: 'unsubscribed' | 'subscribed' | 'blocked' | 'unblocked',
     reason: string,
   ): Promise<boolean>;
+  /**
+   * Changes the scores of a contact, by the names of the scores in the API, and gives all scores after
+   * it. Give it the transaction of what gave the points, so there is never one without the other. Each
+   * score is a line in the timeline, with the name of the plugin and the reason:
+   *
+   *   await changeScores(transaction, contactId, { add: { donor: 25 }, reason: 'Donation 7001' });
+   *
+   * Several changes at the same moment all count. It fails for a score that does not exist, and for an
+   * anonymous contact, who has no scores. For someone who is left out of scores it does nothing, and
+   * gives `{}`.
+   */
+  changeScores(
+    db: Kysely<Database>,
+    contactId: string,
+    change: ScoreChange,
+  ): Promise<Record<string, number>>;
+  /** The scores that there are, such as for a choice in your settings. People make and delete them. */
+  readScores(db: Kysely<Database>): Promise<{ name: string; title: string }[]>;
   /**
    * Adds a way to compare fields in duplicate rules, by its key under `comparisons` in the
    * package.json. Values of sensitive fields do not come here.

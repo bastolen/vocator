@@ -1,4 +1,7 @@
+import type { Kysely } from 'kysely';
 import { z } from 'zod';
+
+import type { Database } from '@vocator/plugin-kit/server';
 
 import type { Settings } from './settings.ts';
 
@@ -21,7 +24,10 @@ export function openTimeZone(settings: Settings) {
     name: 'time-zone',
     settings: { timeZone: { env: 'TIME_ZONE', rule: TimeZone } },
   });
-  return { ...group, current: async () => (await group.read())?.timeZone ?? 'UTC' };
+  return {
+    ...group,
+    current: async (from?: Kysely<Database>) => (await group.read(from))?.timeZone ?? 'UTC',
+  };
 }
 
 /** The day that it is there. */
