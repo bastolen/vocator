@@ -3,7 +3,6 @@ import { plural } from '@vocator/ui-kit';
 import { sure } from './sure.ts';
 
 const en = {
-  noPage: 'This page does not exist',
   screenFailed: (plugin: string) => `${plugin} could not be shown.`,
   partFailed: 'Not available',
   screenFailedText: 'Reload the page, or ask the maker of this plugin for help.',
@@ -1050,7 +1049,6 @@ const en = {
 };
 
 const nl: typeof en = {
-  noPage: 'Deze pagina bestaat niet',
   screenFailed: (plugin) => `${plugin} kon niet worden getoond.`,
   partFailed: 'Niet beschikbaar',
   screenFailedText: 'Herlaad de pagina, of vraag de maker van deze plugin om hulp.',

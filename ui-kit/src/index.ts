@@ -53,6 +53,8 @@ export * from './components/forms.tsx';
 export * from './components/labels.tsx';
 export {
   LanguageProvider,
+  directionOf,
+  readLanguage,
   useLanguage,
   useWords,
   type Direction,

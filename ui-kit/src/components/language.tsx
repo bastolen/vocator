@@ -30,6 +30,9 @@ export interface Language {
   choose: (choice: string) => void;
 }
 
+export const directionOf = (language: string): Direction =>
+  rightToLeft.includes(language) ? 'rtl' : 'ltr';
+
 function build(
   language: string,
   locale = language === 'en' ? 'en-GB' : language,
@@ -39,7 +42,7 @@ function build(
   return {
     language,
     locale,
-    direction: rightToLeft.includes(language) ? 'rtl' : 'ltr',
+    direction: directionOf(language),
     number: (value, options) => value.toLocaleString(locale, options),
     date: (value, options = { day: 'numeric', month: 'long', year: 'numeric' }) =>
       // A day without a time is the same day everywhere, so read it in the middle of that day.
@@ -64,6 +67,12 @@ function stored() {
   }
 }
 
+/** What someone chose, or else the language of the device. Also works when React does not. */
+export function readLanguage(choice = stored()) {
+  const device = navigator.languages.map((name) => sure(name.split('-')[0])).find(known);
+  return known(choice ?? null) ?? device ?? 'en';
+}
+
 /** Goes around all of Vocator, once. It follows the device until someone chooses a language. */
 export function LanguageProvider({
   language: fixed,
@@ -78,8 +87,7 @@ export function LanguageProvider({
 }) {
   const [choice, setChoice] = useState(() => stored() ?? 'device');
   const value = useMemo(() => {
-    const device = navigator.languages.map((name) => sure(name.split('-')[0])).find(known) ?? 'en';
-    const language = fixed ?? known(choice) ?? device;
+    const language = fixed ?? readLanguage(choice);
     // The device also knows the country, such as `nl-BE`. An example looks the same everywhere.
     const locale = fixed
       ? undefined

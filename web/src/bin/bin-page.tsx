@@ -11,7 +11,6 @@ import {
   List,
   ListItem,
   Notice,
-  Page,
   Pages,
   SearchField,
   SelectField,
@@ -24,6 +23,7 @@ import {
 
 import type { BinAnswer } from '../../../server/src/bin.ts';
 import { emailWords } from '../emails/words.ts';
+import { NotHere } from '../error-page.tsx';
 import { readPage, useListAddress } from '../list-address.ts';
 import { SettingsPage } from '../settings/settings-pages.tsx';
 import { usePhone } from '../use-phone.ts';
@@ -41,8 +41,7 @@ const pathOf = ({ kind, id }: Item) => `/bin/${encodeURIComponent(kind)}/${encod
 
 /** What people deleted, to restore it or to delete it for good. */
 export function BinPage() {
-  const own = useWords(words);
-  return useMaySeeBin() ? <Bin /> : <Page title={own.noPage} back="/settings" />;
+  return useMaySeeBin() ? <Bin /> : <NotHere />;
 }
 
 function Bin() {
