@@ -128,7 +128,7 @@ test('every tool adds what someone asks for, and leaves the rest alone', async (
     .execute();
   const { tools } = await about();
   expect(tools.map(({ key }: { key: string }) => key)).toEqual([
-    ...['contacts', 'contact-fields', 'visitors', 'emails', 'patterns'],
+    ...['contacts', 'contact-fields', 'visitors', 'scores', 'emails', 'patterns'],
     ...[
       'forms',
       'form-entries',
