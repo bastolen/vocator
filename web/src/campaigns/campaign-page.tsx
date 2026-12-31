@@ -406,7 +406,11 @@ function OpenCampaign({
               {...{ id, version, view, choices }}
               isPlanned={Boolean(counted?.plannedFor)}
               // Otherwise the notice above has this button.
-              onFailed={live.pause?.reason ? undefined : () => setAsked('failed')}
+              onFailed={
+                live.pause?.reason && 'failed' in live.pause.reason
+                  ? undefined
+                  : () => setAsked('failed')
+              }
             />
           ) : (
             <>

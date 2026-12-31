@@ -5,7 +5,7 @@ import type { Content } from './email-content.ts';
 import type { EmailPerson, EmailResults } from './email-results.ts';
 import type { SendMail } from './mail.ts';
 import { sure } from './sure.ts';
-import { createTestDatabase, startVocator, type Send } from './testing.ts';
+import { createTestDatabase, setTestMode, startVocator, type Send } from './testing.ts';
 
 const { db, drop } = await createTestDatabase();
 const mails: Parameters<SendMail>[0][] = [];
@@ -206,7 +206,7 @@ test('a click counts, and marks the email as opened in the totals', async () => 
   await settled();
   const { numbers, links: clicked, unit, points } = await resultsOf(email);
   expect(numbers).toEqual({
-    ...{ sent: 1, failed: 0, single: 1, clicked: 1, followsClicks: 1, followsOpens: 1 },
+    ...{ sent: 1, failed: 0, test: 0, single: 1, clicked: 1, followsClicks: 1, followsOpens: 1 },
     ...{ opensOfPeople: false, opened: 1, unsubscribed: 0, automatic: 0 },
     ...{ arrived: null, bounced: 0, spam: 0 },
   });
@@ -493,4 +493,18 @@ test('a rule about a click can choose from the links in the newest version', asy
   const found: string[] = await answer.json();
   // Each address once, as clicks save it.
   expect(found.toSorted()).toEqual(links.toSorted());
+});
+
+test('an email that test mode held back is not in the results as sent', async () => {
+  const id = await makeEmail();
+  await sendTo(await person(), id);
+  await setTestMode(admin, []);
+  const contact = await person();
+  const json = { email: id, once: newRevision() };
+  await admin(`/auth/api/contacts/${contact}/emails`, { json });
+  await setTestMode(admin, undefined);
+  expect((await resultsOf(id)).numbers).toMatchObject({ sent: 1, failed: 0, test: 1 });
+  const response = await admin(`/auth/api/emails/${id}/results/people?only=test`);
+  const { people } = await response.json();
+  expect(people.map((one: EmailPerson) => one.contactId)).toEqual([contact]);
 });

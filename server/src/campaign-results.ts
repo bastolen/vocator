@@ -51,6 +51,8 @@ export interface StepResults {
 export interface StepEmail {
   sent: number;
   notSent: number;
+  /** Test mode held them back. */
+  test: number;
   /** In how many of them clicks count, and opens of people. */
   followsClicks: number;
   followsOpens: number;
@@ -229,7 +231,8 @@ export async function readResults(db: Kysely<Database>, chosen: Chosen): Promise
     sql<StepEmail & { step: string }>`
       select campaign_run_steps.step,
         (count(*) filter (where went))::int as sent,
-        (count(*) filter (where not went))::int as not_sent,
+        (count(*) filter (where not went and sent_emails.problem is distinct from 'test-mode'))::int as not_sent,
+        (count(*) filter (where sent_emails.problem = 'test-mode'))::int as test,
         (count(*) filter (where went and follows_clicks))::int as follows_clicks,
         (count(*) filter (where went and opens = 'person'))::int as follows_opens,
         (count(*) filter (where went and clicked))::int as clicked,

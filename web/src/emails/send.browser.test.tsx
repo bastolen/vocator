@@ -35,7 +35,7 @@ const base: Broadcast = {
     limited: 0,
     count: {},
   },
-  ...{ nextTry: null, isWaiting: false, reports: null },
+  ...{ nextTry: null, isWaiting: false, reports: null, isTest: false },
 };
 
 interface Options {
@@ -261,4 +261,13 @@ test('it says how many the frequency limit skipped', async () => {
   });
   const text = /1,188 sent, 12 skipped by the frequency limit/;
   await expect.element(page.getByText(text)).toBeVisible();
+});
+
+test('in test mode it can be sent to nobody, and says why', async () => {
+  const skipped = { 'test-mode': 40 };
+  open({ count: { people: 0, skipped, isEstimate: false } });
+  await choose('Readers');
+  await expect.element(page.getByText('Not allowed in test mode')).toBeVisible();
+  await button('Send').click();
+  await expect.element(page.getByRole('dialog').getByText(/Test mode is on/)).toBeVisible();
 });

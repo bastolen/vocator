@@ -147,6 +147,8 @@ function New({
   const [asked, setAsked] = useState<{ id: string; startAt?: string }>();
   const people: People = { email: email.id, ...who };
   const counted = useCount(people);
+  /** With nobody who can get it, a test still shows what would happen. */
+  const isTest = Boolean(counted.count?.skipped['test-mode']);
   const change = (next: Partial<typeof who>) => {
     setWrong({});
     setWho((before) => ({ ...before, ...next }));
@@ -273,7 +275,7 @@ function New({
             <div>
               <Button
                 icon={PaperPlaneTiltIcon}
-                disabled={!isLater && counted.count?.people === 0 && !counted.isBusy}
+                disabled={!isLater && counted.count?.people === 0 && !isTest && !counted.isBusy}
                 onClick={ask}
               >
                 {isLater ? text.plan : text.send}
@@ -293,7 +295,12 @@ function New({
                   : text.sendQuestion(counted.count.people, number(counted.count.people))
                 : text.newBroadcast
           }
-          intro={asked.startAt ? text.planText : text.sendText(number(version))}
+          intro={[
+            asked.startAt ? text.planText : text.sendText(number(version)),
+            isTest && text.testText,
+          ]
+            .filter(Boolean)
+            .join(' ')}
           action={asked.startAt ? text.plan : text.send}
           onClose={() => setAsked(undefined)}
           onDone={async () => {
@@ -468,7 +475,7 @@ export function useTitle() {
       .join(', ');
 }
 
-const countOrder = ['sent', 'sending', 'waiting', 'held', 'failed', 'unclear'] as const;
+const countOrder = ['sent', 'sending', 'waiting', 'held', 'test', 'failed', 'unclear'] as const;
 
 /** What happened to the emails, such as "412 sent, 3 held back". */
 function useCounts() {
@@ -509,7 +516,8 @@ function Current({
   const [isStopping, setIsStopping] = useState(false);
   /** How they want to continue, while they read what the risk is. */
   const [asks, setAsks] = useState<'browser' | 'background'>();
-  const { id, status, way, count, total, startAt, startedAt, nextTry, isWaiting } = broadcast;
+  const { id, status, way, count, total, startAt, startedAt, nextTry, isWaiting, isTest } =
+    broadcast;
   const by = `\u2068${broadcast.userName}\u2069`;
   const isHere = sends === id;
   // The page of a contact leads to one of them.
@@ -564,11 +572,14 @@ function Current({
           </div>
         )}
         {status === 'paused' && why && (
-          <Notice tone={why === 'closed' ? 'wait' : 'bad'}>{whyPaused()}</Notice>
+          <Notice tone={why === 'closed' || why === 'test-mode' ? 'wait' : 'bad'}>
+            {whyPaused()}
+          </Notice>
         )}
         {status === 'sending' && nextTry && (
           <p>{text.triesAgain(date(nextTry, { timeStyle: 'short' }))}</p>
         )}
+        {isTest && <p>{text.isTest}</p>}
         {isHere && <Notice>{text.keepOpen}</Notice>}
         {way === 'browser' && !isHere && status === 'sending' && <p>{text.otherPage}</p>}
         {isWaiting && !nextTry && <WaitsFor command="email:send" />}

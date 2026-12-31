@@ -1,8 +1,7 @@
 import { plural } from '@vocator/ui-kit';
 
 import type { SkipReason } from '../../../server/src/broadcast-people.ts';
-import type { BroadcastStatus } from '../../../server/src/broadcasts.ts';
-import type { SentStatus } from '../../../server/src/sending.ts';
+import type { BroadcastStatus, CountedStatus } from '../../../server/src/broadcasts.ts';
 
 const en = {
   send: 'Send',
@@ -61,6 +60,7 @@ const en = {
     unsubscribed: 'Unsubscribed',
     got: 'Already got this email',
     limit: 'Got enough marketing emails for now',
+    'test-mode': 'Not allowed in test mode',
   } satisfies Reasons as Reasons,
 
   // Asking
@@ -68,6 +68,8 @@ const en = {
     `Send to ${plural('en', count, { one: '1 person', other: `${shown} people` })}?`,
   aboutQuestion: (shown: string) => `Send to about ${shown} people?`,
   sendText: (version: string) => `They get version ${version}. What went out cannot be taken back.`,
+  testText:
+    'Test mode is on, so only allowed addresses get it. For the others, the timeline says that nothing was sent.',
   planQuestion: (when: string) => `Plan it for ${when}?`,
   planText: 'They get the newest version of that moment. You can still stop it until then.',
   plan: 'Plan',
@@ -98,10 +100,12 @@ const en = {
     sending: (shown) => `${shown} being sent`,
     failed: (shown) => `${shown} not sent`,
     held: (shown) => `${shown} held back`,
+    test: (shown) => `${shown} held back by test mode`,
     unclear: (shown) => `${shown} not clear`,
   } satisfies Counts as Counts,
   notReached: (shown: string) => `${shown} not sent before it stopped`,
   limited: (shown: string) => `${shown} skipped by the frequency limit`,
+  isTest: 'This broadcast is a test until its end, because it started in test mode.',
   nobody: 'Nobody in the segments could get it.',
   triesAgain: (when: string) => `The rest did not work for now. Vocator tries again at ${when}.`,
   keepOpen: 'Keep this page open. When you close it, the broadcast pauses.',
@@ -128,13 +132,15 @@ const en = {
   goOnAnyway: 'Continue anyway',
   whyPaused: {
     closed: 'The page that sent it was closed.',
+    'test-mode':
+      'Vocator paused it when test mode was turned off. When you continue it, it goes to real people.',
     'no-right': 'Who made it may not send emails any more. Continue it to send it yourself.',
   } as Record<string, string>,
 };
 
 type Reasons = Record<SkipReason, string>;
 type Statuses = Record<BroadcastStatus, string>;
-type Counts = Record<SentStatus, (shown: string) => string>;
+type Counts = Record<CountedStatus, (shown: string) => string>;
 
 const nl: typeof en = {
   send: 'Versturen',
@@ -191,12 +197,15 @@ const nl: typeof en = {
     unsubscribed: 'Uitgeschreven',
     got: 'Kreeg deze e-mail al',
     limit: 'Kreeg voorlopig genoeg marketingmails',
+    'test-mode': 'Niet toegestaan in de testmodus',
   },
 
   sendQuestion: (count, shown) =>
     `Versturen naar ${plural('nl', count, { one: '1 persoon', other: `${shown} personen` })}?`,
   aboutQuestion: (shown) => `Versturen naar ongeveer ${shown} personen?`,
   sendText: (version) => `Zij krijgen versie ${version}. Wat verstuurd is, kun je niet terughalen.`,
+  testText:
+    'De testmodus staat aan, dus alleen toegestane adressen krijgen hem. Bij de anderen staat in de tijdlijn dat er niets is verstuurd.',
   planQuestion: (when) => `Plannen voor ${when}?`,
   planText: 'Zij krijgen de nieuwste versie van dat moment. Tot die tijd kun je hem nog stoppen.',
   plan: 'Plannen',
@@ -226,10 +235,12 @@ const nl: typeof en = {
     sending: (shown) => `${shown} onderweg`,
     failed: (shown) => `${shown} niet verstuurd`,
     held: (shown) => `${shown} tegengehouden`,
+    test: (shown) => `${shown} tegengehouden door de testmodus`,
     unclear: (shown) => `${shown} niet duidelijk`,
   },
   notReached: (shown) => `${shown} niet verstuurd voordat hij stopte`,
   limited: (shown) => `${shown} overgeslagen door de frequentielimiet`,
+  isTest: 'Deze broadcast blijft tot het einde een test, omdat hij in de testmodus is gestart.',
   nobody: 'Niemand in de segmenten kon hem krijgen.',
   triesAgain: (when) => `De rest lukte nog niet. Vocator probeert het opnieuw om ${when}.`,
   keepOpen: 'Houd deze pagina open. Als je hem sluit, pauzeert de broadcast.',
@@ -255,6 +266,8 @@ const nl: typeof en = {
   goOnAnyway: 'Toch doorgaan',
   whyPaused: {
     closed: 'De pagina die hem verstuurde, is gesloten.',
+    'test-mode':
+      'Vocator heeft hem gepauzeerd toen de testmodus uitging. Als je doorgaat, gaat hij naar echte mensen.',
     'no-right':
       'Wie hem maakte, mag geen e-mails meer versturen. Ga door om hem zelf te versturen.',
   },
