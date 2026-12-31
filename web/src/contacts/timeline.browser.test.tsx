@@ -265,6 +265,15 @@ test('a click says which link, and a program that checks links is no person', as
   expect(plain()).not.toContain('Not recorded');
 });
 
+test('a click on a link with a merge tag also says which address opened', async () => {
+  const email = { id: 'e', name: 'News', version: 1, sent: 's' };
+  const link = '{{contact:site|https://example.com}}/offer';
+  const opened = 'https://shop.example/offer';
+  open([event({ kind: 'email.clicked', details: { email, click: { id: 'c', link } }, opened })]);
+  await expect.element(page.getByText(link)).toBeVisible();
+  expect(plain()).toContain(`Opened ${opened}`);
+});
+
 test('a run of a campaign folds open, with which path it took and why', async () => {
   const rules = { match: 'all', rules: [{ on: 'entry:course', is: 'is', value: 'Pottery' }] };
   const split = {

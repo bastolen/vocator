@@ -546,11 +546,21 @@ function useItem(
       }
       return {
         ...{ title: sent.clicked(name), icon: CursorClickIcon },
-        detail: click && (
-          <bdi dir="ltr" className="wrap-anywhere">
-            {click.link}
-          </bdi>
-        ),
+        detail:
+          click &&
+          stack(
+            <bdi dir="ltr" className="wrap-anywhere">
+              {click.link}
+            </bdi>,
+            event.opened && (
+              <span>
+                {sent.openedAddress}{' '}
+                <bdi dir="ltr" className="wrap-anywhere">
+                  {event.opened}
+                </bdi>
+              </span>
+            ),
+          ),
         ...(fold && { fold }),
       };
     }

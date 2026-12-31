@@ -902,7 +902,10 @@ export interface ClickedEmail {
   broadcastId?: string;
   /** The address with the merge tags still in it, so it is the same for everyone. */
   link: string;
-  /** The address that it opened, when someone fixed the link before this click. */
+  /**
+   * The address that it opened, when someone fixed the link before this click, or when `link` starts
+   * with a merge tag. The value of a sensitive field never comes here.
+   */
   opened?: string;
   at: Date;
 }

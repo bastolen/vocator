@@ -33,6 +33,8 @@ export interface ContactEvent {
   visit?: Omit<ShownVisit, 'lastViewAt'>;
   /** With what someone visited a website, or opened or clicked in an email. */
   device?: ShownDevice;
+  /** The address behind a link with a merge tag, when this person may see it. */
+  opened?: string;
   details: Omit<ContactChanges, 'import' | 'form' | 'email' | 'broadcast' | 'campaign'> &
     Partial<SegmentMove> & {
       what?: string;
