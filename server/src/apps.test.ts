@@ -2,7 +2,7 @@ import { sql } from 'kysely';
 import { afterAll, afterEach, beforeAll, expect, test, vi } from 'vitest';
 
 import { hashKey, makeKey } from './app-keys.ts';
-import type { Mail } from './mail.ts';
+import type { SendMail } from './mail.ts';
 import { sure } from './sure.ts';
 import { createTestDatabase, startVocator, type Send } from './testing.ts';
 
@@ -14,7 +14,7 @@ let admin: Send;
 beforeAll(async () => {
   vocator = await startVocator({
     db,
-    sendMail: (async (mail: (typeof sent)[number]) => void sent.push(mail)) as Mail['send'],
+    sendMail: (async (mail: (typeof sent)[number]) => void sent.push(mail)) as SendMail,
   });
   admin = await vocator.logInAsAdmin();
 });
@@ -76,7 +76,7 @@ test('an app asks who it is with its key', async () => {
   expect(response.headers.get('access-control-allow-origin')).toBeNull();
   expect(await response.json()).toEqual({
     ...{ id, name: json.name, permissions: ['contacts.edit', 'contacts.view'] },
-    ...{ perMinute: 6000, expiresAt: null, user: null },
+    ...{ perMinute: 6000, expiresAt: null, user: null, testMode: false },
   });
 });
 

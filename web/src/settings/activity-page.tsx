@@ -374,6 +374,7 @@ function useLines(about: About) {
       )
       // The sentence starts with the app that did it.
       .filter(([key]) => key !== 'app')
+      .filter(() => !kind.startsWith('test-mode.'))
       .filter(
         () => !['field.moved', 'mail.dkim', 'mail.warning', 'mail.sender.default'].includes(kind),
       )

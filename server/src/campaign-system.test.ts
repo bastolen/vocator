@@ -12,6 +12,7 @@ import type { Json } from './testing-json.ts';
 import {
   createTestDatabase,
   makeTestApp,
+  setTestMode,
   startVocator,
   testSecret,
   type Send,
@@ -330,4 +331,19 @@ test('a test sends nothing, and shows what the system would get', async () => {
   const { done: seen } = await answer(editor(`${path}/${id}/test`, { json }));
   expect(seen.request.content).toBe('{"email": "ada@example.com", "diet": "••••"}');
   expect(got).toEqual([]);
+});
+
+test('test mode sends nothing to another system, unless an administrator allows it', async () => {
+  const id = await live([tell()]);
+  await setTestMode(admin, []);
+  await start(id);
+  await run();
+  expect(got).toEqual([]);
+  expect(await oneRun()).toMatchObject({ reason: 'end', failed: false });
+
+  await setTestMode(admin, [], { sendsData: true });
+  await start(id, {}, { email: 'ben@example.com' });
+  await run();
+  expect(got).toHaveLength(1);
+  await setTestMode(admin, undefined, { pause: false });
 });

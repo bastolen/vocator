@@ -15,7 +15,9 @@ const Id = z.object({ id: z.uuid() });
 const Which = z.object({ broadcast: z.uuid().optional() });
 const Period = Which.extend({ days: z.enum(['7', '30', 'all']).default('30') });
 const Filter = Which.extend({
-  only: z.enum(['clicked', 'opened', 'unsubscribed', 'bounced', 'spam', 'failed']).optional(),
+  only: z
+    .enum(['clicked', 'opened', 'unsubscribed', 'bounced', 'spam', 'failed', 'test'])
+    .optional(),
   /** A longer list is always the whole list, so nobody is in it twice after a change. */
   limit: z.coerce.number().int().min(1).max(10_000).default(25),
 });
@@ -23,7 +25,9 @@ const Filter = Which.extend({
 /** They did not go out. An address that was refused right away counts as a bounce. */
 const notSent = sql<SqlBool>`(
   sent_emails.status in ('failed', 'held') and sent_emails.bounced_at is null
+  and sent_emails.problem is distinct from 'test-mode'
 )`;
+const wasTest = sql<SqlBool>`sent_emails.problem = 'test-mode'`;
 /** Emails that went out, as far as Vocator knows. */
 const went = sql<SqlBool>`sent_emails.status in ('sent', 'unclear')`;
 const wasClicked = sql<SqlBool>`exists (
@@ -37,12 +41,15 @@ const choices = {
   bounced: sql<SqlBool>`sent_emails.bounced_at is not null`,
   spam: sql<SqlBool>`spam_at is not null`,
   failed: notSent,
+  test: wasTest,
 };
 
 export interface EmailNumbers {
   sent: number;
   /** They did not go out, or something held them back. */
   failed: number;
+  /** Test mode held them back. */
+  test: number;
   /** Emails that went to one person, so not with a broadcast. */
   single: number;
   clicked: number;
@@ -198,6 +205,7 @@ async function count(db: Kysely<Database>, which: Which): Promise<EmailNumbers> 
     select
       (count(*) filter (where ${went}))::int as sent,
       (count(*) filter (where ${notSent}))::int as failed,
+      (count(*) filter (where ${wasTest}))::int as test,
       (count(*) filter (where ${went} and broadcast_id is null))::int as single,
       (count(*) filter (where ${went} and follows_clicks))::int as follows_clicks,
       (count(*) filter (where ${went} and opens is not null))::int as follows_opens,

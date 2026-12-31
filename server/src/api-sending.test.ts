@@ -9,6 +9,7 @@ import { sure } from './sure.ts';
 import {
   createTestDatabase,
   makeTestApp,
+  setTestMode,
   startVocator,
   type Send,
   type TestApp,
@@ -394,4 +395,17 @@ test('an email cannot use extra data that it does not name', async () => {
   await admin(path, { method: 'PUT', json: { name: 'Order', content, from: [revision], to } });
   const { problems } = await (await admin(path)).json();
   expect(problems).toEqual([{ at: 'subject', problem: 'tag', detail: '{{data:order_number}}' }]);
+});
+
+test('in test mode, an app sees that it is on and why an email was held back', async () => {
+  const email = await makeEmail();
+  await setTestMode(admin, ['*.example.com']);
+  expect((await shop('GET', '/app')).json).toMatchObject({ testMode: true });
+  const held = (await send(email, await person())).json;
+  expect(await whenDone(held.id)).toMatchObject({ status: 'held', problem: 'test-mode' });
+  const sent = (await send(email, await person({ email: 'eva@news.example.com' }))).json;
+  expect(await whenDone(sent.id)).toMatchObject({ status: 'sent' });
+  expect(mails).toHaveLength(1);
+  await setTestMode(admin, undefined);
+  expect((await shop('GET', '/app')).json).toMatchObject({ testMode: false });
 });

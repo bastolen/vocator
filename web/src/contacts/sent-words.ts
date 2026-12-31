@@ -96,6 +96,7 @@ const en = {
     blocked: 'This person is on do not contact.',
     bounced: 'Emails do not arrive at this address.',
     enough: 'This person already got the most marketing emails for now.',
+    'test-mode': 'Not sent, because test mode is on.',
   } satisfies Problems as Problems,
 };
 
@@ -195,6 +196,7 @@ const nl: typeof en = {
     blocked: 'Deze persoon staat op niet contacteren.',
     bounced: 'E-mails komen niet aan op dit adres.',
     enough: 'Deze persoon kreeg voorlopig al het maximale aantal marketingmails.',
+    'test-mode': 'Niet verstuurd, omdat de testmodus aan staat.',
   },
 };
 

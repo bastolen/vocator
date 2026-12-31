@@ -137,6 +137,51 @@ limit is off at first.
 - Before sending a broadcast you see how many people reached the limit, and afterwards how many were skipped. They do not get the
   email later.
 
+## Test mode
+
+With test mode, only addresses that you allow get email. Everything else works as usual, so you can try campaigns and
+broadcasts with real contacts. It is meant for a [copy of your Vocator](../install/safe-copy.md). Administrators turn it on under
+**Settings**, **Email**, on the tab **Test mode**. Everyone who is signed in then sees a bar at the top of every screen.
+
+### Who can get email
+
+| Type              | Who it allows                                                   |
+| ----------------- | --------------------------------------------------------------- |
+| `ada@example.com` | Only this address                                               |
+| `example.com`     | Every address at this domain                                    |
+| `*.example.com`   | Every address at its subdomains, such as `ada@news.example.com` |
+
+Capitals make no difference. With an empty list, nobody gets email.
+
+The list counts for all emails to contacts, for replies to forms, for tests of an email, and for messages to colleagues, such as
+about a new form entry. Emails from apps and plugins follow it too. These always go out: invitations, links for a new password, codes
+to sign in, messages about security, and the test email of a mail service to your own address.
+
+### What happens to the others
+
+- The [timeline](contacts.md#timeline-and-notes) of the contact says that the email was not sent, because test mode is on.
+- In a campaign, they go on as if the email was sent. At **Wait until** they wait the full time, and then take the path for people
+  who did not react.
+- Before sending a broadcast you see how many people get it. Afterwards, **Held back by test mode** has its own number.
+- The email does not count as sent, in the results or for the [frequency limit](#frequency-limit).
+
+### Data to other systems
+
+Test mode also stops the step [Tell a system](campaigns.md#tell-a-system) and plugins that send data with Vocator. The contact goes on,
+and the timeline says that nothing was sent. With **Also send data to other systems**, it goes out as usual, but only to
+the [allowed hosts](campaigns.md#allowed-hosts).
+
+A plugin can also make a connection of its own. Vocator cannot stop that, so such a plugin has to
+[look at test mode itself](../plugins/make.md#test-mode).
+
+### Turn it off
+
+Vocator says how many live campaigns and broadcasts would go on for real people. **Pause them first** is on, and you then start
+each one again yourself. Nothing that was held back is sent afterwards. A broadcast that started in test mode stays a test
+until its end.
+
+You can also set test mode in [`.env`](../install/settings.md). When you turn it off there, Vocator always pauses them.
+
 ## Opens and clicks
 
 On the tab **Defaults** you choose what Vocator counts in emails to contacts. [Results](emails.md#results) says how it does that.

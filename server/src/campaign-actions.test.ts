@@ -10,7 +10,7 @@ import { createVisits } from './form-visits.ts';
 import type { Failure } from './mail.ts';
 import { sure } from './sure.ts';
 import type { Json } from './testing-json.ts';
-import { createTestDatabase, startVocator, testSecret, type Send } from './testing.ts';
+import { createTestDatabase, setTestMode, startVocator, testSecret, type Send } from './testing.ts';
 
 const { db, drop } = await createTestDatabase();
 const mails: (Email & { to: string })[] = [];
@@ -545,4 +545,20 @@ test('deleting ends a path, and only needs the permission to run campaigns', asy
   expect(problems).toMatchObject([{ at: 'c', problem: 'after-leave' }]);
   const revision = await save(id, [step('b', 'delete')], { form });
   await answer(goLive(id, revision, {}, editor));
+});
+
+test('in test mode, only allowed colleagues get a message', async () => {
+  const settings = { language: 'en', text: text('Please call.'), to: 'address' };
+  const { id } = await start([
+    step('a', 'colleague', { ...settings, address: 'desk@example.com' }),
+    step('b', 'colleague', { ...settings, address: 'desk@school.test' }),
+  ]);
+  await setTestMode(admin, ['school.test']);
+  const contact = await addPerson({ firstName: 'Ada' });
+  await addByHand(id, contact);
+  await run();
+  await setTestMode(admin, undefined, { pause: false });
+  expect(mails.map(({ to }) => to)).toEqual(['desk@school.test']);
+  const { run: shown } = (await eventsOf(contact)).find((event: Json) => event.run);
+  expect(shown.steps.map(({ told }: { told: string }) => told)).toEqual(['test-mode', 'sent']);
 });

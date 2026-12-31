@@ -94,7 +94,7 @@ import { createMail, openMailSettings, type MailSender, type SendMail } from './
 import { mergeRouter, type Movers } from './merge-contacts.ts';
 import { mergeSourcesRouter } from './merge-sources.ts';
 import { connectRouter, oauthPlaces, tokenRouter } from './oauth.ts';
-import { sendOutgoing } from './outgoing.ts';
+import { createCallSystem } from './outgoing.ts';
 import { pluginPath } from './page-plugins.ts';
 import { checkPath, openPageSite } from './page-site.ts';
 import { forSearchEngines, notFoundPage, pagesRouter, publicPages } from './pages.ts';
@@ -138,6 +138,9 @@ import { serverRouter } from './server-status.ts';
 import { createSettings, type Env } from './settings.ts';
 import { createSetup } from './setup.ts';
 import { sure } from './sure.ts';
+import { noticeTestMode } from './test-mode-end.ts';
+import { testModeRouter } from './test-mode-routes.ts';
+import { openTestMode } from './test-mode.ts';
 import { templatesRouter, themesRouter } from './themes.ts';
 import { openTimeZone } from './time-zone.ts';
 import { timelineRouter } from './timeline.ts';
@@ -252,7 +255,10 @@ export async function createApp({
   const limit = openLimit(settings, timeZone.current);
   const unsubscribeLine = openUnsubscribeLine(settings, country);
   const { currentLine } = unsubscribeLine;
-  const mail = createMail(mailSettings, sendMail, sender);
+  const testMode = openTestMode(settings);
+  await noticeTestMode(db, testMode);
+  const callSystem = createCallSystem(allowedHosts.current, testMode);
+  const mail = createMail(mailSettings, testMode, sendMail, sender);
   const auth = createAuth({ db, publicUrl, secret, mail, cookiePrefix });
   const setup = createSetup({
     hasMail: async () => Boolean(await mailSettings.find()),
@@ -391,6 +397,7 @@ export async function createApp({
         : await setup.stepsFor(user ?? settingUp, setup.isReopened(request)),
       setupReopened: Boolean(user?.admin) && setup.isReopened(request),
       canEmail: await mail.canSend(),
+      testMode: Boolean(user) && (await testMode.current()).isOn,
       terminal: user && { start: terminal.start, restart: terminal.restart },
     });
   });
@@ -495,11 +502,11 @@ export async function createApp({
   const pacer = createPacer(db, pace.current);
   const sending = createSending({
     ...{ db, maker, pageSite, mail, timeZone: zone, currentLine, pacer, bounces },
-    ...{ following: following.current, limit: limit.today },
+    ...{ following: following.current, limit: limit.today, testMode },
   });
   const broadcasts = createBroadcasts({
     ...{ db, allow, rules, mail, sending, bounces, publicUrl },
-    ...{ pace: pace.current, limit: limit.today },
+    ...{ pace: pace.current, limit: limit.today, testMode },
   });
   api.use('/broadcasts', broadcasts.router);
   api.use('/contacts', sentEmailsRouter({ db, allow, mail, sending, publicUrl }));
@@ -510,7 +517,7 @@ export async function createApp({
   const steps = createCampaignSteps(
     createStepRuns({
       ...{ sending, rules, timeZone: zone, fieldTypes, ways, maker, mail, publicUrl },
-      ...{ vault, hosts: allowedHosts.current },
+      ...{ vault, callSystem },
     }),
   );
   const starts: PluginStarts = new Map();
@@ -564,6 +571,7 @@ export async function createApp({
   api.use('/themes', themesRouter({ db, allow, plugins: installed }));
   api.use('/templates', templatesRouter({ db, allow, maker }));
   api.use('/roles', adminOnly, auth.confirmChanges, rolesRouter(db, groups));
+  api.use('/test-mode', adminOnly, auth.confirmChanges, testModeRouter({ db, testMode }));
   api.use('/addresses', adminOnly, auth.confirmChanges, addressesRouter(db, addresses));
   api.use('/commands', commandsRouter(db, allow));
   api.use('/server', adminOnly, serverRouter(db, env, settings, terminal.applyEnv));
@@ -581,7 +589,7 @@ export async function createApp({
   const publicApi = createPublicApi({
     ...{ db, groups, publicUrl, pageSite, fieldTypes, ways, rules },
     ...{ country: country.current, checkFew: checkNow, plugins: maker.plugins, activityDays },
-    ...{ auth, mail, sending, broadcasts, questions, entries, campaigns },
+    ...{ auth, mail, sending, broadcasts, questions, entries, campaigns, testMode },
   });
   api.use('/connect', connectRouter({ db, auth, allow, groups, publicUrl }));
   api.use(
@@ -725,8 +733,10 @@ export async function createApp({
             }
             mover = move;
           },
-          async callSystem(request) {
-            return sendOutgoing(request, await allowedHosts.current());
+          callSystem,
+          async readTestMode() {
+            const { isOn, sendsData } = await testMode.current();
+            return { isOn, sendsData: !isOn || sendsData };
           },
           saveContact: (db, details) =>
             saveContact(db, details, { fieldTypes, ways, plugin: title }),

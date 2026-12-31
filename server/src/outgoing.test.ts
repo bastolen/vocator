@@ -4,7 +4,15 @@ import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 
 import { AllowedHosts } from './allowed-hosts.ts';
-import { allows, isPublic, OutgoingError, readAddress, sendOutgoing } from './outgoing.ts';
+import {
+  allows,
+  createCallSystem,
+  isPublic,
+  isStoppedByTest,
+  OutgoingError,
+  readAddress,
+  sendOutgoing,
+} from './outgoing.ts';
 
 let found: string[];
 // As if the owner of a domain lets it point into the own network, next to an address on the internet.
@@ -182,4 +190,17 @@ test('reads the hosts that someone typed', () => {
   ]) {
     expect(AllowedHosts.safeParse(wrong).success, wrong).toBe(false);
   }
+});
+
+test('in test mode nothing goes out, but a wrong address still says so', async () => {
+  let state = { isOn: true, addresses: [], sendsData: false };
+  const hosts = AllowedHosts.parse(own);
+  const call = createCallSystem(async () => hosts, { current: async () => state });
+  const send = (address: string) => call({ address, method: 'POST', content: '{}' });
+  expect(await problemOf(() => send(`http://${own}/orders`))).toBe('test-mode');
+  expect(isStoppedByTest(await send(`http://${own}/orders`).catch((error) => error))).toBe(true);
+  expect(await problemOf(() => send('https://other.example'))).not.toBe('test-mode');
+  expect(got).toEqual([]);
+  state = { ...state, sendsData: true };
+  expect(await send(`http://${own}/orders`)).toMatchObject({ status: 201 });
 });

@@ -69,6 +69,12 @@ The other fields say when it arrived, bounced, was opened or clicked, and whethe
 Opens are only there when the email [follows them per person](../use/emails.md#opens). For what arrived and bounced, you
 need a mail service that [tells Vocator](../use/email.md#bounces-and-spam-reports).
 
+### In test mode
+
+In [test mode](../use/email.md#test-mode), only allowed addresses get email. For the others the status is `held`, with the
+`problem` `test-mode`. For a broadcast, `counts.heldByTestMode` says how many people that were. `GET /app` tells an app with `testMode`
+whether it is on. An app cannot change it.
+
 ## Send a broadcast
 
 `POST /broadcasts` sends a published email to everyone in one or more [segments](segments.md):

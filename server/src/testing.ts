@@ -78,6 +78,20 @@ export const testSecret = 'only for tests, so it can be public';
 
 export const password = 'correct horse battery';
 
+/** Turns test mode on for these addresses, or off, as an administrator does. */
+export async function setTestMode(admin: Send, addresses: string[] | undefined, more = {}) {
+  const path = '/auth/api/test-mode';
+  const { version } = await (await admin(path)).json();
+  const json = {
+    ...{ isOn: Boolean(addresses), addresses: (addresses ?? []).join('\n') },
+    ...{ sendsData: false, version, ...more },
+  };
+  const response = await admin(path, { method: 'PUT', json });
+  if (!response.ok) {
+    throw new Error(await response.text());
+  }
+}
+
 /** Starts Vocator on a free port. */
 export async function startVocator({
   db,

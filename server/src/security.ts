@@ -181,7 +181,7 @@ export function securityRouter({ db, auth, allow, vault, mail }: Options) {
       code,
       minutes: codeMinutes,
     });
-    await mail.send({ to: email, ...message }).catch((error) => {
+    await mail.send({ to: email, always: true, ...message }).catch((error) => {
       console.error('Could not send a code.', error);
       throw fail(400, 'The email could not be sent.', 'not-sent');
     });

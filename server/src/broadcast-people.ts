@@ -8,6 +8,7 @@ import { reachedLimit, type ReachedAt } from './email-limit.ts';
 import { findUser } from './permissions.ts';
 import type { EmailSource } from './sending.ts';
 import { sure } from './sure.ts';
+import { isTestAddressIn } from './test-mode.ts';
 import type { EmailKind } from './unsubscribing.ts';
 
 /** Who sends it, because not everyone may reach every contact. */
@@ -24,6 +25,11 @@ export interface Audience {
   again: boolean;
   /** Who got this many marketing emails gets no more for now. */
   limit?: ReachedAt;
+  /**
+   * Who can get email in test mode, only to count them. Sending adds the others too, so that their
+   * timeline says what happened.
+   */
+  testAddresses?: string[];
 }
 
 /** Why someone in the segments does not get it. The first one that fits counts. */
@@ -37,6 +43,7 @@ export const skipReasons = [
     'unsubscribed',
     'got',
     'limit',
+    'test-mode',
   ] as const),
 ] as const;
 export type SkipReason = (typeof skipReasons)[number];
@@ -56,7 +63,7 @@ const sampleSize = 20_000;
 
 /** The reason that someone does not get it, or null when they do. It goes with `contacts`. */
 export const reasonFor = (
-  { emailId, kind, without, again, limit }: Audience,
+  { emailId, kind, without, again, limit, testAddresses }: Audience,
   user: Reader,
 ) => sql<SkipReason | null>`
   case
@@ -75,6 +82,7 @@ export const reasonFor = (
         and got.status in ('waiting', 'sending', 'sent', 'unclear')
     ) then 'got'
     when ${kind === 'marketing' && limit ? reachedLimit(sql`contacts.id`, limit) : sql`false`} then 'limit'
+    when ${testAddresses ? sql`not ${isTestAddressIn(sql`contacts.email`, testAddresses)}` : sql`false`} then 'test-mode'
   end`;
 
 /** Whether a contact is in one of the segments. Someone in more of them counts once. */

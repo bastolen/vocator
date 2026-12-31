@@ -225,7 +225,7 @@ export function usersRouter({ db, auth, allow, mail, groups }: Options) {
         const message = invited
           ? await make.invitation({ name, link, from: request.user.name })
           : await make.newPassword({ name, link, hours: 48 });
-        await mail.send({ to: email, ...message });
+        await mail.send({ to: email, always: true, ...message });
         emailed = true;
       }
     } catch (error) {

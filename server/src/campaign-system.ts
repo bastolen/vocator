@@ -8,7 +8,7 @@ import { CannotGoOn, valuesOf, type Context } from './campaign-runs.ts';
 import { findSecret } from './campaign-secrets.ts';
 import { readFields } from './contact-fields.ts';
 import { hidden, hideSensitive, readPerson } from './merge-values.ts';
-import { OutgoingError, readAddress, sendOutgoing } from './outgoing.ts';
+import { OutgoingError, readAddress, type CallSystem } from './outgoing.ts';
 import type { Maker } from './plugin-blocks.ts';
 import { withContext } from './run-values.ts';
 import type { Vault } from './secrets.ts';
@@ -267,10 +267,10 @@ export async function writeRequest(
 const enough = 3;
 const rest = 60_000;
 
-export function createSystemStep(tools: Tools & { vault: Vault; hosts: () => Promise<string[]> }) {
+export function createSystemStep(tools: Tools & { vault: Vault; callSystem: CallSystem }) {
   const tired = new Map<string, { problems: number; until: number }>();
 
-  /** Sends the request. The kind of error says whether a later try can still work. */
+  /** Sends the request, unless test mode stops that. The kind of error says whether a later try can still work. */
   return async function tell(
     settings: SystemSettings,
     {
@@ -309,21 +309,21 @@ export function createSystemStep(tools: Tools & { vault: Vault; hosts: () => Pro
     };
     let status: number;
     try {
-      ({ status } = await sendOutgoing(
-        {
-          ...{ address, method, content },
-          headers: {
-            ...(content !== undefined && !hasType && { 'content-type': type }),
-            ...own,
-            // The same for every try of this step, so the other system can see that it had it before.
-            'idempotency-key': key,
-          },
+      ({ status } = await tools.callSystem({
+        ...{ address, method, content },
+        headers: {
+          ...(content !== undefined && !hasType && { 'content-type': type }),
+          ...own,
+          // The same for every try of this step, so the other system can see that it had it before.
+          'idempotency-key': key,
         },
-        await tools.hosts(),
-      ));
+      }));
     } catch (error) {
       if (!(error instanceof OutgoingError)) {
         throw error;
+      }
+      if (error.problem === 'test-mode') {
+        return 'test-mode' as const;
       }
       if (error.problem !== 'offline') {
         throw new CannotGoOn(`system:${error.problem}`);
@@ -332,7 +332,7 @@ export function createSystemStep(tools: Tools & { vault: Vault; hosts: () => Pro
     }
     if (status >= 200 && status < 300) {
       tired.delete(host);
-      return;
+      return 'sent' as const;
     }
     // The other system is busy or has a problem itself, so a later try can work.
     if (status >= 500) {

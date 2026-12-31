@@ -41,6 +41,7 @@ const Shown = z.object({
     .object({
       ...{ waiting: z.int(), sending: z.int(), sent: z.int() },
       ...{ failed: z.int(), held: z.int(), unclear: z.int() },
+      heldByTestMode: z.int().describe('Test mode held these back. They are not in `held`.'),
     })
     .describe('How many emails have each status.'),
 });
@@ -69,7 +70,7 @@ const example = {
   ...{ segments: [segment], without: [], again: false, startedBy: 'Webshop' },
   ...{ startAt: '2027-01-15T08:00:00.000Z', startedAt: null, endedAt: null },
   ...{ people: null, limited: 0 },
-  counts: { waiting: 0, sending: 0, sent: 0, failed: 0, held: 0, unclear: 0 },
+  counts: { waiting: 0, sending: 0, sent: 0, failed: 0, held: 0, unclear: 0, heldByTestMode: 0 },
 };
 const started = {
   ...{ ...example, status: 'sending' as const, startedAt: '2027-01-15T08:00:04.000Z', people: 120 },
@@ -212,6 +213,9 @@ function toShown(row: Broadcast): z.input<typeof Shown> {
     ...{ startedBy: row.userName, startAt: row.startAt.toISOString(), people: row.total },
     startedAt: row.startedAt?.toISOString() ?? null,
     endedAt: row.endedAt?.toISOString() ?? null,
-    counts: Object.fromEntries(statuses.map((status) => [status, count[status] ?? 0])) as Counts,
+    counts: {
+      ...(Object.fromEntries(statuses.map((status) => [status, count[status] ?? 0])) as Counts),
+      heldByTestMode: count.test ?? 0,
+    },
   };
 }

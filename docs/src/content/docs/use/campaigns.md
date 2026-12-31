@@ -220,6 +220,8 @@ Without a list, it sends nothing. An administrator adds the hosts under **Settin
 | `10.0.0.0/24`       | Every IP address in a subnet                                              |
 | `erp.internal:8080` | Only this port. Without a port, every port is allowed                     |
 
+In [test mode](email.md#test-mode), nothing goes to these hosts either, unless an administrator allows that.
+
 When you remove a host, contacts stay at the steps that send something to it, and
 [you can see why](#when-something-goes-wrong).
 
