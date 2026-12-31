@@ -244,7 +244,8 @@ function EditEmail({ email, reload, canEmail }: Props) {
   // pattern that someone deleted was there before, so nobody expects that.
   const shown = problems.filter(
     ({ at, problem }) =>
-      ['gone', 'pattern'].includes(problem) || wanted?.problems.some((other) => other.at === at),
+      ['gone', 'file-gone', 'pattern'].includes(problem) ||
+      wanted?.problems.some((other) => other.at === at),
   );
   const errorOf = (at: string) => shown.filter((problem) => problem.at === at).map(say)[0];
 

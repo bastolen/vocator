@@ -18,6 +18,9 @@ export function useSayForm(blocks: FormBlock[]) {
     if (key !== problem.at) {
       return text.textMissing(text.texts[key as keyof typeof text.texts]);
     }
+    if (problem.problem === 'file-gone' && problem.at.startsWith('after-')) {
+      return text.problem(problem);
+    }
     if (problem.at === 'after-text') {
       return text.textMissing(text.afterText);
     }

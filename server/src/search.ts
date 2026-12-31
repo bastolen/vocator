@@ -20,6 +20,8 @@ export interface Group extends SearchGroup {
   /** Such as `contacts`, or `webshop:orders` of a plugin. */
   id: string;
   admin?: boolean;
+  /** One of these is enough. */
+  anyOf?: string[];
 }
 
 /** How many of the best results of a group someone sees. */
@@ -165,7 +167,10 @@ export function createSearch({
       return void response.json({ groups: [] });
     }
     const mine = all.filter(
-      ({ admin, permission }) => (!admin || user.admin) && (!permission || user.may(permission)),
+      ({ admin, permission, anyOf }) =>
+        (!admin || user.admin) &&
+        (!permission || user.may(permission)) &&
+        (!anyOf || anyOf.some(user.may)),
     );
     const found = await inTurns(mine, response, (group) =>
       searchIn(group, user, typed).catch((error: unknown): FoundGroup => {

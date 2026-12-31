@@ -503,6 +503,8 @@ export interface CampaignProblem {
     | 'start-gone'
     /** Something in the rules for who leaves early is gone. */
     | 'exits'
+    /** The text of the step links to a file that is gone. */
+    | 'file-gone'
     | 'no-steps'
     /** Everyone leaves the campaign at the step before it. */
     | 'after-leave'

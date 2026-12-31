@@ -45,6 +45,8 @@ export interface FormProblem {
     | 'link'
     | 'picture'
     | 'gone'
+    /** It links to a file that is gone. */
+    | 'file-gone'
     | 'text'
     /** An action does not say what it is about, or that is gone. */
     | 'action'

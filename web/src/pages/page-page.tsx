@@ -223,7 +223,8 @@ function EditPage({ page, reload }: Props) {
         : sayBlock(problem);
   // Nobody expects that something was deleted, so that is there right away.
   const shown = problems.filter(
-    ({ at, problem }) => problem === 'gone' || wanted?.problems.some((other) => other.at === at),
+    ({ at, problem }) =>
+      ['gone', 'file-gone'].includes(problem) || wanted?.problems.some((other) => other.at === at),
   );
   const errorOf = (at: string) => shown.filter((problem) => problem.at === at).map(say)[0];
 

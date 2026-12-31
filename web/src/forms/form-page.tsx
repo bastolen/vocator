@@ -188,7 +188,7 @@ function EditForm({ form, reload }: Props) {
   // Nobody expects that something was deleted, so that is there right away.
   const shown = problems.filter(
     ({ at, problem }) =>
-      ['gone', 'field-gone', 'plugin'].includes(problem) ||
+      ['gone', 'file-gone', 'field-gone', 'plugin'].includes(problem) ||
       wanted?.problems.some((other) => other.at === at),
   );
 

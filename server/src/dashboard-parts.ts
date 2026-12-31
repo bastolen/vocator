@@ -1,6 +1,6 @@
-import { sql, type SqlBool } from 'kysely';
+import { sql, type Kysely, type SqlBool } from 'kysely';
 
-import type { AttentionRow } from '@vocator/plugin-kit/server';
+import type { AttentionRow, Database } from '@vocator/plugin-kit/server';
 
 import { isKept } from './anonymous-contacts.ts';
 import { daysToRestore } from './bin.ts';
@@ -19,7 +19,7 @@ import { fewRows } from './import-work.ts';
 import { listImports } from './imports.ts';
 import { readKnown } from './merge-sources.ts';
 import { isOpen, retryDays } from './open-actions.ts';
-import type { PluginBlocks } from './plugin-blocks.ts';
+import type { Maker } from './plugin-blocks.ts';
 import type { ActivityKind, Plugin } from './plugins.ts';
 import { sure } from './sure.ts';
 import { dayIn, startOfDay } from './time-zone.ts';
@@ -523,8 +523,9 @@ async function pausedBroadcasts({ db }: LoadTools): Promise<AttentionRow[]> {
   });
 }
 
-/** Published emails with a merge tag or a block that is gone, for example after someone restored them. */
-async function brokenEmails({ db }: LoadTools, plugins: PluginBlocks): Promise<AttentionRow[]> {
+/** Published emails with a merge tag, a block, a picture or a PDF that is gone, for example after someone restored them. */
+async function brokenEmails({ db }: LoadTools, maker: Maker): Promise<AttentionRow[]> {
+  const { plugins } = maker;
   const emails = await db
     .selectFrom('emails')
     .innerJoin('emailVersions', 'emailVersions.emailId', 'emails.id')
@@ -537,27 +538,50 @@ async function brokenEmails({ db }: LoadTools, plugins: PluginBlocks): Promise<A
     .execute();
   const known = await readKnown(db, plugins.sources);
   const rows: AttentionRow[] = [];
+  const withoutFile = await missingFiles(db);
   for (const { id, name, content } of emails) {
     const wrong = [
       ...findProblems(content, known),
       ...(await findPluginProblems(content, plugins)),
     ].find(({ problem }) => problem === 'tag' || problem === 'plugin');
-    if (wrong && rows.length < 100) {
+    const row = {
+      ...{ level: 'warning' as const, icon: 'email' as const, to: `/emails/${id}` },
+      ...{ text: '{name} misses something', texts: { nl: '{name} mist iets' } },
+      ...{ action: 'Open email', actions: { nl: 'E-mail openen' } },
+    };
+    if (withoutFile.has(id) && rows.length < 100) {
+      rows.push({
+        ...{ ...row, values: { name } },
+        detail: 'A picture or PDF in it is gone.',
+        details: { nl: 'Een afbeelding of pdf erin is weg.' },
+      });
+    } else if (wrong && rows.length < 100) {
       const isTag = wrong.problem === 'tag';
       rows.push({
-        ...{ level: 'warning', icon: 'email', to: `/emails/${id}` },
-        text: '{name} misses something',
-        texts: { nl: '{name} mist iets' },
+        ...row,
         detail: isTag ? 'The merge tag {what} is gone.' : 'A block of the plugin {what} is gone.',
         details: {
           nl: isTag ? 'De merge tag {what} is weg.' : 'Een blok van de plugin {what} is weg.',
         },
         values: { name, what: wrong.detail ?? '' },
-        ...{ action: 'Open email', actions: { nl: 'E-mail openen' } },
       });
     }
   }
   return rows;
+}
+
+/** The emails whose newest version shows or links to a file that is gone. */
+async function missingFiles(db: Kysely<Database>) {
+  const { rows } = await sql<{ emailId: string }>`
+    select distinct email_id from (
+      select distinct on (email_id) email_id, html_id from email_versions
+      join email_version_html on version_id = email_versions.id
+      order by email_id, number desc, email_version_html.id desc
+    ) newest join email_html_files using (html_id)
+    where not exists (
+      select from media_files where address = email_html_files.address and deleted_at is null
+    )`.execute(db);
+  return new Set(rows.map(({ emailId }) => emailId));
 }
 
 const brokenKinds = ['segments', 'forms', 'pages', 'campaigns'] as const;
@@ -759,7 +783,7 @@ export const coreAttention = (
   domains: Pick<DomainCheck, 'wrong'>,
   /** How many days visits stay. */
   keep: () => Promise<{ visitDays: number; visitorDays: number }>,
-  plugins: PluginBlocks,
+  maker: Maker,
   broken: BrokenParts,
 ): Source<AttentionRow[]>[] => [
   {
@@ -779,7 +803,7 @@ export const coreAttention = (
   { id: 'attention/form-entries', version: '1', permission: 'entries.view', load: failedEntries },
   {
     ...{ id: 'attention/emails', version: '1', permission: 'emails.view' },
-    load: (tools) => brokenEmails(tools, plugins),
+    load: (tools) => brokenEmails(tools, maker),
   },
   ...brokenKinds.map((kind) => ({
     ...{ id: `attention/broken-${kind}`, version: '1', permission: `${kind}.view` },

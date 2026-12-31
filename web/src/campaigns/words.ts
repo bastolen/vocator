@@ -312,6 +312,7 @@ const en = {
     'segment-gone': 'The segment was deleted. Choose another one.',
     'start-gone': (plugin: string) =>
       `Install the plugin ${plugin} again. Nobody starts without it.`,
+    'file-gone': 'A link in the text goes to a file that was deleted. Change the link.',
     exits: 'Change the rules for who leaves early. Something in them is not there any more.',
     'no-steps': 'Add a step.',
     'after-leave': 'Nobody gets here, because everyone leaves the campaign before it.',
@@ -821,6 +822,7 @@ const nl: CampaignWords = {
     'segment-gone': 'Het segment is verwijderd. Kies een ander.',
     'start-gone': (plugin) =>
       `Installeer de plugin ${plugin} opnieuw. Zonder die plugin begint er niemand.`,
+    'file-gone': 'Een link in de tekst gaat naar een bestand dat is verwijderd. Wijzig de link.',
     exits: 'Wijzig de regels voor wie eerder weggaat. Iets daarin is er niet meer.',
     'no-steps': 'Voeg een stap toe.',
     'after-leave': 'Niemand komt hier, omdat iedereen de campagne ervoor verlaat.',

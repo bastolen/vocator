@@ -130,7 +130,8 @@ function EditPattern({ pattern, reload }: Props) {
   // Nobody expects that something was deleted, so that is there right away.
   const shown = problems.filter(
     ({ at, problem }) =>
-      ['gone', 'pattern'].includes(problem) || wanted?.problems.some((other) => other.at === at),
+      ['gone', 'file-gone', 'pattern'].includes(problem) ||
+      wanted?.problems.some((other) => other.at === at),
   );
 
   async function publish() {
@@ -140,7 +141,8 @@ function EditPattern({ pattern, reload }: Props) {
     const { problems, revision } = draft.get();
     // Someone can fill in the rest of a normal one in each email.
     const missing = problems.filter(
-      ({ at, problem }) => synced || at === 'blocks' || ['gone', 'pattern'].includes(problem),
+      ({ at, problem }) =>
+        synced || at === 'blocks' || ['gone', 'file-gone', 'pattern'].includes(problem),
     );
     if (missing.length) {
       setWhich('draft');

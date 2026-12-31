@@ -408,29 +408,31 @@ const en = {
                           ? `${block}: only an email can have this, or one of its merge tags. Delete the block.`
                           : problem === 'picture'
                             ? `${block}: choose a picture, or delete it.`
-                            : problem === 'gone'
-                              ? `${block}: ${place ? `picture ${place}` : 'the picture'} was deleted. Choose another one.`
-                              : problem === 'summary'
-                                ? `${block}: write both the summary and the text.`
-                                : problem === 'network'
-                                  ? `${block}: add a network, or delete the block.`
-                                  : problem === 'form'
-                                    ? `${block}: choose a form, or delete the block.`
-                                    : problem === 'form-gone'
-                                      ? `${block}: this form was deleted. Choose another one.`
-                                      : problem === 'form-draft'
-                                        ? `${block}: publish the form first.`
-                                        : problem === 'menu'
-                                          ? `${block}: add a link, or delete the block.`
-                                          : problem === 'menu-text'
-                                            ? `${block}: give every link a text.`
-                                            : problem === 'link'
-                                              ? `${block}${place ? `, picture ${place}` : ''}: give a full address, such as https://example.com`
-                                              : problem === 'link-field'
-                                                ? `${block}${place ? `, picture ${place}` : ''}: a merge tag in a link cannot be a part of the domain. Put it at the very start, or after the domain.`
-                                                : problem === 'link-default'
-                                                  ? `${block}${place ? `, picture ${place}` : ''}: write a default web address after the | in the link, as in {{contact:website|https://example.com}}`
-                                                  : `${block}: write something, or delete it.`,
+                            : problem === 'file-gone'
+                              ? `${block}: a link goes to a file that was deleted. Choose another one.`
+                              : problem === 'gone'
+                                ? `${block}: ${place ? `picture ${place}` : 'the picture'} was deleted. Choose another one.`
+                                : problem === 'summary'
+                                  ? `${block}: write both the summary and the text.`
+                                  : problem === 'network'
+                                    ? `${block}: add a network, or delete the block.`
+                                    : problem === 'form'
+                                      ? `${block}: choose a form, or delete the block.`
+                                      : problem === 'form-gone'
+                                        ? `${block}: this form was deleted. Choose another one.`
+                                        : problem === 'form-draft'
+                                          ? `${block}: publish the form first.`
+                                          : problem === 'menu'
+                                            ? `${block}: add a link, or delete the block.`
+                                            : problem === 'menu-text'
+                                              ? `${block}: give every link a text.`
+                                              : problem === 'link'
+                                                ? `${block}${place ? `, picture ${place}` : ''}: give a full address, such as https://example.com`
+                                                : problem === 'link-field'
+                                                  ? `${block}${place ? `, picture ${place}` : ''}: a merge tag in a link cannot be a part of the domain. Put it at the very start, or after the domain.`
+                                                  : problem === 'link-default'
+                                                    ? `${block}${place ? `, picture ${place}` : ''}: write a default web address after the | in the link, as in {{contact:website|https://example.com}}`
+                                                    : `${block}: write something, or delete it.`,
 
   nothingInside: (block: string) => `${block}: add a block to it, or delete it.`,
 
@@ -899,29 +901,31 @@ const nl: typeof en = {
                           ? `${block}: dit kan alleen in een e-mail, of dat geldt voor een merge tag erin. Verwijder het blok.`
                           : problem === 'picture'
                             ? `${block}: kies een afbeelding, of verwijder dit blok.`
-                            : problem === 'gone'
-                              ? `${block}: ${place ? `afbeelding ${place}` : 'de afbeelding'} is verwijderd. Kies een andere.`
-                              : problem === 'summary'
-                                ? `${block}: schrijf de samenvatting en de tekst.`
-                                : problem === 'network'
-                                  ? `${block}: voeg een netwerk toe, of verwijder dit blok.`
-                                  : problem === 'form'
-                                    ? `${block}: kies een formulier, of verwijder het blok.`
-                                    : problem === 'form-gone'
-                                      ? `${block}: dit formulier is verwijderd. Kies een ander.`
-                                      : problem === 'form-draft'
-                                        ? `${block}: publiceer eerst het formulier.`
-                                        : problem === 'menu'
-                                          ? `${block}: voeg een link toe, of verwijder dit blok.`
-                                          : problem === 'menu-text'
-                                            ? `${block}: geef elke link een tekst.`
-                                            : problem === 'link'
-                                              ? `${block}${place ? `, afbeelding ${place}` : ''}: geef een volledig adres, zoals https://example.com`
-                                              : problem === 'link-field'
-                                                ? `${block}${place ? `, afbeelding ${place}` : ''}: een merge tag in een link kan geen deel van het domein zijn. Zet hem helemaal vooraan, of na het domein.`
-                                                : problem === 'link-default'
-                                                  ? `${block}${place ? `, afbeelding ${place}` : ''}: schrijf een standaard webadres na de | in de link, zoals in {{contact:website|https://example.com}}`
-                                                  : `${block}: schrijf iets, of verwijder dit blok.`,
+                            : problem === 'file-gone'
+                              ? `${block}: een link gaat naar een bestand dat is verwijderd. Kies een ander.`
+                              : problem === 'gone'
+                                ? `${block}: ${place ? `afbeelding ${place}` : 'de afbeelding'} is verwijderd. Kies een andere.`
+                                : problem === 'summary'
+                                  ? `${block}: schrijf de samenvatting en de tekst.`
+                                  : problem === 'network'
+                                    ? `${block}: voeg een netwerk toe, of verwijder dit blok.`
+                                    : problem === 'form'
+                                      ? `${block}: kies een formulier, of verwijder het blok.`
+                                      : problem === 'form-gone'
+                                        ? `${block}: dit formulier is verwijderd. Kies een ander.`
+                                        : problem === 'form-draft'
+                                          ? `${block}: publiceer eerst het formulier.`
+                                          : problem === 'menu'
+                                            ? `${block}: voeg een link toe, of verwijder dit blok.`
+                                            : problem === 'menu-text'
+                                              ? `${block}: geef elke link een tekst.`
+                                              : problem === 'link'
+                                                ? `${block}${place ? `, afbeelding ${place}` : ''}: geef een volledig adres, zoals https://example.com`
+                                                : problem === 'link-field'
+                                                  ? `${block}${place ? `, afbeelding ${place}` : ''}: een merge tag in een link kan geen deel van het domein zijn. Zet hem helemaal vooraan, of na het domein.`
+                                                  : problem === 'link-default'
+                                                    ? `${block}${place ? `, afbeelding ${place}` : ''}: schrijf een standaard webadres na de | in de link, zoals in {{contact:website|https://example.com}}`
+                                                    : `${block}: schrijf iets, of verwijder dit blok.`,
 
   nothingInside: (block) => `${block}: voeg er een blok aan toe, of verwijder dit blok.`,
 
