@@ -1,6 +1,6 @@
 ---
 title: Your account
-description: Change your name, email address, password, language and colours, and disconnect apps.
+description: Change your name, email address, password, language, colours and Dot, and disconnect apps.
 sidebar:
   order: 2
 ---
@@ -14,9 +14,19 @@ first.
 - **Password.** Changing it signs you out everywhere else.
 - **Language.** English or Dutch, only for this browser.
 - **Theme.** Light, dark, or like your device. It goes with your account to other browsers.
+- **Show Dot.** Whether you see [Dot](#dot). This goes with your account too.
 
 Vocator sometimes asks for your password again before a change, such as a new email address. It asks
 this again after 15 minutes.
+
+## Dot
+
+Dot is the coral dot of the logo as a small character with an invitation. Dot is in the first and the last step of the
+[setup](../install/setup.md), in lists where nothing was made yet, and in the place of something that is deleted. Turn
+off **Show Dot** to see an icon there. Error pages always show Dot.
+
+To turn Dot off for everyone, go to **Settings**, then **General**, or set `SHOW_DOT=false` in
+[`.env`](../install/settings.md). That goes before what people choose themselves. Contacts and visitors never see Dot.
 
 ## Connected apps
 

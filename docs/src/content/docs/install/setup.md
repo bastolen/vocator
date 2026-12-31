@@ -30,6 +30,9 @@ A step that you may skip has the button **Skip for now**. It stays in the list, 
 An administrator made with [`vocator admin:create`](commands.md#make-an-administrator) on a new Vocator gets the same
 steps after signing in, from the second one.
 
+[Dot](../use/account.md#dot) is there in the first and the last step. With `SHOW_DOT=false` in `.env`, the setup is without Dot
+from the start.
+
 ## Email
 
 Vocator needs a mail service for invitations, new passwords and everything you send to contacts. Choose a mail server with
