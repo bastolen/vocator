@@ -150,6 +150,7 @@ import { rolesRouter } from './roles.ts';
 import type { PluginRule, PluginRules } from './rule-query.ts';
 import { saveContact } from './save-contact.ts';
 import { contactScoresRouter } from './score-points.ts';
+import { createScoreRules, scoreRulesRouter } from './score-rules.ts';
 import { scoresRouter } from './scores.ts';
 import { coreGroups } from './search-groups.ts';
 import { createSearch, type Group } from './search.ts';
@@ -337,22 +338,28 @@ export async function createApp({
   const movers: Movers = new Map();
   const fieldTypes: FieldTypes = new Map();
   const ways: PluginWays = new Map();
-  app.use('/unsubscribe', unsubscribeRouter(db));
+  // Plugins start later, and add their kinds then.
+  const scoreRules = createScoreRules({
+    timeZone: timeZone.current,
+    following: following.current,
+  });
+  app.use('/unsubscribe', unsubscribeRouter(db, scoreRules));
   // The script for websites, and the views that it sends. Every visitor has to get it, from any address.
   const tracker = createTracker({
     ...{ db, publicUrl, pageSite, isColleague, devices, movers, finding: { fieldTypes, ways } },
-    ...{ settings: tracking, timeZone: timeZone.current },
+    ...{ settings: tracking, timeZone: timeZone.current, scores: scoreRules },
   });
   app.use(scriptPath, tracker.router);
   forVisitors.use(scriptPath, tracker.router);
   // Where the links in emails go, which count clicks.
   const emailClicks = createEmailClicks({
     ...{ db, pageSite, isColleague, devices, forLink: tracker.forLink },
+    scores: scoreRules,
     patience: clickPatience,
   });
   app.use('/r', emailClicks.router);
   // Where mail services tell what happened to an email. The address has a secret in it.
-  const bounces = createBounces(db);
+  const bounces = createBounces(db, scoreRules);
   const mailboxes = createMailboxes({
     ...{ db, settings: mailSettings, bounces, patience: clickPatience },
   });
@@ -493,7 +500,7 @@ export async function createApp({
     '/contacts',
     contactsRouter({
       ...{ db, allow, fieldTypes, ways, rules, timeZone: zone, country: country.current },
-      following: following.current,
+      ...{ following: following.current, scores: scoreRules },
     }),
   );
   api.use(
@@ -503,7 +510,8 @@ export async function createApp({
   api.use('/contacts', timelineRouter({ db, allow, rules }));
   api.use('/contacts', mergeRouter({ db, allow, ways, movers, rules }));
   api.use('/contacts', contactScoresRouter({ db, allow, timeZone: zone }));
-  api.use('/scores', scoresRouter({ db, allow }));
+  api.use('/scores', scoreRulesRouter({ db, allow, rules: scoreRules }));
+  api.use('/scores', scoresRouter({ db, allow, rules: scoreRules }));
   const importSources: ImportSources = new Map();
   const imports = createImportWork(db, { fieldTypes, ways, rules, mail, publicUrl });
   api.use('/imports', importsRouter({ db, allow, sources: importSources, work: imports, rules }));
@@ -563,7 +571,12 @@ export async function createApp({
   const entries = createEntryWork({
     ...{ db, fieldTypes, ways, questions, counts, actions: formActions, checkFew: checkNow },
     startCampaigns: campaigns.startWithForm,
-    ...{ startSpam: campaigns.startWithSpam, endSpam: campaigns.endSpam, movers },
+    ...{
+      startSpam: campaigns.startWithSpam,
+      endSpam: campaigns.endSpam,
+      movers,
+      scores: scoreRules,
+    },
   });
   api.use(
     '/forms',
@@ -645,7 +658,7 @@ export async function createApp({
     ...{ db, groups, publicUrl, pageSite, fieldTypes, ways, rules },
     ...{ country: country.current, checkFew: checkNow, plugins: maker.plugins, activityDays },
     ...{ auth, mail, sending, broadcasts, questions, entries, campaigns, testMode },
-    categoryKinds,
+    ...{ categoryKinds, scores: scoreRules },
   });
   api.use('/connect', connectRouter({ db, auth, allow, groups, publicUrl }));
   api.use(
@@ -712,6 +725,7 @@ export async function createApp({
       questions: ownQuestions,
       campaignSteps,
       campaignStarts,
+      scoreRules: ownScoreRules,
       spamChecks: ownSpamChecks,
       parts,
       setupSteps,
@@ -807,7 +821,9 @@ export async function createApp({
           saveContact: (db, details) =>
             saveContact(db, details, { fieldTypes, ways, plugin: title }),
           setContactable: (db, contactId, way, reason) =>
-            setContactable(db, contactId, way, { reason, details: { plugin: title } }),
+            setContactable(db, contactId, way, {
+              ...{ reason, details: { plugin: title }, scores: scoreRules },
+            }),
           async sendEmail({ contactId, emailId, why, once }) {
             const source = { type: 'plugin' as const, id, name: title, why };
             const own = once === undefined ? undefined : `${id}:${once}`;
@@ -870,7 +886,7 @@ export async function createApp({
             }
             const details = { what, detail, why };
             const now = await currentId(db, contactId);
-            await addEvent(db, { contactId: now, kind: `${id}:${kind}`, userId, at, details });
+            return addEvent(db, { contactId: now, kind: `${id}:${kind}`, userId, at, details });
           },
           addContactField: (field) => addPluginField(db, { id, title, types: ownTypes }, field),
           checkFieldType(key, check) {
@@ -1031,6 +1047,12 @@ export async function createApp({
               throw new Error(`"${key}" is not under "campaignStarts" in the package.json.`);
             }
             await campaigns.startWithPlugin(db, `${id}:${key}`, start);
+          },
+          async giveScorePoints(db, key, { contactId, event }) {
+            if (!ownScoreRules.some((known) => known.key === key)) {
+              throw new Error(`"${key}" is not under "scoreRules" in the package.json.`);
+            }
+            await scoreRules.give(db, contactId, [{ kind: `${id}:${key}` }], event);
           },
           addSpamCheck(key, check) {
             if (!ownSpamChecks.some((known) => known.key === key)) {
@@ -1195,6 +1217,9 @@ export async function createApp({
       for (const start of campaignStarts) {
         const added = toPluginStart({ id, title, titles }, start);
         starts.set(added.id, added);
+      }
+      for (const { key, ...named } of ownScoreRules) {
+        scoreRules.add(`${id}:${key}`, { ...named, plugin: { title, titles } });
       }
       for (const { key, types } of comparisons) {
         ways.set(`${id}:${key}`, { ...pluginWay(`${id}:${key}`, sure(ownWays.get(key))), types });

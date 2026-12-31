@@ -24,6 +24,7 @@ import { checkChanged, findDuplicates, lockDuplicates, readRules } from './dupli
 import { exactly } from './exactly.ts';
 import type { FieldValue } from './field-types.ts';
 import { findIn, saveContact } from './save-contact.ts';
+import type { ScoreRules } from './score-rules.ts';
 import type { SegmentMove } from './segment-uses.ts';
 import { sure } from './sure.ts';
 import { Note, visibleKinds, withoutHidden } from './timeline.ts';
@@ -400,7 +401,7 @@ export const contactRequests = (tools: ApiTools): Record<string, ApiRequest> => 
       if (unsubscribed !== undefined) {
         await setContactable(
           ...([db, id, unsubscribed ? 'unsubscribed' : 'subscribed'] as const),
-          because(app, unsubscribedReason),
+          because(app, unsubscribedReason, tools.scores),
         );
       }
       return {
@@ -818,8 +819,8 @@ function checkNames(given: Record<string, unknown> = {}, fields: ContactField[])
 const nameOf = (code: string | undefined, field: string) =>
   code?.startsWith('field-') ? `fields.${field}` : field;
 
-const because = ({ id, name, user }: ApiApp, reason?: string) => ({
-  ...{ reason, userId: user?.id, details: { app: { id, name } } },
+const because = ({ id, name, user }: ApiApp, reason?: string, scores?: ScoreRules) => ({
+  ...{ scores, reason, userId: user?.id, details: { app: { id, name } } },
 });
 
 /** Saves each contact on its own, in one transaction. */
@@ -827,7 +828,7 @@ export async function saveAll(
   db: Kysely<Database>,
   contacts: Record<string, unknown>[],
   app: ApiApp,
-  { fieldTypes, ways }: ApiTools,
+  { fieldTypes, ways, scores }: ApiTools,
 ) {
   await lockDuplicates(db);
   await lockFields(db);
@@ -859,7 +860,10 @@ export async function saveAll(
     const { status, id, problem, field, possibleDuplicates } = saved;
     if (status !== 'refused') {
       if (unsubscribed) {
-        await setContactable(db, sure(id), 'unsubscribed', because(app, unsubscribedReason));
+        // Someone who is new was unsubscribed in the other system already.
+        const counting = status === 'added' ? undefined : scores;
+        const why = because(app, unsubscribedReason, counting);
+        await setContactable(db, sure(id), 'unsubscribed', why);
       }
       results.push({ status, id });
     } else if (problem === 'import-id-unknown') {

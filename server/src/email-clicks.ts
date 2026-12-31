@@ -24,6 +24,7 @@ import { pixelHeaders, redirectHeaders } from './headers.ts';
 import type { PageSite } from './page-site.ts';
 import { isBrowserName, isPerson } from './page-views.ts';
 import { isCode, toPersonalPage } from './personal-pages.ts';
+import type { Happened, ScoreRules } from './score-rules.ts';
 import { readOpened } from './sent-values.ts';
 import { drawPage, languageOf } from './small-page.ts';
 import { beforeEnd } from './unsubscribe-line.ts';
@@ -107,6 +108,7 @@ interface Options {
   devices: Devices;
   /** Adds a code to the address of a website with the script, so it can say who came. */
   forLink: (address: string, person: { contactId: string; sentId: string }) => Promise<string>;
+  scores: ScoreRules;
   patience?: number;
 }
 
@@ -130,6 +132,7 @@ export function createEmailClicks({
   isColleague,
   devices,
   forLink,
+  scores,
   patience = usualPatience,
 }: Options) {
   const listeners: Told[] = [];
@@ -301,19 +304,32 @@ export function createEmailClicks({
       .selectFrom('emailClicks')
       .innerJoin('sentEmails', 'sentEmails.id', 'sentId')
       .select(['sentId', 'contactId', 'emailId', 'name', 'version', 'broadcastId', 'at', 'link'])
-      .select('opened')
+      .select(['opened', 'kind'])
       .where('emailClicks.id', '=', clickId)
       .where('automatic', '=', false)
       .executeTakeFirst();
     if (!click) {
       return;
     }
-    const { sentId, contactId, emailId, name, version, broadcastId, at, link, opened } = click;
+    const { sentId, contactId, emailId, name, version, broadcastId, at, link, opened, kind } =
+      click;
     if (isCode(openCode)) {
       await openedInTotals(openCode);
-    } else {
-      await openedByPerson({ id: sentId });
     }
+    await db.transaction().execute(async (transaction) => {
+      const isOpened = !isCode(openCode) && (await openedByPerson(transaction, { id: sentId }));
+      const which = whichEmail({ emailId, kind });
+      const happened: Happened[] = [
+        ...(isOpened ? [{ kind: 'email:opened', values: which }] : []),
+        {
+          kind: 'email:clicked',
+          values: { ...which, link: [link, ...(opened === null ? [] : [opened])] },
+        },
+      ];
+      await scores.give(transaction, contactId, happened, {
+        ...{ kind: 'email.clicked', about: ['click', 'id'], id: clickId },
+      });
+    });
     await contactWasActive(db, contactId, at);
     // As with everything that plugins hear about, without what is sensitive.
     const openedBy = await readOpened(db, [{ sent: sentId, link: opened ?? link }], {
@@ -332,7 +348,10 @@ export function createEmailClicks({
 
   /** The two kinds of codes look the same, and only one of them exists. */
   const opened = async (code: string, request: Request) =>
-    (await openedInTotals(code)) || (await openedByPerson({ code }, { request }));
+    (await openedInTotals(code)) ||
+    (await db
+      .transaction()
+      .execute((transaction) => openedByPerson(transaction, { code }, { request })));
 
   const openedInTotals = (code: string, at?: Date) =>
     db.transaction().execute(async (transaction) => {
@@ -348,37 +367,45 @@ export function createEmailClicks({
     });
 
   /**
-   * Only the first time counts. Without `seen` it was a click, which says so in the timeline itself.
+   * Only the first time counts, and it says whether it was. Without `seen` it was a click, which says so
+   * in the timeline itself.
    */
-  const openedByPerson = (
+  async function openedByPerson(
+    db: Kysely<Database>,
     which: { id: string } | { code: string } | { serviceId: string },
     seen?: { request: Request } | { at?: Date; reportedBy: ContactChanges['reportedBy'] },
-  ) =>
-    db.transaction().execute(async (transaction) => {
-      const at = seen && 'at' in seen ? seen.at : undefined;
-      const open = await transaction
-        .updateTable('sentEmails')
-        .set({ openedAt: past(at) })
-        .where((is) => is.and(which))
-        .where('opens', '=', 'person')
-        .where('openedAt', 'is', null)
-        .returning(['id', 'emailId', 'broadcastId', 'contactId'])
-        .executeTakeFirst();
-      if (!open) {
-        return;
-      }
-      if (open.emailId) {
-        await countOpen(transaction, { ...open, emailId: open.emailId }, at);
-      }
-      if (!seen) {
-        return;
-      }
+  ) {
+    const at = seen && 'at' in seen ? seen.at : undefined;
+    const open = await db
+      .updateTable('sentEmails')
+      .set({ openedAt: past(at) })
+      .where((is) => is.and(which))
+      .where('opens', '=', 'person')
+      .where('openedAt', 'is', null)
+      .returning(['id', 'emailId', 'broadcastId', 'contactId', 'kind'])
+      .executeTakeFirst();
+    if (!open) {
+      return false;
+    }
+    const { id, emailId, contactId } = open;
+    if (emailId) {
+      await countOpen(db, { ...open, emailId }, at);
+    }
+    if (seen) {
       const how =
         'request' in seen
-          ? { device: await devices.save(transaction, open.contactId, seen.request) }
+          ? { device: await devices.save(db, contactId, seen.request) }
           : { reportedBy: seen.reportedBy };
-      await tellTimeline(transaction, open.id, how, { kind: 'email.opened', at });
-    });
+      const line = await tellTimeline(db, id, how, { kind: 'email.opened', at });
+      await scores.give(
+        db,
+        contactId,
+        [{ kind: 'email:opened', values: whichEmail(open), at }],
+        line,
+      );
+    }
+    return true;
+  }
 
   /**
    * An open that the mail service saw, for when the picture of Vocator was not loaded. With a code it
@@ -395,7 +422,9 @@ export function createEmailClicks({
     if (code !== undefined) {
       return void (isCode(code) && (await openedInTotals(code, at)));
     }
-    await openedByPerson({ serviceId }, { at, reportedBy });
+    await db
+      .transaction()
+      .execute((transaction) => openedByPerson(transaction, { serviceId }, { at, reportedBy }));
   }
 
   return {
@@ -408,6 +437,9 @@ export function createEmailClicks({
 
 /** Every address in an email once, as clicks on it are stored. */
 export const linkNames = (made: Finished) => [...new Set(linksIn(made).map(linkName))];
+
+/** A clock that is wrong cannot put something in the future. */
+const past = (at?: Date) => sql<Date>`least(${at ?? null}::timestamptz, now())`;
 
 const countOpen = (
   db: Kysely<Database>,
@@ -444,11 +476,13 @@ async function tellTimeline(
     ...(broadcastId && { broadcast: { id: broadcastId } }),
     ...more,
   };
-  await addEvent(db, { contactId, kind, at, details });
+  return addEvent(db, { contactId, kind, at, details });
 }
 
-/** A clock that is wrong cannot put something in the future. */
-const past = (at?: Date) => sql<Date>`least(${at ?? null}::timestamptz, now())`;
+/** What a rule of a score can choose about an email. Those from before there were kinds were all marketing. */
+const whichEmail = ({ emailId, kind }: { emailId: string | null; kind: string | null }) => ({
+  email: [...(emailId ? [emailId] : []), kind ?? 'marketing'],
+});
 
 const eventsOf = (db: Kysely<Database>, sentId: string) =>
   db

@@ -16,6 +16,7 @@ import type { Movers } from './merge-contacts.ts';
 import type { PageSite } from './page-site.ts';
 import { countView, isBrowser, today } from './page-views.ts';
 import { isCode } from './personal-pages.ts';
+import type { ScoreRules } from './score-rules.ts';
 import { findSigned, readSigned, type FindTools } from './signed-in.ts';
 import {
   cookies,
@@ -259,6 +260,7 @@ interface Options {
   settings: TrackingSettings;
   devices: Devices;
   movers: Movers;
+  scores: ScoreRules;
   /** For finding the contact of someone who signed in on a website. */
   finding: FindTools;
   timeZone: () => Promise<string>;
@@ -274,6 +276,7 @@ export function createTracker({
   settings,
   devices,
   movers,
+  scores,
   finding,
   timeZone,
   isColleague,
@@ -432,7 +435,7 @@ export function createTracker({
           source: sourceOf(view.source, place),
           utm: view.utm,
         },
-        ...{ devices, request, hasTouch: message.touch, movers, from: view?.code },
+        ...{ devices, request, hasTouch: message.touch, movers, scores, from: view?.code },
         mayAdd: () => mayAddVisitor(network, mostNewVisitors),
       });
       if (visit) {
@@ -536,7 +539,7 @@ export function createTracker({
         // Two of them at the same moment are one visit.
         await lockCode(transaction, `${contactId} ${given.website}`);
         return addToVisit(transaction, {
-          ...{ contactId, website: given.website, page, at, plugin },
+          ...{ contactId, website: given.website, page, at, plugin, scores },
           event: event && { kind: 'event', ...event },
         });
       });

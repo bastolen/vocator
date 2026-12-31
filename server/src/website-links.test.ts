@@ -9,6 +9,7 @@ import type { EmailResults } from './email-results.ts';
 import type { PublishWarning } from './email-warnings.ts';
 import { formAfter, formTexts, type FormBlock } from './form-content.ts';
 import type { SendMail } from './mail.ts';
+import { createScoreRules } from './score-rules.ts';
 import { sure } from './sure.ts';
 import { createTestDatabase, startVocator, type Send } from './testing.ts';
 
@@ -179,6 +180,10 @@ test('a plugin hears which address opened, but not from a sensitive field', asyn
     devices: { save: async () => undefined } as never,
     pageSite: { isOwn: async () => false } as never,
     forLink: async (address) => address,
+    scores: createScoreRules({
+      timeZone: async () => 'UTC',
+      following: async () => ({ clicks: true, opens: 'person' }),
+    }),
   });
   whenClicked(async (click) => void told.push(click));
   const { default: express } = await import('express');

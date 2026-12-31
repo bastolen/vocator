@@ -3,6 +3,7 @@ import { sql, type Kysely } from 'kysely';
 import type { Bounce, BouncedEmail, Database, MailReport } from '@vocator/plugin-kit/server';
 
 import { addEvent, type ContactChanges } from './contact-events.ts';
+import type { ScoreRules } from './score-rules.ts';
 import { sure } from './sure.ts';
 import { setContactable } from './unsubscribing.ts';
 
@@ -24,7 +25,7 @@ type Paused = (broadcastId: string) => Promise<unknown>;
 export type Bounces = ReturnType<typeof createBounces>;
 
 /** What happens after an email did not arrive, or after someone marked it as spam. */
-export function createBounces(db: Kysely<Database>) {
+export function createBounces(db: Kysely<Database>, scores?: ScoreRules) {
   const listeners: Told[] = [];
   const pauseListeners: Paused[] = [];
 
@@ -36,7 +37,7 @@ export function createBounces(db: Kysely<Database>) {
     if (report.kind === 'unsubscribed') {
       return void (await db
         .transaction()
-        .execute((transaction) => markUnsubscribed(transaction, serviceId, report.at)));
+        .execute((transaction) => markUnsubscribed(transaction, serviceId, scores, report.at)));
     }
     const told = await db.transaction().execute(async (transaction) => {
       const row = await transaction
@@ -51,7 +52,7 @@ export function createBounces(db: Kysely<Database>) {
       }
       return report.kind === 'bounced'
         ? markBounced(transaction, row.id, report, report.at)
-        : markSpam(transaction, row.id, report.at);
+        : markSpam(transaction, row.id, scores, report.at);
     });
     if (told) {
       await tell(told);
@@ -174,7 +175,12 @@ async function markBounced(
   return { id, ...told(sent), bounce };
 }
 
-async function markSpam(db: Kysely<Database>, id: string, at?: Date): Promise<BouncedEmail> {
+async function markSpam(
+  db: Kysely<Database>,
+  id: string,
+  scores?: ScoreRules,
+  at?: Date,
+): Promise<BouncedEmail> {
   const { address: _, ...sent } = await db
     .updateTable('sentEmails')
     .set({ spamAt: past(at) })
@@ -184,14 +190,19 @@ async function markSpam(db: Kysely<Database>, id: string, at?: Date): Promise<Bo
   const details = aboutEmail(id, sent);
   await addEvent(db, { contactId: sent.contactId, kind: 'email.spam', at, details });
   await setContactable(db, sent.contactId, 'unsubscribed', {
-    cause: 'spam',
+    ...{ cause: 'spam', scores },
     details: { email: details.email },
   });
   return { id, ...told(sent) };
 }
 
 /** Someone unsubscribed at the mail service, which is the same as doing it at Vocator. */
-async function markUnsubscribed(db: Kysely<Database>, serviceId: string, at?: Date) {
+async function markUnsubscribed(
+  db: Kysely<Database>,
+  serviceId: string,
+  scores?: ScoreRules,
+  at?: Date,
+) {
   const sent = await db
     .updateTable('sentEmails')
     .set({ unsubscribedAt: past(at) })
@@ -201,7 +212,7 @@ async function markUnsubscribed(db: Kysely<Database>, serviceId: string, at?: Da
     .executeTakeFirst();
   if (sent) {
     const { email } = aboutEmail(sent.id, sent);
-    await setContactable(db, sent.contactId, 'unsubscribed', { details: { email } });
+    await setContactable(db, sent.contactId, 'unsubscribed', { scores, details: { email } });
   }
 }
 
