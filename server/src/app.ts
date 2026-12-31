@@ -66,6 +66,7 @@ import {
   type FieldTypes,
 } from './contact-fields.ts';
 import { contactsRouter, contactWasActive, currentId } from './contacts.ts';
+import { crashesRouter } from './crashes.ts';
 import { coreAttention, coreParts } from './dashboard-parts.ts';
 import { createDashboard, type Source } from './dashboard.ts';
 import { compareTables, migrate, sayChanges } from './database.ts';
@@ -473,6 +474,7 @@ export async function createApp({
   await retirePluginThemes(db, installed);
   const groups = listPermissions(installed);
   const allow = createAllow(groups);
+  api.use('/crashes', crashesRouter({ allow }));
   api.put('/account', allow('signed-in'), auth.changeAccount);
   api.put('/account/mode', allow('signed-in'), auth.changeMode);
   api.use('/account/email-request', ownEmailRequestRouter({ db, auth, allow, mail, publicUrl }));
