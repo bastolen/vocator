@@ -18,7 +18,7 @@ already have sent something.
 2. In that folder, install the version that you have now. It is in the old `.env`:
 
    ```bash
-   curl -fsSL https://raw.githubusercontent.com/bastolen/vocator/production/install.sh | VOCATOR_VERSION=0.1.0 sh
+   curl -fsSL https://raw.githubusercontent.com/bastolen/vocator/production/install.sh | VOCATOR_VERSION=0.2.0 sh
    ```
 
    On the same server, the folder needs another name, and the copy another port.
