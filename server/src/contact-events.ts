@@ -116,7 +116,7 @@ interface NewEvent {
     | `contact.${'unsubscribed' | 'subscribed' | 'blocked' | 'unblocked'}`
     | `segment.${'joined' | 'left'}`
     | 'form.sent'
-    | 'campaign.started'
+    | `campaign.${'started' | 'taken-out'}`
     | `email.${'sent' | 'waiting' | 'failed' | 'held' | 'unclear' | 'opened' | 'clicked'}`
     | `email.${'bounced' | 'spam'}`
     | `visitor.${'agreed' | 'withdrew' | 'visited' | 'forgotten' | 'recognized'}`

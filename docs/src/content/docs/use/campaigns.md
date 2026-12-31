@@ -334,6 +334,9 @@ Nothing comes with such a start. An email shows the default text of a merge tag,
 last path. Someone who went through the campaign before, or who is still in it, does not start when the campaign does not
 allow that. Vocator says so.
 
+To take someone out again, use the menu in [what is planned](contacts.md#take-someone-out-of-a-campaign) on the page of the
+contact.
+
 ### Another system
 
 A shop or a booking system can start the campaign for a contact, [through the API](../api/campaigns.md). Next to the canvas you
@@ -517,7 +520,8 @@ The [timeline](contacts.md#timeline-and-notes) of a contact says which campaign 
 shows what they got, which path they took and why. When a path depends on a sensitive field, only people who may see that
 field see which path it was. A step that someone skipped says so. Everything
 that a step changed has the name of the campaign next to it. When someone [left early](#who-leaves-early), it says which
-rule that was. For a rule about a sensitive field, the same people see it.
+rule that was. For a rule about a sensitive field, the same people see it. When a colleague
+[took this person out](contacts.md#take-someone-out-of-a-campaign), it says who did that.
 
 ## As a list
 
