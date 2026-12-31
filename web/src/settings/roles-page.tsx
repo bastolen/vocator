@@ -30,6 +30,7 @@ import {
   useWords,
 } from '@vocator/ui-kit';
 
+import { NotHere } from '../error-page.tsx';
 import { sure } from '../sure.ts';
 import { usePhone } from '../use-phone.ts';
 import { useRoleName } from '../use-role-name.ts';
@@ -103,7 +104,7 @@ export function RolePage() {
   // A role that was made a moment ago is not in the list yet.
   const { state } = useLocation();
   if (roles && !role && state !== 'new') {
-    return <Page title={text.noPage} back="/settings/users/roles" />;
+    return <NotHere />;
   }
 
   const detail = role && (

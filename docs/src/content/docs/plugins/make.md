@@ -105,6 +105,10 @@ copy. `@vocator/plugin-kit` connects your screen to Vocator, such as `api` to ca
 
 - `useUser()` tells who is signed in, and `useUser().may('hello.greet')` what they may do. That only
   hides things, so always protect the route as well.
+- When your screen crashes, Vocator shows a page with the name of your plugin and a button to try again. You do not have
+  to make one yourself.
+- Keep names, email addresses and other details of people out of the messages of your errors. After a crash, the message goes in
+  [the log of Vocator](../install/crashes.md).
 - Leave out `/auth` in a link to a screen of Vocator.
 - Vocator has i18n support, with English and Dutch, and follows WCAG 2.2 AA. Please do the same.
 - Browsers only load scripts, styles and data from Vocator itself. Get data from elsewhere in

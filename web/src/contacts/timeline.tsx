@@ -198,7 +198,12 @@ export function ContactTimeline({
         {said}
       </p>
       <div ref={list} tabIndex={-1} className="min-w-0 rounded-control outline-offset-4">
-        <Content state={timeline.state} data={data} onRetry={timeline.onRetry}>
+        <Content
+          state={timeline.state}
+          offline={timeline.offline}
+          data={data}
+          onRetry={timeline.onRetry}
+        >
           {({ events, more }) => (
             <Stack gap="large">
               <p role="status" className="sr-only">

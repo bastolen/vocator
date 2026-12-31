@@ -133,6 +133,8 @@ const en = {
   // What a list or a form shows instead
   failedTitle: 'This could not be loaded',
   failedText: 'Check your connection and try again.',
+  offlineTitle: 'Vocator cannot be reached',
+  offlineText: 'It may be busy with an update, or your connection is gone. Try again in a moment.',
   tryAgain: 'Try again',
   noAccessTitle: 'You cannot open this',
   noAccessText: 'Ask someone who manages Vocator to give you access.',
@@ -273,6 +275,9 @@ const nl: Words = {
 
   failedTitle: 'Dit kon niet worden geladen',
   failedText: 'Controleer je verbinding en probeer het opnieuw.',
+  offlineTitle: 'Vocator is niet bereikbaar',
+  offlineText:
+    'Misschien is er net een update bezig, of je verbinding is weg. Probeer het zo opnieuw.',
   tryAgain: 'Opnieuw proberen',
   noAccessTitle: 'Je kunt dit niet openen',
   noAccessText: 'Vraag iemand die Vocator beheert om je toegang te geven.',

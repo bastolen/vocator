@@ -1,9 +1,10 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 
 import { api, ApiError, useApi, type CurrentUser } from '@vocator/plugin-kit/screen';
 import { Content, type Mode } from '@vocator/ui-kit';
 
 import type { SetupStep } from '../../server/src/setup.ts';
+import { Away } from './error-screen.tsx';
 import type { Terminal } from './terminal.ts';
 
 type User = Omit<CurrentUser, 'may'> & { permissions: Record<string, string> };
@@ -43,8 +44,16 @@ export function WithSession({
   children: (session: Session, reload: () => void) => ReactNode;
 }) {
   const session = useApi<Session>('/session');
+  const [isAway, setAway] = useState(false);
   if (session.data) {
     return children(session.data, session.reload);
+  }
+  if (session.state === 'failed' || (session.state === 'loading' && isAway)) {
+    const retry = () => {
+      setAway(true);
+      session.onRetry();
+    };
+    return <Away busy={session.state === 'loading'} onRetry={retry} />;
   }
   return (
     <main className="p-14 max-sm:p-4">

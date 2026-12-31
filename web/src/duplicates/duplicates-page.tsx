@@ -42,7 +42,7 @@ export function DuplicatesPage() {
   const contactId = values.get('contact') ?? undefined;
   const page = Math.max(1, Math.trunc(Number(values.get('page'))) || 1);
   const about = useAboutContacts().data;
-  const { data, state, current, reload } = usePossibleDuplicates(page, contactId);
+  const { data, state, offline, current, reload } = usePossibleDuplicates(page, contactId);
   const top = useRef<HTMLDivElement>(null);
   const goTo = (page: number, replace = false) => {
     const next = new URLSearchParams(values);
@@ -76,7 +76,7 @@ export function DuplicatesPage() {
       }
     >
       <div ref={top} tabIndex={-1} className="outline-none">
-        <Content state={state} data={data} onRetry={reload}>
+        <Content state={state} offline={offline} data={data} onRetry={reload}>
           {({ pairs, total, pageSize }) =>
             total ? (
               <Stack>

@@ -335,7 +335,12 @@ export function ContactsPage() {
         </Notice>
       ) : (
         <div ref={list} tabIndex={-1} className="rounded-control outline-offset-4">
-          <Content state={found.state} data={found.data} onRetry={found.onRetry}>
+          <Content
+            state={found.state}
+            offline={found.offline}
+            data={found.data}
+            onRetry={found.onRetry}
+          >
             {({ contacts, total, pageSize }) =>
               total === 0 ? (
                 nothingYet ? (

@@ -210,6 +210,7 @@ function Bar({ arrange, arranging }: { arrange: ReactNode; arranging: boolean })
       ) : (
         <Content
           state={part.state}
+          offline={part.offline}
           data={data}
           problem={text.notCounted}
           onRetry={() => void part.refresh()}

@@ -1,6 +1,6 @@
 import { GearSixIcon, SignOutIcon, UserIcon } from '@phosphor-icons/react';
 import { useEffect, useRef } from 'react';
-import { Link, Navigate, Route, Routes, useNavigate } from 'react-router';
+import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
 
 import { useApi, UserContext, useUser } from '@vocator/plugin-kit/screen';
 import {
@@ -9,7 +9,6 @@ import {
   FindButton,
   IconButton,
   Menu,
-  Page,
   SkipLink,
   TopMenu,
   useLanguage,
@@ -59,6 +58,8 @@ import { EmailPage } from './emails/email-page.tsx';
 import { EmailsPage } from './emails/emails-page.tsx';
 import { NewEmailScreen } from './emails/new-email.tsx';
 import { PluginBlocksProvider } from './emails/plugin-blocks.tsx';
+import { ErrorBoundary } from './error-boundary.tsx';
+import { CrashedScreen, NotHere } from './error-page.tsx';
 import { EntriesPage } from './forms/entries-page.tsx';
 import { EntryPage } from './forms/entry-page.tsx';
 import { FormPage } from './forms/form-page.tsx';
@@ -216,10 +217,12 @@ function Workspace({
   const content = useRef<HTMLElement>(null);
   const { page, isOver } = useOver();
   const { pathname } = page;
+  const { key } = useLocation();
   const shown = useRef(pathname);
   useEffect(() => {
     if (shown.current !== pathname) {
-      content.current?.focus();
+      const title = content.current?.querySelector<HTMLElement>('[data-error-page] h1');
+      (title ?? content.current)?.focus();
     }
     shown.current = pathname;
   }, [pathname]);
@@ -260,252 +263,265 @@ function Workspace({
             </div>
           )}
           <main ref={content} id="content" tabIndex={-1} className="min-w-0 grow outline-none">
-            {plugins ? (
-              <PluginBlocksProvider plugins={plugins}>
-                <PluginQuestionsProvider plugins={plugins}>
-                  <CampaignStepsProvider plugins={plugins}>
-                    <Covered value={isOver}>
-                      <Routes location={page}>
-                        <Route index element={<DashboardPage account={<AccountMenu />} />} />
-                        <Route
-                          path="/settings"
-                          element={phone ? <SettingsIndex /> : <Navigate to={settings} replace />}
-                        />
-                        {settingsPages
-                          .filter(({ to, tabs }) => tabs.every((tab) => tab.to !== to))
-                          .map(({ to, tabs }) => (
+            <ErrorBoundary instead={(error) => <CrashedScreen error={error} />} retryOn={key}>
+              {plugins ? (
+                <PluginBlocksProvider plugins={plugins}>
+                  <PluginQuestionsProvider plugins={plugins}>
+                    <CampaignStepsProvider plugins={plugins}>
+                      <Covered value={isOver}>
+                        <Routes location={page}>
+                          <Route index element={<DashboardPage account={<AccountMenu />} />} />
+                          <Route
+                            path="/settings"
+                            element={phone ? <SettingsIndex /> : <Navigate to={settings} replace />}
+                          />
+                          {settingsPages
+                            .filter(({ to, tabs }) => tabs.every((tab) => tab.to !== to))
+                            .map(({ to, tabs }) => (
+                              <Route
+                                key={to}
+                                path={to}
+                                element={<Navigate to={sure(tabs[0]).to} replace />}
+                              />
+                            ))}
+                          {Object.entries(movedSettings).map(([from, to]) => (
                             <Route
-                              key={to}
-                              path={to}
-                              element={<Navigate to={sure(tabs[0]).to} replace />}
+                              key={from}
+                              path={`/settings/${from}/*`}
+                              element={<Moved to={to} />}
                             />
                           ))}
-                        {Object.entries(movedSettings).map(([from, to]) => (
                           <Route
-                            key={from}
-                            path={`/settings/${from}/*`}
-                            element={<Moved to={to} />}
+                            path="/settings/account"
+                            element={<AccountPage reload={reload} />}
                           />
-                        ))}
-                        <Route path="/settings/account" element={<AccountPage reload={reload} />} />
-                        <Route path="/settings/account/security" element={<SecurityPage />} />
-                        {user.may('contacts.view') && (
-                          <>
-                            <Route path="/contacts" element={<ContactsPage />} />
-                            <Route path="/contacts/new" element={<NewContact asPage />} />
-                            <Route path="/contacts/duplicates" element={<DuplicatesPage />} />
-                            <Route path="/contacts/merge/:one/:other" element={<MergePage />} />
-                            <Route
-                              path="/contacts/:id"
-                              element={<ContactPage canEmail={canEmail} />}
-                            />
-                            {user.may('contacts.edit') && (
-                              <>
-                                <Route path="/contacts/import" element={<ImportsPage />} />
-                                <Route path="/contacts/import/:id" element={<ImportPage />} />
-                              </>
-                            )}
-                          </>
-                        )}
-                        {user.may('scores.view') && (
-                          <>
-                            <Route path="/contacts/scores" element={<ScoresPage />} />
-                            <Route path="/contacts/scores/new" element={<NewScore asPage />} />
-                            <Route path="/contacts/scores/:id" element={<ScorePage />} />
-                          </>
-                        )}
-                        {user.may('segments.view') && (
-                          <>
-                            <Route path="/segments" element={<SegmentsPage />} />
-                            <Route path="/segments/new" element={<NewSegment asPage />} />
-                            <Route path="/segments/:id" element={<SegmentPage />} />
-                          </>
-                        )}
-                        {user.may('campaigns.view') && (
-                          <>
-                            <Route path="/campaigns" element={<CampaignsPage />} />
-                            <Route path="/campaigns/new" element={<NewCampaign asPage />} />
-                            <Route path="/campaigns/:id" element={<CampaignPage />} />
-                          </>
-                        )}
-                        {user.may('emails.view') && (
-                          <>
-                            <Route path="/emails" element={<EmailsPage />} />
-                            <Route
-                              path="/emails/new"
-                              element={
+                          <Route path="/settings/account/security" element={<SecurityPage />} />
+                          {user.may('contacts.view') && (
+                            <>
+                              <Route path="/contacts" element={<ContactsPage />} />
+                              <Route path="/contacts/new" element={<NewContact asPage />} />
+                              <Route path="/contacts/duplicates" element={<DuplicatesPage />} />
+                              <Route path="/contacts/merge/:one/:other" element={<MergePage />} />
+                              <Route
+                                path="/contacts/:id"
+                                element={<ContactPage canEmail={canEmail} />}
+                              />
+                              {user.may('contacts.edit') && (
                                 <>
-                                  <EmailsPage />
-                                  <NewEmailScreen />
+                                  <Route path="/contacts/import" element={<ImportsPage />} />
+                                  <Route path="/contacts/import/:id" element={<ImportPage />} />
                                 </>
-                              }
-                            />
-                            <Route path="/emails/:id" element={<EmailPage canEmail={canEmail} />} />
-                            <Route path="/emails/:id/compare" element={<ComparePage />} />
-                          </>
-                        )}
-                        {user.may('forms.view') && (
-                          <>
-                            <Route path="/forms" element={<FormsPage />} />
-                            <Route path="/forms/new" element={<NewForm asPage />} />
-                            <Route path="/forms/:id" element={<FormPage />} />
-                            {user.may('entries.view') && (
-                              <>
-                                <Route path="/forms/:id/entries" element={<EntriesPage />} />
-                                <Route path="/forms/:id/entries/:entry" element={<EntryPage />} />
-                              </>
-                            )}
-                          </>
-                        )}
-                        {user.may('pages.view') && (
-                          <>
-                            <Route path="/pages" element={<PagesPage />} />
-                            <Route path="/pages/new" element={<NewPage asPage />} />
-                            <Route path="/pages/:id" element={<PagePage />} />
-                          </>
-                        )}
-                        {maySeeLibrary(user) && <Route path="/library" element={<LibraryPage />} />}
-                        {user.may('categories.view') && (
-                          <>
-                            <Route path="/categories" element={<CategoriesPage />} />
-                            <Route path="/categories/:id" element={<CategoryPage />} />
-                          </>
-                        )}
-                        {user.may('patterns.view') && (
-                          <>
-                            <Route path="/patterns" element={<PatternsPage />} />
-                            <Route path="/patterns/:id" element={<PatternPage />} />
-                          </>
-                        )}
-                        {user.may('users.view') && (
-                          <Route
-                            path="/settings/users"
-                            element={<UsersPage canEmail={canEmail} reloadSession={reload} />}
-                          />
-                        )}
-                        {user.admin && (
-                          <>
+                              )}
+                            </>
+                          )}
+                          {user.may('scores.view') && (
+                            <>
+                              <Route path="/contacts/scores" element={<ScoresPage />} />
+                              <Route path="/contacts/scores/new" element={<NewScore asPage />} />
+                              <Route path="/contacts/scores/:id" element={<ScorePage />} />
+                            </>
+                          )}
+                          {user.may('segments.view') && (
+                            <>
+                              <Route path="/segments" element={<SegmentsPage />} />
+                              <Route path="/segments/new" element={<NewSegment asPage />} />
+                              <Route path="/segments/:id" element={<SegmentPage />} />
+                            </>
+                          )}
+                          {user.may('campaigns.view') && (
+                            <>
+                              <Route path="/campaigns" element={<CampaignsPage />} />
+                              <Route path="/campaigns/new" element={<NewCampaign asPage />} />
+                              <Route path="/campaigns/:id" element={<CampaignPage />} />
+                            </>
+                          )}
+                          {user.may('emails.view') && (
+                            <>
+                              <Route path="/emails" element={<EmailsPage />} />
+                              <Route
+                                path="/emails/new"
+                                element={
+                                  <>
+                                    <EmailsPage />
+                                    <NewEmailScreen />
+                                  </>
+                                }
+                              />
+                              <Route
+                                path="/emails/:id"
+                                element={<EmailPage canEmail={canEmail} />}
+                              />
+                              <Route path="/emails/:id/compare" element={<ComparePage />} />
+                            </>
+                          )}
+                          {user.may('forms.view') && (
+                            <>
+                              <Route path="/forms" element={<FormsPage />} />
+                              <Route path="/forms/new" element={<NewForm asPage />} />
+                              <Route path="/forms/:id" element={<FormPage />} />
+                              {user.may('entries.view') && (
+                                <>
+                                  <Route path="/forms/:id/entries" element={<EntriesPage />} />
+                                  <Route path="/forms/:id/entries/:entry" element={<EntryPage />} />
+                                </>
+                              )}
+                            </>
+                          )}
+                          {user.may('pages.view') && (
+                            <>
+                              <Route path="/pages" element={<PagesPage />} />
+                              <Route path="/pages/new" element={<NewPage asPage />} />
+                              <Route path="/pages/:id" element={<PagePage />} />
+                            </>
+                          )}
+                          {maySeeLibrary(user) && (
+                            <Route path="/library" element={<LibraryPage />} />
+                          )}
+                          {user.may('categories.view') && (
+                            <>
+                              <Route path="/categories" element={<CategoriesPage />} />
+                              <Route path="/categories/:id" element={<CategoryPage />} />
+                            </>
+                          )}
+                          {user.may('patterns.view') && (
+                            <>
+                              <Route path="/patterns" element={<PatternsPage />} />
+                              <Route path="/patterns/:id" element={<PatternPage />} />
+                            </>
+                          )}
+                          {user.may('users.view') && (
                             <Route
-                              path="/settings/users/roles"
-                              element={phone ? <RolesPage /> : <RolePage />}
+                              path="/settings/users"
+                              element={<UsersPage canEmail={canEmail} reloadSession={reload} />}
                             />
-                            <Route path="/settings/users/roles/:id" element={<RolePage />} />
-                          </>
-                        )}
-                        {user.may('fields.view') && (
-                          <Route path="/settings/contacts" element={<FieldsPage />} />
-                        )}
-                        {user.may('duplicates.view') && (
-                          <Route
-                            path="/settings/contacts/duplicate-rules"
-                            element={<DuplicateRulesPage />}
-                          />
-                        )}
-                        <Route path="/settings/bin" element={<BinPage />} />
-                        {user.may('themes.manage') && (
-                          <Route path="/settings/themes" element={<ThemesPage />} />
-                        )}
-                        {user.may('general.view') && (
-                          <>
-                            <Route path="/settings/general" element={<GeneralPage />} />
-                            <Route path="/settings/websites" element={<TrackingPage />} />
-                            <Route path="/settings/websites/forms" element={<FormSettingsPage />} />
-                            <Route path="/settings/server/commands" element={<CommandsPage />} />
-                          </>
-                        )}
-                        {user.admin && <Route path="/settings/server" element={<ServerPage />} />}
-                        {user.admin && (
-                          <Route
-                            path="/settings/email/test-mode"
-                            element={<TestModePage reloadSession={reload} />}
-                          />
-                        )}
-                        {(user.admin || user.may('general.view')) && (
-                          <Route path="/settings/server/network" element={<NetworkPage />} />
-                        )}
-                        {(user.may('mail.view') || user.may('general.view')) && (
-                          <Route path="/settings/email/defaults" element={<MailDefaultsPage />} />
-                        )}
-                        {user.may('mail.view') && (
-                          <>
+                          )}
+                          {user.admin && (
+                            <>
+                              <Route
+                                path="/settings/users/roles"
+                                element={phone ? <RolesPage /> : <RolePage />}
+                              />
+                              <Route path="/settings/users/roles/:id" element={<RolePage />} />
+                            </>
+                          )}
+                          {user.may('fields.view') && (
+                            <Route path="/settings/contacts" element={<FieldsPage />} />
+                          )}
+                          {user.may('duplicates.view') && (
                             <Route
-                              path="/settings/email"
-                              element={<MailPage reloadSession={reload} />}
+                              path="/settings/contacts/duplicate-rules"
+                              element={<DuplicateRulesPage />}
                             />
-                            {user.may('mail.edit') && (
-                              <>
-                                <Route
-                                  path="/settings/email/services/new"
-                                  element={<NewServicePage reloadSession={reload} />}
-                                />
-                                <Route
-                                  path="/settings/email/senders/new"
-                                  element={<NewSenderPage reloadSession={reload} />}
-                                />
-                              </>
-                            )}
+                          )}
+                          <Route path="/settings/bin" element={<BinPage />} />
+                          {user.may('themes.manage') && (
+                            <Route path="/settings/themes" element={<ThemesPage />} />
+                          )}
+                          {user.may('general.view') && (
+                            <>
+                              <Route path="/settings/general" element={<GeneralPage />} />
+                              <Route path="/settings/websites" element={<TrackingPage />} />
+                              <Route
+                                path="/settings/websites/forms"
+                                element={<FormSettingsPage />}
+                              />
+                              <Route path="/settings/server/commands" element={<CommandsPage />} />
+                            </>
+                          )}
+                          {user.admin && <Route path="/settings/server" element={<ServerPage />} />}
+                          {user.admin && (
                             <Route
-                              path="/settings/email/services/:id"
-                              element={<ServicePage reloadSession={reload} />}
+                              path="/settings/email/test-mode"
+                              element={<TestModePage reloadSession={reload} />}
                             />
+                          )}
+                          {(user.admin || user.may('general.view')) && (
+                            <Route path="/settings/server/network" element={<NetworkPage />} />
+                          )}
+                          {(user.may('mail.view') || user.may('general.view')) && (
+                            <Route path="/settings/email/defaults" element={<MailDefaultsPage />} />
+                          )}
+                          {user.may('mail.view') && (
+                            <>
+                              <Route
+                                path="/settings/email"
+                                element={<MailPage reloadSession={reload} />}
+                              />
+                              {user.may('mail.edit') && (
+                                <>
+                                  <Route
+                                    path="/settings/email/services/new"
+                                    element={<NewServicePage reloadSession={reload} />}
+                                  />
+                                  <Route
+                                    path="/settings/email/senders/new"
+                                    element={<NewSenderPage reloadSession={reload} />}
+                                  />
+                                </>
+                              )}
+                              <Route
+                                path="/settings/email/services/:id"
+                                element={<ServicePage reloadSession={reload} />}
+                              />
+                              <Route
+                                path="/settings/email/senders/:id"
+                                element={<SenderPage reloadSession={reload} />}
+                              />
+                            </>
+                          )}
+                          {user.may('apps.view') && (
+                            <>
+                              <Route path="/settings/api" element={<AppsPage />} />
+                              {user.may('apps.edit') && (
+                                <Route path="/settings/api/new" element={<NewAppPage />} />
+                              )}
+                              <Route path="/settings/api/:id" element={<AppPage />} />
+                            </>
+                          )}
+                          {user.may('plugins.view') && (
                             <Route
-                              path="/settings/email/senders/:id"
-                              element={<SenderPage reloadSession={reload} />}
+                              path="/settings/plugins"
+                              element={<PluginsPage plugins={plugins} />}
                             />
-                          </>
-                        )}
-                        {user.may('apps.view') && (
-                          <>
-                            <Route path="/settings/api" element={<AppsPage />} />
-                            {user.may('apps.edit') && (
-                              <Route path="/settings/api/new" element={<NewAppPage />} />
-                            )}
-                            <Route path="/settings/api/:id" element={<AppPage />} />
-                          </>
-                        )}
-                        {user.may('plugins.view') && (
+                          )}
                           <Route
-                            path="/settings/plugins"
-                            element={<PluginsPage plugins={plugins} />}
+                            path="/settings/plugins/:plugin/:key?"
+                            element={<PluginSettingsPage />}
                           />
-                        )}
-                        <Route
-                          path="/settings/plugins/:plugin/:key?"
-                          element={<PluginSettingsPage />}
-                        />
-                        {user.may('activity.view') && (
-                          <Route path="/settings/activity" element={<ActivityPage />} />
-                        )}
-                        {withScreen.map((plugin) => (
-                          <Route
-                            key={plugin.id}
-                            path={`/plugins/${plugin.id}/*`}
-                            element={<PluginScreen key={plugin.id} plugin={plugin} />}
-                          />
-                        ))}
-                        <Route path="*" element={<Page title={text.noPage} back="/" />} />
-                      </Routes>
-                    </Covered>
-                    {/* What opens as a dialog over the page. By itself, it is a page above. */}
-                    {isOver && (
-                      <Routes>
-                        <Route path="/contacts/new" element={<NewContact />} />
-                        <Route path="/contacts/scores/new" element={<NewScore />} />
-                        <Route path="/segments/new" element={<NewSegment />} />
-                        <Route path="/campaigns/new" element={<NewCampaign />} />
-                        <Route path="/emails/new" element={<NewEmailScreen />} />
-                        <Route path="/forms/new" element={<NewForm />} />
-                        <Route path="/pages/new" element={<NewPage />} />
-                      </Routes>
-                    )}
-                  </CampaignStepsProvider>
-                </PluginQuestionsProvider>
-              </PluginBlocksProvider>
-            ) : (
-              <div className="p-14 max-sm:p-4">
-                <Content {...loaded}>{() => null}</Content>
-              </div>
-            )}
+                          {user.may('activity.view') && (
+                            <Route path="/settings/activity" element={<ActivityPage />} />
+                          )}
+                          {withScreen.map((plugin) => (
+                            <Route
+                              key={plugin.id}
+                              path={`/plugins/${plugin.id}/*`}
+                              element={<PluginScreen key={plugin.id} plugin={plugin} />}
+                            />
+                          ))}
+                          <Route path="*" element={<NotHere />} />
+                        </Routes>
+                      </Covered>
+                      {/* What opens as a dialog over the page. By itself, it is a page above. */}
+                      {isOver && (
+                        <Routes>
+                          <Route path="/contacts/new" element={<NewContact />} />
+                          <Route path="/contacts/scores/new" element={<NewScore />} />
+                          <Route path="/segments/new" element={<NewSegment />} />
+                          <Route path="/campaigns/new" element={<NewCampaign />} />
+                          <Route path="/emails/new" element={<NewEmailScreen />} />
+                          <Route path="/forms/new" element={<NewForm />} />
+                          <Route path="/pages/new" element={<NewPage />} />
+                        </Routes>
+                      )}
+                    </CampaignStepsProvider>
+                  </PluginQuestionsProvider>
+                </PluginBlocksProvider>
+              ) : (
+                <div className="p-14 max-sm:p-4">
+                  <Content {...loaded}>{() => null}</Content>
+                </div>
+              )}
+            </ErrorBoundary>
           </main>
         </div>
         {phone && <PhoneMenu categories={menu} onFind={find.show} />}

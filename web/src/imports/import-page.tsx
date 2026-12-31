@@ -76,6 +76,7 @@ export function ImportPage() {
       ) : (
         <Content
           state={answer.state === 'ready' ? about.state : answer.state}
+          offline={answer.offline || about.offline}
           data={data && about.data && { one: data, about: about.data }}
           onRetry={() => {
             answer.onRetry();

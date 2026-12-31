@@ -1,25 +1,21 @@
 import { lazy, Suspense, useState } from 'react';
+import { useLocation } from 'react-router';
 
-import { Loading, Notice, useWords } from '@vocator/ui-kit';
+import { Loading } from '@vocator/ui-kit';
 
 import type { Plugin } from './app.tsx';
 import { ErrorBoundary } from './error-boundary.tsx';
+import { CrashedScreen } from './error-page.tsx';
 import { sure } from './sure.ts';
-import { words } from './words.ts';
 
 /** Fetches a plugin's screen from the server and shows it. */
 export function PluginScreen({ plugin }: { plugin: Plugin }) {
   const [Screen] = useState(() => lazy(() => import(/* @vite-ignore */ sure(plugin.screen))));
-  const text = useWords(words);
+  const { key } = useLocation();
   return (
     <ErrorBoundary
-      instead={
-        <div className="p-14 max-sm:p-4">
-          <Notice tone="bad" title={text.screenFailed(plugin.title)}>
-            {text.screenFailedText}
-          </Notice>
-        </div>
-      }
+      instead={(error) => <CrashedScreen error={error} plugin={plugin.title} />}
+      retryOn={key}
     >
       {plugin.style && <link rel="stylesheet" href={plugin.style} precedence="default" />}
       <Suspense

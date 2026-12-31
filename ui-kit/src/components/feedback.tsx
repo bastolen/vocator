@@ -223,6 +223,8 @@ export interface ContentProps<T> {
   empty?: ReactNode;
   /** What went wrong, in words that help. */
   problem?: ReactNode;
+  /** Vocator itself did not answer. It then says so, instead of `problem`. */
+  offline?: boolean;
   /** Loads it again. */
   onRetry?: () => void;
   /** The list or the form. It is only called once everything is there. */
@@ -239,6 +241,7 @@ export function Content<T>({
   kind = 'list',
   empty,
   problem,
+  offline,
   onRetry,
   children,
 }: ContentProps<T>) {
@@ -259,7 +262,11 @@ export function Content<T>({
       className="min-w-0 rounded-control outline-offset-4"
     >
       {state === 'loading' && <Loading kind={kind} />}
-      {state === 'failed' && <Failed onRetry={onRetry && retry}>{problem}</Failed>}
+      {state === 'failed' && (
+        <Failed title={offline ? text.offlineTitle : undefined} onRetry={onRetry && retry}>
+          {offline ? text.offlineText : problem}
+        </Failed>
+      )}
       {state === 'no-access' && <NoAccess />}
       {state === 'empty' && (empty ?? <Empty title={text.emptyTitle} />)}
       {state === 'ready' && children(data as T)}

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
-import { api, ApiError, useApi, type Contact } from '@vocator/plugin-kit/screen';
+import { api, ApiError, useApi, type Contact, isOffline } from '@vocator/plugin-kit/screen';
 import type { BounceReason } from '@vocator/plugin-kit/server';
 import { useWords } from '@vocator/ui-kit';
 
@@ -122,6 +122,7 @@ export function useSearch(search: Search, isReady = true) {
       [400, 403, 404].includes(failed.status),
     /** Whether the list is what someone asked for last. */
     current: of === wanted,
+    offline: isOffline(failed),
     state: failed ? ('failed' as const) : data ? ('ready' as const) : ('loading' as const),
   };
 }

@@ -26,7 +26,7 @@ export function DuplicatesOfImport({ one, fields }: { one: OneImport; fields: Co
   const nameOf = useNameOf();
   const explain = useReasons(fields);
   const path = `/imports/${one.id}/duplicates`;
-  const { rows, more, state, showMore } = useRows<Pair>(async (before) => {
+  const { rows, more, state, offline, showMore } = useRows<Pair>(async (before) => {
     const { pairs, more } = await api<{ pairs: Pair[]; more: boolean }>(
       `${path}?skip=${before.length}`,
     );
@@ -67,7 +67,7 @@ export function DuplicatesOfImport({ one, fields }: { one: OneImport; fields: Co
         <p className="text-text-muted">
           {text.pairsText} {isHidden && text.pairsHidden}
         </p>
-        <Content state={rows ? 'ready' : state} data={rows} onRetry={showMore}>
+        <Content state={rows ? 'ready' : state} offline={offline} data={rows} onRetry={showMore}>
           {(rows) =>
             rows.length > 0 && (
               <Table

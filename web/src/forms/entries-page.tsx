@@ -9,7 +9,7 @@ import {
 import { useCallback, useEffect, useId, useState } from 'react';
 import { useParams } from 'react-router';
 
-import { api, useUser } from '@vocator/plugin-kit/screen';
+import { api, useUser, isOffline } from '@vocator/plugin-kit/screen';
 import {
   Button,
   Content,
@@ -280,7 +280,7 @@ export function EntriesPage() {
               </Stack>
             </section>
           )}
-          <Content state={found.state} data={data} onRetry={found.onRetry}>
+          <Content state={found.state} offline={found.offline} data={data} onRetry={found.onRetry}>
             {({ entries, total, pageSize }) =>
               !total ? (
                 isFiltered ? (
@@ -526,6 +526,7 @@ function useEntries(form: string, search: Search) {
   const { data, failed, of } = answer;
   return {
     ...{ data, onRetry, reload, current: of === wanted },
+    offline: isOffline(failed),
     state: failed ? ('failed' as const) : data ? ('ready' as const) : ('loading' as const),
   };
 }

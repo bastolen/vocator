@@ -68,7 +68,7 @@ const isFromCompose = (env: Env, name: string) =>
     // Your own PostgreSQL has its address in .env, and the one in Docker only its password.
     (name === 'DATABASE_URL' && Boolean(env.DATABASE_PASSWORD)));
 
-const { version } = JSON.parse(
+export const { version } = JSON.parse(
   readFileSync(new URL('../../package.json', import.meta.url), 'utf8'),
 ) as { version: string };
 const startedAt = new Date(Date.now() - process.uptime() * 1000);

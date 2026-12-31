@@ -45,6 +45,7 @@ import { createBin, putInBin, type BinKind } from './bin.ts';
 import { createMailboxes } from './bounce-mailbox.ts';
 import { createBounces } from './bounces.ts';
 import { createBroadcasts } from './broadcasts.ts';
+import { createBrokenPage, wantsPage, type BrokenPage } from './broken-page.ts';
 import { brokenSegments } from './broken-segments.ts';
 import { createBulkChanges, type ContactActions } from './bulk-changes.ts';
 import { toPluginStart, type PluginStarts } from './campaign-plugin-starts.ts';
@@ -66,6 +67,7 @@ import {
   type FieldTypes,
 } from './contact-fields.ts';
 import { contactsRouter, contactWasActive, currentId } from './contacts.ts';
+import { crashesRouter } from './crashes.ts';
 import { coreAttention, coreParts } from './dashboard-parts.ts';
 import { createDashboard, type Source } from './dashboard.ts';
 import { compareTables, migrate, sayChanges } from './database.ts';
@@ -303,6 +305,8 @@ export async function createApp({
     app.use(log);
   }
   app.use(securityHeaders(publicUrl, webDir));
+  const brokenPage = createBrokenPage(db, pageSite);
+  await brokenPage.refresh();
 
   // Before the landing pages get an address of their own, Vocator checks that it is behind it.
   app.get(checkPath, (request, response) => {
@@ -473,6 +477,14 @@ export async function createApp({
   await retirePluginThemes(db, installed);
   const groups = listPermissions(installed);
   const allow = createAllow(groups);
+  api.use('/crashes', crashesRouter({ allow }));
+  // These can change the default theme, which that page has the look of.
+  api.use(['/themes', '/bin'], ({ method }, response, next) => {
+    if (method !== 'GET') {
+      response.on('finish', () => void brokenPage.refresh());
+    }
+    next();
+  });
   api.put('/account', allow('signed-in'), auth.changeAccount);
   api.put('/account/mode', allow('signed-in'), auth.changeMode);
   api.use('/account/email-request', ownEmailRequestRouter({ db, auth, allow, mail, publicUrl }));
@@ -1317,7 +1329,7 @@ export async function createApp({
     }
     response.status(404).json({ message: 'Not found' });
   });
-  app.use(handleError);
+  app.use(createErrorHandler(brokenPage));
 
   return Object.assign(app, {
     /** The names of the plugins that did not start. */
@@ -1370,23 +1382,29 @@ const mostKeys = 50;
 /** Express refuses a request of more than 100 kB itself, without a code for the screens. */
 const tooLarge = ({ status }: { status: number }) => (status === 413 ? 'too-large' : undefined);
 
-const handleError: ErrorRequestHandler = (error, _request, response, next) => {
-  if (response.headersSent) {
-    return next(error);
-  }
-  response.locals.problem = error.message;
-  // Input that does not match its Zod schema. Plugins bring their own Zod, so look at the name.
-  if (error.name === 'ZodError') {
-    return response
-      .status(400)
-      .json({ message: 'Check your input.', code: 'check-input', issues: error.issues });
-  }
-  if (error.status >= 400 && error.status < 500) {
-    const { message, code = tooLarge(error), wait, issues } = error;
-    return response.status(error.status).json({ message, code, wait, issues });
-  }
-  console.error(error);
-  response
-    .status(500)
-    .json({ message: 'Something went wrong. The log of Vocator says more.', code: 'server-error' });
-};
+const createErrorHandler =
+  (brokenPage: BrokenPage): ErrorRequestHandler =>
+  (error, request, response, next) => {
+    if (response.headersSent) {
+      return next(error);
+    }
+    response.locals.problem = error.message;
+    // Input that does not match its Zod schema. Plugins bring their own Zod, so look at the name.
+    if (error.name === 'ZodError') {
+      return response
+        .status(400)
+        .json({ message: 'Check your input.', code: 'check-input', issues: error.issues });
+    }
+    if (error.status >= 400 && error.status < 500) {
+      const { message, code = tooLarge(error), wait, issues } = error;
+      return response.status(error.status).json({ message, code, wait, issues });
+    }
+    console.error(error);
+    if (wantsPage(request)) {
+      return brokenPage.send(request, response, 500);
+    }
+    response.status(500).json({
+      message: 'Something went wrong. The log of Vocator says more.',
+      code: 'server-error',
+    });
+  };

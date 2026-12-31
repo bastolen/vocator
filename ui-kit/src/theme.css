@@ -148,6 +148,14 @@
   --color-line-fifth: light-dark(#8a5cf0, #b07cf0);
   --color-line-sixth: light-dark(#d0453a, #e0605a);
 
+  /* Dot */
+  /* What Dot wears. */
+  --color-dot: light-dark(#4a0d2b, #a93a6c);
+  /* What lies next to Dot, such as a plug. */
+  --color-dot-soft: light-dark(#8e1b4f, #d977a3);
+  /* The shadow under Dot. */
+  --color-dot-shade: light-dark(#f1e9ed, #33202a);
+
   /* Corners. rounded-full is only for people. */
   /* Tags, status labels and checkboxes. */
   --radius-tag: 5px;
@@ -208,6 +216,9 @@
     --color-on-success-tint: #155549;
     --color-on-warning-tint: #6b4405;
     --color-on-danger-tint: #8f2b08;
+    --color-dot: #fbefec;
+    --color-dot-soft: #f8cfc6;
+    --color-dot-shade: #390820;
   }
   /* A menu or a dialog that opens on wine goes back to the values from the top of this file. */
   [data-surface='white'] {
@@ -233,6 +244,9 @@
     --color-on-success-tint: light-dark(#155549, #9cdccb);
     --color-on-warning-tint: light-dark(#6b4405, #f3c878);
     --color-on-danger-tint: light-dark(#8f2b08, #ff9a9a);
+    --color-dot: light-dark(#4a0d2b, #a93a6c);
+    --color-dot-soft: light-dark(#8e1b4f, #d977a3);
+    --color-dot-shade: light-dark(#f1e9ed, #33202a);
   }
 
   body,

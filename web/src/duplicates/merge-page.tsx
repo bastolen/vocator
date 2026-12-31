@@ -84,7 +84,12 @@ function LoadedPair({ ids }: { ids: Two<string> }) {
           {text.mergeGoneText}
         </Empty>
       ) : (
-        <Content state={failed ? 'failed' : 'loading'} data={undefined} onRetry={reload}>
+        <Content
+          state={failed ? 'failed' : 'loading'}
+          offline={failed?.offline}
+          data={undefined}
+          onRetry={reload}
+        >
           {() => null}
         </Content>
       )}

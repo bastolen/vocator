@@ -8,6 +8,7 @@ import { LanguageProvider, Toasts } from '@vocator/ui-kit';
 
 import { App } from './app.tsx';
 import { CategoryToolsProvider } from './categories/tools.tsx';
+import { CatchAll } from './error-screen.tsx';
 import { LoginApp } from './login/app.tsx';
 import { isWorkspace } from './session.tsx';
 import './style.css';
@@ -23,8 +24,9 @@ const router = createBrowserRouter(
   [
     {
       path: '*',
+      // The router catches what crashes inside it with a page of its own, so this comes first.
       element: (
-        <>
+        <CatchAll>
           {loggedIn ? (
             <CategoryToolsProvider>
               <App />
@@ -33,7 +35,7 @@ const router = createBrowserRouter(
             <LoginApp />
           )}
           <Toasts />
-        </>
+        </CatchAll>
       ),
     },
   ],
@@ -50,9 +52,11 @@ if (CSS.supports('-webkit-touch-callout', 'none')) {
 
 createRoot(sure(document.getElementById('root'))).render(
   <StrictMode>
-    <LanguageProvider>
-      <RouterProvider router={router} />
-    </LanguageProvider>
+    <CatchAll>
+      <LanguageProvider>
+        <RouterProvider router={router} />
+      </LanguageProvider>
+    </CatchAll>
   </StrictMode>,
 );
 
