@@ -180,6 +180,15 @@
         }
       }
     ],
+    "scoreRules": [
+      {
+        "key": "points",
+        "title": "Gets a test point",
+        "titles": {
+          "nl": "Krijgt een testpunt"
+        }
+      }
+    ],
     "campaignStarts": [
       {
         "key": "points",

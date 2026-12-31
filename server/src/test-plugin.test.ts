@@ -285,6 +285,20 @@ test('its points are in the timeline, the column, the rules and the dashboard', 
   expect(columns.flat()).not.toContain('test-plugin:used');
 });
 
+test('a rule of a score gives points for its points, on the line that it adds', async () => {
+  const { scores } = await read('/scores');
+  const rule = { kind: 'test-plugin:points', points: 5, often: 'day' };
+  const change = { method: 'PATCH', json: { rules: { saved: [rule] } } };
+  await read(`/scores/${scores[0].id}`, change);
+  const id = await makeContact({ email: 'scored@example.com' });
+  await own(`/contacts/${id}/points`, {});
+  await own(`/contacts/${id}/points`, {});
+  const lines = (await eventsOf(id)).flatMap(({ kind, details }) =>
+    details.points ? [[kind, details.points]] : [],
+  );
+  expect(lines).toEqual([['test-plugin:points', [{ title: 'Engagement', add: 5 }]]]);
+});
+
 test('its choice in the menu of the planned line ends the points', async () => {
   const id = await makeContact({ email: 'ended@example.com' });
   await own(`/contacts/${id}/points`, {});
