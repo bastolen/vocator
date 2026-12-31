@@ -1,10 +1,19 @@
 import express, { Router, type Request, type RequestHandler } from 'express';
-import { sql, type ColumnType, type Generated, type Kysely } from 'kysely';
+import {
+  sql,
+  type ColumnType,
+  type Generated,
+  type Kysely,
+  type RawBuilder,
+  type SqlBool,
+} from 'kysely';
 import { z } from 'zod';
 
 import type { Database, PluginContext } from '@vocator/plugin-kit/server';
 
 import { record, type Kind } from './activity.ts';
+import { putInBin, type BinKind, freeName } from './bin.ts';
+import { byPerson } from './by.ts';
 import { newContent, Words, type Content } from './email-content.ts';
 import { fillHtml, render } from './email-render.ts';
 import { ownLook, type Theme } from './email-style.ts';
@@ -50,6 +59,8 @@ declare module '@vocator/plugin-kit/server' {
       content: Content;
       createdBy: string | null;
       createdAt: Generated<Date>;
+      /** It is in the bin. */
+      deletedAt: ColumnType<Date | null, never, Date | RawBuilder<Date> | null>;
     };
   }
 }
@@ -97,9 +108,10 @@ export function themesRouter({ db, allow, plugins }: Options & { plugins: Plugin
       .select(['themes.id', 'theme', 'isDefault', 'changedAt', 'users.name as changedBy'])
       .select('plugin')
       .select(
-        sql<number>`(select count(*)::int from emails where draft->>'theme' = themes.id::text)`.as(
-          'emails',
-        ),
+        sql<number>`(
+          select count(*)::int from emails
+          where draft->>'theme' = themes.id::text and deleted_at is null
+        )`.as('emails'),
       )
       .select(
         sql<number>`(select count(*)::int from pages where draft->>'theme' = themes.id::text)`.as(
@@ -123,6 +135,7 @@ export function themesRouter({ db, allow, plugins }: Options & { plugins: Plugin
       .select(['emailTemplates.id', 'emailTemplates.name', 'themeId', 'createdBy'])
       .select(['themes.name as theme', 'themes.id as usedId', 'users.name as maker'])
       .select(sql<boolean>`themes.deleted_at is not null`.as('isDeleted'))
+      .where('emailTemplates.deletedAt', 'is', null)
       .orderBy((row) => row.fn('lower', ['emailTemplates.name']))
       .execute();
     const own = {
@@ -158,6 +171,7 @@ export function themesRouter({ db, allow, plugins }: Options & { plugins: Plugin
       .selectFrom(kind)
       .select(sql<number>`count(*)::int`.as('count'))
       .where(sql`draft->>'theme'`, 'is', null)
+      .$if(kind === 'emails', (all) => all.where(sql<SqlBool>`deleted_at is null`))
       .executeTakeFirstOrThrow();
     return count;
   }
@@ -343,6 +357,7 @@ export function templatesRouter({ db, allow, maker }: Options & { maker: Maker }
         .selectFrom('emails')
         .select(['name', 'draft', 'revision'])
         .where('id', '=', emailId)
+        .where('deletedAt', 'is', null)
         .executeTakeFirst();
       if (!email) {
         throw fail(404, 'This email does not exist.', 'no-email');
@@ -372,15 +387,17 @@ export function templatesRouter({ db, allow, maker }: Options & { maker: Maker }
       throw notAllowed();
     }
   });
-  /** Of someone else, only for whoever manages themes. Those of a theme go with the theme. */
+  /** In the bin. Of someone else, only for whoever manages themes. Those of a theme go with the theme. */
   router.delete('/:id', mayDelete, async (request, response) => {
     const { id } = Id.parse(request.params);
     const { user } = request;
     await db.transaction().execute(async (transaction) => {
       const template = await transaction
-        .deleteFrom('emailTemplates')
+        .updateTable('emailTemplates')
+        .set({ deletedAt: sql<Date>`now()` })
         .where('id', '=', id)
         .where('themeId', 'is', null)
+        .where('deletedAt', 'is', null)
         .returning(['name', 'createdBy'])
         .executeTakeFirst();
       if (!template) {
@@ -389,13 +406,46 @@ export function templatesRouter({ db, allow, maker }: Options & { maker: Maker }
       if (!user.may('themes.manage') && template.createdBy !== user.id) {
         throw notAllowed();
       }
-      await write(transaction, request, 'template.deleted', { id, name: template.name });
+      const { name, createdBy: ownerId } = template;
+      await putInBin(transaction, { kind: 'template', id, name, ownerId }, byPerson(request));
+      await write(transaction, request, 'template.deleted', { id, name });
     });
     response.json({ id });
   });
 
   return router;
 }
+
+/** Two templates with one name would look the same in a list, so a restored one can get a number. */
+export const templateInBin: BinKind = {
+  ...{ id: 'template', permission: 'themes.manage', ownPermission: 'emails.edit' },
+  async restore(db, id) {
+    // Someone who saves a template with this name at the same moment waits.
+    await sql`lock table email_templates in share row exclusive mode`.execute(db);
+    const { name } = await db
+      .selectFrom('emailTemplates')
+      .select('name')
+      .where('id', '=', id)
+      .executeTakeFirstOrThrow();
+    const others = await db
+      .selectFrom('emailTemplates')
+      .select('name')
+      .where('themeId', 'is', null)
+      .where('deletedAt', 'is', null)
+      .execute();
+    const free = freeName(
+      name,
+      others.map(({ name }) => name),
+    );
+    await db
+      .updateTable('emailTemplates')
+      .set({ deletedAt: null, name: free })
+      .where('id', '=', id)
+      .execute();
+    return free;
+  },
+  erase: (db, id) => db.deleteFrom('emailTemplates').where('id', '=', id).execute(),
+};
 
 /**
  * What a new email starts with: a template, or empty with this theme. Without a choice, that is the
@@ -411,6 +461,7 @@ export async function startContent(
       .selectFrom('emailTemplates')
       .select(['name', 'content'])
       .where('id', '=', templateId)
+      .where('deletedAt', 'is', null)
       .executeTakeFirst();
     if (!template) {
       throw fail(404, 'This template does not exist.', 'no-template');

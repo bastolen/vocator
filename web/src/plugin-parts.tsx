@@ -209,6 +209,12 @@ export function useContactActions() {
     );
 }
 
+/** What the plugins that run now put in the bin. */
+export function usePluginBinKinds() {
+  const { plugins } = useContext(PartsContext);
+  return plugins.filter(({ error }) => !error).flatMap(({ binKinds = [] }) => binKinds);
+}
+
 /** What plugins can do after someone sent a form. Not everyone may add each of them. */
 export function useFormActionKinds() {
   const { plugins } = useContext(PartsContext);

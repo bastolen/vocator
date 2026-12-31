@@ -141,6 +141,7 @@ export function formsRouter(options: Options) {
             .selectFrom('emails')
             .select(['id', 'name'])
             .where('publishedRevision', 'is not', null)
+            .where('deletedAt', 'is', null)
             .orderBy((row) => row.fn('lower', ['name']))
             .execute()
         : [],

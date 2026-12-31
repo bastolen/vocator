@@ -668,6 +668,7 @@ write_crontab() {
   line '0 3 * * *' 0 cleanup:run
   line '30 3 * * *' 0 form:entry:clean-up
   line '45 3 * * *' 0 visit:clean-up
+  line '0 4 * * *' 0 bin:clean-up
   line '30 7 * * *' 0 domain:check
   line '0 8 * * *' 0 api:app:notify
 }

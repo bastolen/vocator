@@ -41,6 +41,7 @@ import { openAllowedHosts } from './allowed-hosts.ts';
 import { tellAboutApps } from './app-notices.ts';
 import { appsRouter } from './apps.ts';
 import { createAuth } from './auth.ts';
+import { createBin, putInBin, type BinKind } from './bin.ts';
 import { createMailboxes } from './bounce-mailbox.ts';
 import { createBounces } from './bounces.ts';
 import { createBroadcasts } from './broadcasts.ts';
@@ -56,7 +57,12 @@ import { copyCategories, forgetItem } from './category-links.ts';
 import { commandsRouter } from './commands-routes.ts';
 import type { Terminal } from './config.ts';
 import { addEvent } from './contact-events.ts';
-import { addPluginField, contactFieldsRouter, type FieldTypes } from './contact-fields.ts';
+import {
+  addPluginField,
+  contactFieldsRouter,
+  fieldInBin,
+  type FieldTypes,
+} from './contact-fields.ts';
 import { contactsRouter, contactWasActive, currentId } from './contacts.ts';
 import { coreAttention, coreParts } from './dashboard-parts.ts';
 import { createDashboard, type Source } from './dashboard.ts';
@@ -75,7 +81,7 @@ import { createPacer, openPace } from './email-pace.ts';
 import { emailRequestsRouter, ownEmailRequestRouter } from './email-requests.ts';
 import { emailResultsRouter } from './email-results.ts';
 import type { EmailCheck } from './email-warnings.ts';
-import { emailsRouter } from './emails.ts';
+import { emailInBin, emailsRouter } from './emails.ts';
 import { fail } from './errors.ts';
 import { exportRouter, type ExportFormats } from './export-contacts.ts';
 import { createFormActions } from './form-actions.ts';
@@ -116,6 +122,7 @@ import {
   type PluginCampaignStart,
   type PluginEditorBlock,
   type PluginComparison,
+  type PluginBinKind,
   type PluginContactAction,
   type PluginFormAction,
   type PluginContactEvent,
@@ -145,7 +152,7 @@ import { sure } from './sure.ts';
 import { noticeTestMode } from './test-mode-end.ts';
 import { testModeRouter } from './test-mode-routes.ts';
 import { openTestMode } from './test-mode.ts';
-import { templatesRouter, themesRouter } from './themes.ts';
+import { templateInBin, templatesRouter, themesRouter } from './themes.ts';
 import { openTimeZone } from './time-zone.ts';
 import { timelineRouter } from './timeline.ts';
 import { scriptPath } from './tracking-place.ts';
@@ -213,6 +220,8 @@ interface PluginInfo {
   contactEvents: PluginContactEvent[];
   /** What someone can do with many contacts at once. */
   contactActions: PluginContactAction[];
+  /** What it puts in the bin. */
+  binKinds: PluginBinKind[];
   formActions: PluginFormAction[];
   exportFormats: PluginExportFormat[];
   error: string | null;
@@ -574,6 +583,9 @@ export async function createApp({
   // Plugins start later, and add their kinds then.
   const categoryKinds = createCategoryKinds();
   api.use('/categories', categoriesRouter({ db, allow, kinds: categoryKinds }));
+  const bin = createBin({ db, allow });
+  [emailInBin, templateInBin, fieldInBin(checkNow)].forEach(bin.add);
+  api.use('/bin', bin.router);
   api.use('/pictures', picturesRouter({ db, allow }));
   api.use('/themes', themesRouter({ db, allow, plugins: installed }));
   api.use('/templates', templatesRouter({ db, allow, maker }));
@@ -588,7 +600,7 @@ export async function createApp({
     ...{ db, allow, timeZone: zone },
     ...{
       parts: coreParts(activityDays, installed),
-      attention: coreAttention(domains, tracking.read),
+      attention: coreAttention(domains, tracking.read, maker.plugins),
     },
   });
   api.use('/dashboard', dashboard.router);
@@ -670,6 +682,7 @@ export async function createApp({
       fieldTypes: ownTypes,
       contactEvents,
       contactActions,
+      binKinds,
       formActions: ownFormActions,
       exportFormats,
       mergeSources,
@@ -685,6 +698,7 @@ export async function createApp({
     const checks = new Map<string, FieldCheck>();
     const runs = new Map<string, ContactAction>();
     const formRuns = new Map<string, FormActionRun>();
+    const ownBin = new Map<string, Pick<BinKind, 'restore' | 'erase'>>();
     const writers = new Map<string, ExportFormat>();
     const ownWays = new Map<string, Comparison>();
     const values = new Map<string, PluginRule>();
@@ -722,6 +736,11 @@ export async function createApp({
           if (!rule || (rule.kind === 'event') !== isEvent) {
             const type = isEvent ? ' with the type "event"' : '';
             throw new Error(`"${key}" is not under "rules"${type} in the package.json.`);
+          }
+        };
+        const checkBinKind = (key: string) => {
+          if (!binKinds.some((known) => known.key === key)) {
+            throw new Error(`"${key}" is not under "binKinds" in the package.json.`);
           }
         };
         const own = new Map<string, EmailBlock<Unchecked>>();
@@ -835,6 +854,14 @@ export async function createApp({
               throw new Error(`"${key}" is not under "contactActions" in the package.json.`);
             }
             runs.set(key, run);
+          },
+          addBinKind(key, kind) {
+            checkBinKind(key);
+            ownBin.set(key, kind);
+          },
+          moveToBin(db, { kind, userId, ...item }) {
+            checkBinKind(kind);
+            return putInBin(db, { ...item, kind: `${id}:${kind}` }, { userId });
           },
           addFormAction(key, run) {
             if (!ownFormActions.some((known) => known.key === key)) {
@@ -1016,6 +1043,10 @@ export async function createApp({
         if (noAction) {
           throw new Error(`server.ts does not add the action "${noAction.title}".`);
         }
+        const noKind = binKinds.find(({ key }) => !ownBin.has(key));
+        if (noKind) {
+          throw new Error(`server.ts does not add the kind "${noKind.title}" for the bin.`);
+        }
         const noFormAction = ownFormActions.find(({ key }) => !formRuns.has(key));
         if (noFormAction) {
           throw new Error(`server.ts does not add the form action "${noFormAction.title}".`);
@@ -1095,6 +1126,9 @@ export async function createApp({
       for (const { key, permission } of contactActions) {
         actions.set(`${id}:${key}`, { permission, run: sure(runs.get(key)) });
       }
+      for (const { key, title, titles, permission } of binKinds) {
+        bin.add({ ...sure(ownBin.get(key)), id: `${id}:${key}`, title, titles, permission });
+      }
       for (const { key, permission, needsContact, fields } of ownFormActions) {
         formActions.add(id, key, {
           permission,
@@ -1153,6 +1187,7 @@ export async function createApp({
       importSources: ownSources,
       contactEvents,
       contactActions,
+      binKinds,
       formActions: ownFormActions,
       exportFormats,
       error,
@@ -1214,6 +1249,8 @@ export async function createApp({
     /** Deletes old visits and anonymous visitors, for the command `visit:clean-up`. */
     cleanUpVisits: async (signal: AbortSignal, log: Pick<Console, 'log'>) =>
       cleanUpVisits(db, await tracking.read(), signal, log),
+    /** Deletes for good what is in the bin for too long, for the command `bin:clean-up`. */
+    cleanUpBin: bin.cleanUp,
     /** Emails about apps that stop soon, for the command `api:app:notify`. */
     tellAboutApps: (signal?: AbortSignal) =>
       tellAboutApps(db, { mail, publicUrl, timeZone: zone }, signal),

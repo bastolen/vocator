@@ -155,6 +155,15 @@ export interface PluginContactAction {
   permission?: string;
 }
 
+/** Something of a plugin that people can restore from the bin. The code of the plugin does it. */
+export interface PluginBinKind {
+  key: string;
+  title: string;
+  titles: Record<string, string>;
+  /** Only people with this permission see it there, such as `hello.greet`. */
+  permission: string;
+}
+
 /** Something that can happen after someone sent a form. The code of the plugin does it. */
 export interface PluginFormAction {
   key: string;
@@ -284,6 +293,10 @@ export interface ActivityKind {
  *
  *   "contactActions": [{ "key": "greet", "title": "Say hello", "permission": "greet" }]
  *
+ * It can put what people delete in the bin, so they can restore it. The code of each is in server.ts:
+ *
+ *   "binKinds": [{ "key": "card", "title": "Card", "permission": "greet" }]
+ *
  * It can add actions for after someone sent a form, with fields to fill in. The code of each is in
  * server.ts:
  *
@@ -346,6 +359,7 @@ export interface Plugin extends PluginPermissions {
   fieldTypes: PluginFieldType[];
   contactEvents: PluginContactEvent[];
   contactActions: PluginContactAction[];
+  binKinds: PluginBinKind[];
   formActions: PluginFormAction[];
   exportFormats: PluginExportFormat[];
   mergeSources: MergeSource[];
@@ -526,13 +540,15 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
                             ? 'A plugin with rules needs server.ts.'
                             : vocator.contactActions?.length && !existsSync(serverFile)
                               ? 'A plugin with contact actions needs server.ts.'
-                              : vocator.formActions?.length && !existsSync(serverFile)
-                                ? 'A plugin with form actions needs server.ts.'
-                                : vocator.importSources?.length && !existsSync(serverFile)
-                                  ? 'A plugin with import sources needs server.ts.'
-                                  : vocator.exportFormats?.length && !existsSync(serverFile)
-                                    ? 'A plugin with export formats needs server.ts.'
-                                    : undefined);
+                              : vocator.binKinds?.length && !existsSync(serverFile)
+                                ? 'A plugin with kinds for the bin needs server.ts.'
+                                : vocator.formActions?.length && !existsSync(serverFile)
+                                  ? 'A plugin with form actions needs server.ts.'
+                                  : vocator.importSources?.length && !existsSync(serverFile)
+                                    ? 'A plugin with import sources needs server.ts.'
+                                    : vocator.exportFormats?.length && !existsSync(serverFile)
+                                      ? 'A plugin with export formats needs server.ts.'
+                                      : undefined);
   return {
     packageName,
     version,
@@ -610,6 +626,11 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
       ({ key, title, titles = {}, permission }) => ({
         ...{ key, title, titles },
         ...(permission && { permission: `${vocator.id}.${permission}` }),
+      }),
+    ),
+    binKinds: (problem ? [] : ((vocator as Manifest).binKinds ?? [])).map(
+      ({ key, title, titles = {}, permission }) => ({
+        ...{ key, title, titles, permission: `${vocator.id}.${permission}` },
       }),
     ),
     exportFormats: (problem ? [] : ((vocator as Manifest).exportFormats ?? [])).map(
@@ -744,6 +765,12 @@ interface Manifest {
     title: string;
     titles?: Record<string, string>;
     permission?: string;
+  }[];
+  binKinds?: {
+    key: string;
+    title: string;
+    titles?: Record<string, string>;
+    permission: string;
   }[];
   formActions?: {
     key: string;
@@ -1137,6 +1164,26 @@ function findContactActionMistake({ contactActions = [], permissions = [] }: Man
   }
 }
 
+/** The first mistake in the kinds for the bin of a plugin, if there is one. */
+function findBinMistake({ binKinds = [], permissions = [] }: Manifest) {
+  const keys = new Set<string>();
+  for (const { key, title, permission } of binKinds) {
+    if (typeof key !== 'string' || !/^[a-z][\w-]{0,99}$/i.test(key)) {
+      return `"${key}" cannot be the key of a kind for the bin.`;
+    }
+    if (keys.has(key)) {
+      return `The kind "${key}" for the bin is there twice.`;
+    }
+    if (!title) {
+      return `The kind "${key}" for the bin has no title.`;
+    }
+    if (!permissions.some((known) => known.key === permission)) {
+      return `The kind "${key}" for the bin needs a permission of the plugin.`;
+    }
+    keys.add(key);
+  }
+}
+
 /** The first mistake in the export formats of a plugin, if there is one. */
 function findExportFormatMistake({ exportFormats = [], permissions = [] }: Manifest) {
   const keys = new Set<string>();
@@ -1293,6 +1340,7 @@ function findMistake(manifest: Manifest) {
     findFieldTypeMistake(manifest) ??
     findContactEventMistake(manifest) ??
     findContactActionMistake(manifest) ??
+    findBinMistake(manifest) ??
     findFormActionMistake(manifest) ??
     findExportFormatMistake(manifest) ??
     findSourceMistake(manifest) ??

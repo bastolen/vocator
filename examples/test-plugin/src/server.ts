@@ -112,6 +112,17 @@ const plugin: ServerPlugin = async (vocator) => {
   vocator.addCampaignStep('enough', enoughStep);
 
   vocator.addMailProvider(mailProvider(db));
+  vocator.addBinKind('email', {
+    async restore(db, id) {
+      const email = db.updateTable('testPluginEmails').set({ deletedAt: null });
+      await email.where('id', '=', id).execute();
+      await log(db, 'addBinKind', { detail: 'restore' });
+    },
+    async erase(db, id) {
+      await db.deleteFrom('testPluginEmails').where('id', '=', id).execute();
+      await log(db, 'addBinKind', { detail: 'erase' });
+    },
+  });
   vocator.holdBackEmails(async (db, { contactId }) => {
     const { rows } = await sql`
       select from contacts where id = ${contactId}

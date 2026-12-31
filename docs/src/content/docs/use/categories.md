@@ -64,6 +64,7 @@ A [broadcast](emails.md#send-it-to-segments) has no category of its own. You fin
 
 The menu with the three dots has **Edit category** and **Delete**. Deleting a category never deletes what is in it.
 Vocator says how many items lose the category. When you delete an item, it goes out of its categories.
+An email in the [bin](bin.md) is in them again after you restore it.
 
 ## Who sees what
 

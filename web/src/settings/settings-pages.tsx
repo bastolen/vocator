@@ -7,6 +7,7 @@ import {
   PaletteIcon,
   PuzzlePieceIcon,
   SlidersHorizontalIcon,
+  TrashIcon,
   UserIcon,
   UsersIcon,
   WebhooksLogoIcon,
@@ -18,6 +19,8 @@ import { useUser } from '@vocator/plugin-kit/screen';
 import { LinkTabs, Page, useWords, type Icon } from '@vocator/ui-kit';
 
 import { appWords } from '../apps/words.ts';
+import { useMaySeeBin } from '../bin/kinds.ts';
+import { binWords } from '../bin/words.ts';
 import { duplicateWords } from '../duplicates/words.ts';
 import { usePluginSettings } from '../plugin-parts.tsx';
 import { sure } from '../sure.ts';
@@ -64,6 +67,8 @@ export function useSettings() {
   const apps = useWords(appWords);
   const { admin, may } = useUser();
   const ofPlugins = usePluginSettings();
+  const bin = useWords(binWords);
+  const maySeeBin = useMaySeeBin();
 
   /** A page with one screen. */
   const page = (id: string, title: string, icon: Icon, allowed: boolean): SettingsPageInfo => {
@@ -137,6 +142,7 @@ export function useSettings() {
             may('general.view') && { to: '/settings/websites/forms', title: text.forms },
           ),
         },
+        page('bin', bin.title, TrashIcon, maySeeBin),
       ],
     },
     {

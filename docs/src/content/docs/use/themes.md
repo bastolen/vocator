@@ -46,7 +46,8 @@ A theme can bring templates: emails with the blocks and text already in place. Y
 and everyone who makes a [new email](emails.md#templates) can start from one.
 
 Below the themes are the templates that people saved from their own emails. Whoever may edit emails can
-delete the ones they saved. With the permission to manage themes, you can delete all of them. Emails made
+delete the ones they saved. With the permission to manage themes, you can delete all of them. For 30 days you can restore them from
+the [bin](bin.md). Emails made
 from a template stay as they are.
 
 ## Download or delete a theme

@@ -22,6 +22,7 @@ import type {
   PluginEditorBlock,
   PluginQuestionInfo,
   PluginComparison,
+  PluginBinKind,
   PluginContactAction,
   PluginFormAction,
   PluginExportFormat,
@@ -35,6 +36,7 @@ import type {
 import { AppPage } from './apps/app-page.tsx';
 import { AppsPage } from './apps/apps-page.tsx';
 import { NewAppPage } from './apps/new-app-page.tsx';
+import { BinPage } from './bin/bin-page.tsx';
 import { CampaignPage } from './campaigns/campaign-page.tsx';
 import { CampaignsPage } from './campaigns/campaigns-page.tsx';
 import { NewCampaign } from './campaigns/new-campaign.tsx';
@@ -129,6 +131,7 @@ export interface Plugin {
   contactEvents: PluginContactEvent[];
   spamChecks: PluginSpamCheck[];
   contactActions: PluginContactAction[];
+  binKinds: PluginBinKind[];
   formActions: PluginFormAction[];
   exportFormats: PluginExportFormat[];
   error: string | null;
@@ -368,6 +371,7 @@ function Workspace({
                             element={<DuplicateRulesPage />}
                           />
                         )}
+                        <Route path="/settings/bin" element={<BinPage />} />
                         {user.may('themes.manage') && (
                           <Route path="/settings/themes" element={<ThemesPage />} />
                         )}

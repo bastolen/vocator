@@ -10,6 +10,7 @@ import type {
   User,
 } from '@vocator/plugin-kit/server';
 
+import { daysToRestore, leaveBin, putInBin, type BinKind } from './bin.ts';
 import { byPerson, recordBy, type By } from './by.ts';
 import { refuseWhileLive } from './campaign-uses.ts';
 import { forgetValues } from './contact-events.ts';
@@ -59,9 +60,6 @@ declare module '@vocator/plugin-kit/server' {
 
 /** The types of fields of plugins that run now, by the plugin and its key: `hello:stars`. */
 export type FieldTypes = Map<string, { base: FieldType; check?: FieldCheck }>;
-
-/** For how many days someone can bring a deleted field back. */
-export const daysToRestore = 30;
 
 /** The names that contacts already have, so a merge tag always means one thing. */
 const standardNames = ['email', 'external_id', 'first_name', 'last_name', 'phone', 'id', 'owner'];
@@ -200,20 +198,8 @@ export function contactFieldsRouter({ db, allow, fieldTypes, checkFew }: RouterO
   router.post('/:id/restore', allow('fields.delete'), async (request, response) => {
     const { id } = Id.parse(request.params);
     await db.transaction().execute(async (transaction) => {
-      const field = await transaction
-        .updateTable('contactFields')
-        .set({ deletedAt: null })
-        .where('id', '=', id)
-        .where('deletedAt', 'is not', null)
-        .returning(['name', 'title', 'searchable'])
-        .executeTakeFirst();
-      if (!field) {
-        throw noField();
-      }
-      if (field.searchable) {
-        await refreshSearch(transaction, field.name);
-      }
-      await recordBy(transaction, byPerson(request), 'field.restored', { id, name: field.title });
+      await leaveBin(transaction, 'field', [id]);
+      await restoreField(transaction, id, byPerson(request));
     });
     await checkFew();
     response.json({ id });
@@ -223,11 +209,8 @@ export function contactFieldsRouter({ db, allow, fieldTypes, checkFew }: RouterO
   router.delete('/:id/values', allow('fields.delete'), async (request, response) => {
     const { id } = Id.parse(request.params);
     await db.transaction().execute(async (transaction) => {
-      const [title] = await erase(transaction, [id]);
-      if (title === undefined) {
-        throw noField();
-      }
-      await recordBy(transaction, byPerson(request), 'field.erased', { id, name: title });
+      await leaveBin(transaction, 'field', [id]);
+      await eraseField(transaction, id, byPerson(request));
     });
     response.json({ id });
   });
@@ -343,8 +326,40 @@ export async function deleteField(db: Kysely<Database>, id: string, by: By) {
   if (field.searchable) {
     await refreshSearch(db, field.name);
   }
+  await putInBin(db, { kind: 'field', id, name: field.title }, by);
   await recordBy(db, by, 'field.deleted', { id, name: field.title });
 }
+
+async function restoreField(db: Kysely<Database>, id: string, by: By) {
+  const field = await db
+    .updateTable('contactFields')
+    .set({ deletedAt: null })
+    .where('id', '=', id)
+    .where('deletedAt', 'is not', null)
+    .returning(['name', 'title', 'searchable'])
+    .executeTakeFirst();
+  if (!field) {
+    throw noField();
+  }
+  if (field.searchable) {
+    await refreshSearch(db, field.name);
+  }
+  await recordBy(db, by, 'field.restored', { id, name: field.title });
+}
+
+async function eraseField(db: Kysely<Database>, id: string, by: By) {
+  const [title] = await erase(db, [id]);
+  if (title === undefined) {
+    throw noField();
+  }
+  await recordBy(db, by, 'field.erased', { id, name: title });
+}
+
+/** Contact fields have their own list too, under Settings, and `cleanup:run` erases the old ones. */
+export const fieldInBin = (checkFew: () => Promise<void>): BinKind => ({
+  ...{ id: 'field', permission: 'fields.delete', hasOwnCommand: true, records: true },
+  ...{ restore: restoreField, erase: eraseField, afterRestore: checkFew },
+});
 
 export const readFields = (db: Kysely<Database>) =>
   db
@@ -472,10 +487,9 @@ export async function eraseOldFields(db: Kysely<Database>) {
       .where('deletedAt', '<', sql<Date>`now() - ${daysToRestore} * interval '1 day'`)
       .execute();
     if (old.length) {
-      await erase(
-        transaction,
-        old.map(({ id }) => id),
-      );
+      const ids = old.map(({ id }) => id);
+      await leaveBin(transaction, 'field', ids);
+      await erase(transaction, ids);
     }
   });
 }
@@ -621,10 +635,10 @@ async function findUses(db: Kysely<Database>, name: string) {
   }
   const { rows: emails } = await sql<Use>`
     select id, name from emails
-    where draft::text ~ ${tag} or (
+    where deleted_at is null and (draft::text ~ ${tag} or (
       select content::text from email_versions where email_id = emails.id
       order by number desc limit 1
-    ) ~ ${tag}
+    ) ~ ${tag})
     order by lower(name), id`.execute(db);
   const { rows: patterns } = await sql<Use>`
     select id, name from patterns

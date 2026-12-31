@@ -458,6 +458,7 @@ export function addTestRoutes(router: Router, options: Options) {
         .innerJoin('emails', 'emails.id', 'emailId')
         .select(['emailVersions.id', 'name', 'content', 'kind'])
         .where('emailId', '=', emailId)
+        .where('emails.deletedAt', 'is', null)
         .orderBy('number', 'desc')
         .limit(1)
         .executeTakeFirst());

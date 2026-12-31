@@ -1145,6 +1145,26 @@ export interface ApiRequest<
 }
 
 /** What Vocator gives to the server part of a plugin. */
+/** What Vocator does with a kind of thing of a plugin in the bin. Use the `db` that you get. */
+export interface BinKind {
+  /** Shows it everywhere again. Give its new name when it got one, because the old one was taken. */
+  restore(db: Kysely<Database>, id: string): Promise<string | void>;
+  /** Deletes it for good, with everything that belongs to it. */
+  erase(db: Kysely<Database>, id: string): Promise<void>;
+}
+
+export interface NewBinItem {
+  /** Its key under `binKinds` in the package.json. */
+  kind: string;
+  id: string;
+  /** What people see in the bin. */
+  name: string;
+  /** Who deleted it. */
+  userId?: string;
+  /** Whose it is, for a permission that is `owned`. */
+  ownerId?: string;
+}
+
 export interface PluginContext {
   /** An Express router. Its routes live under `/auth/api/plugins/<id>`, only for logged-in users. */
   router: Router;
@@ -1275,6 +1295,16 @@ export interface PluginContext {
    * contact that is different after it.
    */
   addContactAction(key: string, run: ContactAction): void;
+  /**
+   * Adds a kind of thing that people can restore from the bin, by its key under `binKinds` in the
+   * package.json. Vocator shows it there, and deletes it for good after 30 days.
+   */
+  addBinKind(key: string, kind: BinKind): void;
+  /**
+   * Puts something in the bin. Give it the transaction in which you hide it everywhere else, for example with
+   * a `deleted_at` in your own table.
+   */
+  moveToBin(db: Kysely<Database>, item: NewBinItem): Promise<void>;
   /**
    * Adds a kind of file to export contacts to, by its key under `exportFormats` in the package.json.
    * Values of sensitive fields do not come here.

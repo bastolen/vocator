@@ -953,7 +953,8 @@ export async function namesIn(db: Kysely<Database>, actions: FormAction[]) {
   const { rows } = await sql<{ id: string; name: string }>`
     select id, name from segments where id = any(${ids}::uuid[])
     union all select id, name from users where id = any(${ids}::uuid[])
-    union all select id, name from emails where id = any(${ids}::uuid[])`.execute(db);
+    union all select id, name from emails
+      where id = any(${ids}::uuid[]) and deleted_at is null`.execute(db);
   return new Map(rows.map(({ id, name }) => [id, name]));
 }
 

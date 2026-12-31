@@ -7,7 +7,7 @@ import { readData } from './api-emails.ts';
 import { refuse, type FieldError } from './api-errors.ts';
 import { apiRequest, type ApiTools } from './api-request.ts';
 import { currentId, noContact } from './contacts.ts';
-import { noEmail } from './emails.ts';
+import { noEmail, liveEmailId } from './emails.ts';
 import { sure } from './sure.ts';
 
 const Time = z.iso.datetime();
@@ -155,6 +155,7 @@ async function readNames(db: Kysely<Database>, emailId: string) {
     .selectFrom('emails')
     .select('publishedRevision')
     .where('id', '=', emailId)
+    .where('deletedAt', 'is', null)
     .executeTakeFirst();
   if (!email) {
     throw noEmail();
@@ -168,7 +169,8 @@ async function readNames(db: Kysely<Database>, emailId: string) {
 async function readSent(db: Kysely<Database>, app: ApiApp, id: string) {
   const sent = await db
     .selectFrom('sentEmails')
-    .select(['id', 'contactId', 'emailId', 'version', 'status', 'problem', 'createdAt'])
+    .select(['id', 'contactId', 'version', 'status', 'problem', 'createdAt'])
+    .select(liveEmailId('sentEmails.emailId').as('emailId'))
     .select(['endedAt', 'arrivedAt', 'openedAt', 'bouncedAt', 'bounce', 'spamAt', 'unsubscribedAt'])
     .select((row) =>
       row

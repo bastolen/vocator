@@ -26,6 +26,16 @@ declare module '@vocator/plugin-kit/server' {
 export const coreKinds = ['campaigns', 'segments', 'emails', 'forms', 'pages'] as const;
 export type CoreKind = (typeof coreKinds)[number];
 
+/**
+ * What is in the bin keeps its categories, for when someone restores it, but does not show in them.
+ * The ids of Vocator are never the same, so only plugins need the same kind here as for the bin.
+ */
+export const notInBin = sql<boolean>`not exists (
+  select from bin_items where bin_items.item_id = category_items.item_id
+    and (bin_items.kind = category_items.kind
+      or (category_items.kind not like '%:%' and bin_items.kind not like '%:%'))
+)`;
+
 /** Puts a copy in the categories of the original. */
 export const copyCategories = async (
   db: Kysely<Database>,

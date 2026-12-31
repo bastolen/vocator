@@ -180,11 +180,12 @@ export function mailRouter(options: Options) {
   async function countEmails() {
     const { rows } = await sql<{ sender: string; count: number }>`
       select sender, count(distinct id)::int as count from (
-        select id, draft ->> 'sender' as sender from emails
+        select id, draft ->> 'sender' as sender from emails where deleted_at is null
         union all
         select email_id, content ->> 'sender' from (
-          select distinct on (email_id) email_id, content from email_versions
-          order by email_id, number desc
+          select distinct on (email_id) email_id, content
+          from email_versions join emails on emails.id = email_id
+          where deleted_at is null order by email_id, number desc
         ) newest
       ) choices where sender is not null group by sender`.execute(db);
     return new Map(rows.map(({ sender, count }) => [sender, count]));

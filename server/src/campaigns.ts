@@ -237,6 +237,7 @@ export function campaignsRouter({
       .selectFrom('emails')
       .select(['id', 'name'])
       .select(sql<boolean>`published_revision is not null`.as('published'))
+      .where('deletedAt', 'is', null)
       .orderBy((row) => row.fn('lower', ['name']))
       .execute();
     const forms = await db

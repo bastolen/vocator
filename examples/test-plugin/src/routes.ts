@@ -257,10 +257,31 @@ export function addRoutes(vocator: PluginContext, give: Give) {
     const emails = await db
       .selectFrom('testPluginEmails')
       .select(['id', 'at', 'recipient', 'subject'])
+      .where('deletedAt', 'is', null)
       .orderBy('id', 'desc')
       .limit(100)
       .execute();
     response.json(emails);
+  });
+
+  /** It goes in the bin, where people can restore it. */
+  router.delete('/emails/:id', allow('test-plugin.mail.view'), async (request, response) => {
+    const { id } = Contact.parse(request.params);
+    const userId = request.user.id;
+    await db.transaction().execute(async (transaction) => {
+      const email = await transaction
+        .updateTable('testPluginEmails')
+        .set({ deletedAt: new Date() })
+        .where('id', '=', id)
+        .where('deletedAt', 'is', null)
+        .returning('subject')
+        .executeTakeFirst();
+      if (email) {
+        const item = { kind: 'email', id, name: email.subject || id, userId, ownerId: userId };
+        await vocator.moveToBin(transaction, item);
+      }
+    });
+    response.json({});
   });
 
   /**

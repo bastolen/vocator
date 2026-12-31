@@ -39,8 +39,7 @@ const en = {
   templateNameHint: 'Everyone who makes an email sees it.',
   templateSaved: (name: string) => `${name} is saved as a template`,
   deleteEmail: 'Delete email',
-  deleteText: 'The draft and every version go away. This cannot be undone.',
-  deleteFixes: 'Links that you fixed in sent emails open their old address again.',
+  deleteText: 'You can restore it from the bin for 30 days, with all versions and results.',
 
   // The draft and its versions
   parts: 'Parts of this email',
@@ -554,8 +553,8 @@ const nl: typeof en = {
   templateNameHint: 'Iedereen die een e-mail maakt, ziet deze naam.',
   templateSaved: (name) => `${name} is opgeslagen als template`,
   deleteEmail: 'E-mail verwijderen',
-  deleteText: 'Het concept en alle versies verdwijnen. Je kunt dit niet ongedaan maken.',
-  deleteFixes: 'Links die je in verstuurde e-mails hebt hersteld, openen weer hun oude adres.',
+  deleteText:
+    'Je kunt de e-mail 30 dagen terugzetten uit de prullenbak, met alle versies en resultaten.',
 
   parts: 'Onderdelen van deze e-mail',
   details: 'Gegevens',

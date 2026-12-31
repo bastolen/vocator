@@ -521,11 +521,11 @@ test('only who may edit emails can do it, and not over the fix of someone else',
 test('without the email, its links open their old address again', async () => {
   const email = await publish([button('Order')]);
   const { links } = await sendTo(email);
-  const use = async () => (await admin(`/auth/api/emails/${email}/segments`)).json();
-  expect(await use()).toMatchObject({ hasFixes: false });
   await fix(email, right);
-  expect(await use()).toMatchObject({ hasFixes: true });
   expect((await admin(`/auth/api/emails/${email}`, { method: 'DELETE' })).status).toBe(200);
+  // In the bin, it still goes to the new one.
+  expect(await goTo(links[0])).toBe(`${right}?utm_source=news`);
+  expect((await admin(`/auth/api/bin/email/${email}`, { method: 'DELETE' })).status).toBe(200);
   expect(await goTo(links[0])).toBe(`${wrong}?utm_source=news`);
   await settled();
 });

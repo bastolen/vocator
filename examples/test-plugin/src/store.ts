@@ -1,4 +1,4 @@
-import { sql, type Generated, type Kysely } from 'kysely';
+import { sql, type ColumnType, type Generated, type Kysely } from 'kysely';
 
 import type { Database, Migrations } from '@vocator/plugin-kit/server';
 
@@ -26,6 +26,8 @@ declare module '@vocator/plugin-kit/server' {
       at: Generated<Date>;
       recipient: string;
       subject: string;
+      /** It is in the bin. */
+      deletedAt: ColumnType<Date | null, never, Date | null>;
     };
     testPluginReports: { id: Generated<boolean>; address: string };
     testPluginSettings: { id: Generated<boolean>; spamWord: string };
@@ -83,6 +85,9 @@ export const migrations: Migrations = {
         name text not null
       )`.execute(db);
     await sql`insert into test_plugin_things (name) values ('First test item')`.execute(db);
+  },
+  '0005-bin': async (db) => {
+    await sql`alter table test_plugin_emails add deleted_at timestamptz`.execute(db);
   },
 };
 

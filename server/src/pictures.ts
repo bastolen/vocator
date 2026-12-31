@@ -159,6 +159,8 @@ export function picturesRouter({ db, allow }: Options) {
       .innerJoin('emails', 'emails.id', 'emailId')
       .select(['emails.id', 'emails.name'])
       .select(sql<number[]>`array_agg(number order by number)`.as('numbers'))
+      // One in the bin still needs the picture, because someone can restore it.
+      .select(sql<boolean>`emails.deleted_at is not null`.as('inBin'))
       .where('pictureId', '=', id)
       .groupBy('emails.id')
       .orderBy('emails.name')
@@ -174,12 +176,14 @@ export function picturesRouter({ db, allow }: Options) {
       .selectFrom('emails')
       .select(['id', 'name'])
       .where(uses('emails.draft'))
+      .where('deletedAt', 'is', null)
       .orderBy('name')
       .execute();
     const templates = await db
       .selectFrom('emailTemplates')
       .select(['id', 'name'])
       .where(uses('email_templates.content'))
+      .where('deletedAt', 'is', null)
       .orderBy('name')
       .execute();
     const patterns = await db

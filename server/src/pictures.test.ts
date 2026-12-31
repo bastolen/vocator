@@ -476,7 +476,7 @@ test('a picture in a published version stays, and one in a draft can go', async 
   await save(id, 'Spring', content(drafted.path));
   await email('Summer', content(drafted.path));
   expect(await uses(kept)).toEqual({
-    versions: [{ id, name: 'Spring', numbers: [1, 2] }],
+    versions: [{ id, name: 'Spring', numbers: [1, 2], inBin: false }],
     ...{ drafts: [], templates: [], patterns: [], forms: [], pages: [] },
   });
   await expectRefused(send(`${path}/${kept.id}`, remove), 409, 'picture-in-version');
@@ -489,8 +489,12 @@ test('a picture in a published version stays, and one in a draft can go', async 
   // Code can have an address of any website, so Vocator does not judge that.
   expect((await publish(summer.id, summer.revision)).status).toBe(201);
 
-  // Without the email, nothing needs the picture any more.
+  // The email can still come back from the bin.
   expect((await send(`/auth/api/emails/${id}`, remove)).status).toBe(200);
+  expect(await uses(kept)).toMatchObject({ versions: [{ id, inBin: true }], drafts: [] });
+  await expectRefused(send(`${path}/${kept.id}`, remove), 409, 'picture-in-version');
+  // Without it, nothing needs the picture any more.
+  expect((await send(`/auth/api/bin/email/${id}`, remove)).status).toBe(200);
   expect(await uses(kept)).toEqual({
     ...{ versions: [], drafts: [] },
     ...{ templates: [], patterns: [], forms: [], pages: [] },
@@ -542,6 +546,7 @@ test('every block with a picture counts as a use, in drafts, versions and templa
     await expectRefused(send(`${path}/${id}`, remove), 409, 'picture-in-version');
   }
   expect((await send(`/auth/api/emails/${id}`, remove)).status).toBe(200);
+  expect((await send(`/auth/api/bin/email/${id}`, remove)).status).toBe(200);
 
   // Only the template has them now, and that does not keep them.
   expect(await uses(sure(pictures[0]))).toEqual({

@@ -29,6 +29,7 @@ export default {
       .innerJoin('emailHtml', 'emailHtml.id', 'htmlId')
       .select(['emailId', 'name', 'number', 'content', 'htmlId', 'emailVersions.createdAt'])
       .select('html')
+      .where('emails.deletedAt', 'is', null)
       .orderBy('emailVersions.id')
       .orderBy('emailVersionHtml.id', 'desc')
       .execute();

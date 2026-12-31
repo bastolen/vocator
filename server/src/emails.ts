@@ -1,11 +1,13 @@
 import { Router } from 'express';
-import { sql, type ColumnType, type Generated, type Kysely } from 'kysely';
+import { sql, type ColumnType, type Generated, type Kysely, type RawBuilder } from 'kysely';
 import { z } from 'zod';
 
 import type { Database, PluginContext, User } from '@vocator/plugin-kit/server';
 
 import { record } from './activity.ts';
 import { Email } from './auth.ts';
+import { putInBin, type BinKind } from './bin.ts';
+import { byPerson } from './by.ts';
 import { readFollowed } from './campaign-responses.ts';
 import { refuseWhileLive } from './campaign-uses.ts';
 import { copyCategories } from './category-links.ts';
@@ -72,6 +74,8 @@ declare module '@vocator/plugin-kit/server' {
       changedAt: Generated<Date>;
       /** Nobody can change it later. */
       kind: ColumnType<EmailKind, EmailKind | undefined, never>;
+      /** It is in the bin. */
+      deletedAt: ColumnType<Date | null, never, Date | RawBuilder<Date> | null>;
     };
     /** What was published. PostgreSQL refuses every change. */
     emailVersions: {
@@ -175,6 +179,7 @@ export function emailsRouter(options: Options) {
           .whereRef('emailId', '=', 'emails.id')
           .as('version'),
       )
+      .where('emails.deletedAt', 'is', null)
       .orderBy('changedAt', 'desc')
       .execute();
     response.json(emails);
@@ -227,6 +232,7 @@ export function emailsRouter(options: Options) {
         )`.as('wasSent'),
       )
       .where('emails.id', '=', id)
+      .where('emails.deletedAt', 'is', null)
       .executeTakeFirst();
     if (!email) {
       throw noEmail();
@@ -268,6 +274,7 @@ export function emailsRouter(options: Options) {
       .set({ name, draft: content, revision: to })
       .set({ changedBy: request.user.id, changedAt: sql`now()` })
       .where('id', '=', id)
+      .where('deletedAt', 'is', null)
       .where('revision', 'in', from)
       .returning('id')
       .executeTakeFirst();
@@ -276,6 +283,7 @@ export function emailsRouter(options: Options) {
         .selectFrom('emails')
         .select('id')
         .where('id', '=', id)
+        .where('deletedAt', 'is', null)
         .executeTakeFirst();
       throw email ? draftChanged() : noEmail();
     }
@@ -290,6 +298,7 @@ export function emailsRouter(options: Options) {
         .selectFrom('emails')
         .select(['name', 'draft', 'kind'])
         .where('id', '=', from)
+        .where('deletedAt', 'is', null)
         .executeTakeFirst();
       if (!email) {
         throw noEmail();
@@ -437,44 +446,42 @@ export function emailsRouter(options: Options) {
   router.get('/:id/segments', allow('emails.delete'), async ({ user, params }, response) => {
     const { id } = Id.parse(params);
     const segments = await segmentsWithEmail(db, id);
-    const fix = await db
-      .selectFrom('emailLinkFixes')
-      .select('emailId')
-      .where('emailId', '=', id)
-      .limit(1)
-      .executeTakeFirst();
-    response.json({
-      // Without their names for who may not see segments.
-      ...{ count: segments.length, segments: user.may('segments.view') ? segments : [] },
-      /** Whether links in what was sent go back to their old address with it. */
-      hasFixes: Boolean(fix),
-    });
+    // Without their names for who may not see segments.
+    const shown = user.may('segments.view') ? segments : [];
+    response.json({ count: segments.length, segments: shown });
   });
 
+  /** It goes in the bin. What people got of it keeps working. */
   router.delete('/:id', allow('emails.delete'), async (request, response) => {
     const { id } = Id.parse(request.params);
     await db.transaction().execute(async (transaction) => {
-      await lockHtml(transaction, 'all');
+      // Before anything else about rules, so nobody makes one about it in the meantime.
+      await lockRules(transaction);
+      const email = await transaction
+        .selectFrom('emails')
+        .select('name')
+        .where('id', '=', id)
+        .where('deletedAt', 'is', null)
+        // A broadcast that someone plans at this moment counts too.
+        .forUpdate()
+        .executeTakeFirst();
+      if (!email) {
+        return;
+      }
       if (await isInBroadcast(transaction, { email: id })) {
         throw fail(409, 'Stop the broadcast of this email first.', 'email-in-broadcast');
       }
-      // Before anything else about rules, so nobody makes one about it in the meantime.
-      await lockRules(transaction);
       // Without it, "never received this email" would suddenly be everyone.
       if ((await segmentsWithEmail(transaction, id)).length) {
         throw fail(409, 'A segment has a rule about this email.', 'email-in-segment');
       }
       await refuseWhileLive(transaction, { type: 'email', id });
-      const html = await listHtml(transaction, id);
-      const email = await transaction
-        .deleteFrom('emails')
+      await transaction
+        .updateTable('emails')
+        .set({ deletedAt: sql<Date>`now()` })
         .where('id', '=', id)
-        .returning('name')
-        .executeTakeFirst();
-      if (!email) {
-        return;
-      }
-      await dropHtml(transaction, html);
+        .execute();
+      await putInBin(transaction, { kind: 'email', id, name: email.name }, byPerson(request));
       await record(transaction, {
         kind: 'email.deleted',
         userId: request.user.id,
@@ -541,6 +548,7 @@ export function emailsRouter(options: Options) {
       .selectFrom('emails')
       .select('draft')
       .where('id', '=', id)
+      .where('deletedAt', 'is', null)
       .executeTakeFirst();
     if (!email) {
       throw noEmail();
@@ -659,6 +667,7 @@ export async function findEmail(db: Kysely<Database>, maker: Maker, id: string, 
       .select(['name', 'kind', 'number', 'content'])
       .where('emailVersions.id', '=', version)
       .where('emailId', '=', id)
+      .where('deletedAt', 'is', null)
       .executeTakeFirst();
     if (!found) {
       throw noVersion();
@@ -678,6 +687,7 @@ async function findDraft(db: Kysely<Database>, maker: Maker, id: string) {
     .selectFrom('emails')
     .select(['name', 'kind', 'draft'])
     .where('id', '=', id)
+    .where('deletedAt', 'is', null)
     .executeTakeFirst();
   if (!email) {
     throw noEmail();
@@ -713,6 +723,26 @@ async function checkSize(db: Kysely<Database>, content: Content) {
   throw fail(400, 'This email is too long with its patterns.', 'too-large');
 }
 
+/** An email in the bin has everything that belongs to it, also its versions and results. */
+export const emailInBin: BinKind = {
+  ...{ id: 'email', permission: 'emails.delete' },
+  async restore(db, id) {
+    await db.updateTable('emails').set({ deletedAt: null }).where('id', '=', id).execute();
+  },
+  async erase(db, id) {
+    await lockHtml(db, 'all');
+    const html = await listHtml(db, id);
+    await db.deleteFrom('emails').where('id', '=', id).execute();
+    await dropHtml(db, html);
+  },
+};
+
+/** For a query that shows which email something was about. It is empty when that is in the bin. */
+export const liveEmailId = (column: string) =>
+  sql<string | null>`(
+    select live.id from emails live where live.id = ${sql.ref(column)} and live.deleted_at is null
+  )`;
+
 export const newRevision = () => crypto.randomUUID().replaceAll('-', '');
 
 async function insert(
@@ -735,6 +765,7 @@ async function lock(transaction: Kysely<Database>, id: string, revision: string)
     .selectFrom('emails')
     .select(['name', 'kind', 'draft', 'revision', 'publishedRevision'])
     .where('id', '=', id)
+    .where('deletedAt', 'is', null)
     .forUpdate()
     .executeTakeFirst();
   if (!email) {

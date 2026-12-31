@@ -326,6 +326,16 @@
         }
       }
     ],
+    "binKinds": [
+      {
+        "key": "email",
+        "title": "Kept email",
+        "titles": {
+          "nl": "Bewaarde e-mail"
+        },
+        "permission": "mail.view"
+      }
+    ],
     "contactActions": [
       {
         "key": "points",

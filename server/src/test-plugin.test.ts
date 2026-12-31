@@ -5,6 +5,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 
+import { sql } from 'kysely';
 import ts from 'typescript';
 import { afterAll, beforeAll, expect, onTestFinished, test, vi } from 'vitest';
 
@@ -175,6 +176,8 @@ test.each([
   ['server', 'CategoryKind'],
   ['server', 'CategoryItem'],
   ['server', 'ApiRequest'],
+  ['server', 'BinKind'],
+  ['server', 'NewBinItem'],
   ['server', 'SetupStep'],
   ['server', 'ServerCheckLine'],
   ['server', 'FixedLink'],
@@ -443,6 +446,33 @@ test('it keeps emails, and hears what happens to them', async () => {
       ['dkim', 'wrong'],
     ]),
   );
+});
+
+test('what it deletes goes in the bin, and comes back or goes away for good', async () => {
+  const { id } = await db
+    .insertInto('testPluginEmails' as never)
+    .values({ recipient: 'bin@example.com', subject: 'Binned' } as never)
+    .returning('id' as never)
+    .executeTakeFirstOrThrow();
+  const subjects = async () => (await own('/emails')).map(({ subject }: Json) => subject);
+  const remove = () => own(`/emails/${id}`, undefined, 'DELETE');
+  const inBin = async () => (await read('/bin?kind=test-plugin:email')).items;
+  await remove();
+  expect(await subjects()).not.toContain('Binned');
+  expect(await inBin()).toMatchObject([{ id, name: 'Binned', userName: 'Admin', daysLeft: 30 }]);
+  await read(`/bin/test-plugin:email/${id}/restore`, { method: 'POST' });
+  expect(await subjects()).toContain('Binned');
+
+  await remove();
+  await db
+    .updateTable('binItems')
+    .set({ deletedAt: new Date(Date.now() - 31 * 86_400_000) })
+    .execute();
+  const log = { log: vi.fn(), error: vi.fn() };
+  expect(await vocator.app.cleanUpBin(new AbortController().signal, log)).toBe(true);
+  expect(await inBin()).toEqual([]);
+  const { rows } = await sql`select from test_plugin_emails where id = ${id}`.execute(db);
+  expect(rows).toEqual([]);
 });
 
 test('its blocks are on a landing page, with the script and the websites', async () => {

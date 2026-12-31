@@ -13,6 +13,7 @@ const daily = [
   { at: '0 3', name: 'cleanup:run' },
   { at: '30 3', name: 'form:entry:clean-up' },
   { at: '45 3', name: 'visit:clean-up' },
+  { at: '0 4', name: 'bin:clean-up' },
   { at: '30 7', name: 'domain:check' },
   { at: '0 8', name: 'api:app:notify' },
 ];

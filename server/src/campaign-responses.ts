@@ -28,8 +28,10 @@ export async function readFollowed(
 ): Promise<FollowedEmail | undefined> {
   const newest = await db
     .selectFrom('emailVersions')
-    .select(['id', 'content'])
+    .innerJoin('emails', 'emails.id', 'emailId')
+    .select(['emailVersions.id', 'content'])
     .where('emailId', '=', emailId)
+    .where('deletedAt', 'is', null)
     .orderBy('number', 'desc')
     .limit(1)
     .executeTakeFirst();

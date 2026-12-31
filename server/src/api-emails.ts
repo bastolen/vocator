@@ -299,6 +299,7 @@ const readEmails = (db: Kysely<Database>) =>
   db
     .selectFrom('emails')
     .leftJoin('users', 'users.id', 'emails.changedBy')
+    .where('emails.deletedAt', 'is', null)
     .select(['emails.id', 'emails.name', 'emails.changedAt', 'users.name as changedBy'])
     .select(sql<boolean>`published_revision is distinct from revision`.as('changed'))
     .select((row) =>
