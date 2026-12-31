@@ -46,13 +46,13 @@ import { previewHeaders } from './headers.ts';
 import { isInBroadcast } from './in-broadcast.ts';
 import { fixesInDraft } from './link-fixes.ts';
 import type { Mail } from './mail.ts';
+import { findGone, picturesOf, refuseGone } from './media-files.ts';
 import { exampleCode, linksFor, readKnown, readSample } from './merge-sources.ts';
 import { hidden, hideSensitive, readPerson, visibleContact } from './merge-values.ts';
 import { withSources } from './old-fields.ts';
 import { readContent, withPatterns } from './pattern-blocks.ts';
 import { findPatternProblems } from './patterns.ts';
 import { notAllowed } from './permissions.ts';
-import { findGone, keepPictures, picturesOf } from './pictures.ts';
 import type { Maker } from './plugin-blocks.ts';
 import { lockRules, segmentsWithEmail } from './segment-uses.ts';
 import { startContent, themeOf, type UsedTheme } from './themes.ts';
@@ -387,8 +387,8 @@ export function emailsRouter(options: Options) {
         })
         .returning(['id', 'number'])
         .executeTakeFirstOrThrow();
-      await keepHtml(transaction, version.id, { html, plain });
-      await keepPictures(transaction, version.id, { content, html });
+      await refuseGone(transaction, content, maker);
+      await keepHtml(transaction, version.id, { html, plain }, maker);
       await transaction
         .updateTable('emails')
         .set({ publishedRevision: revision })
@@ -627,7 +627,7 @@ export function emailsRouter(options: Options) {
     return hideAnswers(db, person, { entry, used, user });
   }
 
-  /** Also the patterns and pictures that are gone. Publishing finds pictures in `keepPictures`. */
+  /** Also the patterns and pictures that are gone. Publishing looks for those in `refuseGone`. */
   const allProblemsOf = async (content: Content) => {
     const order = content.blocks.flatMap((block) =>
       [block, ...leavesOf([block])].map(({ id }) => id),
@@ -637,7 +637,7 @@ export function emailsRouter(options: Options) {
     const problems = [
       ...(await problemsOf(content, maker, await readKnown(db, sources))),
       ...(await findPatternProblems(db, content, maker)),
-      ...(await findGone(db, content)),
+      ...(await findGone(db, content, maker)),
     ];
     return problems.sort((one, other) => placeOf(one) - placeOf(other));
   };

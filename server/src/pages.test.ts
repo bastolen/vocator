@@ -276,15 +276,15 @@ test('two people do not save over each other, and a draft can be thrown away', a
   expect(after.revision).toBe(after.publishedRevision);
 });
 
-test('a published page keeps its pictures', async () => {
+test('a page shows its pictures, and says so when one is gone', async () => {
   const data = await sharp({
     create: { ...{ width: 40, height: 20, channels: 3 }, background: '#335577' },
   })
     .png()
     .toBuffer();
-  const uploaded = await send('/auth/api/pictures', {
+  const uploaded = await send('/auth/api/files', {
     ...{ method: 'POST', body: new Uint8Array(data) },
-    headers: { 'Content-Type': 'image/png', 'Picture-Name': 'Clay' },
+    headers: { 'Content-Type': 'image/png', 'File-Name': 'Clay' },
   });
   const picture = await answer(Promise.resolve(uploaded), 201);
   const id = await make('With pictures', 'pictures');
@@ -303,12 +303,16 @@ test('a published page keeps its pictures', async () => {
   expect(body).toContain(`content="${vocator.publicUrl}${picture.path}"`);
 
   const admin = await vocator.logInAsAdmin();
-  const drop = () => admin(`/auth/api/pictures/${picture.id}`, remove);
-  await expectRefused(drop(), 409, 'picture-in-version');
-  const uses = await answer(admin(`/auth/api/pictures/${picture.id}/uses`));
+  const uses = await answer(admin(`/auth/api/files/${picture.id}/uses`));
   expect(uses.pages).toEqual([{ id, name: 'With pictures', published: true, inBin: false }]);
-  await answer(send(`${path}/${id}/unpublish`, { json: {} }));
-  await answer(drop());
+  await answer(admin(`/auth/api/files/${picture.id}`, remove));
+  expect((await read(id)).problems).toEqual([
+    { at: 'image', problem: 'gone' },
+    { at: 'silent', problem: 'gone' },
+    { at: 'picture', problem: 'gone' },
+  ]);
+  // What is published stays as it is.
+  expect((await visit('/pictures')).status).toBe(200);
 });
 
 test('the activity log says who did what', async () => {

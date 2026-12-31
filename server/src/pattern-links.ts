@@ -6,9 +6,9 @@ import { expand, patternsIn, type Block, type Content } from './email-content.ts
 import { render } from './email-render.ts';
 import { ownLook } from './email-style.ts';
 import { placesIn, type LinkPlace } from './link-places.ts';
+import { picturesOf } from './media-files.ts';
 import { withSources } from './old-fields.ts';
 import { findBlocks, readContent } from './pattern-blocks.ts';
-import { picturesOf } from './pictures.ts';
 import type { Maker } from './plugin-blocks.ts';
 import { sure } from './sure.ts';
 

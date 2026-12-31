@@ -8,8 +8,8 @@ export const pictureLimits = {
   width: 1800,
 };
 
-/** The same picture with a play button in it, for a video. */
-export const playPath = (path: string) => path.replace(/\.\w+$/, '-play.jpg');
+/** A PDF stays as it is, so it only has a size. In bytes. */
+export const pdfBytes = 20 * 1024 * 1024;
 
-/** How many pictures are on one page of the list. */
-export const picturesPerPage = 20;
+/** How many files are on one page of the library, and of the window to choose one. */
+export const filesPerPage = 20;

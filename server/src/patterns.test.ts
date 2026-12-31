@@ -113,8 +113,8 @@ const preview = (id: string, version?: string): Promise<string> =>
 async function upload(): Promise<{ id: string; path: string }> {
   const picture = sharp({ create: { width: 60, height: 40, channels: 3, background: '#4a0d2b' } });
   const body = (await picture.png().toBuffer()) as BodyInit;
-  const headers = { 'Content-Type': 'image/png', 'Picture-Name': 'Clay' };
-  return answer(send('/auth/api/pictures', { method: 'POST', body, headers }), 201);
+  const headers = { 'Content-Type': 'image/png', 'File-Name': 'Clay' };
+  return answer(send('/auth/api/files', { method: 'POST', body, headers }), 201);
 }
 
 const entries = async () =>
@@ -633,25 +633,6 @@ test('people who publish at the same time do not get in the way of each other', 
   expect((await htmlOf(old.id)).length).toBeGreaterThan(0);
 });
 
-test('new pictures of a pattern stay with the versions that show them', async () => {
-  const [before, after] = [await upload(), await upload()];
-  const image = (picture: string): Block =>
-    ({ id: 'a', type: 'image', alt: 'Clay', picture }) as Block;
-  const id = await make([image(before.id)]);
-  const { id: version } = await publish(`${emails}/${await makeEmail(content(use(id)))}`);
-  await save(`${path}/${id}`, { format: 3, blocks: [image(after.id)] });
-  await publishPattern(id);
-  const kept = await db
-    .selectFrom('emailVersionPictures')
-    .select('pictureId')
-    .where('versionId', '=', version)
-    .execute();
-  // People got the first one, so that stays too.
-  expect(kept.map(({ pictureId }) => pictureId).toSorted()).toEqual(
-    [before.id, after.id].toSorted(),
-  );
-});
-
 test('after deleting a synced pattern, everything keeps its content as normal blocks', async () => {
   const id = await make(footer('Clay'));
   const [email, unused, coded] = [
@@ -825,58 +806,45 @@ test('a theme brings patterns of its own, which go with it', async () => {
 });
 
 test('the pictures in a pattern count as used', async () => {
-  const pictures = '/auth/api/pictures';
-  const uses = ({ id }: { id: string }) => answer(send(`${pictures}/${id}/uses`));
+  const files = '/auth/api/files';
+  const uses = ({ id }: { id: string }) => answer(send(`${files}/${id}/uses`));
   const image = (picture: string, id = 'image'): Block => ({
     ...{ id, type: 'image', alt: 'Clay' },
     picture,
   });
-  const none = { versions: [], drafts: [], templates: [], patterns: [], forms: [], pages: [] };
+  const none = {
+    ...{ emails: [], drafts: [], templates: [], patterns: [], forms: [], pages: [] },
+    ...{ campaigns: [], hidden: 0 },
+  };
 
-  const [shown, drafted, live] = [await upload(), await upload(), await upload()];
+  const [shown, drafted] = [await upload(), await upload()];
   const id = await make([image(shown.id)]);
-  const normal = await make([image(live.id)], false, 'Row');
+  const normal = await make([image(shown.id)], false, 'Row');
   const email = await makeEmail(content(use(id)), 'Spring');
+  const inPattern = (id: string, name: string, published: boolean) => ({
+    ...{ id, name, published, inBin: false },
+  });
   expect(await uses(shown)).toEqual({
     ...none,
-    patterns: [{ id, name: 'Footer', published: true }],
+    patterns: [inPattern(id, 'Footer', true), inPattern(normal, 'Row', true)],
   });
-  await expectRefused(send(`${pictures}/${shown.id}`, remove), 409, 'picture-in-version');
-  expect((await uses(live)).patterns).toEqual([{ id: normal, name: 'Row', published: true }]);
-  await expectRefused(send(`${pictures}/${live.id}`, remove), 409, 'picture-in-version');
-  // Only in the draft, it gives a warning.
   const missing = await save(`${path}/${normal}`, { format: 3, blocks: [image(drafted.id)] });
-  expect(await uses(drafted)).toEqual({
-    ...none,
-    patterns: [{ id: normal, name: 'Row', published: false }],
-  });
-  await answer(send(`${pictures}/${drafted.id}`, remove));
+  expect(await uses(drafted)).toEqual({ ...none, patterns: [inPattern(normal, 'Row', false)] });
+  await answer(send(`${files}/${drafted.id}`, remove));
   expect((await read(normal)).problems).toEqual([{ at: 'image', problem: 'gone' }]);
   const withoutIt = send(`${path}/${normal}/publish`, { json: { revision: missing } });
   await expectRefused(withoutIt, 409, 'picture-gone');
 
-  // A version keeps it by itself, also after the pattern is gone.
+  // A version has it by itself, also after the pattern is gone.
   const { id: version } = await publish(`${emails}/${email}`);
   expect(await preview(email, version)).toContain(shown.path);
   await answer(send(`${path}/${id}`, remove));
-  expect(await uses(shown)).toEqual({
-    ...none,
-    versions: [{ id: email, name: 'Spring', numbers: [1], inBin: false }],
-    drafts: [{ id: email, name: 'Spring' }],
-  });
-  await expectRefused(send(`${pictures}/${shown.id}`, remove), 409, 'picture-in-version');
-
-  // Without a version, a draft that had the pattern only gives a warning.
-  const other = await upload();
-  const gone = await make([image(other.id)]);
-  const draft = await makeEmail(content(use(gone)), 'Summer');
-  await answer(send(`${path}/${gone}`, remove));
-  expect(await uses(other)).toEqual({ ...none, drafts: [{ id: draft, name: 'Summer' }] });
-  await answer(send(`${pictures}/${other.id}`, remove));
-  expect((await readEmail(draft)).problems).toMatchObject([{ problem: 'gone' }]);
+  expect((await uses(shown)).emails).toEqual([
+    { id: email, name: 'Spring', live: true, sent: 0, inBin: false },
+  ]);
   await expectRefused(
     send(path, {
-      json: { name: 'X', synced: true, content: { format: 3, blocks: [image(other.id)] } },
+      json: { name: 'X', synced: true, content: { format: 3, blocks: [image(drafted.id)] } },
     }),
     409,
     'picture-gone',
@@ -892,14 +860,14 @@ test('normal patterns from before are live, and keep their pictures', async () =
   try {
     const before = Object.entries(migrations).filter(([name]) => name < '0014');
     await migrate(old, 'migrations', Object.fromEntries(before));
-    const { id: picture } = await old
-      .insertInto('pictures')
+    const { id: picture } = (await old
+      .insertInto('pictures' as never)
       .values({
         ...{ name: 'Clay', type: 'image/png', width: 1, height: 1, size: 1, createdBy: null },
         data: Buffer.from('x'),
       } as never)
-      .returning('id')
-      .executeTakeFirstOrThrow();
+      .returning('id' as never)
+      .executeTakeFirstOrThrow()) as { id: string };
     const image = { id: 'a', type: 'image', alt: 'Clay', picture } as Block;
     const row = {
       draft: { format: 3 as const, blocks: [image] },
@@ -927,9 +895,6 @@ test('normal patterns from before are live, and keep their pictures', async () =
     expect(all).toEqual([
       { id, published: row.draft, publishedRevision: 'one' },
       { id: fresh, ...live },
-    ]);
-    expect(await old.selectFrom('patternPictures').selectAll().execute()).toEqual([
-      { patternId: id, pictureId: picture },
     ]);
   } finally {
     await old.destroy();

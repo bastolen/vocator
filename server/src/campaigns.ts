@@ -49,6 +49,8 @@ import { typesOf } from './form-entries.ts';
 import type { PluginQuestions } from './form-questions.ts';
 import { countries } from './fuzzy.ts';
 import type { Mail } from './mail.ts';
+import { missesFile, sitesOf } from './media-files.ts';
+import { isWritten } from './media-switch.ts';
 import type { MergeSource } from './merge-sources.ts';
 import { notAllowed } from './permissions.ts';
 import type { Maker } from './plugin-blocks.ts';
@@ -199,6 +201,7 @@ export function campaignsRouter({
   const router = Router();
   const problemsOf = campaignProblems({
     ...{ db, steps, starts, questions, rules, timeZone, following, hosts },
+    maker: tools.maker,
   });
   const subjectsOf = subjectsWith(questions);
 
@@ -523,12 +526,12 @@ const subjectsWith =
 
 type ProblemOptions = Pick<
   Options,
-  'db' | 'steps' | 'starts' | 'questions' | 'rules' | 'timeZone' | 'following' | 'hosts'
+  'db' | 'steps' | 'starts' | 'questions' | 'rules' | 'timeZone' | 'following' | 'hosts' | 'maker'
 >;
 
 /** Finds what a campaign misses. */
 function campaignProblems(options: ProblemOptions) {
-  const { db, steps, starts, questions, rules, timeZone, following, hosts } = options;
+  const { db, steps, starts, questions, rules, timeZone, following, hosts, maker } = options;
   const subjectsOf = subjectsWith(questions);
   /** Everything that is missing, from the start to the last step. */
   return async function problemsOf(
@@ -595,6 +598,14 @@ function campaignProblems(options: ProblemOptions) {
       followed: (email: string) => readFollowed(db, email, settings),
       hosts: await hosts(),
     };
+    const sites = await sitesOf(maker);
+    for (const { id: at, settings } of [...allSteps(all), ...allSteps(spam ?? [])].filter(
+      isWritten,
+    )) {
+      if (await missesFile(db, settings, sites)) {
+        problems.push({ at, problem: 'file-gone' });
+      }
+    }
     return [
       ...problems,
       ...(await steps.findProblems(all, tools)),

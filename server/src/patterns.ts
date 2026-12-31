@@ -23,6 +23,7 @@ import { fail } from './errors.ts';
 import { finish, keepHtml, lockHtml } from './finished-html.ts';
 import { guard } from './guards.ts';
 import { previewHeaders } from './headers.ts';
+import { findGone, refuseGone } from './media-files.ts';
 import { readKnown, readPageKnown } from './merge-sources.ts';
 import { withSources } from './old-fields.ts';
 import { newPage } from './page-content.ts';
@@ -31,7 +32,6 @@ import { findPagePluginProblems, isOnlyForPages, limitsOf } from './page-plugins
 import { makePage, renewPages } from './pages.ts';
 import { findBlocks, withPatterns, readContent } from './pattern-blocks.ts';
 import { notAllowed } from './permissions.ts';
-import { findGone, keepPatternPictures, keepPictures } from './pictures.ts';
 import type { Maker, PluginBlocks } from './plugin-blocks.ts';
 import { listReady } from './ready-patterns.ts';
 import { sure } from './sure.ts';
@@ -57,7 +57,6 @@ declare module '@vocator/plugin-kit/server' {
       changedAt: Generated<Date>;
       deletedAt: ColumnType<Date | null, never, Date | null>;
     };
-    patternPictures: { patternId: string; pictureId: string };
   }
 }
 
@@ -172,7 +171,7 @@ export function patternsRouter({ db, allow, maker }: Options) {
         .returning('id')
         .executeTakeFirstOrThrow();
       if (published) {
-        await keepPatternPictures(transaction, id, published);
+        await refuseGone(transaction, published, maker);
       }
       await write(transaction, request, 'pattern.made', { id, name }, { synced });
       return id;
@@ -426,9 +425,9 @@ export function patternsRouter({ db, allow, maker }: Options) {
         .set({ published: content, publishedRevision: revision })
         .where('id', '=', id)
         .execute();
-      await keepPatternPictures(transaction, id, content);
+      await refuseGone(transaction, content, maker);
       const emails = synced ? await renewEmails(transaction, id, maker) : 0;
-      const pages = synced ? await renewPages(transaction, id, maker.plugins) : 0;
+      const pages = synced ? await renewPages(transaction, id, maker) : 0;
       const details = { ...(emails && { emails }), ...(pages && { pages }) };
       await write(transaction, request, 'pattern.published', { id, name: pattern.name }, details);
       return { emails, pages };
@@ -488,8 +487,6 @@ export function patternsRouter({ db, allow, maker }: Options) {
       if (!pattern) {
         return;
       }
-      // Its pictures are now as those of normal blocks. Versions keep their own.
-      await transaction.deleteFrom('patternPictures').where('patternId', '=', id).execute();
       const { name, createdBy } = pattern;
       const item = { kind: 'pattern', id, name, ownerId: createdBy };
       await putInBin(transaction, item, byPerson(request));
@@ -504,7 +501,7 @@ export function patternsRouter({ db, allow, maker }: Options) {
     ...findBlockProblems(blocks, await readKnown(db, maker.plugins.sources)),
     ...(await pluginProblemsOf(blocks, maker.plugins)),
     ...(await findPatternProblems(db, { blocks }, maker)),
-    ...(await findGone(db, { blocks })),
+    ...(await findGone(db, { blocks }, maker)),
   ];
 
   return router;
@@ -514,15 +511,7 @@ export function patternsRouter({ db, allow, maker }: Options) {
 export const patternInBin: BinKind = {
   ...{ id: 'pattern', permission: 'patterns.delete' },
   async restore(db, id) {
-    const { published } = await db
-      .updateTable('patterns')
-      .set({ deletedAt: null })
-      .where('id', '=', id)
-      .returning('published')
-      .executeTakeFirstOrThrow();
-    if (published) {
-      await keepPatternPictures(db, id, published);
-    }
+    await db.updateTable('patterns').set({ deletedAt: null }).where('id', '=', id).execute();
   },
   erase: (db, id) => removeUnused(db, id),
 };
@@ -584,10 +573,9 @@ export async function renewEmails(transaction: Kysely<Database>, id: string, mak
       throw pluginGone();
     }
     checkLimits(made.content);
-    if (!(await keepHtml(transaction, version.id, made))) {
+    if (!(await keepHtml(transaction, version.id, made, maker))) {
       continue;
     }
-    await keepPictures(transaction, version.id, made);
     count += version.inBin ? 0 : 1;
   }
   return count;

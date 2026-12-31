@@ -421,6 +421,30 @@ export const coreGroups = (
     },
   },
   {
+    ...{ id: 'files', title: 'Library', titles: { nl: 'Bibliotheek' }, icon: 'file' },
+    anyOf: ['emails.view', 'forms.view', 'pages.view'],
+    list: {
+      ...{ text: 'All files with “{typed}”', texts: { nl: 'Alle bestanden met “{typed}”' } },
+      to: `/library${withSearch}`,
+    },
+    async find({ db, matches }) {
+      const rows = await db
+        .selectFrom('mediaFiles')
+        .select(['id', 'name', 'type', 'address'])
+        .where('deletedAt', 'is', null)
+        .where(matches('mediaFiles.name', 'mediaFiles.address'))
+        .limit(mostFound)
+        .execute();
+      return rows.map(({ id, name, type, address }) => ({
+        ...{ title: name, to: `/library?file=${id}` },
+        ...joined(
+          type === 'pdf' ? both('PDF', 'Pdf') : both('Picture', 'Afbeelding'),
+          both(`/media/${address}`, `/media/${address}`),
+        ),
+      }));
+    },
+  },
+  {
     ...{ id: 'categories', title: 'Categories', titles: { nl: 'Categorieën' }, icon: 'folder' },
     permission: 'categories.view',
     list: { text: 'All categories', texts: { nl: 'Alle categorieën' }, to: '/categories' },

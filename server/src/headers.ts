@@ -182,13 +182,23 @@ export const pagePreviewHeaders = (plugins: PageNeeds) => ({
 });
 
 /**
- * For a picture, which everyone may load from everywhere. Someone uploaded it, so a browser that
- * opens it on its own may do nothing else with it.
+ * For a file that everyone may load from everywhere. Someone uploaded it, so a browser that opens it on
+ * its own may do nothing else with it.
  */
 export const mediaHeaders = {
   'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'; sandbox",
   'Cross-Origin-Resource-Policy': 'cross-origin',
   'X-Content-Type-Options': 'nosniff',
+};
+
+/**
+ * The same for a PDF. Chrome does not show one in a sandbox. Its reader is apart from the website, and
+ * nothing in the file may load or run anything there.
+ */
+export const pdfHeaders = {
+  ...mediaHeaders,
+  'Content-Security-Policy':
+    "default-src 'none'; script-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
 };
 
 /** The page has one script inside it, the list of shared modules. Allow exactly that one. */

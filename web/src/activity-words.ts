@@ -323,6 +323,26 @@ const en = {
       label: 'Picture deleted',
       sentence: (who, what) => `${who} deleted the picture ${what}`,
     },
+    'file.added': {
+      label: 'File added to the library',
+      sentence: (who, what) => `${who} added ${what} to the library`,
+    },
+    'file.changed': {
+      label: 'File in the library changed',
+      sentence: (who, what) => `${who} changed the name or alt text of ${what} in the library`,
+    },
+    'file.hidden': {
+      label: 'Address of a file hidden',
+      sentence: (who, what) => `${who} hid the address of ${what}`,
+    },
+    'file.shown': {
+      label: 'Address of a file shown',
+      sentence: (who, what) => `${who} gave ${what} an address with its name again`,
+    },
+    'file.deleted': {
+      label: 'File in the library deleted',
+      sentence: (who, what) => `${who} deleted ${what} from the library`,
+    },
     'theme.added': {
       label: 'Theme uploaded',
       sentence: (who, what) => `${who} uploaded the theme ${what}`,
@@ -1288,6 +1308,27 @@ const nl: typeof en = {
     'picture.deleted': {
       label: 'Afbeelding verwijderd',
       sentence: (who, what) => `${who} heeft de afbeelding ${what} verwijderd`,
+    },
+    'file.added': {
+      label: 'Bestand aan de bibliotheek toegevoegd',
+      sentence: (who, what) => `${who} heeft ${what} aan de bibliotheek toegevoegd`,
+    },
+    'file.changed': {
+      label: 'Bestand in de bibliotheek gewijzigd',
+      sentence: (who, what) =>
+        `${who} heeft de naam of alt-tekst van ${what} in de bibliotheek gewijzigd`,
+    },
+    'file.hidden': {
+      label: 'Adres van een bestand verborgen',
+      sentence: (who, what) => `${who} heeft het adres van ${what} verborgen`,
+    },
+    'file.shown': {
+      label: 'Adres van een bestand getoond',
+      sentence: (who, what) => `${who} heeft ${what} weer een adres met de naam erin gegeven`,
+    },
+    'file.deleted': {
+      label: 'Bestand uit de bibliotheek verwijderd',
+      sentence: (who, what) => `${who} heeft ${what} uit de bibliotheek verwijderd`,
     },
     'theme.added': {
       label: 'Thema geüpload',

@@ -10,7 +10,7 @@ A backup of Vocator has three parts, and you need all of them:
 | Part         | What is in it                                                                   |
 | ------------ | ------------------------------------------------------------------------------- |
 | The database | Contacts, emails, campaigns, users, and everything else that you see in Vocator |
-| The files    | Pictures, imported files and plugins                                            |
+| The files    | Pictures, PDFs, imported files and plugins                                      |
 | `.env`       | Your settings, with the `SECRET` that the database needs                        |
 
 :::danger

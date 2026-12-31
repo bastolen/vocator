@@ -39,12 +39,17 @@ async function addPicture() {
     .jpeg()
     .toBuffer();
   const headers = { 'Content-Type': 'image/jpeg' };
-  const response = await admin('/auth/api/pictures', {
+  const response = await admin('/auth/api/files', {
     ...{ method: 'POST', body: body as BodyInit, headers },
   });
   expect(response.status).toBe(201);
   const { id, path }: { id: string; path: string } = await response.json();
-  return { id, address: vocator.publicUrl + path, place: join(filesDir(), `pictures/${id}.jpg`) };
+  const { stored } = await db
+    .selectFrom('mediaFiles')
+    .select('stored')
+    .where('id', '=', id)
+    .executeTakeFirstOrThrow();
+  return { id, address: vocator.publicUrl + path, place: join(filesDir(), stored) };
 }
 
 /** A database from before the folder, with a picture and two pieces of an import. */
@@ -78,9 +83,7 @@ test('files move from the database to the folder', async () => {
   await migrate(old, 'migrations', migrations);
   expect(await readWhole(`pictures/${picture}.png`)).toEqual(Buffer.from([0, 1, 255]));
   expect((await readWhole(`imports/${file}`)).toString()).toBe('Email\na@example.com');
-  // A picture still never changes.
-  await expect(sql`update pictures set size = 4`.execute(old)).rejects.toThrow('never changes');
-  await old.deleteFrom('pictures').execute();
+  await old.deleteFrom('mediaFiles').execute();
   await old.deleteFrom('contactImports').execute();
   await removeDeletedFiles(old);
   expect(existsSync(join(filesDir(), `pictures/${picture}.png`))).toBe(false);
@@ -106,25 +109,26 @@ test('a deleted picture is gone from the folder, and is never deleted too early'
   const { id, address, place } = await addPicture();
   const loaded = await fetch(address);
   expect(Buffer.from(await loaded.arrayBuffer())).toEqual(await readFile(place));
-  expect(loaded.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
+  expect(loaded.headers.get('cache-control')).toBe('public, no-cache');
   const again = await fetch(address, {
-    headers: { 'If-None-Match': `"${id}"`, 'Cache-Control': 'max-age=0' },
+    headers: { 'If-None-Match': loaded.headers.get('etag') ?? '', 'Cache-Control': 'max-age=0' },
   });
   expect(again.status).toBe(304);
 
   const failing = db.transaction().execute(async (transaction) => {
-    await transaction.deleteFrom('pictures').where('id', '=', id).execute();
+    await transaction.deleteFrom('mediaFiles').where('id', '=', id).execute();
     throw new Error('Something else went wrong.');
   });
   await expect(failing).rejects.toThrow('Something else');
   await removeDeletedFiles(db);
   expect((await fetch(address)).status).toBe(200);
 
-  expect((await admin(`/auth/api/pictures/${id}`, { method: 'DELETE' })).status).toBe(200);
+  expect((await admin(`/auth/api/files/${id}`, { method: 'DELETE' })).status).toBe(200);
+  expect((await admin(`/auth/api/bin/file/${id}`, { method: 'DELETE' })).status).toBe(200);
   expect(existsSync(place)).toBe(false);
   const gone = await fetch(address);
   expect([gone.status, gone.headers.get('cache-control')]).toEqual([404, 'no-store']);
-  expect(gone.headers.get('etag')).not.toBe(`"${id}"`);
+  expect(gone.headers.get('etag')).not.toBe(loaded.headers.get('etag'));
 });
 
 test('a file that could not be deleted goes the next time', async () => {
@@ -134,7 +138,8 @@ test('a file that could not be deleted goes the next time', async () => {
   const folder = join(filesDir(), 'pictures');
   await chmod(folder, 0o500);
   try {
-    expect((await admin(`/auth/api/pictures/${id}`, { method: 'DELETE' })).status).toBe(200);
+    expect((await admin(`/auth/api/files/${id}`, { method: 'DELETE' })).status).toBe(200);
+    expect((await admin(`/auth/api/bin/file/${id}`, { method: 'DELETE' })).status).toBe(200);
   } finally {
     await chmod(folder, 0o700);
   }

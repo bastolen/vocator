@@ -99,10 +99,12 @@ import { checkAnswers, refuseOpenRoutes } from './guards.ts';
 import { securityHeaders } from './headers.ts';
 import { createImportWork } from './import-work.ts';
 import { importsRouter, type ImportSources } from './imports.ts';
+import { fileInBin, libraryRouter } from './library.ts';
 import { pluginProvider } from './mail-providers.ts';
 import { mailReportsRouter, openReportAddress } from './mail-reports.ts';
 import { mailRouter } from './mail-routes.ts';
 import { createMail, openMailSettings, type MailSender, type SendMail } from './mail.ts';
+import { mediaRouter, trashedFile } from './media.ts';
 import { mergeRouter, type Movers } from './merge-contacts.ts';
 import { mergeSourcesRouter } from './merge-sources.ts';
 import { connectRouter, oauthPlaces, tokenRouter } from './oauth.ts';
@@ -119,7 +121,6 @@ import {
 } from './pages.ts';
 import { patternInBin, patternsRouter } from './patterns.ts';
 import { adminOnly, createAllow, listPermissions } from './permissions.ts';
-import { mediaRouter, picturesRouter } from './pictures.ts';
 import { plannedRouter } from './planned.ts';
 import { createPluginBlocks } from './plugin-blocks.ts';
 import { createPluginPlanned } from './plugin-planned.ts';
@@ -327,8 +328,13 @@ export async function createApp({
   // Before everything under /auth, so there is no way around it.
   app.use('/auth', addresses.keepOut);
 
-  // The pictures in emails. Everyone who gets an email has to see them, from any address.
-  const media = mediaRouter();
+  // The pictures and PDFs in emails. Everyone who gets an email has to see them, from any address.
+  const media = mediaRouter(db);
+  app.get(
+    '/media/trashed/:name',
+    addresses.findVisitor,
+    trashedFile(db, async (request, response) => (await auth.findUser(request, response)).user),
+  );
   app.use('/media', media);
   forVisitors.use('/media', media);
   // An email in the browser, for who got it. Only the link in that email leads there.
@@ -526,7 +532,10 @@ export async function createApp({
     }),
   );
   // Plugins start later, and add their blocks then.
-  const maker = { publicUrl, plugins: createPluginBlocks() };
+  const maker = {
+    ...{ publicUrl, plugins: createPluginBlocks() },
+    sites: async () => [publicUrl, (await pageSite.current()).address],
+  };
   const emailChecks: EmailCheck[] = [];
   api.use(
     '/emails',
@@ -584,7 +593,7 @@ export async function createApp({
   api.use(
     '/forms',
     formsRouter({
-      ...{ db, allow, questions, counts, actions: formActions, publicUrl },
+      ...{ db, allow, questions, counts, actions: formActions, maker },
       websites: formWebsites.current,
     }),
   );
@@ -623,10 +632,10 @@ export async function createApp({
   const bin = createBin({ db, allow });
   [
     ...[emailInBin, formInBin, pageInBin, campaignInBin, segmentInBin],
-    ...[patternInBin, templateInBin, themeInBin, fieldInBin(checkNow)],
+    ...[patternInBin, templateInBin, themeInBin, fileInBin, fieldInBin(checkNow)],
   ].forEach(bin.add);
   api.use('/bin', bin.router);
-  api.use('/pictures', picturesRouter({ db, allow }));
+  api.use('/files', libraryRouter({ db, allow, maker }));
   api.use('/themes', themesRouter({ db, allow, plugins: installed }));
   api.use('/templates', templatesRouter({ db, allow, maker }));
   api.use('/roles', adminOnly, auth.confirmChanges, rolesRouter(db, groups));
@@ -640,14 +649,14 @@ export async function createApp({
     ...{ db, allow, timeZone: zone },
     ...{
       parts: coreParts(activityDays, installed),
-      attention: coreAttention(domains, tracking.read, maker.plugins, {
+      attention: coreAttention(domains, tracking.read, maker, {
         segments: () => brokenSegments(db, rules),
-        forms: () => brokenForms(db, { questions, actions: formActions }),
-        pages: () => brokenPages(db, maker.plugins),
+        forms: () => brokenForms(db, { questions, actions: formActions, maker }),
+        pages: () => brokenPages(db, maker),
         campaigns: () =>
           brokenCampaigns({
             ...{ db, steps, starts, questions, rules, timeZone: zone },
-            ...{ following: following.current, hosts: allowedHosts.current },
+            ...{ following: following.current, hosts: allowedHosts.current, maker },
           }),
       }),
     },

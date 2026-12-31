@@ -5,8 +5,8 @@ import type { Database } from '@vocator/plugin-kit/server';
 import type { Content } from './email-content.ts';
 import { render, type Pieces } from './email-render.ts';
 import { carryFixes } from './link-fixes.ts';
+import { keepHtmlFiles, picturesOf } from './media-files.ts';
 import { withPatterns } from './pattern-blocks.ts';
-import { picturesOf } from './pictures.ts';
 import type { Maker } from './plugin-blocks.ts';
 import type { UsedTheme } from './themes.ts';
 
@@ -68,6 +68,7 @@ export async function keepHtml(
   transaction: Kysely<Database>,
   versionId: string,
   { html, plain }: Finished,
+  maker: Pick<Maker, 'publicUrl' | 'sites'>,
   /** The places that are the same as in the version before, when only links changed. */
   same?: Set<number>,
 ) {
@@ -84,6 +85,7 @@ export async function keepHtml(
     ) returning html_id`.execute(transaction);
   const [added] = rows;
   if (added) {
+    await keepHtmlFiles(transaction, added.htmlId, [html, plain], maker);
     await carryFixes(transaction, { versionId, htmlId: added.htmlId, same });
   }
   return Boolean(added);

@@ -2,30 +2,42 @@ import { useEffect, useRef, useState } from 'react';
 
 import { ApiError } from '@vocator/plugin-kit/screen';
 
-import type { PictureType } from '../../../server/src/picture-file.ts';
-import { pictureLimits } from '../../../server/src/picture-limits.ts';
+import type { MediaType } from '../../../server/src/media-address.ts';
+import { pdfBytes, pictureLimits } from '../../../server/src/picture-limits.ts';
 import { useExplain } from '../use-task.ts';
 
-export interface Picture {
+/** A picture or a PDF of the library. */
+export interface LibraryFile {
   id: string;
   name: string;
-  /** What a new place in an email starts with. */
+  /** What a new place with the picture starts with. */
   alt: string;
-  type: PictureType;
-  width: number;
-  height: number;
+  type: MediaType;
+  /** In pixels, for a picture. */
+  width: number | null;
+  height: number | null;
   /** In bytes. */
   size: number;
   createdAt: string;
-  /** Where it can be loaded, such as `/media/….jpg`. */
+  /** Where it can be loaded, such as `/media/summer-sale.jpg`. */
   path: string;
+  /** Whether that is a long random address. */
+  hidden: boolean;
+}
+
+export interface FileList {
+  files: LibraryFile[];
+  total: number;
+  /** What comes before the path in an email. */
+  publicUrl: string;
 }
 
 /** The browser offers only these. The server looks at what is really in the file. */
 export const accept = 'image/jpeg,image/png,image/gif,image/webp';
+export const acceptAll = `${accept},application/pdf`;
 
-/** Uploads one picture, and stops when the screen goes away. */
-export function useUpload(onDone: (picture: Picture) => void) {
+/** Uploads one file, and stops when the screen goes away. */
+export function useUpload(onDone: (file: LibraryFile) => void) {
   const [progress, setProgress] = useState<number>();
   const [error, setError] = useState<unknown>();
   const explain = useExplain();
@@ -64,16 +76,18 @@ export function send(
   onProgress: (part: number) => void,
   onStart: (request: XMLHttpRequest) => void,
 ) {
-  return new Promise<Picture>((resolve, reject) => {
-    if (file.size > pictureLimits.bytes) {
-      return reject(new ApiError('This file is too large.', 413, 'picture-too-large'));
+  return new Promise<LibraryFile>((resolve, reject) => {
+    const isPdf = file.type === 'application/pdf';
+    if (file.size > (isPdf ? pdfBytes : pictureLimits.bytes)) {
+      const code = isPdf ? 'pdf-too-large' : 'picture-too-large';
+      return reject(new ApiError('This file is too large.', 413, code));
     }
     const request = new XMLHttpRequest();
-    request.open('POST', '/auth/api/pictures');
+    request.open('POST', '/auth/api/files');
     request.responseType = 'json';
     request.setRequestHeader('Content-Type', 'application/octet-stream');
     // A header can only have simple letters.
-    request.setRequestHeader('Picture-Name', encodeURIComponent(file.name.toWellFormed()));
+    request.setRequestHeader('File-Name', encodeURIComponent(file.name.toWellFormed()));
     request.upload.onprogress = ({ loaded, total }) => onProgress(total ? loaded / total : 1);
     request.onerror = () => reject(new Error('No connection'));
     request.onload = () => {

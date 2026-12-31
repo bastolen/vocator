@@ -16,6 +16,7 @@ import {
   SearchField,
   SelectField,
   Table,
+  TextLink,
   toast,
   useLanguage,
   useWords,
@@ -149,6 +150,7 @@ function Bin() {
                     title={item.name}
                     detail={
                       <>
+                        <About item={item} />
                         <span className="block">{titleOf(item.kind)}</span>
                         <span className="block">{deletedBy(item)}</span>
                         <span className="mb-2 block">
@@ -170,7 +172,12 @@ function Bin() {
                 columns={[
                   {
                     ...{ id: 'name', title: text.name, width: '22%' },
-                    cell: ({ name }) => <bdi className="text-[15px] wrap-anywhere">{name}</bdi>,
+                    cell: (item) => (
+                      <>
+                        <bdi className="text-[15px] wrap-anywhere">{item.name}</bdi>
+                        <About item={item} />
+                      </>
+                    ),
                   },
                   {
                     ...{ id: 'kind', title: text.kind, width: '12%' },
@@ -225,6 +232,32 @@ function Bin() {
   );
 }
 
+/** What a file says to someone who does not see it, and where to look at it. */
+function About({ item: { kind, name, about } }: { item: Item }) {
+  const text = useWords(binWords);
+  if (!about) {
+    return null;
+  }
+  return (
+    <span className="block text-small wrap-anywhere text-text-muted">
+      {(about.detail || kind === 'file') && (
+        <bdi className="block">{about.detail || text.noAlt}</bdi>
+      )}
+      {about.path && (
+        <TextLink
+          to={about.path}
+          reloadDocument
+          target="_blank"
+          rel="noreferrer"
+          aria-label={`${text.look}: ${name}, ${text.newTab}`}
+        >
+          {text.look}
+        </TextLink>
+      )}
+    </span>
+  );
+}
+
 function AskAddress({
   item,
   address,
@@ -245,7 +278,11 @@ function AskAddress({
       onClose={onClose}
       onSubmit={() => run(onRestore)}
       title={text.addressQuestion(isolate(item.name))}
-      intro={text.addressTaken(isolate(`/${address}`))}
+      intro={
+        item.kind === 'file'
+          ? text.fileTaken(isolate(`/media/${address}`))
+          : text.addressTaken(isolate(`/${address}`))
+      }
       actions={
         <>
           <Button type="button" kind="second" onClick={onClose}>

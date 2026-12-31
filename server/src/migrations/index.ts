@@ -92,6 +92,7 @@ import { scores } from './0093-scores.ts';
 import { entryReasons } from './0094-entry-reasons.ts';
 import { binContent } from './0095-bin-content.ts';
 import { scoreRules } from './0096-score-rules.ts';
+import { library } from './0097-library.ts';
 
 /**
  * Every change to the database tables, in order. Vocator runs the new ones when it starts, so
@@ -190,4 +191,5 @@ export const migrations: Migrations = {
   '0094-entry-reasons': entryReasons,
   '0095-bin-content': binContent,
   '0096-score-rules': scoreRules,
+  '0097-library': library,
 };

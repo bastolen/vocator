@@ -126,7 +126,7 @@ test('it is empty each time it opens, and then has the screens and what someone 
   await userEvent.keyboard(shortcut);
   await expect.element(option('Dashboard')).toBeVisible();
   expect(options().map((option) => option.textContent.replace('Open', '').trim())).toEqual([
-    ...['Dashboard', 'Campaigns', 'Emails', 'New email'],
+    ...['Dashboard', 'Campaigns', 'Emails', 'Library', 'New email'],
   ]);
   await userEvent.keyboard('ja');
   await userEvent.keyboard('{Escape}');

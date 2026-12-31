@@ -121,12 +121,16 @@ sidebar:
 - **Import.** `imports.ts` has the routes, `import-files.ts` adds the pieces to a file and reads it, and
   `import-work.ts` checks and saves a few hundred rows at a time, each part in its own transaction. At most 500 rows are
   done right away, and the command `import:run` does more.
-- **Files.** Pictures and imported files are in the folder of `FILES_DIR`, in `pictures` and `imports`. Only `pictures`
-  is public. `files.ts` writes and reads them. A picture gets its file before its row. When a row goes away, PostgreSQL
+- **Files.** They are in the folder of `FILES_DIR`, in `pictures`, `documents` for PDFs, and `imports`. The imports are never
+  public. `files.ts` writes and reads them. A picture gets its file before its row. When a row goes away, PostgreSQL
   writes the name of its file in `deleted_files`, and `removeDeletedFiles` deletes it after that transaction. So never
   delete a file in another way.
-- **Pictures.** `pictures.ts` has the routes, and visitors get a picture without a question to the database. A
-  file from outside always goes through `picture-file.ts` first, which makes a new picture of it.
+- **Library.** `library.ts` has the routes for pictures and PDFs, and `media.ts` gives them to visitors, with fixed headers. A
+  file from outside always goes through `picture-file.ts` first, which makes a new picture of it, or through `pdf-file.ts`. Its
+  address in `media_files` is not where it is on the disk, because another file can come at an address. A block has the ID of a picture.
+  `media_old_ids` says which address a deleted one had, so `findPictures` gives the one that is there now. Always use that, and
+  never look for the ID yourself. `email_html_files` has which files are in finished HTML. `media-uses.ts` finds everything with a file, and
+  `media-switch.ts` puts another address everywhere. Something new that can have a picture or a link needs a place in both.
 - **Patterns.** An email points to a synced pattern, and `withPatterns` in `patterns.ts` puts its blocks in
   that place just before the HTML is made. A deleted pattern stays in the database until nothing points to
   it, so `readContent` can still give its blocks.

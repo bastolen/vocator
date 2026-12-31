@@ -22,9 +22,9 @@ import { addFile } from './files.ts';
 import { lookOf, vocatorLook } from './form-style.ts';
 import { guard } from './guards.ts';
 import { previewHeaders } from './headers.ts';
+import { addMediaFile, picturesOf, placeFor } from './media-files.ts';
 import { readContent, withPatterns } from './pattern-blocks.ts';
 import { notAllowed } from './permissions.ts';
-import { pictureFile, picturesOf } from './pictures.ts';
 import type { Maker } from './plugin-blocks.ts';
 import type { Plugin } from './plugins.ts';
 import { mostBytes, prepare, readTheme, type ReadTheme } from './theme-file.ts';
@@ -581,19 +581,13 @@ export async function addContents(
   { templates, patterns, pictures }: ReadTheme,
 ) {
   if (pictures.length) {
-    for (const { data, ...picture } of pictures) {
-      await addFile(pictureFile(picture), data);
+    const placed = pictures.map((picture) => ({ ...picture, stored: placeFor(picture.type) }));
+    for (const { data, stored } of placed) {
+      await addFile(stored, data);
     }
-    await db
-      .insertInto('pictures')
-      .values(
-        pictures.map(({ data, ...picture }) => ({
-          ...picture,
-          size: data.length,
-          createdBy: null,
-        })),
-      )
-      .execute();
+    for (const { data, ...picture } of placed) {
+      await addMediaFile(db, { ...picture, size: data.length, createdBy: null });
+    }
   }
   if (patterns.length) {
     await db

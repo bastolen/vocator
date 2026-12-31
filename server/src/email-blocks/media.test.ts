@@ -257,7 +257,7 @@ test('a cover keeps its own colours in a column with others', async () => {
 
 test('a video is a picture with a play button that opens it', async () => {
   const { html, plain } = await draw(email(video));
-  expect(imagesOf(html)[0]).toContain(`src="${publicUrl}/media/${wide}-play.jpg"`);
+  expect(imagesOf(html)[0]).toContain(`src="${publicUrl}/media/${wide}.jpg.play.jpg"`);
   expect(sizeOf(sure(imagesOf(html)[0]))).toEqual([550, 275]);
   expect(html).toMatch(/<a\s+href="https:\/\/example\.com\/clay[^>]*>\s*<img/);
   expect(plain).toBe(`Watch the video: Clay: ${link}`);

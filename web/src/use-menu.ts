@@ -7,6 +7,7 @@ import {
   FunnelSimpleIcon,
   ChartLineUpIcon,
   GaugeIcon,
+  ImagesIcon,
   ListChecksIcon,
   PuzzlePieceIcon,
   SquaresFourIcon,
@@ -19,6 +20,7 @@ import { useLanguage, useWords, type Icon } from '@vocator/ui-kit';
 
 import type { Plugin } from './app.tsx';
 import { duplicateWords } from './duplicates/words.ts';
+import { maySeeLibrary } from './library/may.ts';
 import { sure } from './sure.ts';
 import { words } from './words.ts';
 
@@ -116,6 +118,9 @@ export function useMenu(plugins: Plugin[]): MenuCategory[] {
           ? [{ to: '/patterns', title: text.patterns, icon: SquaresFourIcon }]
           : []),
         ...(may('forms.view') ? [{ to: '/forms', title: text.forms, icon: ListChecksIcon }] : []),
+        ...(maySeeLibrary({ may })
+          ? [{ to: '/library', title: text.library, icon: ImagesIcon }]
+          : []),
         ...(may('categories.view')
           ? [{ to: '/categories', title: text.categories, icon: FolderSimpleIcon }]
           : []),

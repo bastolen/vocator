@@ -192,7 +192,7 @@ export async function fixPattern(
     .where('id', '=', id)
     .execute();
   const emails = await renewEmails(transaction, id, maker);
-  const pages = await renewPages(transaction, id, maker.plugins);
+  const pages = await renewPages(transaction, id, maker);
   await record(transaction, {
     ...{ kind: 'pattern.link-fixed', userId: by.userId, subject: { id, name: pattern.name } },
     details: { link: [link.now, address], ...(emails && { emails }), ...(pages && { pages }) },

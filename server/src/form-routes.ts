@@ -31,9 +31,9 @@ import { frameAncestors, isAllowed } from './form-place.ts';
 import type { PluginQuestions } from './form-questions.ts';
 import { vocatorLook } from './form-style.ts';
 import { findSpam, secondsSince, type SpamChecks, type Visits } from './form-visits.ts';
+import { findPictures } from './media-files.ts';
 import type { PageSite } from './page-site.ts';
 import { isPerson } from './page-views.ts';
-import { mediaPath } from './pictures.ts';
 import { sure } from './sure.ts';
 import { formLookOf } from './themes.ts';
 
@@ -374,22 +374,13 @@ const draw = async (
 /** Nothing for `null`, which browsers send when they do not want to say it. */
 const originOf = (address = '') => (URL.canParse(address) ? new URL(address).origin : undefined);
 
+/** The pictures that are there. A visitor sees nothing in the place of one that is gone. */
 export async function picturesOf(db: Kysely<Database>, content: FormContent) {
-  const ids = picturesIn(content).map(({ picture }) => picture);
-  if (!ids.length) {
-    return new Map<string, Picture>();
-  }
-  const pictures = await db
-    .selectFrom('pictures')
-    .select(['id', 'type', 'width', 'height'])
-    .where('id', 'in', ids)
-    .execute();
-  return new Map(
-    pictures.map(({ width, height, ...picture }) => [
-      picture.id,
-      { path: mediaPath(picture), width, height },
-    ]),
+  const found = await findPictures(
+    db,
+    picturesIn(content).map(({ picture }) => picture),
   );
+  return new Map<string, Picture>([...found].filter(([, { isThere }]) => isThere));
 }
 
 /** The script puts the new page in the place of the old one. Without it, the browser shows it. */

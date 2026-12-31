@@ -533,6 +533,8 @@ export interface Problem {
     | 'code'
     | 'picture'
     | 'gone'
+    /** It links to a file that is gone. */
+    | 'file-gone'
     | 'pattern'
     /** In an email: a block for landing pages, or a synced pattern with one. */
     | 'only-pages'

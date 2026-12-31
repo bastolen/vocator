@@ -276,14 +276,15 @@ export const corePermissions: PermissionGroup[] = [
     permissions: [
       {
         ...{ key: 'emails.view', api: true, ...usual.view, owned: false },
-        description: 'See every email with its versions, and every picture.',
-        descriptions: { nl: 'Alle e-mails met hun versies en alle afbeeldingen zien.' },
+        description: 'See every email with its versions, and every picture and PDF.',
+        descriptions: { nl: 'Alle e-mails met hun versies en alle afbeeldingen en pdf’s zien.' },
       },
       {
         ...{ key: 'emails.edit', ...usual.edit, owned: false, needs: 'emails.view' },
-        description: 'Make, change, copy and publish emails, send tests, and add pictures.',
+        description:
+          'Make, change, copy and publish emails, send tests, and add pictures and PDFs.',
         descriptions: {
-          nl: 'E-mails maken, wijzigen, kopiëren en publiceren, tests sturen en afbeeldingen toevoegen.',
+          nl: 'E-mails maken, wijzigen, kopiëren en publiceren, tests sturen en afbeeldingen en pdf’s toevoegen.',
         },
       },
       {
@@ -303,9 +304,9 @@ export const corePermissions: PermissionGroup[] = [
       },
       {
         ...{ key: 'emails.delete', ...usual.delete, owned: false, needs: 'emails.view' },
-        description: 'Delete emails and pictures, and restore emails from the bin.',
+        description: 'Delete emails, pictures and PDFs, and restore them from the bin.',
         descriptions: {
-          nl: 'E-mails en afbeeldingen verwijderen, en e-mails terugzetten uit de prullenbak.',
+          nl: 'E-mails, afbeeldingen en pdf’s verwijderen, en ze terugzetten uit de prullenbak.',
         },
       },
     ],
@@ -570,6 +571,20 @@ export const corePermissions: PermissionGroup[] = [
           'See which plugins there are, and what went wrong with one. Installing is done on the server.',
         descriptions: {
           nl: 'Zien welke plugins er zijn, en wat er misging. Installeren gaat op de server.',
+        },
+      },
+    ],
+  },
+  {
+    ...{ id: 'files', title: 'Library', titles: { nl: 'Bibliotheek' }, plugin: false },
+    permissions: [
+      {
+        ...{ key: 'files.view', api: true, title: 'See files through the API' },
+        ...{ titles: { nl: 'Bestanden zien via de API' }, owned: false },
+        description:
+          'Read with an app which pictures and PDFs there are, also those with a hidden address. In Vocator, everyone who can see emails, forms or landing pages sees the library.',
+        descriptions: {
+          nl: 'Met een app lezen welke afbeeldingen en pdf’s er zijn, ook die met een verborgen adres. In Vocator ziet iedereen die e-mails, formulieren of landingspagina’s kan zien de bibliotheek.',
         },
       },
     ],

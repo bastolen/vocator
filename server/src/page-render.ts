@@ -34,10 +34,10 @@ import {
   type Group,
   type Style,
 } from './email-style.ts';
+import { playPath } from './media-address.ts';
 import { directionOf, type PageContent } from './page-content.ts';
 import { formScript, formsPath } from './page-forms.ts';
 import { drawPageBlock, pluginPath } from './page-plugins.ts';
-import { playPath } from './picture-limits.ts';
 import { nameOf, type PluginBlocks } from './plugin-blocks.ts';
 import { sure } from './sure.ts';
 

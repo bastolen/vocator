@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-import { send, type Picture } from '../pictures/use-upload.ts';
+import { send, type LibraryFile } from '../pictures/use-upload.ts';
 import { useNewest } from '../use-newest.ts';
 
 /** A picture that someone pasted or dropped, on its way to the block with this id. */
@@ -13,7 +13,7 @@ export interface Upload {
 
 /** Uploads pictures one after another, and stops when the editor goes away. */
 export function usePictures(on: {
-  onDone: (upload: Upload, picture: Picture) => void;
+  onDone: (upload: Upload, picture: LibraryFile) => void;
   onFailed: (upload: Upload, error: unknown) => void;
   /** These did not get there. */
   onStop: (left: Upload[]) => void;

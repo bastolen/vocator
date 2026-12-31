@@ -27,6 +27,7 @@ A new page starts with the default [theme](themes.md). You can choose another on
 
 ## Make a website of your pages
 
+- **Link to a PDF.** Choose one under **PDF from the library**, after someone uploaded it in the [library](library.md).
 - **Link to a page.** Where you add a link, choose one of your pages under **Landing page**. The address is then filled
   in. When you change the address of that page later, the link keeps working.
 - **Menu.** Add the block **Menu** and give every link a text. With **Fold on a phone**, the links are behind a button

@@ -320,7 +320,7 @@ test('says who deleted it and how long it stays, and searches in it', async () =
   expect((await app('DELETE', `/contact-fields/${field.id}`)).status).toBeLessThan(300);
   const { items, daysToRestore: days, kinds } = await bin();
   expect(days).toBe(30);
-  const all = 'email form page campaign segment pattern template theme field';
+  const all = 'email form page campaign segment pattern template theme file field';
   expect(kinds.map(({ id }: Json) => id)).toEqual(all.split(' '));
   expect(items[0]).toMatchObject({ kind: 'field', name: 'City', userName: null, app: 'Shop' });
   expect(items[1]).toMatchObject({

@@ -1,6 +1,6 @@
 ---
 title: Read other parts
-description: Emails, patterns, themes, landing pages, imports and the activity log.
+description: Emails, patterns, themes, landing pages, files, imports and the activity log.
 sidebar:
   order: 9
 ---
@@ -35,6 +35,22 @@ curl "https://vocator.example.com/api/v1/pages?status=published" \
 `url` is the full address, and is empty for a page that is not published. The title of a published page is the one that visitors
 see, also when the draft has a newer one. This needs the permission to view landing pages. An app that you made earlier does not
 have it, so switch it on there first.
+
+## Library
+
+`GET /files` gives the pictures and PDFs in the [library](../use/library.md), and `GET /files/{id}` gives one. With `type=pdf` you only get PDFs:
+
+```bash
+curl "https://vocator.example.com/api/v1/files?type=pdf" \
+  --header "Authorization: Bearer $VOCATOR_KEY"
+```
+
+`url` is where everyone can open the file. `hidden` says whether that [address is hidden](../use/library.md#hide-the-address). An app sees those files
+too, so be careful where it puts such an address. The address changes when someone hides or shows it, so ask for the file again when it
+stops working.
+
+What is in the bin is not in the list, and gives "not found". This needs the permission **See files through the API**. An app that you
+made earlier does not have it, so switch it on there first.
 
 ## Imports
 

@@ -10,6 +10,7 @@ import { contactRequests } from './api-contacts.ts';
 import { duplicateRuleRequests } from './api-duplicate-rules.ts';
 import { emailRequests } from './api-emails.ts';
 import { fieldRequests } from './api-fields.ts';
+import { fileRequests } from './api-files.ts';
 import { formRequests } from './api-forms.ts';
 import { importRequests } from './api-imports.ts';
 import { pageRequests } from './api-pages.ts';
@@ -92,6 +93,7 @@ export const coreRequests = (
   ...sentEmailRequests(tools),
   ...broadcastRequests(tools),
   ...pageRequests(tools),
+  ...fileRequests(tools),
   ...categoryRequests(tools),
   ...formRequests(tools),
   ...importRequests(tools),

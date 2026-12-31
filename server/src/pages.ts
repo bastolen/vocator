@@ -19,6 +19,7 @@ import {
   taggedHeaders,
   type PageNeeds,
 } from './headers.ts';
+import { findGone, missesFile, picturesOf, sitesOf } from './media-files.ts';
 import { readPageKnown } from './merge-sources.ts';
 import { visibleContact } from './merge-values.ts';
 import {
@@ -37,7 +38,6 @@ import type { PageSite } from './page-site.ts';
 import { countView, isPerson, readViews, recentViews } from './page-views.ts';
 import { findBlocks, readContent, withPatterns } from './pattern-blocks.ts';
 import { codeName, personalIn, readForPage, readVisitor } from './personal-pages.ts';
-import { findGone, keepPagePictures, picturesOf } from './pictures.ts';
 import type { Maker, PluginBlocks } from './plugin-blocks.ts';
 import { sure } from './sure.ts';
 import { defaultTheme, themeOf } from './themes.ts';
@@ -69,7 +69,6 @@ declare module '@vocator/plugin-kit/server' {
       changedAt: Generated<Date>;
     };
     pageAddresses: { address: string; pageId: string };
-    pagePictures: { pageId: string; pictureId: string };
   }
 }
 
@@ -158,7 +157,7 @@ export function pagesRouter({ db, allow, maker, pageSite, timeZone }: Options) {
     }
     const draft = await readContent(db, page.draft);
     const { address: publicUrl, tagCode } = await pageSite.current();
-    const problems = await problemsOf(db, draft, plugins);
+    const problems = await problemsOf(db, draft, maker);
     response.json({ ...page, draft, publicUrl, hasTagCode: Boolean(tagCode), problems });
   });
 
@@ -230,7 +229,7 @@ export function pagesRouter({ db, allow, maker, pageSite, timeZone }: Options) {
         .where('id', '=', id)
         .execute();
     });
-    response.json({ problems: await problemsOf(db, content, plugins) });
+    response.json({ problems: await problemsOf(db, content, maker) });
   });
 
   router.put('/:id/name', allow('pages.edit'), async (request, response) => {
@@ -380,15 +379,13 @@ export function pagesRouter({ db, allow, maker, pageSite, timeZone }: Options) {
       if (page.publishedRevision === revision) {
         throw fail(409, 'Nothing changed since you published it.', 'nothing-new');
       }
-      if ((await problemsOf(transaction, page.draft, plugins)).length) {
+      if ((await problemsOf(transaction, page.draft, maker)).length) {
         throw fail(400, 'This landing page is not finished.', 'page-not-finished');
       }
       const full = await withPatterns(transaction, page.draft);
       if (!PageContent.safeParse(full).success) {
         throw fail(400, 'This landing page is too long.', 'page-too-large');
       }
-      // First, so nobody deletes a picture before the HTML is there.
-      await keepPagePictures(transaction, id, full);
       await transaction
         .updateTable('pages')
         .set({ published: page.draft, publishedRevision: revision, publishedAt: new Date() })
@@ -417,7 +414,6 @@ export function pagesRouter({ db, allow, maker, pageSite, timeZone }: Options) {
       if (!page) {
         throw fail(409, 'This landing page is not published.', 'page-not-published');
       }
-      await keepPagePictures(transaction, id);
       const { name, address } = page;
       await write(transaction, request, 'page.unpublished', { id, name }, { address });
     });
@@ -771,17 +767,22 @@ export async function makePage(db: Kysely<Database>, draft: PageContent, plugins
 }
 
 /** The published pages that miss something now, which was there when someone published them. */
-export async function brokenPages(db: Kysely<Database>, plugins: PluginBlocks) {
+export async function brokenPages(db: Kysely<Database>, maker: Maker) {
+  const sites = await sitesOf(maker);
   const pages = await db
     .selectFrom('pages')
-    .select(['id', 'name', 'published'])
+    .select(['id', 'name', 'published', 'made'])
     .where('published', 'is not', null)
     .where('deletedAt', 'is', null)
     .orderBy((row) => row.fn('lower', ['name']))
     .execute();
   const broken: { id: string; name: string }[] = [];
-  for (const { id, name, published } of pages) {
-    if ((await problemsOf(db, sure(published), plugins)).length) {
+  for (const { id, name, published, made } of pages) {
+    // The HTML also has what is in its synced patterns.
+    if (
+      (await problemsOf(db, sure(published), maker)).length ||
+      (await missesFile(db, made, sites))
+    ) {
       broken.push({ id, name });
     }
   }
@@ -791,12 +792,13 @@ export async function brokenPages(db: Kysely<Database>, plugins: PluginBlocks) {
 const problemsOf = async (
   db: Kysely<Database>,
   content: PageContent,
-  plugins: PluginBlocks,
+  maker: Maker,
 ): Promise<Problem[]> => {
+  const { plugins } = maker;
   const known = await readPageKnown(db, plugins.sources);
   return [
     ...findPageProblems(content, known),
-    ...(await findGone(db, withShared(content))),
+    ...(await findGone(db, withShared(content), maker)),
     ...findPagePluginProblems(content.blocks, plugins),
     ...(await findPatternsNotForPages(db, content, plugins, known)),
     ...(await findMissingForms(db, content.blocks)),
@@ -834,7 +836,7 @@ async function findPatternsNotForPages(
 export async function renewPages(
   transaction: Kysely<Database>,
   pattern: string,
-  plugins: PluginBlocks,
+  { plugins }: Maker,
 ) {
   const place = JSON.stringify([{ type: 'pattern', pattern }]);
   const pages = await transaction
@@ -873,7 +875,6 @@ export async function renewPages(
         'pattern-plugin-gone',
       );
     }
-    await keepPagePictures(transaction, id, full);
     await transaction
       .updateTable('pages')
       .set({ made: await makePage(transaction, full, plugins) })
@@ -958,9 +959,7 @@ export const pageInBin: BinKind = {
       .set({ address: taken ? await freeAddress(db, address) : address })
       .where('id', '=', id)
       .execute();
-    if (taken) {
-      await keepPagePictures(db, id);
-    } else {
+    if (!taken) {
       await db.deleteFrom('pageAddresses').where('address', '=', address).execute();
     }
   },
