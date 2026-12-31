@@ -113,6 +113,9 @@ copy. `@vocator/plugin-kit` connects your screen to Vocator, such as `api` to ca
 - Vocator has i18n support, with English and Dutch, and follows WCAG 2.2 AA. Please do the same.
 - Browsers only load scripts, styles and data from Vocator itself. Get data from elsewhere in
   `server.ts`, and put images in your plugin.
+- [Dot](../use/account.md#dot) can be in your list too, as long as nothing was made in it yet:
+  `<Empty dot icon={FileIcon} title="No courses yet" />`. Who turned Dot off sees your icon. For something that is deleted, use
+  `dot="look"`. Leave Dot out after a search or a filter without a result, and in tabs, dialogs and side panels.
 - For something of your own, import a CSS file and use Vocator's values, such as
   `var(--color-action)`. Tailwind classes do not work in plugins.
 
