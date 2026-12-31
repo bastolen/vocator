@@ -35,7 +35,7 @@ export interface Person {
 
 interface Entry {
   contact: Known;
-  /** Not an anonymous visitor. */
+  /** Not an anonymous contact. */
   known: boolean;
   mayEdit: boolean;
   /** The names of its tags in small letters. */

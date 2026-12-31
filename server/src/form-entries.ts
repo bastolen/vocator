@@ -5,12 +5,14 @@ import { z } from 'zod';
 import type { Database, PluginContext, User } from '@vocator/plugin-kit/server';
 
 import { record, type Kind } from './activity.ts';
+import { forgetAnonymous } from './anonymous-contacts.ts';
 import type { CampaignRuns } from './campaign-runs.ts';
-import { addEvent, addEvents, type AppName } from './contact-events.ts';
+import { addEvents, type AppName } from './contact-events.ts';
 import { maySeeSensitive, type FieldTypes } from './contact-fields.ts';
 import { contactWasActive, titleOf } from './contacts.ts';
 import type { PluginWays } from './duplicates.ts';
 import { Words } from './email-content.ts';
+import { findForEntry, type WhyNot } from './entry-contact.ts';
 import { fail } from './errors.ts';
 import { send } from './export-contacts.ts';
 import { csv } from './export-csv.ts';
@@ -39,10 +41,9 @@ import { networkOf, type Visit } from './form-visits.ts';
 import type { Movers } from './merge-contacts.ts';
 import { isOpen, retryDays } from './open-actions.ts';
 import { readFormFields } from './read-form-fields.ts';
-import { saveContact } from './save-contact.ts';
 import { sure } from './sure.ts';
 import { setContactable } from './unsubscribing.ts';
-import { lockBrowser, recognize } from './visitors.ts';
+import { lockBrowser } from './visitors.ts';
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
@@ -56,6 +57,8 @@ declare module '@vocator/plugin-kit/server' {
       consents: ReadAnswers['consents'];
       fields: Record<string, string>;
       notKept: Generated<string[]>;
+      /** Why the contact did not get an answer about who someone is, by the name of the question. */
+      whyNotKept: Generated<Record<string, WhyNot>>;
       problem: string | null;
       /** Someone who said that it is not spam chose that it starts no campaign. */
       noCampaigns: Generated<boolean>;
@@ -153,12 +156,19 @@ export function createEntryWork({
   }
 
   /** What comes after `keep`, once the entry is saved. */
-  async function follow(formId: string, id: string, visit: Visit, spam: string[]) {
+  async function follow(
+    formId: string,
+    id: string,
+    visit: Visit,
+    spam: string[],
+    /** After `giveNow`, there is nothing left to give. */
+    isGiven = false,
+  ) {
     // Nobody can see the form in someone's own HTML, so then this is the first that Vocator knows of it.
     const isUnseen = visit.at === undefined && { seen: 1, started: 1 };
     await counts.add(formId, spam.length ? { spam: 1 } : { sent: 1, ...isUnseen });
     if (!spam.length) {
-      await handle(id);
+      await handle(id, isGiven);
     }
   }
 
@@ -190,109 +200,110 @@ export function createEntryWork({
   }
 
   /** Everything that happens with an entry that is not spam. Emails go out after the visitor is done. */
-  async function handle(id: string) {
-    await give(id).catch((error) => failed(id, error));
+  async function handle(id: string, isGiven = false) {
     const say = (error: unknown) =>
       console.error(`The actions after the entry ${id} stopped.`, error);
+    await (isGiven ? checkFew().catch(say) : give(id).catch((error) => failed(id, error)));
     await actions.run(id, 'quick').catch(say);
     void actions.run(id, 'slow').catch(say);
   }
 
-  async function failed(id: string, error: unknown) {
+  async function failed(id: string, error: unknown, at = db) {
     console.error(`The entry ${id} could not be given to a contact.`, error);
-    await db.updateTable('formEntries').set({ problem: 'failed' }).where('id', '=', id).execute();
+    await at.updateTable('formEntries').set({ problem: 'failed' }).where('id', '=', id).execute();
   }
 
   /** Gives the answers of an entry to the contact that it is about, or to a new one. */
   async function give(id: string) {
-    const isSaved = await db.transaction().execute(async (transaction) => {
-      const entry = await transaction
-        .selectFrom('formEntries')
-        .innerJoin('forms', 'forms.id', 'formId')
-        .select(['answers', 'labels', 'consents', 'formEntries.fields as went'])
-        .select(['contactId', 'spam', 'app', 'noCampaigns', 'browserId'])
-        .select(['forms.id as formId', 'name', 'published'])
-        .where('formEntries.id', '=', id)
-        .forUpdate('formEntries')
-        .executeTakeFirst();
-      if (!entry?.published || entry.contactId || entry.spam) {
-        return false;
-      }
-      const { answers, labels, consents, went, formId } = entry;
-      const { name, published, app, noCampaigns } = entry;
-      // A box that was ticked already says nothing about what someone wants.
-      const consent = Object.values(consents).find(
-        ({ marketing, checked }) => marketing && !checked,
-      );
-      const fields = await readFormFields(transaction);
-      const { details, notKept } = detailsFrom(published, answers, fields, questions.baseOf);
-      const done = (set: { contactId?: string; problem: string | null }) =>
-        transaction
-          .updateTable('formEntries')
-          .set({ ...set, notKept })
-          .where('id', '=', id)
-          .execute();
-      const form = { id: formId, name, entry: id };
-      const start = async (contactId: string) => {
-        const types = typesOf(published, questions);
-        if (!noCampaigns) {
-          await startCampaigns(transaction, formId, {
-            ...{ contactId, once: `entry:${id}` },
-            context: {
-              entry: { id, form: { id: formId, name }, answers, labels, types, fields: went },
-            },
-          });
-        }
-      };
-      const browser = entry.browserId ? await lockBrowser(transaction, entry.browserId) : undefined;
-      // Without one of these, only the browser can say who it is. Two people can share one, so the answers
-      // change nothing about the contact, and say nothing about what they want to get.
-      if (!details.email && !details.externalId) {
-        await done({ problem: null, contactId: browser?.contactId });
-        if (browser) {
-          const { contactId, known } = browser;
-          await contactWasActive(transaction, contactId);
-          const details = { form, byBrowser: true, ...(app && { app }) };
-          await addEvent(transaction, { contactId, kind: 'form.sent', details });
-          if (known) {
-            await start(contactId);
-          }
-        }
-        return false;
-      }
-      for (;;) {
-        const saved = await saveContact(transaction, details, {
-          ...{ fieldTypes, ways, form, through: app ?? undefined },
-        });
-        if (saved.status !== 'refused') {
-          await contactWasActive(transaction, sure(saved.id));
-          if (consent) {
-            await setContactable(transaction, sure(saved.id), 'subscribed', {
-              ...{ reason: consent.text, details: { form, ...(app && { app }) } },
-            });
-          }
-          await done({ contactId: saved.id, problem: null });
-          if (browser) {
-            await recognize(transaction, browser, sure(saved.id), { form }, movers);
-          }
-          await start(sure(saved.id));
-          return true;
-        }
-        // The type of a plugin can still refuse a value. The other answers go on without it.
-        const { field, problem = 'failed' } = saved;
-        if (!field || !(field in details.fields)) {
-          await done({ problem });
-          return false;
-        }
-        delete details.fields[field];
-        notKept.push(
-          ...questionsIn(published.blocks).flatMap((one) => (one.field === field ? one.name : [])),
-        );
-      }
-    });
-    if (isSaved) {
+    if (await db.transaction().execute((transaction) => giveIn(transaction, id))) {
       await checkFew();
     }
+  }
+
+  /**
+   * The same in the transaction that keeps the entry, for an app that wants to know which contact it is.
+   * When it fails, the entry stays without a contact. Follow it with `follow`.
+   */
+  async function giveNow(transaction: Kysely<Database>, id: string) {
+    await sql`savepoint give`.execute(transaction);
+    try {
+      const contactId = await giveIn(transaction, id);
+      await sql`release savepoint give`.execute(transaction);
+      return contactId;
+    } catch (error) {
+      await sql`rollback to savepoint give`.execute(transaction);
+      await failed(id, error, transaction);
+      return undefined;
+    }
+  }
+
+  /** Tells which contact it went to, or nothing when there was nothing to give or to give it to. */
+  async function giveIn(transaction: Kysely<Database>, id: string) {
+    const entry = await transaction
+      .selectFrom('formEntries')
+      .innerJoin('forms', 'forms.id', 'formId')
+      .select(['answers', 'labels', 'consents', 'formEntries.fields as went'])
+      .select(['contactId', 'spam', 'app', 'noCampaigns', 'browserId'])
+      .select(['forms.id as formId', 'name', 'published'])
+      .where('formEntries.id', '=', id)
+      .forUpdate('formEntries')
+      .executeTakeFirst();
+    if (!entry?.published || entry.contactId || entry.spam) {
+      return;
+    }
+    const { answers, labels, consents, went, formId } = entry;
+    const { name, published, app, noCampaigns } = entry;
+    const fields = await readFormFields(transaction);
+    const { details, notKept } = detailsFrom(published, answers, fields, questions.baseOf);
+    const form = { id: formId, name, entry: id };
+    const browser = entry.browserId ? await lockBrowser(transaction, entry.browserId) : undefined;
+    const { contactId, known, byBrowser, notUsed, problem } = await findForEntry(
+      transaction,
+      { details, form, app: app ?? undefined, browser },
+      { fieldTypes, ways, movers },
+    );
+    const whyNotKept: Record<string, WhyNot> = {};
+    for (const { field, why } of notUsed) {
+      for (const question of questionsIn(published.blocks)) {
+        if (question.field === field && answers[question.name] !== undefined) {
+          notKept.push(question.name);
+          if (why) {
+            whyNotKept[question.name] = why;
+          }
+        }
+      }
+    }
+    await transaction
+      .updateTable('formEntries')
+      .set({ contactId, notKept, whyNotKept, problem: problem ?? null })
+      .where('id', '=', id)
+      .execute();
+    if (!contactId) {
+      return;
+    }
+    await contactWasActive(transaction, contactId);
+    // Nobody can email an anonymous contact, and campaigns are only for people whom Vocator knows.
+    if (!known) {
+      return contactId;
+    }
+    // A box that was ticked already says nothing about what someone wants, and neither does a browser that
+    // two people can share.
+    const consent = Object.values(consents).find(({ marketing, checked }) => marketing && !checked);
+    if (consent && !byBrowser) {
+      await setContactable(transaction, contactId, 'subscribed', {
+        ...{ reason: consent.text, details: { form, ...(app && { app }) } },
+      });
+    }
+    if (!noCampaigns) {
+      const types = typesOf(published, questions);
+      await startCampaigns(transaction, formId, {
+        ...{ contactId, once: `entry:${id}` },
+        context: {
+          entry: { id, form: { id: formId, name }, answers, labels, types, fields: went },
+        },
+      });
+    }
+    return contactId;
   }
 
   /** Tries again what failed for one entry. Gives whether everything went well. */
@@ -374,7 +385,7 @@ export function createEntryWork({
     }
   }
 
-  return { save, keep, follow, handle, release, retry, retryAll, countAgain: counts.add };
+  return { save, keep, giveNow, follow, handle, release, retry, retryAll, countAgain: counts.add };
 }
 
 /** What each answer of a form is, for a campaign that goes on when the form has other questions. */
@@ -405,12 +416,15 @@ export interface ShownAnswer {
   consent?: Consent;
   /** Whether the value is the code of a country, which has a name in every language. */
   country?: boolean;
-  /** Whether the contact field could not take it. */
+  /** Whether the contact did not get it. */
   notKept: boolean;
+  /** Why, when it is about who someone is. Otherwise, the contact field could not take it. */
+  whyNotKept?: WhyNot;
 }
 
 type Entry = Pick<Database['formEntries'], 'answers' | 'labels' | 'consents' | 'fields'> & {
   notKept: string[];
+  whyNotKept?: Record<string, WhyNot>;
   published: FormContent | null;
 };
 
@@ -430,7 +444,7 @@ export async function openFields(db: Kysely<Database>, user: Pick<User, 'may'>) 
 
 /** The answers in the order of the form, and then those of questions that are gone. */
 export function showAnswers(entry: Entry, open: string[] | undefined): ShownAnswer[] {
-  const { answers, labels, consents, fields, notKept, published } = entry;
+  const { answers, labels, consents, fields, notKept, whyNotKept = {}, published } = entry;
   const questions = questionsIn(published?.blocks ?? []);
   const known = new Map(questions.map((question) => [question.name, question]));
   const names = [...known.keys(), ...Object.keys(answers).filter((name) => !known.has(name))];
@@ -443,6 +457,7 @@ export function showAnswers(entry: Entry, open: string[] | undefined): ShownAnsw
     const isHidden = open && fields[name] !== undefined && !open.includes(fields[name]);
     return {
       ...{ name, title: question?.title ?? null, notKept: notKept.includes(name) },
+      ...(whyNotKept[name] && { whyNotKept: whyNotKept[name] }),
       type: (question && answerType(question)) ?? typeOf(value),
       value: isHidden ? null : value,
       ...(!isHidden && {
@@ -521,6 +536,7 @@ export function entriesRouter({ db, allow, work, confirmChanges, timeZone }: Opt
     ...([
       'formEntries.fields',
       'notKept',
+      'whyNotKept',
       'problem',
       'spam',
       'address',
@@ -901,9 +917,10 @@ export function entriesRouter({ db, allow, work, confirmChanges, timeZone }: Opt
         .deleteFrom('formEntries')
         .where('id', '=', entry)
         .where('formId', '=', id)
-        .returning('id')
+        .returning('contactId')
         .executeTakeFirst();
       if (deleted) {
+        await forgetAnonymous(transaction, [deleted.contactId]);
         await write(transaction, request, 'entry.deleted', id);
       }
     });
@@ -972,13 +989,20 @@ export async function cleanUpEntries(
     if (signal.aborted) {
       break;
     }
-    const { rows } = await sql`
-      delete from form_entries where id in (
-        select form_entries.id from form_entries join forms on forms.id = form_id
-        where form_entries.created_at < now() - interval '1 day' * case
-          when spam is null then keep_days else least(keep_days, ${spamDays}::int) end
-        limit 1000
-      ) returning id`.execute(db);
+    const rows = await db.transaction().execute(async (transaction) => {
+      const { rows } = await sql<{ contactId: string | null }>`
+        delete from form_entries where id in (
+          select form_entries.id from form_entries join forms on forms.id = form_id
+          where form_entries.created_at < now() - interval '1 day' * case
+            when spam is null then keep_days else least(keep_days, ${spamDays}::int) end
+          limit 1000
+        ) returning contact_id`.execute(transaction);
+      await forgetAnonymous(
+        transaction,
+        rows.map(({ contactId }) => contactId),
+      );
+      return rows;
+    });
     total += rows.length;
     if (rows.length < 1000) {
       break;

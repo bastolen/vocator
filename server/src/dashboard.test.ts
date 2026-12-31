@@ -62,7 +62,7 @@ const makeOlder = (minutes: number) =>
 const totalOf = ({ data }: { data: NewContacts }) =>
   data.days.reduce((sum, { contacts }) => sum + contacts, 0);
 
-test('new contacts are counted per day, without imports and anonymous visitors', async () => {
+test('new contacts are counted per day, without imports and anonymous contacts', async () => {
   await addContact();
   await addContact();
   await addContact({ createdAt: ago(29) });

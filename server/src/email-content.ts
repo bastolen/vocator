@@ -14,9 +14,11 @@ import { webAddress } from './web-address.ts';
 
 /**
  * Where the data comes from, a colon and the field. After an option, `.value` is its value. Another
- * system chooses its own names for an event, such as `event:products.1.name`.
+ * system chooses its own names for an event, such as `event:products.1.name`. Only the Vocator ID has a
+ * capital, so it is never the name of a custom field.
  */
-export const fieldId = '(?:event:[\\w.-]+|[a-z][a-z0-9-]*:[a-z][a-z0-9_]*(?:\\.value)?)';
+export const fieldId =
+  '(?:event:[\\w.-]+|contact:vocatorId|[a-z][a-z0-9-]*:[a-z][a-z0-9_]*(?:\\.value)?)';
 /** What is known about someone who gets the email, such as their `contact:first_name`. */
 export type Person = Record<string, string | undefined>;
 

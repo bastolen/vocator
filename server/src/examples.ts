@@ -134,7 +134,7 @@ contacts.push(
     ...{ daysAgo: 3 - n, activeDaysAgo: null, owner: 1, tags: [] },
     fields: { birthdate: '1991-04-12' },
   })),
-  // Anonymous visitors.
+  // Anonymous contacts.
   ...Array.from({ length: 3 }, () => ({
     ...{ firstName: null, lastName: null, email: null, externalId: null, phone: null },
     ...{ daysAgo: 0, activeDaysAgo: 0, owner: undefined, tags: [], fields: {} },

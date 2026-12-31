@@ -5,12 +5,13 @@ import { sql, type Kysely } from 'kysely';
 import type { Database } from '@vocator/plugin-kit/server';
 
 import { withCode } from './address-codes.ts';
+import { joinAnonymous } from './anonymous-contacts.ts';
 import { addEvent, type ContactChanges } from './contact-events.ts';
-import { moveOwn, type Movers } from './merge-contacts.ts';
+import type { Movers } from './merge-contacts.ts';
 
 /**
  * Who a visitor of a website is. A form or a link in an email says so, and then the browser belongs to
- * that contact from then on. An anonymous visitor becomes a part of the contact, with the earlier visits.
+ * that contact from then on. An anonymous contact becomes a part of it, with the earlier visits.
  */
 
 declare module '@vocator/plugin-kit/server' {
@@ -98,7 +99,7 @@ export const useCode = (db: Kysely<Database>, code: string) =>
 export interface Browser {
   id: string;
   contactId: string;
-  /** Whether that is a contact, and not an anonymous visitor. */
+  /** Whether that is a normal contact, and not an anonymous one. */
   known: boolean;
   /** The website where Vocator saw it first. */
   website: string;
@@ -116,7 +117,7 @@ export const lockBrowser = (db: Kysely<Database>, id: string): Promise<Browser |
     .executeTakeFirst();
 
 /**
- * Gives a browser to the contact who uses it. The earlier visits of an anonymous visitor come along.
+ * Gives a browser to the contact who uses it. The earlier visits of an anonymous contact come along.
  * Those of another contact stay there, because then two people share the browser.
  */
 export async function recognize(
@@ -130,30 +131,12 @@ export async function recognize(
   if (oldId === contactId) {
     return;
   }
+  let joined: ContactChanges = {};
   if (known) {
     await db.updateTable('websiteBrowsers').set({ contactId }).where('id', '=', id).execute();
   } else {
-    await join(db, { oldId, contactId }, movers);
+    joined = await joinAnonymous(db, { oldId, contactId }, movers);
   }
-  const details = { website, ...how };
+  const details = { website, ...joined, ...how };
   await addEvent(db, { contactId, kind: 'visitor.recognized', details });
-}
-
-/** An anonymous visitor turns out to be this contact. */
-async function join(
-  db: Kysely<Database>,
-  ids: { oldId: string; contactId: string },
-  movers: Movers,
-) {
-  // The contact was there before, or came from something else.
-  await db
-    .deleteFrom('contactEvents')
-    .where('contactId', '=', ids.oldId)
-    .where('kind', '=', 'contact.added')
-    .execute();
-  await moveOwn(db, ids);
-  for (const move of movers.values()) {
-    await move(db, ids);
-  }
-  await db.deleteFrom('contacts').where('id', '=', ids.oldId).execute();
 }

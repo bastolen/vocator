@@ -3,7 +3,7 @@ import { sql } from 'kysely';
 import { past, since, type Tool } from '../tool.ts';
 
 export default {
-  title: 'Anonymous visitors',
+  title: 'Anonymous contacts',
   description: 'No email or external ID.',
   order: 2,
   count: 1000,

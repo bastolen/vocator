@@ -5,6 +5,7 @@ import { z } from 'zod';
 import type { Database, PluginContext } from '@vocator/plugin-kit/server';
 
 import { record, type Kind } from './activity.ts';
+import { forgetAnonymous } from './anonymous-contacts.ts';
 import { refuseWhileLive } from './campaign-uses.ts';
 import { copyCategories } from './category-links.ts';
 import { possibleColleagues } from './colleagues.ts';
@@ -393,12 +394,24 @@ export function formsRouter(options: Options) {
         const text = 'This form has entries, and you may not delete those.';
         throw fail(403, text, 'form-has-entries');
       }
+      const anonymous = await transaction
+        .selectFrom('formEntries')
+        .innerJoin('contacts', 'contacts.id', 'contactId')
+        .select('contactId')
+        .distinct()
+        .where('formId', '=', id)
+        .where('known', '=', false)
+        .execute();
       const form = await transaction
         .deleteFrom('forms')
         .where('id', '=', id)
         .returning('name')
         .executeTakeFirst();
       if (form) {
+        await forgetAnonymous(
+          transaction,
+          anonymous.map(({ contactId }) => contactId),
+        );
         await write(transaction, request, 'form.deleted', { id, name: form.name });
       }
     });
