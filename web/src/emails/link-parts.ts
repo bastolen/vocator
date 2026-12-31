@@ -1,13 +1,20 @@
 import type { TextPart } from '@vocator/ui-kit';
 
-import { fieldInText, withoutFields } from '../../../server/src/email-content.ts';
+import { fieldInText, websiteField, withoutFields } from '../../../server/src/email-content.ts';
+import { webAddress } from '../../../server/src/web-address.ts';
 import { sure } from '../sure.ts';
 
-/** Finishes an address that someone typed without the start. */
+/** Finishes an address that someone typed without the start, also a default one. */
 export const complete = (link: string) => {
   const typed = link.trim();
   if (/^[^\s@:/]+@[^\s@:/]+\.\w+$/.test(typed)) {
     return `mailto:${typed}`;
+  }
+  const website = websiteField(typed);
+  if (website) {
+    const { field, fallback, rest } = website;
+    const isShort = webAddress(fallback) && !/^\s*https?:/i.test(fallback);
+    return isShort ? `{{${field}|https://${fallback.trim()}}}${rest}` : typed;
   }
   const bare = withoutFields(typed);
   return /^[\w-]+(\.[\w-]+)+([/?#]\S*)?$/.test(bare) ? `https://${typed}` : typed;

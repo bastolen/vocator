@@ -27,4 +27,8 @@ test('the start of an address is added, also with a merge tag in it', () => {
   );
   expect(complete('info@example.com')).toBe('mailto:info@example.com');
   expect(complete('{{contact:email}}')).toBe('{{contact:email}}');
+  expect(complete('{{contact:site| shop.example }}/a')).toBe(
+    '{{contact:site|https://shop.example}}/a',
+  );
+  expect(complete('{{contact:site|none}}')).toBe('{{contact:site|none}}');
 });

@@ -1,4 +1,4 @@
-import { linkProblem } from './email-content.ts';
+import { linkProblem, websiteField } from './email-content.ts';
 import { FieldName, type FieldRules } from './field-types.ts';
 import { readValue } from './field-values.ts';
 import { isGoodCondition, subjectsBefore, type BaseOf } from './form-conditions.ts';
@@ -78,7 +78,9 @@ function fitsDefault(rules: FieldRules, value: unknown) {
 
 const isEmpty = (text?: string) => !text?.trim();
 
-const isWebAddress = (link = '') => /^https?:/i.test(link.trim()) && !linkProblem(link.trim());
+/** Everyone gets the same form, so a merge tag never says where a link goes. */
+const isLink = (link: string) => !linkProblem(link.trim()) && !websiteField(link);
+const isWebAddress = (link = '') => /^https?:/i.test(link.trim()) && isLink(link);
 
 function optionProblems({ options }: WithOptions): Kind[] {
   if (!options.length) {
@@ -197,7 +199,7 @@ export function findFormProblems(
       const parts = block.lines.flatMap(({ text }) => text);
       if (parts.every(({ text }) => isEmpty(text))) {
         add(id, 'words');
-      } else if (parts.some(({ link }) => link !== undefined && linkProblem(link.trim()))) {
+      } else if (parts.some(({ link }) => link !== undefined && !isLink(link))) {
         add(id, 'link');
       }
       continue;

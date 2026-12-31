@@ -342,6 +342,16 @@ test.each<[string, FormBlock, string[]]>([
     { ...base, type: 'consent', link: 'javascript:alert(1)', linkText: 'Privacy' },
     ['q link'],
   ],
+  [
+    'a merge tag that says where a link goes',
+    {
+      ...{ id: 'q', type: 'paragraph' },
+      lines: [
+        { text: [{ type: 'text', text: 'Go', link: '{{contact:site|https://example.com}}' }] },
+      ],
+    },
+    ['blocks empty', 'q link'],
+  ],
   ['no such field', { ...course, field: 'gone' }, ['course field-gone']],
   ['another type of field', { ...course, field: 'news' }, ['course field-type']],
 ])('finds %s', (_name, block, problems) => {

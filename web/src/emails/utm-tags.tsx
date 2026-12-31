@@ -3,8 +3,9 @@ import { useRef, useState } from 'react';
 
 import { afterDraw, Button, Field, Section, useWords } from '@vocator/ui-kit';
 
-import { utmTags, type Utm } from '../../../server/src/email-content.ts';
+import { utmTags, websiteField, type Utm } from '../../../server/src/email-content.ts';
 import { campaignOf, splitLink } from '../../../server/src/utm.ts';
+import { joinAddress, webAddress } from '../../../server/src/web-address.ts';
 import type { Content } from './draft.ts';
 import { emailWords } from './words.ts';
 
@@ -151,4 +152,12 @@ function firstLink(value: unknown): string | undefined {
     }
   }
 }
-const isWeb = (link: string) => (/^https?:\/\/./i.test(link) ? link : undefined);
+/** With the default address, when a merge tag says to which website the link goes. */
+function isWeb(link: string) {
+  const website = websiteField(link);
+  if (website) {
+    const start = webAddress(website.fallback);
+    return start && joinAddress(start, website.rest);
+  }
+  return /^https?:\/\/./i.test(link) ? link : undefined;
+}
