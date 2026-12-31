@@ -1,4 +1,10 @@
-import { DotsThreeIcon, FlowArrowIcon, MegaphoneIcon, SignOutIcon } from '@phosphor-icons/react';
+import {
+  CalendarBlankIcon,
+  DotsThreeIcon,
+  FlowArrowIcon,
+  MegaphoneIcon,
+  SignOutIcon,
+} from '@phosphor-icons/react';
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { Link, useNavigate } from 'react-router';
@@ -23,10 +29,12 @@ import type { PlannedBroadcast } from '../../../server/src/broadcast-planned.ts'
 import type { CampaignStep } from '../../../server/src/campaign-content.ts';
 import type { PlannedStep } from '../../../server/src/campaign-planned.ts';
 import type { CampaignChoices } from '../../../server/src/campaigns.ts';
+import type { PlannedByPlugin } from '../../../server/src/plugin-planned.ts';
 import { useRunTools } from '../campaigns/run-steps.tsx';
 import { describe, useStepKinds } from '../campaigns/steps.tsx';
 import { useChoices } from '../campaigns/use-choices.ts';
 import { campaignWords } from '../campaigns/words.ts';
+import { pluginIcons } from '../plugin-icons.ts';
 import { useTask } from '../use-task.ts';
 import { useWhen } from '../when.ts';
 import { words } from '../words.ts';
@@ -39,9 +47,10 @@ type InBrowser<Item> = Omit<Item, 'at' | 'failingSince'> & {
 };
 type ShownStep = InBrowser<PlannedStep>;
 type ShownBroadcast = InBrowser<PlannedBroadcast>;
-type Shown = ShownStep | ShownBroadcast;
+type ShownPlugin = InBrowser<PlannedByPlugin>;
+type Shown = ShownStep | ShownBroadcast | ShownPlugin;
 
-/** What is going to happen with a contact in campaigns and broadcasts. With nothing planned, it is not there. */
+/** What is going to happen with a contact in campaigns, broadcasts and plugins. With nothing planned, it is not there. */
 export function Planned({
   contact,
   name,
@@ -162,7 +171,7 @@ interface ItemsProps {
   onTakeOut?: (campaign: Campaign) => void;
 }
 
-function Items({ items, onTakeOut }: ItemsProps) {
+function Items(props: ItemsProps) {
   const [, setRound] = useState(0);
   // "In 5 minutes" changes while someone looks at it.
   useEffect(() => {
@@ -170,19 +179,19 @@ function Items({ items, onTakeOut }: ItemsProps) {
     return () => clearInterval(timer);
   }, []);
   // Whoever may only see emails cannot ask for these.
-  return items.some(({ type }) => type === 'campaign') ? (
-    <WithChoices {...{ items, onTakeOut }} />
+  return props.items.some(({ type }) => type === 'campaign') ? (
+    <WithChoices {...props} />
   ) : (
-    <Lines items={items} />
+    <Lines {...props} />
   );
 }
 
 /** The names of the steps come from what they are about. */
-function WithChoices({ items, onTakeOut }: ItemsProps) {
+function WithChoices(props: ItemsProps) {
   const choices = useChoices();
   return (
     <Content {...choices} kind="text">
-      {(choices) => <Lines {...{ items, choices, onTakeOut }} />}
+      {(choices) => <Lines {...{ ...props, choices }} />}
     </Content>
   );
 }
@@ -193,6 +202,8 @@ function Lines({ items, choices, onTakeOut }: ItemsProps & { choices?: CampaignC
       {items.map((item) =>
         item.type === 'broadcast' ? (
           <Broadcast key={item.id} item={item} />
+        ) : item.type === 'plugin' ? (
+          <OfPlugin key={item.id} item={item} />
         ) : (
           choices && <Step key={item.run} {...{ item, choices, onTakeOut }} />
         ),
@@ -260,6 +271,22 @@ function Broadcast({ item }: { item: ShownBroadcast }) {
   );
 }
 
+function OfPlugin({ item }: { item: ShownPlugin }) {
+  const { language } = useLanguage();
+  const { title, titles, detail, details, action, actions, to } = item;
+  // A plugin can be newer than this Vocator, with an icon that is not there yet.
+  const icon = pluginIcons[item.icon] ?? CalendarBlankIcon;
+  return (
+    <Line
+      {...{ item, to, icon }}
+      title={titles?.[language] ?? title}
+      open={{ label: actions?.[language] ?? action, icon }}
+    >
+      <bdi>{details?.[language] ?? detail}</bdi>
+    </Line>
+  );
+}
+
 interface LineProps {
   item: Shown;
   to: string;
@@ -314,7 +341,7 @@ const dayOf = (at: string): Intl.DateTimeFormatOptions => ({
 
 /** When it happens, or why nobody knows that. */
 function Time({ item }: { item: Shown }) {
-  const { state, at, paused, failingSince } = item;
+  const { state, at, paused, failingSince, type } = item;
   const timeHidden = item.type === 'campaign' && item.timeHidden;
   const text = useWords(plannedWords);
   const { date } = useLanguage();
@@ -326,7 +353,7 @@ function Time({ item }: { item: Shown }) {
     second = failingSince && text.since(date(failingSince, dayOf(failingSince)));
   } else if (paused) {
     first = text.paused;
-  } else if (state === 'hidden') {
+  } else if (state === 'hidden' || (type === 'plugin' && !at)) {
     return null;
   } else if (timeHidden || !at) {
     second = text.timeHidden;

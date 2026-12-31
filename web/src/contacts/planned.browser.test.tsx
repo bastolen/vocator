@@ -142,6 +142,28 @@ test('a broadcast that is paused or started says so', async () => {
   expect(started.element().textContent).not.toContain('nothing changes');
 });
 
+test('a line of a plugin has its own words and goes to its screen', async () => {
+  const line = {
+    ...{ type: 'plugin', id: 'planner:class:0', icon: 'calendar', title: 'Pottery class' },
+    ...{ detail: 'Class · Planner', action: 'Go to class', to: '/plugins/planner/1' },
+    ...{ titles: { nl: 'Les pottenbakken' }, state: 'planned', paused: false, at: ahead(48) },
+  };
+  const { router } = open([
+    line,
+    { ...line, id: 'two', title: 'On hold', state: 'paused', paused: true, at: null },
+    // Of a plugin that is newer than this Vocator.
+    { ...line, id: 'three', title: 'Someday', icon: 'spaceship', at: null },
+  ]);
+  const link = (name: RegExp) => page.getByRole('link', { name });
+  await expect.element(link(/Pottery class.*Class · Planner.*In 48 hours/)).toBeVisible();
+  await expect.element(link(/On hold.*Paused$/)).toBeVisible();
+  await expect.element(link(/Someday.*Class · Planner$/)).toBeVisible();
+  await page.getByRole('button', { name: /^More for .*Pottery class/ }).click();
+  expect(page.getByRole('menuitem').elements()).toHaveLength(1);
+  await page.getByRole('menuitem', { name: 'Go to class' }).click();
+  expect(router.state.location.pathname).toBe('/plugins/planner/1');
+});
+
 test('takes someone out of a campaign after a question', async () => {
   const { onChanged } = open([item('Welcome', {}), newsletter]);
   const more = page.getByRole('button', { name: /^More for .*Your first evening/ });

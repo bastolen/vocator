@@ -202,9 +202,7 @@ function Person({
       {isWide && timeline}
       <Stack key="details" gap="large">
         <FieldTabs contact={contact} about={about.data} />
-        {(may('campaigns.view') || may('emails.view')) && (
-          <Planned contact={contact} name={isolated} onChanged={reload} />
-        )}
+        <Planned contact={contact} name={isolated} onChanged={reload} />
         {ownCards.map(({ id, Part }) => (
           <Section key={id} title={text[id]}>
             <Part {...parts} about={about.data} change={change} />
