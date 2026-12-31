@@ -730,10 +730,14 @@ const contactFields = async (db: Kysely<Database>): Promise<CampaignField[]> =>
   (await readFields(db)).map(({ name, title, type }) => ({ id: `contact:${name}`, title, type }));
 
 /** There are never so many campaigns that the database has to look inside them. */
-async function findUses(db: Kysely<Database>, steps: CampaignSteps, { type, id }: CampaignUse) {
+export async function findUses(
+  db: Kysely<Database>,
+  steps: CampaignSteps,
+  { type, id }: CampaignUse,
+) {
   const campaigns = await db
     .selectFrom('campaigns')
-    .select(['name', 'draft'])
+    .select(['id', 'name', 'draft'])
     .where('deletedAt', 'is', null)
     .orderBy((row) => row.fn('lower', ['name']))
     // One that looks at itself goes away with it.

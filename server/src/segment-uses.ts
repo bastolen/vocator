@@ -69,6 +69,35 @@ export async function segmentsWithField(db: Kysely<Database>, name: string, opti
     .map(({ id, name }) => ({ id, name }));
 }
 
+/** The level IDs that rules are about. */
+export const levelsIn = (rules: RuleGroup) =>
+  allRules(rules).flatMap(({ on, value }) =>
+    on.startsWith('level:') && Array.isArray(value) ? (value as string[]) : [],
+  );
+
+/** The names of the scores that rules are about, by their points or by their level. */
+export const scoresIn = (rules: RuleGroup) =>
+  allRules(rules).flatMap(({ on }) => /^(?:score|level):(.*)$/.exec(on)?.[1] ?? []);
+
+/**
+ * The segments with a rule about this score. With `levels`, only those about one of these levels of it.
+ */
+export async function segmentsWithScore(db: Kysely<Database>, name: string, levels?: string[]) {
+  const segments = await db
+    .selectFrom('segments')
+    .select(['id', 'name', 'rules'])
+    .where('deletedAt', 'is', null)
+    .orderBy((row) => row.fn('lower', ['name']))
+    .execute();
+  return segments
+    .filter(({ rules }) =>
+      levels
+        ? levelsIn(rules).some((level) => levels.includes(level))
+        : scoresIn(rules).includes(name),
+    )
+    .map(({ id, name }) => ({ id, name }));
+}
+
 /**
  * Changes the numbers of a segment for one person who joins or leaves it between two updates. One that
  * is being updated now counts for itself.

@@ -12,6 +12,8 @@ import {
   Empty,
   Field,
   IconButton,
+  List,
+  ListItem,
   Notice,
   NumberField,
   Page,
@@ -115,6 +117,13 @@ interface Row {
   least: string;
 }
 
+/** What other limits do. */
+interface Moving {
+  contacts: number;
+  /** The segments with a rule about the levels, for who may see those. */
+  segments: { id: string; name: string }[];
+}
+
 let lastKey = 0;
 
 /**
@@ -145,8 +154,8 @@ function EditScore({
   }));
   const [values, setValues] = useState(first);
   const [checked, setChecked] = useState(false);
-  /** How many contacts get another level, when that has to be asked first. */
-  const [moving, setMoving] = useState<number>();
+  /** How many contacts get another level, and who looks at that, when it has to be asked first. */
+  const [moving, setMoving] = useState<Moving>();
   const { busy, run, error, problem, clear } = useTask();
   const typed = useKeepTyped(JSON.stringify(values) !== JSON.stringify(first));
   const add = useRef<HTMLButtonElement>(null);
@@ -207,11 +216,9 @@ function EditScore({
     const hasOther = JSON.stringify(levels) !== JSON.stringify(score.levels.map(toSaved));
     await run(async () => {
       if (hasOther && !isSure) {
-        const { contacts } = await api<{ contacts: number }>(`/scores/${score.id}/levels/try`, {
-          json: { levels },
-        });
-        if (contacts) {
-          return setMoving(contacts);
+        const moving = await api<Moving>(`/scores/${score.id}/levels/try`, { json: { levels } });
+        if (moving.contacts) {
+          return setMoving(moving);
         }
       }
       await api(`/scores/${score.id}`, {
@@ -368,7 +375,7 @@ function EditScore({
       {moving !== undefined && (
         <Dialog
           open
-          title={text.moveTitle(moving, number(moving))}
+          title={text.moveTitle(moving.contacts, number(moving.contacts))}
           intro={text.moveText}
           onClose={() => setMoving(undefined)}
           onSubmit={() => void save(true)}
@@ -382,6 +389,15 @@ function EditScore({
           }
         >
           {problem && <Notice tone="bad" title={problem} />}
+          {moving.segments.length > 0 && (
+            <Section title={text.moveSegments} intro={text.moveSegmentsText}>
+              <List>
+                {moving.segments.map(({ id, name }) => (
+                  <ListItem key={id} title={name} />
+                ))}
+              </List>
+            </Section>
+          )}
         </Dialog>
       )}
       {typed.question}

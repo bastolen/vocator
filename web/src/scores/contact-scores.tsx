@@ -28,7 +28,7 @@ import { sure } from '../sure.ts';
 import { useWide } from '../use-phone.ts';
 import { useTask } from '../use-task.ts';
 import { words } from '../words.ts';
-import { isolate, useShownTitle } from './use-scores.ts';
+import { isolate, useShownTitle, withSign } from './use-scores.ts';
 import { scoreWords } from './words.ts';
 
 interface ContactScore {
@@ -184,7 +184,7 @@ function Shown({
   hasGraph: boolean;
 }) {
   const text = useWords(scoreWords);
-  const { number } = useLanguage();
+  const { number, locale } = useLanguage();
   const shown = useShownTitle();
   const isWide = useWide();
   const graph = useOpen('graph', true);
@@ -210,7 +210,7 @@ function Shown({
             <span className="text-small text-text-muted">
               {points === before
                 ? text.noChange
-                : text.since[period](isolate(number(points - before, { signDisplay: 'always' })))}
+                : text.since[period](withSign(points - before, locale))}
             </span>
           )}
         </p>

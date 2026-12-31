@@ -7,6 +7,7 @@ import { refuse, type ApiErrorCode } from './api-errors.ts';
 import { apiRequest, pageOf, Page, readCursor, type ApiTools } from './api-request.ts';
 import { Email } from './auth.ts';
 import { byApp } from './by.ts';
+import { changeScores, shownScores, unknownScore } from './change-scores.ts';
 import { addEvent, type ContactChanges } from './contact-events.ts';
 import { maySeeSensitive, readFields, visibleValues, type ContactField } from './contact-fields.ts';
 import {
@@ -23,8 +24,11 @@ import { hiddenReasons } from './duplicates-routes.ts';
 import { checkChanged, findDuplicates, lockDuplicates, readRules } from './duplicates.ts';
 import { exactly } from './exactly.ts';
 import type { FieldValue } from './field-types.ts';
+import type { ScoreRules } from './point-rules.ts';
 import { findIn, saveContact } from './save-contact.ts';
-import type { ScoreRules } from './score-rules.ts';
+import { mostAtOnce as mostPointsAtOnce } from './score-changes.ts';
+import { pointsOfContact } from './score-rules.ts';
+import { mostPoints, readScores } from './scores.ts';
 import type { SegmentMove } from './segment-uses.ts';
 import { sure } from './sure.ts';
 import { Note, visibleKinds, withoutHidden } from './timeline.ts';
@@ -65,8 +69,20 @@ export const Contact = z.object({
   hiddenFields: z
     .array(z.string())
     .describe('The names of sensitive fields that the app may not see, also when they are empty.'),
+  scores: z
+    .record(z.string(), z.int())
+    .optional()
+    .describe(
+      'The points by the name of the score. Only for an app that may see scores. It is empty for an anonymous contact, and for someone who is left out of scores.',
+    ),
+  scoreLevels: z
+    .record(z.string(), z.string())
+    .optional()
+    .describe('The name of the level that the points give, by the name of the score.'),
   createdAt: Time,
-  changedAt: Time.describe('When the details, tags or owner last changed.'),
+  changedAt: Time.describe(
+    'When the details, tags or owner last changed. Another score does not count.',
+  ),
   activeAt: Time.nullable().describe(
     'When the contact last did something, such as opening an email.',
   ),
@@ -95,6 +111,12 @@ const Details = z.strictObject({
     .optional()
     .meta(contactFields)
     .describe('The contact fields by name.'),
+  scores: z
+    .record(z.string(), z.int().min(-mostPoints).max(mostPoints))
+    .optional()
+    .describe(
+      'What each score becomes, by the name of the score. The app also needs to see scores. To add points, use the request for that.',
+    ),
 });
 const reason = z
   .string()
@@ -178,7 +200,7 @@ const Event = z.object({
   kind: z
     .string()
     .describe(
-      'What happened: `contact.added`, `contact.changed`, `contact.merged`, `contact.different`, `contact.exported`, `contact.unsubscribed`, `email.sent`, `form.sent`, `segment.joined`, `segment.left`, `note`, or one of a plugin, such as `hello:greeted`.',
+      'What happened: `contact.added`, `contact.changed`, `contact.merged`, `contact.different`, `contact.exported`, `contact.unsubscribed`, `email.sent`, `form.sent`, `segment.joined`, `segment.left`, `score.changed`, `score.level`, `note`, or one of a plugin, such as `hello:greeted`.',
     ),
   by: By,
   changes: z.array(
@@ -197,7 +219,19 @@ const Event = z.object({
   note: z.string().nullable(),
   what: z.string().nullable().describe('What an event of a plugin is about.'),
   detail: z.string().nullable().describe('More about an event of a plugin.'),
-  why: z.string().nullable().describe('What caused an event of a plugin, in a few words.'),
+  why: z
+    .string()
+    .nullable()
+    .describe('What caused an event of a plugin or a change of a score, in a few words.'),
+  points: z
+    .array(z.object({ score: z.string(), add: z.int().optional(), set: z.int().optional() }))
+    .describe(
+      'What it did with scores, by their titles: how many points were added, or what the score became. Empty for an app that may not see scores.',
+    ),
+  level: z
+    .object({ score: z.string(), from: z.string(), to: z.string() })
+    .nullable()
+    .describe('The names of the level before and after, in `score.level`.'),
 });
 
 const SavedNote = z.object({
@@ -215,6 +249,7 @@ const example = {
     ...{ email: 'eva@example.com', externalId: '10442', firstName: 'Eva', lastName: 'Jansen' },
     ...{ phone: '+31 6 12345678', tags: ['Newsletter'], owner: null },
     ...{ fields: { favorite_course: 'Ceramics' }, hiddenFields: [] },
+    ...{ scores: { donor: 52 }, scoreLevels: { donor: 'High' } },
     createdAt: '2027-01-14T09:30:00.000Z',
     changedAt: '2027-02-02T11:05:21.310Z',
     activeAt: null,
@@ -265,13 +300,13 @@ export const contactRequests = (tools: ApiTools): Record<string, ApiRequest> => 
         .orderBy('contacts.id')
         .limit(tools.pageSize + 1)
         .execute();
-      const fields = await readFields(db);
+      const toContact = await contactMaker(db, app);
       return tools.page(
         rows,
         '/contacts',
         { changedSince, anonymous },
         ({ exactly, id }) => [exactly, id],
-        (row) => toContact(row, fields, app),
+        toContact,
       );
     },
   }),
@@ -294,8 +329,7 @@ export const contactRequests = (tools: ApiTools): Record<string, ApiRequest> => 
         .orderBy('contacts.id')
         .limit(tools.pageSize)
         .execute();
-      const fields = await readFields(db);
-      return { data: rows.map((row) => toContact(row, fields, app)) };
+      return { data: rows.map(await contactMaker(db, app)) };
     },
   }),
 
@@ -313,7 +347,7 @@ export const contactRequests = (tools: ApiTools): Record<string, ApiRequest> => 
       if (!row) {
         throw noContact();
       }
-      return toContact(row, await readFields(db), app);
+      return (await contactMaker(db, app))(row);
     },
   }),
 
@@ -375,7 +409,7 @@ export const contactRequests = (tools: ApiTools): Record<string, ApiRequest> => 
       body: { phone: null, addTags: ['Customer'] },
       answer: { id: example.contact.id, possibleDuplicates: [] },
     },
-    async run({ app, db, params, body: { unsubscribed, unsubscribedReason, ...body } }) {
+    async run({ app, db, params, body: { unsubscribed, unsubscribedReason, scores, ...body } }) {
       const id = await currentId(db, params.id);
       if (unsubscribed === false && !unsubscribedReason?.trim()) {
         const errors = [{ field: 'unsubscribedReason', message: 'Fill in a reason.' }];
@@ -385,6 +419,7 @@ export const contactRequests = (tools: ApiTools): Record<string, ApiRequest> => 
       if (wrong) {
         throw refuse('no-field', { errors: [{ field: wrong, message: 'Unknown' }] });
       }
+      await checkScores(db, app, 'scores', scores);
       try {
         await changeContact(db, id, Change.parse(body), byApp(app), tools);
       } catch (error) {
@@ -404,10 +439,44 @@ export const contactRequests = (tools: ApiTools): Record<string, ApiRequest> => 
           because(app, unsubscribedReason, tools.scores),
         );
       }
+      if (scores) {
+        await changeScores(db, id, { set: scores }, sourceOf(app, tools));
+      }
       return {
         id,
         possibleDuplicates: await visibleDuplicates(db, id, app, await hiddenFor(db, app)),
       };
+    },
+  }),
+
+  'contacts.points': apiRequest({
+    ...{ method: 'POST', path: '/contacts/{id}/points', permission: 'contacts.edit', status: 200 },
+    title: 'Add points to the scores of a contact',
+    description:
+      'Adds points to scores, or takes them away with a number below zero, and gives the new scores. When two systems do this at the same moment, both count. Send an `Idempotency-Key`, so the same request sent twice counts once. The app also needs to see scores. An anonymous contact has no scores, so that is refused. For someone who is left out of scores nothing happens, and `scores` is empty.',
+    params: Id,
+    body: z.strictObject({
+      points: z
+        .record(z.string(), z.int().min(-mostPointsAtOnce).max(mostPointsAtOnce))
+        .refine((points) => Object.keys(points).length > 0, 'Give at least one score.')
+        .describe('How many points to add, by the name of the score.'),
+      reason: z.string().max(500).optional().describe('Why, for in the timeline.'),
+    }),
+    answer: z.object({
+      id: z.uuid().describe('The ID of the contact now, which is another one after merging.'),
+      scores: z.record(z.string(), z.int()).describe('All scores after it.'),
+      scoreLevels: z.record(z.string(), z.string()),
+    }),
+    example: {
+      body: { points: { donor: 25, engagement: -5 }, reason: 'Donation 7001' },
+      answer: {
+        ...{ id: example.contact.id, scores: { donor: 77, engagement: 10 } },
+        scoreLevels: { donor: 'High', engagement: 'Low' },
+      },
+    },
+    async run({ app, db, params, body: { points, reason } }) {
+      await checkScores(db, app, 'points', points);
+      return changeScores(db, params.id, { add: points, reason }, sourceOf(app, tools));
     },
   }),
 
@@ -441,15 +510,9 @@ export const contactRequests = (tools: ApiTools): Record<string, ApiRequest> => 
             .limit(tools.pageSize + 1)
             .execute()
         : [];
-      const fields = await readFields(db);
+      const toContact = await contactMaker(db, app);
       const path = `/contacts/${id}/possible-duplicates`;
-      return tools.page(
-        rows,
-        path,
-        {},
-        ({ id }) => [id],
-        (row) => toContact(row, fields, app),
-      );
+      return tools.page(rows, path, {}, ({ id }) => [id], toContact);
     },
   }),
 
@@ -457,7 +520,7 @@ export const contactRequests = (tools: ApiTools): Record<string, ApiRequest> => 
     ...{ method: 'GET', path: '/contacts/{id}/timeline', permission: 'contacts.view' },
     title: 'Get the timeline of a contact',
     description:
-      'Gives what happened with a contact, with the newest first. Segments are only in it for an app that may see segments. The values of sensitive fields are never in it, and neither are website visits.',
+      'Gives what happened with a contact, with the newest first. Segments are only in it for an app that may see segments, and scores for one that may see scores. The values of sensitive fields are never in it, and neither are website visits.',
     params: Id,
     query: Page,
     answer: pageOf(Event),
@@ -471,7 +534,7 @@ export const contactRequests = (tools: ApiTools): Record<string, ApiRequest> => 
               { field: 'email', from: 'eva@old.example', to: 'eva@example.com', hidden: false },
             ],
             ...{ addedTags: ['Newsletter'], removedTags: [], segment: null, note: null },
-            ...{ what: null, detail: null, why: null },
+            ...{ what: null, detail: null, why: null, points: [], level: null },
           },
         ],
         next: null,
@@ -489,7 +552,7 @@ export const contactRequests = (tools: ApiTools): Record<string, ApiRequest> => 
         path,
         {},
         ({ exactly, id }) => [exactly, id],
-        (row) => toEvent(row, fields),
+        (row) => toEvent(row, fields, app),
       );
     },
   }),
@@ -617,32 +680,34 @@ export const readContacts = (db: Kysely<Database>, app: ApiApp) =>
     .select(contactColumns)
     .select(['known', 'unsubscribedAt', 'unsubscribedReason', 'blockedAt', 'bouncedAt'])
     .select(['contacts.changedAt', tagsOf, exactly('contacts.changedAt')])
+    .select((app.may('scores.view') ? pointsOfContact : sql<null>`null`).as('scores'))
     .where(app.reach('contacts.view', 'contacts.ownerId'));
 
 type Row = Awaited<ReturnType<ReturnType<typeof readContacts>['execute']>>[number];
 
-function toContact(row: Row, fields: ContactField[], app: ApiApp): z.infer<typeof Contact> {
-  const { id, email, externalId, firstName, lastName, phone, tags, ownerId, owner } = row;
-  return {
-    ...{ id, anonymous: !row.known, email, externalId, firstName, lastName, phone, tags },
-    owner: ownerId && owner !== null ? { id: ownerId, name: owner } : null,
-    fields: visibleValues(fields, row.fields as Record<string, FieldValue>, app),
-    hiddenFields: maySeeSensitive(app)
-      ? []
-      : fields.filter(({ sensitive }) => sensitive).map(({ name }) => name),
-    createdAt: row.createdAt.toISOString(),
-    changedAt: row.changedAt.toISOString(),
-    activeAt: row.activeAt?.toISOString() ?? null,
-    unsubscribedAt: row.unsubscribedAt?.toISOString() ?? null,
-    unsubscribedReason: row.unsubscribedReason,
-    blockedAt: row.blockedAt?.toISOString() ?? null,
-    bouncedAt: row.bouncedAt?.toISOString() ?? null,
-  };
-}
-
+/** Makes the answer about a contact, with only what the app may see. */
 export async function contactMaker(db: Kysely<Database>, app: ApiApp) {
   const fields = await readFields(db);
-  return (row: Row) => toContact(row, fields, app);
+  const scores = app.may('scores.view') ? await readScores(db) : undefined;
+  return (row: Row): z.infer<typeof Contact> => {
+    const { id, email, externalId, firstName, lastName, phone, tags, ownerId, owner } = row;
+    return {
+      ...{ id, anonymous: !row.known, email, externalId, firstName, lastName, phone, tags },
+      owner: ownerId && owner !== null ? { id: ownerId, name: owner } : null,
+      fields: visibleValues(fields, row.fields as Record<string, FieldValue>, app),
+      hiddenFields: maySeeSensitive(app)
+        ? []
+        : fields.filter(({ sensitive }) => sensitive).map(({ name }) => name),
+      ...(scores && shownScores(scores, row.scores)),
+      createdAt: row.createdAt.toISOString(),
+      changedAt: row.changedAt.toISOString(),
+      activeAt: row.activeAt?.toISOString() ?? null,
+      unsubscribedAt: row.unsubscribedAt?.toISOString() ?? null,
+      unsubscribedReason: row.unsubscribedReason,
+      blockedAt: row.blockedAt?.toISOString() ?? null,
+      bouncedAt: row.bouncedAt?.toISOString() ?? null,
+    };
+  };
 }
 
 /** The ID of the contact now. Refuses when there is none. For a change, it stays until that is done. */
@@ -714,7 +779,7 @@ function byOf({ userName, details }: EventRow): z.infer<typeof By> {
  * One event of the timeline as the API gives it, without the values of fields that the app may not
  * see.
  */
-function toEvent(row: EventRow, known: ContactField[]): z.infer<typeof Event> {
+function toEvent(row: EventRow, known: ContactField[], app: ApiApp): z.infer<typeof Event> {
   const { id, at, kind, note } = row;
   const isOwn = !kind.includes(':');
   const details = (
@@ -723,6 +788,10 @@ function toEvent(row: EventRow, known: ContactField[]): z.infer<typeof Event> {
       : row.details
   ) as ContactChanges & Partial<SegmentMove> & { what?: string; detail?: string; why?: string };
   const { main = {}, fields = {}, owner, addedTags = [], removedTags = [] } = isOwn ? details : {};
+  // An app that may not see scores does not get these events at all.
+  const isScore = kind.startsWith('score.');
+  const seesScores = app.may('scores.view');
+  const { points = [], level } = details;
   const change = (field: string, values: readonly [unknown, unknown] | null) => ({
     ...{ field, from: (values?.[0] ?? null) as FieldValue | null },
     ...{ to: (values?.[1] ?? null) as FieldValue | null, hidden: !values },
@@ -739,7 +808,12 @@ function toEvent(row: EventRow, known: ContactField[]): z.infer<typeof Event> {
       isOwn && details.segmentId ? { id: details.segmentId, name: details.segment ?? '' } : null,
     what: (!isOwn && details.what) || null,
     detail: (!isOwn && details.detail) || null,
-    why: (!isOwn && details.why) || null,
+    why: ((!isOwn || isScore) && details.why) || null,
+    points: seesScores ? points.map(({ title, ...change }) => ({ score: title, ...change })) : [],
+    level:
+      isScore && details.score && level
+        ? { score: details.score.title, from: level[0], to: level[1] }
+        : null,
   };
 }
 
@@ -810,6 +884,31 @@ async function onlyVisible(db: Kysely<Database>, app: ApiApp, ids: string[]) {
   return ids.filter((id) => seen.some((contact) => contact.id === id));
 }
 
+/** Refuses scores that are not there, and an app that may not see scores. */
+async function checkScores(
+  db: Kysely<Database>,
+  app: ApiApp,
+  field: 'scores' | 'points',
+  given: Record<string, number> | undefined,
+) {
+  if (!given) {
+    return;
+  }
+  if (!app.may('scores.view')) {
+    throw refuse('not-allowed', {
+      detail: 'The app needs the permission to see scores before it can change them.',
+    });
+  }
+  const unknown = unknownScore(await readScores(db), given);
+  if (unknown !== undefined) {
+    throw refuse('no-score', { errors: [{ field: `${field}.${unknown}`, message: 'Unknown' }] });
+  }
+}
+
+const sourceOf = ({ id, name, user, reach }: ApiApp, { timeZone }: ApiTools) => ({
+  ...{ app: { id, name }, userId: user?.id, reach, timeZone },
+});
+
 /** The first name under `fields` that Vocator does not know. */
 function checkNames(given: Record<string, unknown> = {}, fields: ContactField[]) {
   const unknown = Object.keys(given).find((name) => !fields.some((field) => field.name === name));
@@ -823,13 +922,24 @@ const because = ({ id, name, user }: ApiApp, reason?: string, scores?: ScoreRule
   ...{ scores, reason, userId: user?.id, details: { app: { id, name } } },
 });
 
+const isStillAnonymous = async (db: Kysely<Database>, id: string) =>
+  Boolean(
+    await db
+      .selectFrom('contacts')
+      .select('id')
+      .where('id', '=', await currentId(db, id))
+      .where('known', '=', false)
+      .executeTakeFirst(),
+  );
+
 /** Saves each contact on its own, in one transaction. */
 export async function saveAll(
   db: Kysely<Database>,
   contacts: Record<string, unknown>[],
   app: ApiApp,
-  { fieldTypes, ways, scores }: ApiTools,
+  tools: ApiTools,
 ) {
+  const { fieldTypes, ways } = tools;
   await lockDuplicates(db);
   await lockFields(db);
   // Only a few parts, because a plugin can have changed very many. `duplicate:find` looks at the others.
@@ -837,10 +947,29 @@ export async function saveAll(
     // The condition does the work.
   }
   const known = await readRules(db, ways);
+  const allScores = await readScores(db);
+  const source = sourceOf(app, tools);
   const results: Result[] = [];
   const refused = (problem: ApiErrorCode, field?: string): Result => ({
     ...{ status: 'refused', problem, field, detail: refuse(problem).message },
   });
+  /** Before anything of the contact is saved, so a refused one stays exactly as it was. */
+  async function problemWithScores(
+    scores: Record<string, number>,
+    { id, email, externalId }: z.infer<typeof SentContact>,
+  ) {
+    if (!app.may('scores.view')) {
+      return refused('not-allowed', 'scores');
+    }
+    const unknown = unknownScore(allScores, scores);
+    if (unknown !== undefined) {
+      return refused('no-score', `scores.${unknown}`);
+    }
+    // Only with its ID can someone mean an anonymous contact.
+    const isAnonymous =
+      id !== undefined && !email && !externalId && (await isStillAnonymous(db, id));
+    return isAnonymous ? refused('contact-anonymous', 'scores') : undefined;
+  }
   for (const contact of contacts) {
     const parsed = SentContact.safeParse(contact);
     if (!parsed.success) {
@@ -850,10 +979,15 @@ export async function saveAll(
       results.push(refused('check-input', field || undefined));
       continue;
     }
-    const { id: contactId, unsubscribed, unsubscribedReason, ...details } = parsed.data;
+    const { id: contactId, unsubscribed, unsubscribedReason, scores, ...details } = parsed.data;
     const unknown = checkNames(details.fields, known.fields);
     if (unknown) {
       results.push(refused('no-field', unknown));
+      continue;
+    }
+    const wrong = scores && (await problemWithScores(scores, parsed.data));
+    if (wrong) {
+      results.push(wrong);
       continue;
     }
     const saved = await saveContact(db, details, { fieldTypes, ways, app, contactId, known });
@@ -861,9 +995,12 @@ export async function saveAll(
     if (status !== 'refused') {
       if (unsubscribed) {
         // Someone who is new was unsubscribed in the other system already.
-        const counting = status === 'added' ? undefined : scores;
+        const counting = status === 'added' ? undefined : tools.scores;
         const why = because(app, unsubscribedReason, counting);
         await setContactable(db, sure(id), 'unsubscribed', why);
+      }
+      if (scores) {
+        await changeScores(db, sure(id), { set: scores }, source);
       }
       results.push({ status, id });
     } else if (problem === 'import-id-unknown') {

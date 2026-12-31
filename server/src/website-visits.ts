@@ -9,7 +9,7 @@ import { contactWasActive } from './contacts.ts';
 import type { Devices } from './devices.ts';
 import { liveEmailId } from './emails.ts';
 import type { Movers } from './merge-contacts.ts';
-import type { Happened, ScoreRules } from './score-rules.ts';
+import type { Happened, ScoreRules } from './point-rules.ts';
 import type { EventKind } from './tracking-place.ts';
 import { hashOf, lockBrowser, recognize, useCode } from './visitors.ts';
 

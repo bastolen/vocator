@@ -2,7 +2,7 @@ import { useLanguage, useWords } from '@vocator/ui-kit';
 
 import type { Part, Subject } from '../../../server/src/rules.ts';
 import { mostAtOnce, type ChangedRules, type Often } from '../../../server/src/score-changes.ts';
-import type { AlsoChanged } from '../../../server/src/score-rules.ts';
+import type { AlsoChanged } from '../../../server/src/score-uses.ts';
 import { isolate } from './use-scores.ts';
 import { scoreWords } from './words.ts';
 

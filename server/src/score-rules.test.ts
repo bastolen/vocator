@@ -1,460 +1,385 @@
 import { sql } from 'kysely';
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 
-import type { CampaignStep } from './campaign-content.ts';
-import type { Block, Content } from './email-content.ts';
-import {
-  formAfter,
-  formTexts,
-  type FormAction,
-  type FormBlock,
-  type FormContent,
-} from './form-content.ts';
-import { createVisits } from './form-visits.ts';
-import type { SendMail } from './mail.ts';
+import type { Rule, RuleGroup } from './rules.ts';
+import { changePoints } from './score-points.ts';
+import { updateAll } from './segment-updates.ts';
 import { sure } from './sure.ts';
 import type { Json } from './testing-json.ts';
-import { createTestDatabase, startVocator, testSecret, type Send } from './testing.ts';
+import { createTestDatabase, startVocator, type Send } from './testing.ts';
 
 const { db, drop } = await createTestDatabase();
-const mails: Parameters<SendMail>[0][] = [];
-const patience = 100;
 let vocator: Awaited<ReturnType<typeof startVocator>>;
 let admin: Send;
-let donor: string;
-let engagement: string;
+let donor: Json;
+/** The IDs of the levels of Donor, from low to high. */
+let levels: Record<'low' | 'medium' | 'high', string>;
+let people: Record<string, string>;
+
+const auth = '/auth/api';
+async function answer(response: Promise<Response>) {
+  const { ok, status } = await response;
+  const text = await (await response).text();
+  if (!ok) {
+    throw new Error(`${status} ${text}`);
+  }
+  return JSON.parse(text);
+}
+const refusal = async (response: Promise<Response>) => {
+  const { status } = await response;
+  return [status, (await (await response).json()).code];
+};
+
+const points = {
+  ...{ zero: undefined, 'set-to-zero': 0, below: -5, nineteen: 19, twenty: 20 },
+  ...{ 'forty-nine': 49, fifty: 50, hundred: 100, 'left-out': undefined },
+};
 
 beforeAll(async () => {
-  vocator = await startVocator({
-    ...{ db, clickPatience: patience },
-    env: { TRACKING: 'on', TRACKING_WEBSITES: 'example.com' },
-    sendMail: async (mail) => void mails.push(mail),
-  });
+  vocator = await startVocator({ db });
   admin = await vocator.logInAsAdmin();
-  donor = (await json(admin(scores, { json: { name: 'donor', title: 'Donor' } }), 201)).id;
-  engagement = (await json(admin(scores))).scores.find(({ name }: Json) => name !== 'donor').id;
 });
 afterAll(async () => {
   vocator.stop();
   await drop();
 });
 beforeEach(async () => {
-  mails.length = 0;
   vi.spyOn(console, 'warn').mockImplementation(() => {});
-  await sql`truncate score_rules, campaigns, forms, contacts, emails cascade`.execute(db);
+  for (const table of ['campaigns', 'segments', 'contacts'] as const) {
+    await db.deleteFrom(table).execute();
+  }
+  await db.deleteFrom('scores').where('name', '<>', 'engagement').execute();
+  await answer(admin(`${auth}/scores`, { json: { title: 'Donor', name: 'donor' } }));
+  donor = sure((await answer(admin(`${auth}/scores`))).scores[1]);
+  const [low, medium, high] = donor.levels.map(({ id }: Json) => id);
+  levels = { low, medium, high };
+  people = {};
+  for (const [name, count] of Object.entries(points)) {
+    const json = { email: `${name}@example.com` };
+    const { id } = await answer(admin(`${auth}/contacts`, { json }));
+    people[name] = id;
+    if (count !== undefined) {
+      await give(id, count === 0 ? 5 : count);
+      await give(id, count);
+    }
+  }
+  const json = { leftOut: true };
+  const path = `${auth}/contacts/${people['left-out']}/scores/left-out`;
+  await answer(admin(path, { method: 'PUT', json }));
+  // An anonymous contact.
+  await db.insertInto('contacts').defaultValues().execute();
 });
 
-const scores = '/auth/api/scores';
-const newRevision = () => crypto.randomUUID().replaceAll('-', '');
-async function json(response: Promise<Response>, status = 200) {
-  const found = await response;
-  const body = await found.text();
-  expect([found.status, found.status === status ? '' : body]).toEqual([status, '']);
-  return body ? JSON.parse(body) : undefined;
-}
-async function refused(response: Promise<Response>) {
-  const found = await response;
-  return [found.status, (await found.json()).code];
-}
+const give = (contact: string, set: number) =>
+  db
+    .transaction()
+    .execute((transaction) =>
+      changePoints(transaction, contact, [{ scoreId: donor.id, set }], 'UTC'),
+    );
+const all = (...rules: RuleGroup['rules']): RuleGroup => ({ match: 'all', rules });
+const search = (json: object, send = admin) => send(`${auth}/contacts/search`, { json });
+const nameOf = ({ email }: Json) => email?.split('@')[0] ?? 'anonymous';
+/** Everyone who fits, with the anonymous contacts too when they would. */
+const fits = async (...rules: RuleGroup['rules']): Promise<string[]> =>
+  (await answer(search({ rules: all(...rules), anonymous: true }))).contacts.map(nameOf).toSorted();
+const byPoints = (is: Rule['is'], value: Rule['value']) => ({ on: 'score:donor', is, value });
+const byLevel = (is: 'any' | 'none', ...chosen: (keyof typeof levels)[]) => ({
+  ...{ on: 'level:donor', is },
+  value: chosen.map((level) => levels[level]),
+});
+const everyone = Object.keys(points)
+  .filter((name) => name !== 'left-out')
+  .toSorted();
+const but = (...names: string[]) => everyone.filter((name) => !names.includes(name));
 
-const rule = (kind: string, more: object = {}) => ({ kind, points: 5, often: 'every', ...more });
-const save = (saved: object[], { score = donor, deleted = [] as string[], send = admin } = {}) =>
-  send(`${scores}/${score}`, { method: 'PATCH', json: { rules: { saved, deleted } } });
-const read = (score = donor, send = admin) => json(send(`${scores}/${score}/rules`));
-/** Makes one rule, and gives its ID. */
-async function add(kind: string, more: object = {}, score = donor) {
-  await json(save([rule(kind, more)], { score }));
-  return (await read(score)).rules.at(-1).id as string;
+const segment = async (rules: RuleGroup, name = 'Donors'): Promise<string> =>
+  (await answer(admin(`${auth}/segments`, { json: { name, rules } }))).id;
+async function inSegment(id: string): Promise<string[]> {
+  for await (const _ of updateAll(db, new Map(), 'UTC')) {
+    // The update does the work.
+  }
+  const { people } = await answer(admin(`${auth}/segments/${id}/people`, { json: {} }));
+  return people.map(nameOf).toSorted();
 }
+const levelsNow = (...least: number[]) =>
+  donor.levels.map(({ id, title }: Json, place: number) => ({
+    ...{ id, title, least: place ? least[place - 1] : null },
+  }));
+const patch = (json: object) => admin(`${auth}/scores/${donor.id}`, { method: 'PATCH', json });
 
-let people = 0;
-async function makeContact(more: object = {}) {
-  const contact = { email: `ada${++people}@example.com`, first_name: 'Ada', ...more };
-  return (await json(admin('/auth/api/contacts', { json: contact }), 201)).id as string;
-}
-async function pointsOf(contact: string) {
-  const rows = await db
-    .selectFrom('contactScores')
-    .innerJoin('scores', 'scores.id', 'scoreId')
-    .select(['name', 'points'])
-    .where('contactId', '=', contact)
-    .execute();
-  return Object.fromEntries(rows.map(({ name, points }) => [name, points]));
-}
-/** What the lines of the timeline say about points, by their kind. */
-async function linesOf(contact: string) {
-  const { events } = await json(admin(`/auth/api/contacts/${contact}/events`));
-  return Object.fromEntries(
-    events.flatMap(({ kind, details }: Json) => (details.points ? [[kind, details.points]] : [])),
+test('a rule about points counts someone without points as zero', async () => {
+  expect(await fits(byPoints('is', 0))).toEqual(['set-to-zero', 'zero']);
+  expect(await fits(byPoints('is', 20))).toEqual(['twenty']);
+  expect(await fits(byPoints('is', 1.5))).toEqual([]);
+  expect(await fits(byPoints('is-not', 20))).toEqual(but('twenty'));
+  expect(await fits(byPoints('is-not', 1.5))).toEqual(everyone);
+  expect(await fits(byPoints('more', 49))).toEqual(['fifty', 'hundred']);
+  expect(await fits(byPoints('more', 49.5))).toEqual(['fifty', 'hundred']);
+  expect(await fits(byPoints('more', -1))).toEqual(but('below'));
+  expect(await fits(byPoints('less', 0))).toEqual(['below']);
+  expect(await fits(byPoints('less', 20))).toEqual(['below', 'nineteen', 'set-to-zero', 'zero']);
+  expect(await fits(byPoints('between', [20, 50]))).toEqual(['fifty', 'forty-nine', 'twenty']);
+  expect(await fits(byPoints('between', [-10, 0]))).toEqual(['below', 'set-to-zero', 'zero']);
+  // More than any score can have.
+  expect(await fits(byPoints('more', 1e15))).toEqual([]);
+  expect(await fits(byPoints('less', 1e15))).toEqual(everyone);
+});
+
+test('a rule about a level has everyone with the points of it', async () => {
+  const low = ['below', 'nineteen', 'set-to-zero', 'zero'];
+  expect(await fits(byLevel('any', 'low'))).toEqual(low);
+  expect(await fits(byLevel('any', 'medium'))).toEqual(['forty-nine', 'twenty']);
+  expect(await fits(byLevel('any', 'high'))).toEqual(['fifty', 'hundred']);
+  expect(await fits(byLevel('any', 'high', 'low'))).toEqual(but('forty-nine', 'twenty'));
+  expect(await fits(byLevel('any', 'low', 'medium', 'high'))).toEqual(everyone);
+  expect(await fits(byLevel('none', 'high'))).toEqual(but('fifty', 'hundred'));
+  expect(await fits(byLevel('none', 'low', 'medium', 'high'))).toEqual([]);
+  expect(await fits(byLevel('any', 'low'), byPoints('less', 0))).toEqual(['below']);
+});
+
+test('"and not" has everyone else, also who has no scores', async () => {
+  expect(await fits({ ...byLevel('any', 'high'), not: true })).toEqual(
+    [...but('fifty', 'hundred'), 'anonymous', 'left-out'].toSorted(),
   );
-}
-const today = () => Temporal.Now.plainDateISO('UTC').toString();
-const letDayPass = () => sql`update score_rule_contacts set day = day - 1`.execute(db);
-
-const button = (link: string): Block => ({
-  ...{ id: link.replace(/\W/g, ''), type: 'button', link },
-  text: [{ type: 'text', text: 'Look' }],
 });
-/** Publishes an email with two links. */
-async function publish(opens: Content['opens'] = 'person') {
-  const emails = '/auth/api/emails';
-  const { id } = await json(admin(emails, { json: { name: 'News' } }), 201);
-  const { revision } = await json(admin(`${emails}/${id}`));
-  const to = newRevision();
-  const content = {
-    ...{ format: 3, subject: [{ type: 'text', text: 'Hello' }], preview: [], opens },
-    blocks: [button('https://example.com/donate'), button('https://example.com/news')],
+
+test('a segment keeps its level when that gets another name or limit', async () => {
+  const id = await segment(all(byLevel('any', 'high')));
+  expect(await inSegment(id)).toEqual(['fifty', 'hundred']);
+  const other = levelsNow(20, 100);
+  other[2].title = 'Major donor';
+  const tried = await answer(
+    admin(`${auth}/scores/${donor.id}/levels/try`, { json: { levels: other } }),
+  );
+  expect(tried).toEqual({ contacts: 1, segments: [{ id, name: 'Donors' }] });
+  await answer(patch({ levels: other }));
+  const saved = await answer(admin(`${auth}/segments/${id}`));
+  expect(saved.rules).toEqual(all(byLevel('any', 'high')));
+  expect(await inSegment(id)).toEqual(['hundred']);
+  await give(sure(people.zero), 150);
+  expect(await inSegment(id)).toEqual(['hundred', 'zero']);
+});
+
+test('a score and a level stay while a segment has a rule about them', async () => {
+  const id = await segment(all(byLevel('any', 'medium')));
+  const path = `${auth}/scores/${donor.id}`;
+  expect(await answer(admin(`${path}/use`))).toEqual({
+    uses: [{ type: 'segment', id, name: 'Donors', how: 'keeps' }],
+    hidden: { keeps: 0, rule: 0, changes: 0 },
+  });
+  const [low, , high] = levelsNow(20, 50);
+  expect(await refusal(patch({ levels: [low, high] }))).toEqual([409, 'level-in-use']);
+  expect(await refusal(admin(`${path}/levels/try`, { json: { levels: [low, high] } }))).toEqual([
+    409,
+    'level-in-use',
+  ]);
+  expect(await refusal(admin(path, { method: 'DELETE' }))).toEqual([409, 'score-in-use']);
+  await answer(admin(`${auth}/segments/${id}`, { method: 'DELETE' }));
+  await answer(patch({ levels: [low, high] }));
+  await answer(admin(path, { method: 'DELETE' }));
+});
+
+test('a segment in the bin does not keep a score, and says what is gone after it is back', async () => {
+  const levelled = await segment(all(byLevel('any', 'medium')), 'Medium donors');
+  const counted = await segment(all(byPoints('more', 10)), 'Donors');
+  for (const id of [levelled, counted]) {
+    await answer(admin(`${auth}/segments/${id}`, { method: 'DELETE' }));
+  }
+  const path = `${auth}/scores/${donor.id}`;
+  expect(await answer(admin(`${path}/use`))).toMatchObject({ uses: [] });
+  const [low, , high] = levelsNow(20, 50);
+  const tried = await answer(admin(`${path}/levels/try`, { json: { levels: [low, high] } }));
+  expect(tried.segments).toEqual([]);
+  await answer(patch({ levels: [low, high] }));
+
+  const restore = (id: string) =>
+    answer(admin(`${auth}/bin/segment/${id}/restore`, { method: 'POST', json: {} }));
+  const broken = async () =>
+    (await answer(admin(`${auth}/segments`)))
+      .filter(({ broken }: Json) => broken)
+      .map(({ name }: Json) => name);
+  await restore(levelled);
+  expect(await broken()).toEqual(['Medium donors']);
+  expect(await inSegment(levelled)).toEqual([]);
+
+  // Without the level there is no rule about the score any more that counts, but the segment has one.
+  expect(await refusal(admin(path, { method: 'DELETE' }))).toEqual([409, 'score-in-use']);
+  await answer(admin(`${auth}/segments/${levelled}`, { method: 'DELETE' }));
+  await answer(admin(path, { method: 'DELETE' }));
+  await restore(counted);
+  expect(await broken()).toEqual(['Donors']);
+  expect(await inSegment(counted)).toEqual([]);
+});
+
+test('a rule needs a level that is there', async () => {
+  const rules = all({ on: 'level:donor', is: 'any', value: [crypto.randomUUID()] });
+  const json = { name: 'Gone', rules };
+  expect(await refusal(admin(`${auth}/segments`, { json }))).toEqual([400, 'segment-rules']);
+});
+
+test('the list shows the points and can be in the order of them', async () => {
+  const inOrder = async (json: object) =>
+    (await answer(search({ sort: 'score:donor', ...json }))).contacts.map(nameOf);
+  const down = ['hundred', 'fifty', 'forty-nine', 'twenty', 'nineteen'];
+  const none = ['set-to-zero', 'zero'];
+  expect(await inOrder({ down: true })).toEqual([...down, ...none, 'below', 'left-out']);
+  expect(await inOrder({ down: false })).toEqual([
+    ...['below', ...none.toReversed(), ...down.toReversed()],
+    'left-out',
+  ]);
+  const { contacts } = await answer(search({ sort: 'score:donor' }));
+  const scoresOf = (name: string) => contacts.find((one: Json) => nameOf(one) === name).scores;
+  expect(scoresOf('fifty')).toEqual({ donor: 50 });
+  expect(scoresOf('zero')).toEqual({});
+  expect(scoresOf('left-out')).toBeNull();
+  expect(await refusal(search({ sort: 'score:gone' }))).toEqual([404, 'no-score']);
+});
+
+test('an export has the points and the level, in the order of the list', async () => {
+  const id = (what: string) => ({ id: what, title: what });
+  const json = {
+    ...{ target: {}, order: { sort: 'score:donor', down: true } },
+    columns: ['email', 'score:donor', 'level:donor'].map(id),
   };
-  await json(
-    admin(`${emails}/${id}`, {
-      method: 'PUT',
-      json: { name: 'News', content, from: [revision], to },
+  const file = await (await admin(`${auth}/contacts/export`, { json })).text();
+  const lines = file.trim().split('\r\n').slice(1);
+  expect(lines[0]).toBe('"hundred@example.com","100","High"');
+  expect(lines).toContain('"zero@example.com","0","Low"');
+  expect(lines.at(-2)).toBe('"below@example.com","-5","Low"');
+  expect(lines.at(-1)).toBe('"left-out@example.com","",""');
+  expect(
+    await refusal(
+      admin(`${auth}/contacts/export`, { json: { ...json, columns: [id('score:gone')] } }),
+    ),
+  ).toEqual([404, 'no-score']);
+});
+
+test('someone who may not see scores finds nothing about them', async () => {
+  const id = await segment(all(byLevel('any', 'high')));
+  const send = await vocator.logInWithRole({
+    ...{ 'contacts.view': 'all', 'contacts.export': 'all' },
+    ...{ 'segments.view': 'all', 'segments.edit': 'all', 'campaigns.view': 'all' },
+  });
+  expect(await answer(send(`${auth}/contacts/about`))).not.toHaveProperty('scores');
+  expect((await answer(search({}, send))).contacts[0]).not.toHaveProperty('scores');
+  expect(await refusal(search({ sort: 'score:donor' }, send))).toEqual([403, 'not-allowed']);
+  const rules = all(byPoints('more', 10));
+  expect(await refusal(search({ rules }, send))).toEqual([403, 'not-allowed']);
+  const columns = ['level:donor'].map((id) => ({ id, title: id }));
+  expect(await refusal(send(`${auth}/contacts/export`, { json: { target: {}, columns } }))).toEqual(
+    [403, 'not-allowed'],
+  );
+  for (const about of ['contacts/filters', 'segments/about', 'campaigns/about']) {
+    const { subjects } = await answer(send(`${auth}/${about}`));
+    const ours = subjects.filter(({ on }: Json) => /^(score|level):/.test(on));
+    expect(ours).toHaveLength(4);
+    for (const subject of ours) {
+      expect(subject).toMatchObject({ closed: true, title: '', options: [] });
+      expect(subject).not.toHaveProperty('score');
+    }
+  }
+  // A rule that was there already can stay, next to a new one.
+  const city = { on: 'contact:city', is: 'is' as const, value: 'Utrecht' };
+  const change = (rules: RuleGroup) =>
+    send(`${auth}/segments/${id}`, { method: 'PATCH', json: { rules } });
+  await answer(change(all(byLevel('any', 'high'), city)));
+  expect(await refusal(change(all(byLevel('any', 'low'), city)))).toEqual([403, 'not-allowed']);
+});
+
+test('a campaign uses the same rules to choose a path, to wait and to leave', async () => {
+  const path = `${auth}/campaigns`;
+  const json = { name: 'Thanks', start: { type: 'segment' } };
+  const { id } = await answer(admin(path, { json }));
+  const { revision, draft } = await answer(admin(`${path}/${id}`));
+  const start = { type: 'segment', segment: await segment(all(byPoints('more', 1000)), 'Start') };
+  const split = (rules: RuleGroup) => ({
+    ...{ id: 'split', type: 'split', settings: { paths: [{ id: 'high', rules }] } },
+    paths: ['high', 'else'].map((id) => ({ id, steps: [] })),
+  });
+  const high = all(byLevel('any', 'high'));
+  const until = {
+    ...{ for: 'contact', rules: all(byPoints('more', 200)) },
+    ...{ amount: 1, unit: 'days' },
+  };
+  const content = {
+    ...draft,
+    ...{ start, exits: all(byPoints('less', 0)) },
+    steps: [
+      {
+        ...{ id: 'until', type: 'until', settings: until },
+        paths: [
+          { id: 'happened', steps: [split(high)] },
+          { id: 'else', steps: [] },
+        ],
+      },
+    ],
+  };
+  const save = async (content: object, from: string) => {
+    const to = crypto.randomUUID().replaceAll('-', '');
+    const saved = { content, from: [from], to };
+    return { to, ...(await answer(admin(`${path}/${id}`, { method: 'PUT', json: saved }))) };
+  };
+  const saved = await save(content, revision);
+  expect(saved.problems).toEqual([]);
+  await answer(admin(`${path}/${id}/live`, { json: { revision: saved.to } }));
+
+  const run = () =>
+    vocator.app.campaigns.run(new AbortController().signal, { log() {}, error() {} });
+  const runs = async () =>
+    Object.fromEntries(
+      (await db.selectFrom('campaignRuns').select(['contactId', 'reason']).execute()).map(
+        ({ contactId, reason }) => [contactId, reason],
+      ),
+    );
+  const [waits, reaches, leaves] = [
+    ...[sure(people.twenty), sure(people.fifty), sure(people.below)],
+  ] as [string, string, string];
+  for (const contact of [waits, reaches, leaves]) {
+    await answer(admin(`${path}/${id}/people`, { json: { contact } }));
+  }
+  await run();
+  expect(await runs()).toEqual({ [waits]: null, [reaches]: null, [leaves]: 'exit' });
+  await give(reaches, 300);
+  await run();
+  expect(await runs()).toEqual({ [waits]: null, [reaches]: 'end', [leaves]: 'exit' });
+  const { events } = await answer(admin(`${auth}/contacts/${reaches}/events`));
+  const { run: shown } = events.find(({ kind }: Json) => kind === 'campaign.started');
+  expect(shown.steps.map(({ path }: Json) => path)).toEqual(['happened', 'high']);
+
+  // Which path it was says what their level is.
+  const send = await vocator.logInWithRole({
+    ...{ 'contacts.view': 'all', 'contacts.sensitive': 'all', 'campaigns.view': 'all' },
+  });
+  const hidden = (await answer(send(`${auth}/contacts/${reaches}/events`))).events.find(
+    ({ kind }: Json) => kind === 'campaign.started',
+  ).run;
+  expect(hidden.steps.map(({ hidden, path }: Json) => [hidden, path])).toEqual([
+    [true, undefined],
+    [true, undefined],
+  ]);
+
+  await answer(
+    admin(`${auth}/segments/${start.segment}`, { method: 'PATCH', json: { rules: all() } }),
+  );
+  const donorPath = `${auth}/scores/${donor.id}`;
+  expect((await answer(admin(`${donorPath}/use`))).uses).toEqual([
+    { type: 'campaign', id, name: 'Thanks', how: 'keeps' },
+  ]);
+  expect(await refusal(admin(donorPath, { method: 'DELETE' }))).toEqual([409, 'campaign-live']);
+  const [low, medium] = levelsNow(20, 50);
+  expect(await refusal(patch({ levels: [low, medium] }))).toEqual([409, 'campaign-live']);
+  await sql`delete from campaigns`.execute(db);
+
+  // A draft with a rule about a level that is gone says so.
+  const draftOf = await answer(admin(path, { json }));
+  const { revision: first } = await answer(admin(`${path}/${draftOf.id}`));
+  const gone = all({ on: 'level:donor', is: 'any', value: [crypto.randomUUID()] });
+  const to = crypto.randomUUID().replaceAll('-', '');
+  const broken = { ...content, steps: [split(gone)] };
+  const { problems } = await answer(
+    admin(`${path}/${draftOf.id}`, {
+      ...{ method: 'PUT', json: { content: broken, from: [first], to } },
     }),
   );
-  await json(admin(`${emails}/${id}/publish`, { json: { revision: to, note: '' } }), 201);
-  return id as string;
-}
-/** Sends an email. Gives its links, and the picture that says that someone opened it. */
-async function sendTo(contact: string, email: string) {
-  await json(
-    admin(`/auth/api/contacts/${contact}/emails`, { json: { email, once: newRevision() } }),
-    201,
-  );
-  await sql`update sent_emails set started_at = now() - interval '1 hour'`.execute(db);
-  const { html } = sure(mails.at(-1));
-  const all = (name: string) =>
-    [...html.matchAll(new RegExp(`${name}="([^"]+)"`, 'g'))].map(([, one]) =>
-      sure(one).replaceAll('&#61;', '='),
-    );
-  return {
-    links: all('href').filter((link) => link.includes('/r/')),
-    picture: all('src').find((address) => address.includes('/r/')),
-  };
-}
-const headers = { 'User-Agent': 'Mozilla/5.0 (Macintosh) Safari/605' };
-const visit = (address?: string) => fetch(sure(address), { redirect: 'manual', headers });
-/** Until Vocator is done, which is after the answer. It first waits whether a click was automatic. */
-const settled = () => new Promise((resolve) => setTimeout(resolve, patience + 250));
-
-test('a click gives points on its own line, also for the open that comes with it', async () => {
-  await add('email:clicked', { points: 3, often: 'day' });
-  await add('email:clicked', {
-    points: 20,
-    details: { link: { is: 'contains', value: '/donate' } },
-    often: 'once',
-  });
-  await add('email:opened', { points: 1 }, engagement);
-  const email = await publish();
-  const contact = await makeContact();
-  const { links } = await sendTo(contact, email);
-  // Two clicks at the same moment count once.
-  await Promise.all([visit(links[1]), visit(links[1])]);
-  await settled();
-  expect(await pointsOf(contact)).toEqual({ donor: 3, engagement: 1 });
-  await visit(links[0]);
-  await settled();
-  expect(await pointsOf(contact)).toEqual({ donor: 23, engagement: 1 });
-
-  await letDayPass();
-  await sql`update email_clicks set at = at - interval '1 day'`.execute(db);
-  await visit(links[0]);
-  await settled();
-  expect(await pointsOf(contact)).toEqual({ donor: 26, engagement: 1 });
-  const { events } = await json(admin(`/auth/api/contacts/${contact}/events`));
-  const clicks = events.filter(({ kind }: Json) => kind === 'email.clicked');
-  expect(clicks.flatMap(({ details }: Json) => details.points ?? [])).toEqual(
-    expect.arrayContaining([
-      { title: 'Donor', add: 20 },
-      { title: 'Engagement', add: 1 },
-    ]),
-  );
-});
-
-test('only the first open of an email counts, and only when it counts opens per person', async () => {
-  await add('email:opened');
-  const contact = await makeContact();
-  const { picture } = await sendTo(contact, await publish());
-  await visit(picture);
-  await visit(picture);
-  await expect.poll(() => pointsOf(contact)).toEqual({ donor: 5 });
-  expect(await linesOf(contact)).toEqual({ 'email.opened': [{ title: 'Donor', add: 5 }] });
-
-  const other = await makeContact();
-  const totals = await sendTo(other, await publish('totals'));
-  await visit(totals.picture);
-  await settled();
-  expect(await pointsOf(other)).toEqual({});
-});
-
-test('a rule about one email only counts for that one', async () => {
-  const [email, other] = [await publish(), await publish()];
-  await add('email:opened', { details: { email: { is: 'any', value: [email] } } });
-  await add('email:opened', { details: { email: { is: 'any', value: ['service'] } }, points: 50 });
-  const contact = await makeContact();
-  await visit((await sendTo(contact, other)).picture);
-  await settled();
-  expect(await pointsOf(contact)).toEqual({});
-  await visit((await sendTo(contact, email)).picture);
-  await expect.poll(() => pointsOf(contact)).toEqual({ donor: 5 });
-});
-
-const browse = (visitor: string, body: object) =>
-  fetch(`${vocator.publicUrl}/vo.js`, {
-    method: 'POST',
-    body: JSON.stringify({ title: 'A page', visitor, agreed: true, ...body }),
-    headers: { ...headers, Origin: 'https://www.example.com' },
-  });
-
-test('pages and events of a website give points on the line of the visit', async () => {
-  await add('visit:page', { details: { page: { is: 'contains', value: '/Donate' } } });
-  await add('visit:page', {
-    details: { page: { is: 'any', value: ['https://example.com/donate/now/'] } },
-    points: 2,
-  });
-  await add('visit:event', {
-    details: { name: { is: 'any', value: ['brochure downloaded'] } },
-    points: 7,
-  });
-  const visitor = newRevision();
-  const view = (address: string) => browse(visitor, { type: 'view', address });
-  // Nobody knows who this is yet, so there are no points.
-  await view('/donate');
-  const { id } = await db.selectFrom('contacts').select('id').executeTakeFirstOrThrow();
-  expect(await pointsOf(id)).toEqual({});
-
-  await db.updateTable('contacts').set({ email: 'ada@example.com' }).where('id', '=', id).execute();
-  await view('/news');
-  expect(await pointsOf(id)).toEqual({});
-  await view('/donate/now');
-  expect(await pointsOf(id)).toEqual({ donor: 7 });
-  const event = { type: 'event', address: '/news', kind: 'event', name: 'Brochure downloaded' };
-  expect((await browse(visitor, event)).status).toBe(204);
-  expect(await pointsOf(id)).toEqual({ donor: 14 });
-  expect(await linesOf(id)).toEqual({ 'visitor.visited': [{ title: 'Donor', add: 14 }] });
-});
-
-const question = { id: 'a', type: 'email', title: 'Email', name: 'email', field: 'email' };
-async function addForm(actions: FormAction[] = [], name = 'Brochure') {
-  const content: FormContent = {
-    ...{ format: 1, blocks: [question as unknown as FormBlock], texts: formTexts.en },
-    ...{ after: formAfter.en, actions },
-  };
-  const { id } = await db
-    .insertInto('forms')
-    .values({
-      ...{ name, draft: content, published: content, revision: 'a' },
-      ...{ publishedRevision: 'a', publishedAt: new Date(), createdBy: null, changedBy: null },
-    })
-    .returning('id')
-    .executeTakeFirstOrThrow();
-  return id;
-}
-async function fillIn(form: string, email: string) {
-  const now = Date.now();
-  const clock = vi.spyOn(Date, 'now').mockReturnValue(now - 60_000);
-  const { token } = createVisits(testSecret).open(form);
-  clock.mockRestore();
-  const response = await fetch(`${vocator.publicUrl}/e/forms/${form}`, {
-    ...{ method: 'POST', redirect: 'manual' },
-    body: new URLSearchParams({ _token: token, email }),
-    headers: { 'X-Forwarded-For': `198.51.100.${++people % 250}` },
-  });
-  expect(response.status).toBeLessThan(400);
-}
-const contactOf = async (email: string) =>
-  (
-    await db
-      .selectFrom('contacts')
-      .select('id')
-      .where('email', '=', email)
-      .executeTakeFirstOrThrow()
-  ).id;
-const changes = (...all: [string, number][]) =>
-  all.map(([score, points]) => ({
-    ...{ score, way: points > 0 ? ('add' as const) : ('take' as const) },
-    points: Math.abs(points),
-  }));
-
-test('a form gives its own points on top of those for any form', async () => {
-  await add('form:sent', { points: 2 });
-  const own = changes([donor, 5], [engagement, -15]);
-  const form = await addForm([{ id: 'one', type: 'score', changes: own }]);
-  await fillIn(form, 'ada@example.com');
-  const contact = await contactOf('ada@example.com');
-  expect(await pointsOf(contact)).toEqual({ donor: 7, engagement: -15 });
-  expect(await linesOf(contact)).toEqual({
-    'form.sent': [
-      { title: 'Donor', add: 7 },
-      { title: 'Engagement', add: -15 },
-    ],
-  });
-  await fillIn(form, 'ada@example.com');
-  expect(await pointsOf(contact)).toEqual({ donor: 14, engagement: -30 });
-
-  expect((await read()).others).toEqual([
-    { type: 'form', id: form, name: 'Brochure', points: [5] },
-  ]);
-  const { rules } = await json(admin(`${scores}/form-rules`));
-  expect(rules).toMatchObject([{ scoreId: donor, title: 'Donor', points: 2, often: 'every' }]);
-  const viewer = await vocator.logInWithRole({ 'scores.view': 'all' });
-  expect(await read(donor, viewer)).toMatchObject({ others: [], hidden: 1 });
-});
-
-test('a form goes on without a score that was deleted, and says so when none is left', async () => {
-  const { id: gone } = await json(admin(scores, { json: { name: 'gone', title: 'Gone' } }), 201);
-  const both = await addForm([{ id: 'a', type: 'score', changes: changes([gone, 1], [donor, 4]) }]);
-  const one = await addForm([{ id: 'a', type: 'score', changes: changes([gone, 1]) }]);
-  await json(admin(`${scores}/${gone}`, { method: 'DELETE' }));
-  await fillIn(both, 'ada@example.com');
-  await fillIn(one, 'ada@example.com');
-  expect(await pointsOf(await contactOf('ada@example.com'))).toEqual({ donor: 4 });
-  const ran = await db
-    .selectFrom('formEntryActions')
-    .select(['status', 'problem'])
-    .orderBy('entryId')
-    .execute();
-  expect(ran).toEqual([
-    { status: 'done', problem: null },
-    { status: 'skipped', problem: 'no-score' },
-  ]);
-});
-
-async function startCampaign(steps: CampaignStep[]) {
-  const path = '/auth/api/campaigns';
-  const form = await addForm([], 'Sign up');
-  const start = { type: 'form', form };
-  const { id } = await json(admin(path, { json: { name: 'Welcome', start } }), 201);
-  const { revision } = await json(admin(`${path}/${id}`));
-  const to = newRevision();
-  const content = { format: 1, start, steps };
-  await json(admin(`${path}/${id}`, { method: 'PUT', json: { content, from: [revision], to } }));
-  await json(admin(`${path}/${id}/live`, { json: { revision: to } }));
-  await fillIn(form, 'ada@example.com');
-  return id as string;
-}
-const runCampaigns = () =>
-  vocator.app.campaigns.run(new AbortController().signal, { log: vi.fn(), error: vi.fn() });
-
-test('a step of a campaign changes scores when it happens', async () => {
-  const step = (id: string, ...all: [string, number][]) =>
-    ({ id, type: 'score', settings: { changes: changes(...all) } }) as CampaignStep;
-  const id = await startCampaign([
-    step('one', [donor, 5], [engagement, 15]),
-    step('two', [donor, -20]),
-  ]);
-  const contact = await contactOf('ada@example.com');
-  expect(await pointsOf(contact)).toEqual({});
-  await runCampaigns();
-  // Below zero is fine.
-  expect(await pointsOf(contact)).toEqual({ donor: -15, engagement: 15 });
-  expect(await linesOf(contact)).toEqual({
-    'campaign.started': [
-      { title: 'Engagement', add: 15 },
-      { title: 'Donor', add: -15 },
-    ],
-  });
-  expect((await read()).others).toEqual([
-    { type: 'campaign', id, name: 'Welcome', points: [5, -20] },
-  ]);
-});
-
-test('a form in the bin does not change a score, until someone restores it', async () => {
-  const form = await addForm([{ id: 'one', type: 'score', changes: changes([donor, 5]) }]);
-  const others = async () => (await read()).others.map(({ id }: Json) => id);
-  expect(await others()).toEqual([form]);
-  await json(admin(`/auth/api/forms/${form}`, { method: 'DELETE' }));
-  expect(await others()).toEqual([]);
-  await json(admin(`/auth/api/bin/form/${form}/restore`, { method: 'POST' }));
-  expect(await others()).toEqual([form]);
-  await fillIn(form, 'ada@example.com');
-  expect(await pointsOf(await contactOf('ada@example.com'))).toEqual({ donor: 5 });
-});
-
-test('unsubscribing counts, and nothing gives it back', async () => {
-  await add('unsubscribed', { points: -10 });
-  const contact = await makeContact();
-  const setTo = (way: string) =>
-    admin(`/auth/api/contacts/${contact}/contactable`, { json: { way, reason: 'They asked' } });
-  await json(setTo('unsubscribed'));
-  expect(await pointsOf(contact)).toEqual({ donor: -10 });
-  expect(await linesOf(contact)).toEqual({
-    'contact.unsubscribed': [{ title: 'Donor', add: -10 }],
-  });
-  await json(setTo('subscribed'));
-  expect(await pointsOf(contact)).toEqual({ donor: -10 });
-});
-
-test('a rule that is about something else starts again, and one that counts less often does not', async () => {
-  const id = await add('form:sent', { often: 'day' });
-  const form = await addForm();
-  const send = () => fillIn(form, 'ada@example.com');
-  await send();
-  await send();
-  const contact = await contactOf('ada@example.com');
-  expect(await pointsOf(contact)).toEqual({ donor: 5 });
-  await json(save([rule('form:sent', { id, often: 'once', points: 8 })]));
-  await letDayPass();
-  await send();
-  expect(await pointsOf(contact)).toEqual({ donor: 5 });
-  await json(save([rule('form:sent', { id, often: 'day', points: 8 })]));
-  await send();
-  expect(await pointsOf(contact)).toEqual({ donor: 13 });
-  await json(save([rule('unsubscribed', { id })]));
-  expect(await db.selectFrom('scoreRuleContacts').selectAll().execute()).toEqual([]);
-  await json(save([], { deleted: [id] }));
-  expect((await read()).rules).toEqual([]);
-});
-
-test('people who are left out get no points, and merging keeps what counted', async () => {
-  await add('form:sent', { often: 'day' });
-  const form = await addForm();
-  await fillIn(form, 'ada@example.com');
-  await fillIn(form, 'bo@example.com');
-  const [ada, bo] = [await contactOf('ada@example.com'), await contactOf('bo@example.com')];
-  await db
-    .updateTable('scoreRuleContacts')
-    .set({ day: '2026-01-01' })
-    .where('contactId', '=', ada)
-    .execute();
-  const seen = await db.selectFrom('contacts').select(['id', 'changedAt']).execute();
-  const main = { email: ada };
-  await json(admin('/auth/api/contacts/merge', { json: { contacts: seen, main } }));
-  expect(
-    await db
-      .selectFrom('scoreRuleContacts')
-      .select(sql`day::text`.as('day'))
-      .execute(),
-  ).toEqual([{ day: today() }]);
-  const { id } = await db
-    .selectFrom('contacts')
-    .select('id')
-    .where('id', 'in', [ada, bo])
-    .executeTakeFirstOrThrow();
-  expect(await pointsOf(id)).toEqual({ donor: 10 });
-
-  const leftOut = { method: 'PUT', json: { leftOut: true } };
-  await json(admin(`/auth/api/contacts/${id}/scores/left-out`, leftOut));
-  await letDayPass();
-  await fillIn(form, 'ada@example.com');
-  expect(await pointsOf(id)).toEqual({});
-  expect(await db.selectFrom('scoreRuleContacts').selectAll().execute()).toEqual([]);
-});
-
-test('a rule has to be finished, and is only for who may see what it is about', async () => {
-  expect(await refused(save([rule('email:gone')]))).toEqual([400, 'score-rule']);
-  const nothing = { details: { page: { is: 'contains', value: '' } } };
-  expect(await refused(save([rule('visit:page', nothing)]))).toEqual([400, 'score-rule']);
-  expect((await save([rule('form:sent', { points: 0 })])).status).toBe(400);
-  const unknown = { id: crypto.randomUUID() };
-  expect(await refused(save([rule('form:sent', unknown)]))).toEqual([409, 'rules-changed']);
-
-  const email = await publish();
-  const id = await add('email:clicked', { details: { email: { is: 'any', value: [email] } } });
-  const editor = await vocator.logInWithRole({ 'scores.view': 'all', 'scores.edit': 'all' });
-  expect((await save([rule('email:opened')], { send: editor })).status).toBe(403);
-  const seen = await read(donor, editor);
-  expect(seen.rules).toMatchObject([{ id, details: {} }]);
-  expect(JSON.stringify(seen.kinds)).not.toContain(email);
-  const viewer = await vocator.logInWithRole({ 'scores.view': 'all' });
-  expect((await save([], { send: viewer })).status).toBe(403);
+  expect(problems).toMatchObject([{ at: 'split', problem: 'own' }]);
 });

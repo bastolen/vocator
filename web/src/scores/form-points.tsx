@@ -3,7 +3,7 @@ import { Section, TextLink, useLanguage, useWords } from '@vocator/ui-kit';
 
 import type { FormAction } from '../../../server/src/form-content.ts';
 import { pointsIn, type Often } from '../../../server/src/score-changes.ts';
-import { useShownTitle, type Score } from './use-scores.ts';
+import { useShownTitle, withSign, type Score } from './use-scores.ts';
 import { scoreWords } from './words.ts';
 
 interface FormRule {
@@ -22,7 +22,7 @@ export function FormPoints({ actions = [] }: { actions?: FormAction[] }) {
 /** Nothing shows while no rule and no action gives points. */
 function Points({ actions }: { actions: FormAction[] }) {
   const text = useWords(scoreWords);
-  const { number } = useLanguage();
+  const { locale } = useLanguage();
   const shown = useShownTitle();
   const hasOwn = actions.some(({ type }) => type === 'score');
   const { data: every } = useApi<{ rules: FormRule[] }>('/scores/form-rules');
@@ -38,7 +38,7 @@ function Points({ actions }: { actions: FormAction[] }) {
   }
   const line = (one: Omit<FormRule, 'often'>, note?: string) => (
     <li key={one.id}>
-      {number(one.points, { signDisplay: 'always' })}{' '}
+      {withSign(one.points, locale)}{' '}
       <TextLink to={`/contacts/scores/${one.scoreId}`}>
         <bdi>{shown(one.title)}</bdi>
       </TextLink>

@@ -16,7 +16,7 @@ import type { Movers } from './merge-contacts.ts';
 import type { PageSite } from './page-site.ts';
 import { countView, isBrowser, today } from './page-views.ts';
 import { isCode } from './personal-pages.ts';
-import type { ScoreRules } from './score-rules.ts';
+import type { ScoreRules } from './point-rules.ts';
 import { findSigned, readSigned, type FindTools } from './signed-in.ts';
 import {
   cookies,

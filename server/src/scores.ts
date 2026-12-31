@@ -5,12 +5,13 @@ import { z } from 'zod';
 import type { Database, PluginContext } from '@vocator/plugin-kit/server';
 
 import { byPerson, recordBy, type By } from './by.ts';
+import { refuseWhileLive } from './campaign-uses.ts';
 import { Words } from './email-content.ts';
 import { fail, isTaken } from './errors.ts';
 import { FieldName } from './field-types.ts';
-import { saveRules } from './save-score-rules.ts';
+import type { ScoreRules } from './point-rules.ts';
 import { ChangedRules } from './score-changes.ts';
-import type { ScoreRules } from './score-rules.ts';
+import { lockRules, segmentsWithScore } from './segment-uses.ts';
 import { sure } from './sure.ts';
 
 declare module '@vocator/plugin-kit/server' {
@@ -110,8 +111,8 @@ export function scoresRouter({ db, allow, rules: scoreRules }: Options) {
     response.status(201).json({ id });
   });
 
-  /** How many contacts would get another level. */
-  router.post('/:id/levels/try', allow('scores.edit'), async ({ params, body }, response) => {
+  /** How many contacts would get another level, and which segments look at these levels. */
+  router.post('/:id/levels/try', allow('scores.edit'), async ({ user, params, body }, response) => {
     const { id } = Id.parse(params);
     const { levels } = z.object({ levels: Levels }).parse(body);
     const old = (await readScores(db, id))[0];
@@ -119,8 +120,18 @@ export function scoresRouter({ db, allow, rules: scoreRules }: Options) {
       throw noScore();
     }
     checkLevels(old.levels, levels);
+    await refuseUsedLevels(db, old, levels);
     const moves = movesBetween(old.levels, levels);
-    response.json({ contacts: await countIn(db, id, moves) });
+    response.json({
+      contacts: await countIn(db, id, moves),
+      segments: user.may('segments.view')
+        ? await segmentsWithScore(
+            db,
+            old.name,
+            old.levels.map(({ id }) => id),
+          )
+        : [],
+    });
   });
 
   router.patch('/:id', allow('scores.edit'), async (request, response) => {
@@ -130,8 +141,8 @@ export function scoresRouter({ db, allow, rules: scoreRules }: Options) {
     await db.transaction().execute(async (transaction) => {
       if (rules) {
         // First the score, so two people who change its rules wait for each other.
-        await lockScore(transaction, id);
-        await saveRules(transaction, id, rules, user, await scoreRules.readKinds(transaction));
+        await lockScore(transaction, id, change.levels !== undefined);
+        await scoreRules.save(transaction, id, rules, user);
       }
       await changeScore(transaction, id, change, byPerson(request), Boolean(rules));
     });
@@ -195,7 +206,11 @@ export const addScore = (
   });
 
 /** Two people who change a score wait for each other. New points do not wait for this. */
-async function lockScore(db: Kysely<Database>, id: string) {
+async function lockScore(db: Kysely<Database>, id: string, hasLevels: boolean) {
+  if (hasLevels) {
+    // Always before the score, as when someone deletes it. Otherwise the two can wait for each other.
+    await lockRules(db);
+  }
   const score = await db
     .selectFrom('scores')
     .select('id')
@@ -217,7 +232,7 @@ export const changeScore = (
   hasMore = false,
 ) =>
   explain(async () => {
-    await lockScore(db, id);
+    await lockScore(db, id, levels !== undefined);
     const old = (await readScores(db, id))[0];
     if (!old) {
       throw noScore();
@@ -237,6 +252,7 @@ export const changeScore = (
     }
     if (hasOther) {
       checkLevels(old.levels, levels);
+      await refuseUsedLevels(db, old, levels);
       await tellMoves(db, { id, title }, movesBetween(old.levels, levels), by);
       await saveLevels(db, id, levels);
     }
@@ -245,6 +261,16 @@ export const changeScore = (
 
 /** Everyone loses their points in it, and its line in the graph. Give it a transaction. */
 export async function deleteScore(db: Kysely<Database>, id: string, by: By) {
+  await lockRules(db);
+  const [score] = await readScores(db, id);
+  if (!score) {
+    throw noScore();
+  }
+  // A rule never changes by itself, because then other people would be in the segment.
+  if ((await segmentsWithScore(db, score.name)).length) {
+    throw fail(409, 'A segment uses this score.', 'score-in-use');
+  }
+  await refuseWhileLive(db, { type: 'score', id: score.name });
   const deleted = await db
     .deleteFrom('scores')
     .where('id', '=', id)
@@ -276,6 +302,21 @@ function checkLevels(old: Level[], levels: Levels) {
     !ids.every((id) => known.has(id))
   ) {
     throw fail(409, 'Someone changed these levels. Look at them again.', 'levels-changed');
+  }
+}
+
+/** Refuses to remove a level while a segment, or a campaign that is live, has a rule about it. */
+async function refuseUsedLevels(
+  db: Kysely<Database>,
+  { name, levels: old }: { name: string; levels: Level[] },
+  levels: Levels,
+) {
+  const removed = old.flatMap(({ id }) => (levels.some((level) => level.id === id) ? [] : id));
+  if (removed.length && (await segmentsWithScore(db, name, removed)).length) {
+    throw fail(409, 'A segment uses a level that you remove.', 'level-in-use');
+  }
+  for (const id of removed) {
+    await refuseWhileLive(db, { type: 'level', id });
   }
 }
 

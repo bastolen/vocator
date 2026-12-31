@@ -58,6 +58,7 @@ export function useSayRules(subjects: Subject[], gone: string) {
     return `${text.periods[is] ?? text.operators.usual[is]} ${said}`.trim();
   }
 
+  /** Says one rule. What this person may not see, or what is gone, only gets its kind. */
   function ofRule(rule: Rule) {
     const { on, is, value } = rule;
     const subject = subjects.find((subject) => subject.on === on);
@@ -68,6 +69,9 @@ export function useSayRules(subjects: Subject[], gone: string) {
       return ofEvent(rule, subject);
     }
     const { kind, title, options } = subject;
+    if (subject.closed) {
+      return `${isolate(title)} (${closedWords(text, on)})`;
+    }
     const operator = text.operators.of[kind]?.[is] ?? text.operators.usual[is];
     const one = (part: unknown): string => {
       if (typeof part === 'boolean') {

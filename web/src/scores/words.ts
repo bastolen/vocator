@@ -40,13 +40,24 @@ const en = {
       one: '1 contact gets another level',
       other: `${shown} contacts get another level`,
     }),
-  moveText: 'Their points stay the same. The timeline of each of them says so.',
+  moveText:
+    'Their points stay the same. The timeline of each of them says so. People can also join or leave a segment with a rule about these levels, and start or leave a campaign.',
+  /** Above the names of those segments. */
+  moveSegments: 'Segments with a rule about these levels',
+  moveSegmentsText: 'The next update of the segments counts with the new limits.',
   deleteScore: 'Delete score',
   deleteText:
     'Everyone loses their points in this score, and its line in the graph. Its rules go too. This cannot be undone. Their timelines still say what changed.',
 
-  deleteUses: (names: string) =>
-    `Still changed by: ${names}. A campaign waits at that step until you change it.`,
+  inUseTitle: (name: string) => `${name} is in use`,
+  inUse: 'You cannot delete it while these have a rule about it:',
+  inUseHidden: (more: string) =>
+    `You cannot delete it while something has a rule about it: ${more}. Ask a colleague who may see it.`,
+  useTypes: { segment: 'Segment', campaign: 'Campaign that is live', form: 'Form' },
+  deleteRules: (names: string) =>
+    `Campaigns that are not live have a rule about it: ${names}. Those steps are not finished any more after this.`,
+  deleteUses: (names: string) => `Still changed by: ${names}.`,
+  deleteWaits: 'After you delete the score, a campaign waits at that step until you change it.',
 
   // On the page of a contact.
   period: 'Period',
@@ -221,13 +232,23 @@ const nl: typeof en = {
       one: '1 contact krijgt een ander niveau',
       other: `${shown} contacten krijgen een ander niveau`,
     }),
-  moveText: 'Hun punten blijven gelijk. Het komt in de tijdlijn van elk van hen.',
+  moveText:
+    'Hun punten blijven gelijk. Het komt in de tijdlijn van elk van hen. Mensen kunnen ook in of uit een segment gaan met een regel over deze niveaus, en een campagne starten of verlaten.',
+  moveSegments: 'Segmenten met een regel over deze niveaus',
+  moveSegmentsText: 'De volgende update van de segmenten telt met de nieuwe grenzen.',
   deleteScore: 'Score verwijderen',
   deleteText:
     'Iedereen verliest de punten in deze score, en de lijn in de grafiek. De regels verdwijnen ook. Dit kan niet ongedaan worden gemaakt. In hun tijdlijn blijft staan wat er veranderde.',
 
-  deleteUses: (names) =>
-    `Wordt nog gewijzigd door: ${names}. Een campagne wacht bij die stap tot je die wijzigt.`,
+  inUseTitle: (name) => `${name} is in gebruik`,
+  inUse: 'Je kunt hem niet verwijderen zolang deze er een regel over hebben:',
+  inUseHidden: (more) =>
+    `Je kunt hem niet verwijderen zolang iets er een regel over heeft: ${more}. Vraag een collega die het mag zien.`,
+  useTypes: { segment: 'Segment', campaign: 'Campagne die live is', form: 'Formulier' },
+  deleteRules: (names) =>
+    `Campagnes die niet live zijn, hebben er een regel over: ${names}. Die stappen zijn hierna niet meer af.`,
+  deleteUses: (names) => `Wordt nog gewijzigd door: ${names}.`,
+  deleteWaits: 'Nadat je de score verwijdert, wacht een campagne bij die stap tot je die wijzigt.',
 
   period: 'Periode',
   periods: {

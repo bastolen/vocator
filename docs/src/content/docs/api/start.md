@@ -54,7 +54,7 @@ Next, [send your first contacts](contacts.md).
 
 | Part                                                                                                        | An app can                                                  |
 | ----------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| [Contacts](contacts.md), with their notes and tags                                                          | Read, send, change and delete them                          |
+| [Contacts](contacts.md), with their notes, tags and scores                                                  | Read, send, change and delete them                          |
 | [Contact fields](fields.md) and their groups                                                                | Read, add, change and delete them                           |
 | [Segments](segments.md)                                                                                     | Read, add, change and delete them, and choose people        |
 | [Duplicate rules](duplicate-rules.md)                                                                       | Read, add, change and delete them                           |

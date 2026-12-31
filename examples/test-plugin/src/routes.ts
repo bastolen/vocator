@@ -191,6 +191,28 @@ export function addRoutes(vocator: PluginContext, give: Give) {
     response.status(contact ? 200 : 404).json({ isDone });
   });
 
+  /** Sets every score to 10, and then adds 5. */
+  router.post('/contacts/:id/scores', allow('test-plugin.edit'), async (request, response) => {
+    const contact = await findContact(request.user, request.params);
+    if (!contact) {
+      response.status(404).json({});
+      return;
+    }
+    const scores = await db.transaction().execute(async (transaction) => {
+      const names = (await vocator.readScores(transaction)).map(({ name }) => name);
+      const scores = await vocator.changeScores(transaction, contact.id, {
+        set: Object.fromEntries(names.map((name) => [name, 10])),
+        add: Object.fromEntries(names.map((name) => [name, 5])),
+        reason: 'Test plugin',
+      });
+      await log(transaction, 'changeScores', {
+        ...{ contactId: contact.id, userId: request.user.id, detail: JSON.stringify(scores) },
+      });
+      return scores;
+    });
+    response.json({ isDone: true, scores });
+  });
+
   /** For the number that the test script on a landing page shows. */
   router.post('/contacts/:id/browser', allow('test-plugin.edit'), async (request, response) => {
     const { visitor } = Browser.parse(request.body);

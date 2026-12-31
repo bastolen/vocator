@@ -97,6 +97,23 @@ people who received at least 2 of these emails in the last 90 days:
 
 For these rules, the app needs **View** for emails too.
 
+### Rules about scores
+
+`score:donor` is about the points of the [score](../use/segments.md#scores) with the API name `donor`, and `level:donor` about its
+level. A level goes by its ID, which `GET /segment-subjects` gives:
+
+```json
+{
+  "match": "all",
+  "rules": [
+    { "on": "score:engagement", "is": "more", "value": 100 },
+    { "on": "level:donor", "is": "any", "value": ["0199f1cb-3b7d-7c55-9e10-2a4c6e8f0b13"] }
+  ]
+}
+```
+
+For these rules, the app needs **View** for scores too.
+
 ### Rules about website visits
 
 `visit:page`, `visit:utm` and `visit:device` [count](../use/segments.md#website-visits) in the same way, and `visit:last` is a date.

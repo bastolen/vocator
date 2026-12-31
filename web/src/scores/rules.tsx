@@ -21,7 +21,7 @@ import {
 
 import { isGoodWhere, type Part, type Subject } from '../../../server/src/rules.ts';
 import { mostScoreRules, oftens, type Often } from '../../../server/src/score-changes.ts';
-import type { AlsoChanged } from '../../../server/src/score-rules.ts';
+import type { AlsoChanged } from '../../../server/src/score-uses.ts';
 import { EventDetails } from '../segments/event-rule.tsx';
 import { usePhone } from '../use-phone.ts';
 import { words } from '../words.ts';
@@ -34,6 +34,7 @@ import {
   type RuleRow,
   type ScoreRules,
 } from './use-rules.ts';
+import { withSign } from './use-scores.ts';
 import { scoreWords } from './words.ts';
 
 let lastKey = 0;
@@ -405,8 +406,7 @@ const places: Record<AlsoChanged['type'], string> = { form: '/forms', campaign: 
 /** The forms and campaigns that change this score themselves. */
 export function AlsoChangedBy({ data: { others, hidden } }: { data: ScoreRules }) {
   const text = useWords(scoreWords);
-  const { number } = useLanguage();
-  const signed = (points: number) => number(points, { signDisplay: 'always' });
+  const { number, locale } = useLanguage();
   return (
     <Section title={text.also} intro={text.alsoText}>
       {others.length > 0 && (
@@ -429,7 +429,7 @@ export function AlsoChangedBy({ data: { others, hidden } }: { data: ScoreRules }
             },
             {
               ...{ id: 'points', title: text.howMany },
-              cell: ({ points }) => points.map(signed).join(', '),
+              cell: ({ points }) => points.map((one) => withSign(one, locale)).join(', '),
             },
           ]}
         />

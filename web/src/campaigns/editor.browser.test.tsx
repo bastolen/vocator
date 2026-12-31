@@ -1489,5 +1489,5 @@ test('a step changes scores, and says by how much', async () => {
       changes: [{ score: donor, way: 'take', points: 5 }],
     }),
   );
-  expect(at('one').textContent).toContain('-5 ⁨Donor⁩');
+  expect(at('one').textContent).toContain('\u2066-5\u2069 ⁨Donor⁩');
 });

@@ -24,7 +24,7 @@ import { pixelHeaders, redirectHeaders } from './headers.ts';
 import type { PageSite } from './page-site.ts';
 import { isBrowserName, isPerson } from './page-views.ts';
 import { isCode, toPersonalPage } from './personal-pages.ts';
-import type { Happened, ScoreRules } from './score-rules.ts';
+import type { Happened, ScoreRules } from './point-rules.ts';
 import { readOpened } from './sent-values.ts';
 import { drawPage, languageOf } from './small-page.ts';
 import { beforeEnd } from './unsubscribe-line.ts';

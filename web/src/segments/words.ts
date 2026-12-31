@@ -198,6 +198,13 @@ const en = {
   closedRule:
     'Your role does not let you see emails, so it does not say here which ones it is about.',
   closedPluginRule: 'Your role does not let you see what this rule is about.',
+  closedScoreRule:
+    'Your role does not let you see scores, so it does not say here what the rule is.',
+  groupScores: 'Scores',
+  /** For a rule about a score that this person may not see. */
+  score: 'A score',
+  scorePoints: (score: string) => `${score} (points)`,
+  scoreLevel: (score: string) => `${score} (level)`,
   emails: {
     ...{ received: 'Received an email', opened: 'Opened an email' },
     clicked: 'Clicked in an email',
@@ -457,6 +464,11 @@ const nl: typeof en = {
   oneOf: 'een van',
   closedRule: 'Je rol laat je geen e-mails zien, dus staat hier niet over welke de regel gaat.',
   closedPluginRule: 'Je rol laat je niet zien waar deze regel over gaat.',
+  closedScoreRule: 'Je rol laat je geen scores zien, dus staat hier niet wat de regel is.',
+  groupScores: 'Scores',
+  score: 'Een score',
+  scorePoints: (score) => `${score} (punten)`,
+  scoreLevel: (score) => `${score} (niveau)`,
   emails: {
     ...{ received: 'Ontving een e-mail', opened: 'Opende een e-mail' },
     clicked: 'Klikte in een e-mail',
@@ -616,5 +628,12 @@ export const unitOf = (text: typeof en, on: string, count: number) => {
 };
 
 /** For a rule that chose something that this person may not see. */
-export const closedWords = (text: typeof en, on: string) =>
-  on.startsWith('email:') ? text.closedRule : text.closedPluginRule;
+export const closedWords = (text: typeof en, on: string) => {
+  if (isAboutScore(on)) {
+    return text.closedScoreRule;
+  }
+  return on.startsWith('email:') ? text.closedRule : text.closedPluginRule;
+};
+
+/** Whether a rule is about the points or the level of a score. */
+export const isAboutScore = (on: string) => /^(score|level):/.test(on);

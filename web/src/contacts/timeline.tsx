@@ -70,7 +70,7 @@ import { ShownValue } from '../fields/field-value.tsx';
 import type { ContactField } from '../fields/use-fields.ts';
 import { ShownAnswer, useTitleOf } from '../forms/shown-answer.tsx';
 import { useContactEventTypes } from '../plugin-parts.tsx';
-import { useShownTitle } from '../scores/use-scores.ts';
+import { useShownTitle, withSign } from '../scores/use-scores.ts';
 import { sure } from '../sure.ts';
 import { useWhen } from '../when.ts';
 import { words } from '../words.ts';
@@ -758,7 +758,7 @@ function useItem(
         const score = isolate(nameOf(points.title));
         return 'set' in points
           ? text.pointsSet(score, number(points.set))
-          : text.points(number(points.add, { signDisplay: 'always' }), score);
+          : text.points(withSign(points.add, locale), score);
       });
 
   return (events: ContactEvent[]): TimelineEvent => {

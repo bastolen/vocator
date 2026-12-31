@@ -12,7 +12,7 @@ import {
 import { useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 
-import { api, useUser, type Contact } from '@vocator/plugin-kit/screen';
+import { api, useUser } from '@vocator/plugin-kit/screen';
 import {
   Avatar,
   Button,
@@ -44,6 +44,7 @@ import type { ContactField } from '../fields/use-fields.ts';
 import { importWords } from '../imports/words.ts';
 import { readNames, readPage, useListAddress, writeNames } from '../list-address.ts';
 import { useOpenOver } from '../over.ts';
+import type { Score } from '../scores/use-scores.ts';
 import { noRules } from '../segments/rule-editor.tsx';
 import { segmentWords } from '../segments/words.ts';
 import { sure } from '../sure.ts';
@@ -54,7 +55,13 @@ import { useWhen } from '../when.ts';
 import { words } from '../words.ts';
 import { bulkWords } from './bulk-words.ts';
 import { BulkActions, BulkProgress, useMaySelect } from './bulk.tsx';
-import { useColumns, useColumnValues, type ContactColumn } from './columns.tsx';
+import {
+  columnOfScore,
+  Points,
+  useColumns,
+  useColumnValues,
+  type ContactColumn,
+} from './columns.tsx';
 import { exportWords } from './export-words.ts';
 import { ExportDialog } from './export.tsx';
 import { Filter } from './filter.tsx';
@@ -65,6 +72,8 @@ import {
   useAboutContacts,
   useNameOf,
   useSearch,
+  type AboutContacts,
+  type ListedContact,
   type Search,
 } from './use-contacts.ts';
 import { contactWords } from './words.ts';
@@ -79,9 +88,21 @@ const orders: Record<string, Pick<Search, 'sort' | 'down'>> = {
 };
 const usual: Pick<Search, 'sort' | 'down'> = { sort: 'activity', down: true };
 const nameOfOrder = ({ sort, down }: Pick<Search, 'sort' | 'down'>) =>
-  Object.keys(orders).find(
-    (name) => sure(orders[name]).sort === sort && sure(orders[name]).down === down,
-  );
+  sort.startsWith('score:')
+    ? `${sort}${down ? '' : '-asc'}`
+    : Object.keys(orders).find(
+        (name) => sure(orders[name]).sort === sort && sure(orders[name]).down === down,
+      );
+
+/** The order of an address. One of a score that is gone, or that this person may not see, is the usual one. */
+function readOrder(name: string, { scores = [] }: Pick<AboutContacts, 'scores'> = {}) {
+  if (Object.hasOwn(orders, name)) {
+    return sure(orders[name]);
+  }
+  const down = !name.endsWith('-asc');
+  const score = scores.find((score) => columnOfScore(score) === name.replace(/-asc$/, ''));
+  return score ? { sort: columnOfScore(score), down } : usual;
+}
 
 /** The list of contacts, with search, filters, and what someone can do with several at once. */
 export function ContactsPage() {
@@ -107,7 +128,8 @@ export function ContactsPage() {
     document.getElementById(`${filterId}-button`)?.focus();
   }
   const sort = values.get('sort') ?? '';
-  const order = Object.hasOwn(orders, sort) ? sure(orders[sort]) : usual;
+  const about = useAboutContacts();
+  const order = readOrder(sort, about.data);
   const only = values.get('changes');
   const importId = values.get('import');
   const search: Search = {
@@ -118,11 +140,13 @@ export function ContactsPage() {
       import: { id: importId, ...((only === 'added' || only === 'changed') && { only }) },
     }),
   };
-  const about = useAboutContacts();
-  const found = useSearch(search);
+  // Which scores there are says in what order the list is.
+  const isWaiting = sort.startsWith('score:') && !about.data && about.state === 'loading';
+  const found = useSearch(search, !isWaiting);
   const total = found.data?.total;
   const columns = useColumns(
     about.data?.fields.filter(({ sensitive }) => !sensitive || sure(about.data).maySeeSensitive),
+    about.data?.scores,
   );
   // Of the address, then what this person chose, and else what everyone starts with.
   const [justChosen, setJustChosen] = useState<string[]>();
@@ -373,6 +397,7 @@ export function ContactsPage() {
                   {phone ? (
                     <PhoneList
                       contacts={contacts}
+                      score={about.data?.scores?.find((one) => columnOfScore(one) === order.sort)}
                       selected={selects ? selection.ids : undefined}
                       onSelect={selection.select}
                     />
@@ -438,7 +463,7 @@ export function ContactsPage() {
 }
 
 /** What stands under the name. Without a name, the email address is there already. */
-const detailOf = (contact: Contact) => (hasName(contact) ? contact.email : null);
+const detailOf = (contact: ListedContact) => (hasName(contact) ? contact.email : null);
 
 function ContactTable({
   contacts,
@@ -449,7 +474,7 @@ function ContactTable({
   onSelect,
   onSort,
 }: {
-  contacts: Contact[];
+  contacts: ListedContact[];
   fields?: ContactField[];
   columns: ContactColumn[];
   search: Search;
@@ -501,9 +526,9 @@ function ContactTable({
             </span>
           ),
         },
-        ...columns.map(({ id, title, Cell, load, part }) => ({
-          ...{ id, title, sortable: id === 'activity' || id === 'added' },
-          cell: (contact: Contact) => {
+        ...columns.map(({ id, title, sortable, Cell, load, part }) => ({
+          ...{ id, title, sortable },
+          cell: (contact: ListedContact) => {
             const known = values[id];
             const problem = <span className="text-text-muted">{own.partFailed}</span>;
             if (part?.failed || known === 'failed') {
@@ -529,10 +554,13 @@ function ContactTable({
 
 function PhoneList({
   contacts,
+  score,
   selected,
   onSelect,
 }: {
-  contacts: Contact[];
+  contacts: ListedContact[];
+  /** The one that the list is in the order of. It then stands where the last activity is. */
+  score?: Score;
   /** Without this, a contact opens its own page. */
   selected?: string[];
   onSelect: (ids: string[]) => void;
@@ -580,7 +608,13 @@ function PhoneList({
           before={<Avatar name={nameOf(contact)} size={46} />}
           title={nameOf(contact)}
           detail={detailOf(contact) ?? contact.phone}
-          after={contact.activeAt && when.moment(contact.activeAt, true)}
+          after={
+            score ? (
+              <Points contact={contact} score={score} />
+            ) : (
+              contact.activeAt && when.moment(contact.activeAt, true)
+            )
+          }
         />
       ))}
     </List>

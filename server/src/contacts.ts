@@ -34,13 +34,15 @@ import {
 import { Words } from './email-content.ts';
 import type { EmailFollowing } from './email-following.ts';
 import { fail, isTaken } from './errors.ts';
-import type { FieldValue } from './field-types.ts';
+import { FieldName, type FieldValue } from './field-types.ts';
 import { phoneWays } from './fuzzy.ts';
 import { mostAlike } from './match-kinds.ts';
+import type { ScoreRules } from './point-rules.ts';
 import { aboutRules, checkUse } from './rule-access.ts';
 import { makeRoom, toCondition, type PluginRules } from './rule-query.ts';
 import { Rules } from './rules.ts';
-import type { ScoreRules } from './score-rules.ts';
+import { byPoints, highestFirst, joinPoints, pointsOfContact, scoreToSort } from './score-rules.ts';
+import { readScores } from './scores.ts';
 import { recountGone } from './segment-uses.ts';
 import { sure } from './sure.ts';
 import { setContactable } from './unsubscribing.ts';
@@ -91,7 +93,9 @@ export const Matching = z.object({
 });
 /** Without anything, who did something last is first. */
 export const Order = z.object({
-  sort: z.enum(['activity', 'added', 'name']).default('activity'),
+  sort: z
+    .union([z.enum(['activity', 'added', 'name']), z.templateLiteral(['score:', FieldName])])
+    .default('activity'),
   down: z.boolean().default(true),
 });
 const Search = Matching.extend({
@@ -143,19 +147,32 @@ export function contactsRouter(options: Options) {
     const { sort, down, page, ...wanted } = Search.parse(body);
     const { contacts, total } = await db.transaction().execute(async (transaction) => {
       const found = await matching(transaction, user, wanted, plugins, timeZone, country);
-      const listed = found
+      const scoreId = await scoreToSort(transaction, user, sort);
+      if (scoreId) {
+        await makeRoom(transaction);
+      }
+      const listed = joinPoints(found, scoreId)
         .leftJoin('users', 'users.id', 'contacts.ownerId')
         .select(contactColumns)
-        .select(tagsOf);
-      const contacts = await inOrder(listed, { sort, down })
-        .limit(pageSize)
-        .offset((page - 1) * pageSize)
-        .execute();
+        .select(tagsOf)
+        .select((user.may('scores.view') ? pointsOfContact : sql<null>`null`).as('scores'));
+      const onPage = (query: typeof listed) =>
+        query
+          .limit(pageSize)
+          .offset((page - 1) * pageSize)
+          .execute();
+      // The highest points come right out of an index. The page can also reach who has none.
+      const highest = scoreId && down ? await onPage(highestFirst(listed)) : [];
+      const contacts =
+        highest.length === pageSize ? highest : await onPage(inOrder(listed, { sort, down }));
       return { contacts, total: await count(found) };
     });
     const custom = await readFields(db);
     response.json({
-      contacts: contacts.map((contact) => withVisible(contact, custom, user)),
+      contacts: contacts.map(({ scores, ...contact }) => ({
+        ...withVisible(contact, custom, user),
+        ...(user.may('scores.view') && { scores }),
+      })),
       ...{ total, pageSize },
       /** The name of the import, for what the list shows. */
       import: wanted.import
@@ -204,6 +221,7 @@ export function contactsRouter(options: Options) {
       fields: await readFields(db),
       groups: await readGroups(db),
       maySeeSensitive: user.may('contacts.sensitive'),
+      scores: user.may('scores.view') ? await readScores(db) : undefined,
       /** Nothing until someone chooses. */
       columns: chosen?.columns ?? null,
       hasAnonymous: Boolean(visitor),
@@ -576,8 +594,8 @@ export async function matching(
   );
 }
 
-/** Puts contacts in the order of the list. */
-export const inOrder = <Tables extends Database, From extends keyof Tables, Row>(
+/** Puts contacts in the order of the list. For a score, `joinPoints` comes first. */
+export const inOrder = <Tables, From extends keyof Tables, Row>(
   contacts: SelectQueryBuilder<Tables, From, Row>,
   { sort, down }: z.infer<typeof Order>,
 ) =>
@@ -592,6 +610,10 @@ export const inOrder = <Tables extends Database, From extends keyof Tables, Row>
       query.orderBy(sql.ref('contacts.sortName'), (order) =>
         (down ? order.desc() : order.asc()).nullsLast(),
       ),
+    )
+    // Whoever has no scores is always at the end.
+    .$if(sort.startsWith('score:'), (query) =>
+      query.orderBy(byPoints, (order) => (down ? order.desc() : order.asc()).nullsLast()),
     )
     // The id is in the order in which contacts were added.
     .orderBy(sql.ref('contacts.id'), down ? 'desc' : 'asc');

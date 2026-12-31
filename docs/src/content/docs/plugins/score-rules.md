@@ -8,6 +8,8 @@ sidebar:
 A plugin can add things that people do for the [rules of scores](../use/scores.md#give-points-with-rules), such as an order in a
 webshop. Whoever makes a rule chooses it next to **Clicks in an email**, with the points and how often it counts.
 
+Does your plugin decide itself how many points someone gets? Then use [`changeScores`](contacts.md#change-scores).
+
 ## The name
 
 ```json title="package.json"

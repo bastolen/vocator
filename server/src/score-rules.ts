@@ -1,284 +1,157 @@
-import { Router } from 'express';
-import { sql, type Generated, type Kysely } from 'kysely';
-import { z } from 'zod';
+import { sql, type Kysely, type RawBuilder, type SelectQueryBuilder } from 'kysely';
 
-import type { Database, PluginContext, User } from '@vocator/plugin-kit/server';
+import type { Database, User } from '@vocator/plugin-kit/server';
 
-import type { CampaignContent } from './campaign-content.ts';
-import { allSteps } from './campaign-paths.ts';
-import { currentId } from './contacts.ts';
-import { emailSubjects, markUnknown } from './email-events.ts';
-import type { EmailFollowing } from './email-following.ts';
-import type { FormContent } from './form-content.ts';
-import { isOpen, withoutChoices } from './rule-access.ts';
-import type { Part, Subject } from './rules.ts';
-import { pointsIn, type Often } from './score-changes.ts';
-import { changeWithLine, type Changed, type Line } from './score-points.ts';
-import { noScore } from './scores.ts';
-import { sure } from './sure.ts';
-import { tidyPage, visitSubjects, withoutSlash } from './visit-events.ts';
+import { notAllowed } from './permissions.ts';
+import type { Rule, Subject } from './rules.ts';
+import { mostPoints, noScore, readScores, type Level } from './scores.ts';
 
-/**
- * Rules that give points by themselves, such as 5 points for a click. They count from the moment that
- * someone makes them. The points go through `changePoints`, as everything that changes a score.
- */
+/** What a rule about the points of a score is about, and one about its level. */
+export const scoreRule = (name: string) => `score:${name}`;
+export const levelRule = (name: string) => `level:${name}`;
 
-export type Wheres = Record<string, Part>;
-
-declare module '@vocator/plugin-kit/server' {
-  interface Database {
-    scoreRules: {
-      id: Generated<string>;
-      scoreId: string;
-      kind: string;
-      details: Wheres;
-      points: number;
-      often: Often;
-      createdAt: Generated<Date>;
+/** The scores that rules can be about: the points of each, and the level that those give. */
+export async function scoreSubjects(db: Kysely<Database>): Promise<Subject[]> {
+  const scores = await readScores(db);
+  return scores.flatMap(({ id, name, title, levels }): Subject[] => {
+    const shared = {
+      ...{ title, titles: {}, sensitive: false, always: true as const },
+      permission: 'scores.view',
+      score: { id, levels: levels.map(({ id, least }) => ({ id, least })) },
     };
-    /** The last day that a rule counted for someone. Not for a rule that counts every time. */
-    scoreRuleContacts: { ruleId: string; contactId: string; day: string };
-  }
-}
-
-const plain = { title: '', titles: {}, options: [], sensitive: false, kind: 'event' as const };
-const ownKinds = ['email:opened', 'email:clicked', 'visit:page', 'visit:event'];
-
-/** Something that happened, and what the details of a rule are compared with. */
-export interface Happened {
-  kind: string;
-  /** By the key of the detail. One of them has to fit. */
-  values?: Record<string, string[]>;
-  /** When it was, if that was not just now. Rules from after it do not count. */
-  at?: Date;
-}
-
-export type ScoreRules = ReturnType<typeof createScoreRules>;
-
-interface Options {
-  timeZone: () => Promise<string>;
-  following: EmailFollowing['current'];
-}
-
-export function createScoreRules({ timeZone, following }: Options) {
-  const plugins = new Map<string, Subject>();
-
-  /** Everything that a rule can be about now, those of Vocator and those of plugins. */
-  const readKinds = async (db: Kysely<Database>): Promise<Subject[]> => [
-    ...[...(await emailSubjects(db)), ...visitSubjects].filter(({ on }) => ownKinds.includes(on)),
-    { ...plain, on: 'form:sent' },
-    { ...plain, on: 'unsubscribed' },
-    ...plugins.values(),
-  ];
-
-  return {
-    /** Plugins start later, and add their kinds then. */
-    add: (on: string, kind: Pick<Subject, 'title' | 'titles' | 'plugin'>) =>
-      void plugins.set(on, { ...plain, ...kind, on }),
-    readKinds,
-    /** Whether Vocator finds out who opened an email, unless that email says otherwise. */
-    knowsOpens: async () => (await following()).opens === 'person',
-
-    /** What someone can choose, with the emails for which Vocator does not know who opened them. */
-    async kindsFor(db: Kysely<Database>, user: User) {
-      const kinds = await markUnknown(db, await readKinds(db), following);
-      return kinds.map((kind) => (isOpen(kind, user) ? kind : withoutChoices(kind)));
-    },
-
-    /**
-     * Gives the points of every rule that fits what happened, on the line in the timeline about it. Give
-     * it the transaction of what happened, so both are there or none of them.
-     */
-    async give(
-      db: Kysely<Database>,
-      contactId: string,
-      happened: Happened[],
-      line: Line,
-    ): Promise<Changed[]> {
-      if (!happened.length) {
-        return [];
-      }
-      const rules = await db
-        .selectFrom('scoreRules')
-        .select(['id', 'kind', 'details', 'createdAt'])
-        .where(
-          'kind',
-          'in',
-          happened.map(({ kind }) => kind),
-        )
-        .execute();
-      const fitting = rules.filter((rule) =>
-        happened.some(
-          ({ kind, values, at }) =>
-            kind === rule.kind && fits(rule.details, values) && !(at && at < rule.createdAt),
-        ),
-      );
-      if (!fitting.length) {
-        return [];
-      }
-      const zone = await timeZone();
-      const changes = await count(
-        db,
-        contactId,
-        fitting.map(({ id }) => id),
-        zone,
-      );
-      return changeWithLine(db, contactId, changes, line, zone);
-    },
-  };
-}
-
-/** Whether what happened is what a rule chose. Capitals make no difference, as in a segment. */
-function fits(details: Wheres, values: Happened['values'] = {}) {
-  return Object.entries(details).every(([key, { is, value }]) => {
-    const tidy = (text: string) => (key === 'page' ? tidyPage(text) : text).toLowerCase();
-    const real = (values[key] ?? []).map((one) => one.toLowerCase());
-    if (is === 'any') {
-      const wanted = (value as string[]).map((one) => withoutSlash(tidy(one)));
-      return real.some((one) => wanted.includes(withoutSlash(one)));
-    }
-    const part = tidy(String(value));
-    return real.some((one) => (is === 'starts' ? one.startsWith(part) : one.includes(part)));
+    // The ID of a level stays the same when someone gives it another name or limit.
+    const options = levels.map(({ id, title }) => ({ value: id, label: title }));
+    return [
+      { ...shared, on: scoreRule(name), kind: 'number', options: [] },
+      { ...shared, on: levelRule(name), kind: 'choice', options },
+    ];
   });
 }
 
+/** An anonymous contact and someone who is left out of scores have none. */
+const hasScores = sql<boolean>`(contacts.known and contacts.left_out_of_scores_at is null)`;
+
+/** Points from the first until and including the last. */
+type Range = [number, number];
+
+/** What is not in these ranges. */
+function outside(ranges: Range[]) {
+  const others: Range[] = [];
+  let from = -mostPoints;
+  for (const [first, last] of ranges.toSorted(([one], [other]) => one - other)) {
+    others.push([from, first - 1]);
+    from = Math.max(from, last + 1);
+  }
+  others.push([from, mostPoints]);
+  return others.filter(([first, last]) => first <= last);
+}
+
+/** The points of who fits a rule. Those are always whole numbers, and what someone fills in is not. */
+function rangesOf({ is, value }: Rule, levels: Pick<Level, 'id' | 'least'>[]): Range[] {
+  if (is === 'any' || is === 'none') {
+    const chosen = value as string[];
+    const wanted = levels.flatMap(({ id, least }, place): Range[] => {
+      const next = levels[place + 1]?.least;
+      return chosen.includes(id) ? [[least ?? -mostPoints, next ? next - 1 : mostPoints]] : [];
+    });
+    return is === 'none' ? outside(wanted) : wanted;
+  }
+  const [from, to] = [value].flat() as [number, number?];
+  const ranges: Record<string, Range> = {
+    more: [Math.floor(from) + 1, mostPoints],
+    less: [-mostPoints, Math.ceil(from) - 1],
+    between: [Math.ceil(from), Math.floor(to ?? from)],
+  };
+  const [first, last] = ranges[is] ?? [Math.ceil(from), Math.floor(from)];
+  const wanted: Range[] = [[Math.max(first, -mostPoints), Math.min(last, mostPoints)]];
+  const there = wanted.filter(([first, last]) => first <= last);
+  return is === 'is-not' ? outside(there) : there;
+}
+
 /**
- * Which of these rules count now, with their points. The database decides in one step whether a rule
- * counted already, so two clicks at the same moment count once.
+ * Who has these points or this level. Someone without a row has zero points, so when zero fits, this
+ * looks for who does not fit. An anonymous contact and someone who is left out of scores have no
+ * score, so they fit no rule, also not one that says "is not".
  */
-async function count(db: Kysely<Database>, id: string, rules: string[], timeZone: string) {
-  const { rows } = await sql<{ scoreId: string; add: number }>`
-    with contact as (
-      select id from contacts
-      where id = ${await currentId(db, id)} and known and left_out_of_scores_at is null
-      for no key update
-    ), rule as (
-      -- Nobody can delete them until this is saved.
-      select score_rules.id, score_id, points, often
-      from scores join score_rules on score_id = scores.id
-      where score_rules.id = any(${rules}::uuid[]) and exists (select from contact)
-      order by scores.id, score_rules.id
-      for key share of scores, score_rules
-    ), counted as (
-      insert into score_rule_contacts (rule_id, contact_id, day)
-      select rule.id, contact.id, (clock_timestamp() at time zone ${timeZone})::date
-      from rule, contact where often <> 'every'
-      on conflict (rule_id, contact_id) do update set day = excluded.day
-        where score_rule_contacts.day < excluded.day
-          and (select often from rule where rule.id = excluded.rule_id) = 'day'
-      returning rule_id
-    )
-    select score_id, points as add from rule, contact
-    where often = 'every' or rule.id in (select rule_id from counted)`.execute(db);
-  return rows;
+export function ofScore(
+  rule: Rule,
+  { id, levels }: NonNullable<Subject['score']>,
+): RawBuilder<unknown> {
+  const ranges = rangesOf(rule, levels);
+  const has = (wanted: Range[]) => {
+    const points = wanted.map(
+      ([first, last]) => sql`score.points between ${first}::int and ${last}::int`,
+    );
+    return sql`exists (
+      select from contact_scores score
+      where score.contact_id = contacts.id and score.score_id = ${id}::uuid
+        and (${sql.join(points, sql` or `)})
+    )`;
+  };
+  if (!ranges.some(([first, last]) => first <= 0 && last >= 0)) {
+    return ranges.length ? has(ranges) : sql`false`;
+  }
+  const others = outside(ranges);
+  return others.length ? sql`(${hasScores} and not ${has(others)})` : hasScores;
 }
 
-/** A form or a campaign that changes a score itself. */
-export interface AlsoChanged {
-  type: 'form' | 'campaign';
-  id: string;
-  name: string;
-  /** Of every action or step, in their order. */
-  points: number[];
+/**
+ * The points of a contact by the API name of the score, for a query about `contacts`. A score that is
+ * missing in it has zero points. It is null for someone without scores.
+ */
+export const pointsOfContact = sql<Record<
+  string,
+  number
+> | null>`case when ${hasScores} then coalesce((
+  select jsonb_object_agg(scores.name, points)
+  from contact_scores join scores on scores.id = score_id
+  where contact_id = contacts.id
+), '{}') end`;
+
+/** The ID of the score that a list is in the order of, such as for `score:donor`. */
+export async function scoreToSort(
+  db: Kysely<Database>,
+  user: Pick<User, 'may'>,
+  sort: string,
+): Promise<string | undefined> {
+  const name = /^score:(.*)$/.exec(sort)?.[1];
+  if (name === undefined) {
+    return;
+  }
+  if (!user.may('scores.view')) {
+    throw notAllowed();
+  }
+  const score = (await readScores(db)).find((score) => score.name === name);
+  if (!score) {
+    throw noScore();
+  }
+  return score.id;
 }
 
-/** The forms that are published and the campaigns that are live, with what they do to a score. */
-async function readOthers(db: Kysely<Database>, scoreId: string): Promise<AlsoChanged[]> {
-  // The database only looks for the id, so a content without it stays there.
-  const hasScore = (content: string) =>
-    sql<boolean>`strpos(${sql.ref(content)}::text, ${scoreId}) > 0`;
-  const forms = await db
-    .selectFrom('forms')
-    .select(['id', 'name', 'published'])
-    .where('published', 'is not', null)
-    .where('deletedAt', 'is', null)
-    .where(hasScore('published'))
-    .orderBy((row) => row.fn('lower', ['name']))
-    .execute();
-  const campaigns = await db
-    .selectFrom('campaigns')
-    .innerJoin('campaignVersions', 'campaignVersions.id', 'liveVersion')
-    .select(['campaigns.id', 'name', 'content'])
-    .where('campaigns.deletedAt', 'is', null)
-    .where(hasScore('content'))
-    .orderBy((row) => row.fn('lower', ['name']))
-    .execute();
-  return [
-    ...forms.map(({ id, name, published }) => ({
-      ...{ type: 'form' as const, id, name, points: ofForm(sure(published), scoreId) },
-    })),
-    ...campaigns.map(({ id, name, content }) => ({
-      ...{ type: 'campaign' as const, id, name, points: ofCampaign(content, scoreId) },
-    })),
-  ].filter(({ points }) => points.length);
-}
-
-const ofForm = ({ actions = [] }: FormContent, scoreId: string) =>
-  actions.flatMap((action) => (action.type === 'score' ? pointsIn(action.changes, scoreId) : []));
-const ofCampaign = ({ steps }: CampaignContent, scoreId: string) =>
-  allSteps(steps).flatMap(({ type, settings }) =>
-    type === 'score' ? pointsIn(settings.changes, scoreId) : [],
+/**
+ * Adds the points to sort by, for `byPoints`. Without a score, PostgreSQL sees that nothing needs the
+ * join and leaves it out.
+ */
+export const joinPoints = <Row>(
+  contacts: SelectQueryBuilder<Database, 'contacts', Row>,
+  scoreId: string | undefined,
+) =>
+  contacts.leftJoin('contactScores as sorted', (join) =>
+    join
+      .onRef('sorted.contactId', '=', 'contacts.id')
+      .on(sql<boolean>`sorted.score_id = ${scoreId ?? null}::uuid`),
   );
 
-const Id = z.object({ id: z.uuid() });
+/** Someone without a row has zero points, and someone without scores has nothing. */
+export const byPoints = sql<
+  number | null
+>`case when ${hasScores} then coalesce(sorted.points, 0) end`;
 
-/** The routes for what gives points, at `/auth/api/scores`. Saving goes with the rest of the score. */
-export function scoreRulesRouter({
-  db,
-  allow,
-  rules,
-}: {
-  db: Kysely<Database>;
-  allow: PluginContext['allow'];
-  rules: ScoreRules;
-}) {
-  const router = Router();
-
-  /** The points of every form together, for the page of a form. */
-  router.get('/form-rules', allow('scores.view'), async (_, response) => {
-    const found = await db
-      .selectFrom('scoreRules')
-      .innerJoin('scores', 'scores.id', 'scoreId')
-      .select(['scoreRules.id', 'scoreId', 'title', 'points', 'often'])
-      .where('kind', '=', 'form:sent')
-      .orderBy('scoreId')
-      .orderBy('scoreRules.id')
-      .execute();
-    response.json({ rules: found });
-  });
-
-  router.get('/:id/rules', allow('scores.view'), async ({ user, params }, response) => {
-    const { id } = Id.parse(params);
-    const score = await db
-      .selectFrom('scores')
-      .select('id')
-      .where('id', '=', id)
-      .executeTakeFirst();
-    if (!score) {
-      throw noScore();
-    }
-    const kinds = await rules.kindsFor(db, user);
-    const own = await db
-      .selectFrom('scoreRules')
-      .select(['id', 'kind', 'details', 'points', 'often'])
-      .where('scoreId', '=', id)
-      .orderBy('id')
-      .execute();
-    const others = await readOthers(db, id);
-    const seen = others.filter(({ type }) => user.may(`${type}s.view`));
-    response.json({
-      kinds,
-      rules: own.map((rule) =>
-        // What it chose has a name that this person may not see.
-        kinds.some(({ on, closed }) => on === rule.kind && closed)
-          ? { ...rule, details: {} }
-          : rule,
-      ),
-      others: seen,
-      hidden: others.length - seen.length,
-      knowsOpens: await rules.knowsOpens(),
-    });
-  });
-
-  return router;
-}
+/** Only who has more than zero points, with the most first. It needs `joinPoints`. */
+export const highestFirst = <Tables, From extends keyof Tables, Row>(
+  contacts: SelectQueryBuilder<Tables, From, Row>,
+) =>
+  contacts
+    .where(sql<boolean>`sorted.points > 0`)
+    .orderBy(sql`sorted.points`, 'desc')
+    .orderBy(sql`contacts.id`, 'desc');

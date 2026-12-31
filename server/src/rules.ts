@@ -27,7 +27,8 @@ export interface Subject {
    * `contact:city` for a field, `hello:greetings` for a rule of a plugin, and one word for what else
    * Vocator knows: `tags`, `owner`, `segment`, `added`, `activity`, and `unsubscribed` and
    * `blocked` with their `-reason`. Everything with `email:` is an event, such as
-   * `email:opened`, and so is what someone did on a website, such as `visit:page`.
+   * `email:opened`, and so is what someone did on a website, such as `visit:page`. `score:donor` is
+   * about the points of a score, and `level:donor` about its level.
    * Only in a campaign, there is also `entry:course` for an answer, `start:total` for what the start of
    * a plugin gave, and `campaign` and `campaign-done` for other campaigns.
    */
@@ -52,6 +53,8 @@ export interface Subject {
   details?: Detail[];
   /** What someone needs to make a rule about it, such as `emails.view`. */
   permission?: string;
+  /** Only for a score: what finds who has these points or this level. The levels go from low to high. */
+  score?: { id: string; levels: { id: string; least: number | null }[] };
   /** This person does not have that permission, so they get nothing to choose from. */
   closed?: true;
 }

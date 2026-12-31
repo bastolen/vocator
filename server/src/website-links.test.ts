@@ -9,7 +9,7 @@ import type { EmailResults } from './email-results.ts';
 import type { PublishWarning } from './email-warnings.ts';
 import { formAfter, formTexts, type FormBlock } from './form-content.ts';
 import type { SendMail } from './mail.ts';
-import { createScoreRules } from './score-rules.ts';
+import { createScoreRules } from './point-rules.ts';
 import { sure } from './sure.ts';
 import { createTestDatabase, startVocator, type Send } from './testing.ts';
 

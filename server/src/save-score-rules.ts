@@ -4,10 +4,10 @@ import type { Database, User } from '@vocator/plugin-kit/server';
 
 import { fail } from './errors.ts';
 import { notAllowed } from './permissions.ts';
+import type { Wheres } from './point-rules.ts';
 import { isOpen } from './rule-access.ts';
 import { goneFrom, isGoodWhere, type Subject } from './rules.ts';
 import { mostScoreRules, type ChangedRules } from './score-changes.ts';
-import type { Wheres } from './score-rules.ts';
 
 /** Saves the rules of a score, as far as someone changed them. Give it a transaction. */
 export async function saveRules(

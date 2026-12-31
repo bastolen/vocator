@@ -1,6 +1,7 @@
+import type { Kysely } from 'kysely';
 import { z } from 'zod';
 
-import type { ApiRequest } from '@vocator/plugin-kit/server';
+import type { ApiRequest, Database } from '@vocator/plugin-kit/server';
 
 import { refuse } from './api-errors.ts';
 import type { Auth } from './auth.ts';
@@ -14,8 +15,8 @@ import { createPluginQuestions, type PluginQuestions } from './form-questions.ts
 import type { Mail } from './mail.ts';
 import type { PageSite } from './page-site.ts';
 import { createPluginBlocks, type PluginBlocks } from './plugin-blocks.ts';
+import type { ScoreRules } from './point-rules.ts';
 import type { PluginRules } from './rule-query.ts';
-import type { ScoreRules } from './score-rules.ts';
 import type { Sending } from './sending.ts';
 import { sure } from './sure.ts';
 import type { TestMode } from './test-mode.ts';
@@ -80,6 +81,7 @@ export const apiTools = ({
   ways = new Map(),
   rules = new Map(),
   country = async () => undefined,
+  timeZone = async (_db) => 'UTC',
   checkFew = async () => {},
   plugins = createPluginBlocks(),
   questions = createPluginQuestions(),
@@ -103,6 +105,8 @@ export const apiTools = ({
   rules?: PluginRules;
   /** Of phone numbers without a country code, when the contact has no country. */
   country?: () => Promise<string | undefined>;
+  /** For the day on which a score changed. */
+  timeZone?: (db: Kysely<Database>) => Promise<string>;
   /** Looks for duplicates right away, when that is little work. */
   checkFew?: () => Promise<void>;
   /** What plugins add to emails. */
@@ -131,6 +135,7 @@ export const apiTools = ({
     ways,
     rules,
     country,
+    timeZone,
     checkFew,
     activityDays,
     pageSize,

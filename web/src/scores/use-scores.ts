@@ -21,6 +21,10 @@ export interface Score {
   levels: Level[];
 }
 
+/** The level that someone has with these points. */
+export const levelOf = (levels: Level[], points: number) =>
+  levels.findLast(({ least }) => least === null || least <= points);
+
 /** What Vocator calls the first score, and the levels of every new one. */
 const dutch: Record<string, string> = {
   ...{ Engagement: 'Betrokkenheid', Low: 'Laag', Medium: 'Gemiddeld', High: 'Hoog' },
@@ -46,15 +50,16 @@ export function sayChanges(
     }
     const name = scores.find(({ id }) => id === score)?.name;
     const signed = way === 'add' ? points : -points;
-    return [
-      signed.toLocaleString(locale, { signDisplay: 'exceptZero' }),
-      name && isolate(shownTitle(name, language)),
-    ]
+    return [withSign(signed, locale), name && isolate(shownTitle(name, language))]
       .filter(Boolean)
       .join(' ');
   });
   return new Intl.ListFormat(locale, { type: 'unit' }).format(said);
 }
+
+/** Such as "+5". The sign also stays in front in a language from right to left. */
+export const withSign = (points: number, locale: string) =>
+  `\u2066${points.toLocaleString(locale, { signDisplay: 'exceptZero' })}\u2069`;
 
 /** Keeps a name from mixing up the direction of the sentence around it, as `<bdi>` does. */
 export const isolate = (name: string) => `\u2068${name}\u2069`;

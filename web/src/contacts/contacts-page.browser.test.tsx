@@ -14,19 +14,38 @@ const about = { owners: [], tags: [], fields: [], maySeeSensitive: true, columns
 let stop = () => {};
 afterEach(() => stop());
 
-async function open({ start = '/contacts', width = 1280, language = 'en' } = {}) {
+const donor = {
+  ...{ id: 'donor-id', name: 'donor', title: 'Donor' },
+  levels: [
+    { id: 'low', title: 'Low', least: null },
+    { id: 'high', title: 'High', least: 50 },
+  ],
+};
+let searches: { sort: string; down: boolean }[] = [];
+
+async function open({ start = '/contacts', width = 1280, language = 'en', scores = false } = {}) {
+  searches = [];
   await page.viewport(width, 800);
   vi.spyOn(window, 'fetch').mockImplementation(async (url, options) => {
     if (String(url).endsWith('/bulk') && !options?.body) {
       return Response.json([]);
     }
     if (String(url).endsWith('/about')) {
-      return Response.json({ ...about, hasAnonymous: true });
+      return Response.json({ ...about, hasAnonymous: true, ...(scores && { scores: [donor] }) });
     }
-    const { anonymous, query } = JSON.parse(options?.body as string);
+    const search = JSON.parse(options?.body as string);
+    searches.push(search);
+    const { anonymous, query } = search;
     const total = query ? 3 : anonymous ? 70_158 : 50_135;
     const contact = { id: 'one', firstName: 'Anna', lastName: null, email: null, phone: null };
-    const contacts = [{ ...contact, externalId: '1', known: true, tags: [], fields: {} }];
+    const one = { ...contact, externalId: '1', known: true, tags: [], fields: {} };
+    const contacts = scores
+      ? [
+          { ...one, scores: { donor: 1052 } },
+          { ...one, id: 'two', firstName: 'Bram', scores: {} },
+          { ...one, id: 'three', firstName: 'Carla', scores: null },
+        ]
+      : [one];
     return Response.json({ contacts, total, pageSize: 50 });
   });
   const place = document.body.appendChild(document.createElement('div'));
@@ -81,4 +100,33 @@ test.each([
     expect(top).toBeLessThan(title.element().getBoundingClientRect().bottom);
     expect(right).toBeLessThanOrEqual(width);
   }
+});
+
+test('a score is a column with the points and the level, and the list can be in its order', async () => {
+  await open({ start: '/contacts?columns=score:donor', scores: true });
+  for (const name of ['1,052 High', '0 Low', 'No scores']) {
+    await expect.element(page.getByRole('cell', { name, exact: true })).toBeVisible();
+  }
+  const header = page.getByRole('columnheader', { name: 'Donor' });
+  await header.getByRole('button').click();
+  await expect.poll(() => searches.at(-1)).toMatchObject({ sort: 'score:donor', down: true });
+  await expect.element(header).toHaveAttribute('aria-sort', 'descending');
+  await header.getByRole('button').click();
+  await expect.poll(() => searches.at(-1)).toMatchObject({ sort: 'score:donor', down: false });
+});
+
+test('an address with the order of a score works, and is the usual one without that score', async () => {
+  await open({ start: '/contacts?sort=score:donor-asc&columns=score:donor', scores: true });
+  await expect.poll(() => searches).toMatchObject([{ sort: 'score:donor', down: false }]);
+  stop();
+  await open({ start: '/contacts?sort=score:donor&columns=score:donor' });
+  await expect.poll(() => searches).toMatchObject([{ sort: 'activity', down: true }]);
+  await expect.element(page.getByRole('row', { name: /Anna/ })).toBeVisible();
+  await expect.element(page.getByRole('columnheader', { name: 'Donor' })).not.toBeInTheDocument();
+});
+
+test('on a phone, a list in the order of a score shows that score', async () => {
+  await open({ start: '/contacts?sort=score:donor', scores: true, width: 390 });
+  await expect.element(page.getByRole('link', { name: /Anna.*1,052 High/ })).toBeVisible();
+  await expect.element(page.getByRole('link', { name: /Bram.*0 Low/ })).toBeVisible();
 });

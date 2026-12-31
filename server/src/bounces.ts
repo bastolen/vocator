@@ -3,7 +3,7 @@ import { sql, type Kysely } from 'kysely';
 import type { Bounce, BouncedEmail, Database, MailReport } from '@vocator/plugin-kit/server';
 
 import { addEvent, type ContactChanges } from './contact-events.ts';
-import type { ScoreRules } from './score-rules.ts';
+import type { ScoreRules } from './point-rules.ts';
 import { sure } from './sure.ts';
 import { setContactable } from './unsubscribing.ts';
 

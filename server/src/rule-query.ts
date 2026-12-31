@@ -14,6 +14,7 @@ import {
   type RuleGroup,
   type Subject,
 } from './rules.ts';
+import { ofScore, scoreSubjects } from './score-rules.ts';
 import { dayIn, startOfDay } from './time-zone.ts';
 import { lastVisit, visitEvents, visitSubjects } from './visit-events.ts';
 
@@ -73,6 +74,7 @@ export async function readSubjects(db: Kysely<Database>, plugins: PluginRules): 
     ...fields.map(({ name, title, type, options, sensitive }) => ({
       ...{ on: `contact:${name}`, kind: kindOf(type), title, titles: {}, options, sensitive },
     })),
+    ...(await scoreSubjects(db)),
     ...(await emailSubjects(db)),
     ...visitSubjects,
     ...(await Promise.all([...plugins.values()].map((rule) => pluginSubject(db, rule)))),
@@ -114,10 +116,13 @@ interface Around {
 
 /**
  * Gives a transaction the memory for a list of everyone who did something. PostgreSQL otherwise reads
- * the whole list again for each contact when it expects that it does not fit.
+ * the whole list again for each contact when it expects that it does not fit. Such a list is not shared
+ * between processes, because a container with PostgreSQL usually has only 64 MB for that.
  */
 export const makeRoom = (transaction: Kysely<Database>) =>
-  sql`set local work_mem = '64MB'`.execute(transaction);
+  sql`
+    select set_config('work_mem', '64MB', true), set_config('enable_parallel_hash', 'off', true)
+  `.execute(transaction);
 
 /** The rules of one segment cannot be used, for example because the plugin of a rule is off. */
 export class UnknownRule extends Error {
@@ -165,6 +170,9 @@ export function toCondition(
     }
     if (subject.kind === 'event') {
       return ofEvent(rule, { plugins, today, timeZone, everyone });
+    }
+    if (subject.score) {
+      return sql`${ofScore(rule, subject.score)}`;
     }
     const own = valueOf(rule.on, plugins, answers);
     const field = comparedWith(rule);

@@ -163,7 +163,9 @@ test('a form changes several scores, and shows what every form gives as well', a
       },
     ]),
   );
-  await expect.element(page.getByText('+5 ⁨Donor⁩, -10 ⁨Engagement⁩')).toBeVisible();
+  await expect
+    .element(page.getByText('\u2066+5\u2069 ⁨Donor⁩, \u2066-10\u2069 ⁨Engagement⁩'))
+    .toBeVisible();
   await expect.element(page.getByText('People get both.')).toBeVisible();
   await expect
     .element(page.getByRole('link', { name: 'Donor' }))

@@ -18,6 +18,8 @@ const en = {
   added: 'Added',
   lastActivity: 'Last activity',
   noActivity: 'No activity yet',
+  /** In the list, for someone who is left out of scores or an anonymous contact. */
+  noScore: 'No scores',
 
   // A contact
   newContact: 'New contact',
@@ -103,6 +105,7 @@ const nl: typeof en = {
   added: 'Toegevoegd',
   lastActivity: 'Laatste activiteit',
   noActivity: 'Nog geen activiteit',
+  noScore: 'Geen scores',
 
   newContact: 'Nieuw contact',
   newShort: 'Nieuw',

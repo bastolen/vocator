@@ -3,7 +3,7 @@ import { sql, type Kysely } from 'kysely';
 import type { BounceReason, Database } from '@vocator/plugin-kit/server';
 
 import { addEvent, type ContactChanges } from './contact-events.ts';
-import type { ScoreRules } from './score-rules.ts';
+import type { ScoreRules } from './point-rules.ts';
 
 /** Marketing needs a way to unsubscribe. A service email is about something that someone did. */
 export const emailKinds = ['marketing', 'service'] as const;

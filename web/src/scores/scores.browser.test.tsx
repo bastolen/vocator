@@ -6,6 +6,7 @@ import { page, userEvent } from 'vitest/browser';
 import { UserContext, type CurrentUser } from '@vocator/plugin-kit/screen';
 import { LanguageProvider } from '@vocator/ui-kit';
 
+import type { ScoreUse } from '../../../server/src/score-uses.ts';
 import { ContactPage } from '../contacts/contact-page.tsx';
 import '../style.css';
 import { sure } from '../sure.ts';
@@ -73,6 +74,10 @@ const rules = {
 
 let sent: { method: string; path: string; body: unknown }[];
 let moved: number;
+/** The segments with a rule about its levels. */
+let users: { id: string; name: string }[];
+/** What uses the score. */
+let uses: ScoreUse[];
 let shown: object;
 let person: { leftOutOfScoresAt: string | null };
 let stop = () => {};
@@ -82,6 +87,8 @@ async function open(start: string, may = (_: string) => true) {
   await page.viewport(1280, 800);
   sent = [];
   moved = 0;
+  users = [];
+  uses = [];
   shown = ofContact;
   person = {
     ...{ id: 'one', firstName: 'Anna', lastName: null, email: 'anna@example.com', tags: [] },
@@ -93,11 +100,14 @@ async function open(start: string, may = (_: string) => true) {
     if (options?.body || options?.method === 'DELETE') {
       const body = options.body ? JSON.parse(options.body as string) : undefined;
       sent.push({ method: options.method ?? 'POST', path, body });
-      return Response.json(path.endsWith('/try') ? { contacts: moved } : { id: 'one' });
+      return Response.json(
+        path.endsWith('/try') ? { contacts: moved, segments: users } : { id: 'one' },
+      );
     }
     const answers: Record<string, unknown> = {
       '/scores': { scores: [engagement] },
       '/scores/one/rules': rules,
+      '/scores/one/use': { uses, hidden: { keeps: 0, rule: 0, changes: 1 } },
       '/contacts/one': person,
       '/contacts/about': { owners: [], tags: [], fields: [], groups: [], columns: null },
     };
@@ -169,9 +179,12 @@ test('other limits first say how many contacts get another level', async () => {
   expect(sent).toEqual([]);
 
   moved = 12;
+  users = [{ id: 'loyal', name: 'Loyal people' }];
   await from.nth(1).fill('40');
   await button('Save').click();
   await see('12 contacts get another level');
+  await see(/join or leave a segment .* and start or leave a campaign/);
+  await see('Loyal people');
   const wanted = [sure(levels[0]), sure(levels[1]), { id: 'high', title: 'High', least: 40 }];
   expect(sent).toEqual([
     { method: 'POST', path: '/scores/one/levels/try', body: { levels: wanted } },
@@ -180,6 +193,46 @@ test('other limits first say how many contacts get another level', async () => {
   await expect
     .poll(() => sent[1])
     .toEqual({ method: 'PATCH', path: '/scores/one', body: { levels: wanted } });
+});
+
+test('a score stays while something has a rule about it, and one dialog names all that uses it', async () => {
+  await open('/contacts/scores/one');
+  const changing: ScoreUse[] = [
+    { type: 'campaign', id: 'thanks', name: 'Say thanks', how: 'rule' },
+    { type: 'form', id: 'brochure', name: 'Request a brochure', how: 'changes' },
+  ];
+  uses = [
+    { type: 'segment', id: 'loyal', name: 'Loyal people', how: 'keeps' },
+    { type: 'campaign', id: 'welcome', name: 'Welcome', how: 'keeps' },
+    ...changing,
+  ];
+  await button(/^More for .*Engagement/).click();
+  await page.getByRole('menuitem', { name: 'Delete score' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect.element(dialog.getByRole('link', { name: /Loyal people/ })).toBeVisible();
+  await expect.element(dialog.getByRole('link', { name: /Welcome/ })).toBeVisible();
+  const says = async () => {
+    await expect
+      .element(dialog.getByText(/not live have a rule about it: .*Say thanks/))
+      .toBeVisible();
+    await expect
+      .element(
+        dialog.getByText(/Still changed by: .*Request a brochure.*one more that you may not/),
+      )
+      .toBeVisible();
+  };
+  await says();
+  await expect
+    .element(dialog.getByRole('button', { name: 'Delete score' }))
+    .not.toBeInTheDocument();
+  await dialog.getByRole('button', { name: 'Close' }).last().click();
+
+  uses = changing;
+  await button(/^More for .*Engagement/).click();
+  await page.getByRole('menuitem', { name: 'Delete score' }).click();
+  await says();
+  await page.getByRole('button', { name: 'Delete score' }).click();
+  await expect.poll(() => sent.at(-1)).toMatchObject({ method: 'DELETE', path: '/scores/one' });
 });
 
 test('levels can be added and removed, but not the lowest one', async () => {
@@ -366,7 +419,7 @@ test('a score says which forms and campaigns change it, also for who may only lo
   await open('/contacts/scores/one', (permission) => permission === 'scores.view');
   const link = page.getByRole('link', { name: 'Request a brochure' });
   await expect.element(link).toHaveAttribute('href', '/forms/brochure');
-  await see('+5, +15');
+  await see('\u2066+5\u2069, \u2066+15\u2069');
   await see('And 2 more that you may not see.');
   await expect.element(button('Add a rule')).not.toBeInTheDocument();
 });

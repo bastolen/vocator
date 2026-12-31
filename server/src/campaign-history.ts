@@ -17,7 +17,7 @@ import { maySeeSensitive, readFields } from './contact-fields.ts';
 import { findClosed } from './rule-access.ts';
 import { readSubjects, type PluginRules } from './rule-query.ts';
 import { allRules, comparedWith, type RuleGroup } from './rules.ts';
-import { segmentsIn } from './segment-uses.ts';
+import { scoresIn, segmentsIn } from './segment-uses.ts';
 
 /** What someone sees of a step. */
 export type ShownStep = Pick<CampaignStep, 'id' | 'type' | 'name' | 'kind' | 'settings' | 'paths'>;
@@ -157,8 +157,11 @@ export async function closedRules(
   user: Pick<User, 'may'>,
   plugins: PluginRules,
 ) {
+  const seesScores = user.may('scores.view');
+  /** Which path someone took can say what their score is. */
+  const isAboutScore = (rules: RuleGroup) => !seesScores && scoresIn(rules).length > 0;
   if (maySeeSensitive(user)) {
-    return () => false;
+    return isAboutScore;
   }
   const segments = await findClosed(db, user, plugins);
   const subjects = await readSubjects(db, plugins);
@@ -179,6 +182,7 @@ export async function closedRules(
     return field !== undefined && isHidden(field);
   };
   return (rules: RuleGroup, context: Context) =>
+    isAboutScore(rules) ||
     segmentsIn(rules).some((id) => segments.has(id)) ||
     allRules(rules).some((rule) =>
       [rule.on, comparedWith(rule)].some((on) => on !== undefined && isAbout(on, context)),

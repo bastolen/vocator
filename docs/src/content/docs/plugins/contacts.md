@@ -294,6 +294,43 @@ someone has to merge them first.
 
 Keep the transaction short, because others who save a contact wait for it.
 
+## Change scores
+
+Give a contact points for what happens in your plugin, such as an order or a donation. `changeScores` works with the API names of the
+[scores](../use/scores.md):
+
+```ts title="src/server.ts"
+await db.transaction().execute(async (transaction) => {
+  await saveDonation(transaction, donation);
+  const scores = await changeScores(transaction, contactId, {
+    add: { donor: 25 },
+    reason: 'Donation 7001',
+  });
+  // { donor: 77, engagement: 10 }
+});
+```
+
+- `add` adds points, or takes them away with a number below zero. Several changes at the same moment all count.
+- `set` gives a score a new number. What you leave out stays.
+- The timeline says it with the title of your plugin and the `reason`.
+- Give it the transaction of what gave the points, so there is never one without the other.
+
+People can make and delete scores, and `changeScores` fails with `no-score` for one that is not there. `readScores` gives the ones
+that there are, such as for a choice in [your settings](settings.md):
+
+```ts title="src/server.ts"
+const scores = await readScores(db);
+// [{ name: 'donor', title: 'Donor' }, …]
+```
+
+An [anonymous contact](../use/contacts.md#anonymous-contacts) has no scores, so that fails with `contact-anonymous`. Look at `known` in
+`contacts` first. For someone who is [left out of scores](../use/scores.md#leave-someone-out-of-scores) nothing happens, and the
+answer is `{}`.
+
+To let people choose the points and how often they count, add [a kind of rule](score-rules.md) instead.
+
+The example plugin `hello` gives a point for each greeting from the page of a contact.
+
 ## Add a way to compare
 
 People choose in a duplicate rule how to compare a field. Your plugin can add a way, for fields of the type `text`,

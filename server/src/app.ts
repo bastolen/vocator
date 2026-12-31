@@ -55,6 +55,7 @@ import { brokenCampaigns, campaignInBin, campaignsRouter, startSources } from '.
 import { categoriesRouter } from './categories.ts';
 import { createCategoryKinds } from './category-kinds.ts';
 import { copyCategories, forgetItem } from './category-links.ts';
+import { changeScores } from './change-scores.ts';
 import { commandsRouter } from './commands-routes.ts';
 import type { Terminal } from './config.ts';
 import { addEvent } from './contact-events.ts';
@@ -143,6 +144,7 @@ import {
   type PluginQuestionInfo,
   type PluginSpamCheck,
 } from './plugins.ts';
+import { createScoreRules, scoreRulesRouter } from './point-rules.ts';
 import { createPublicApi } from './public-api.ts';
 import { readPluginPattern, type ReadyPattern } from './ready-patterns.ts';
 import { createRedirects, isPage } from './redirects.ts';
@@ -150,8 +152,8 @@ import { rolesRouter } from './roles.ts';
 import type { PluginRule, PluginRules } from './rule-query.ts';
 import { saveContact } from './save-contact.ts';
 import { contactScoresRouter } from './score-points.ts';
-import { createScoreRules, scoreRulesRouter } from './score-rules.ts';
-import { scoresRouter } from './scores.ts';
+import { scoreUsesRouter } from './score-uses.ts';
+import { readScores, scoresRouter } from './scores.ts';
 import { coreGroups } from './search-groups.ts';
 import { createSearch, type Group } from './search.ts';
 import { createVault, encryptAgain } from './secrets.ts';
@@ -562,6 +564,7 @@ export async function createApp({
       ...{ vault, callSystem },
     }),
   );
+  api.use('/scores', scoreUsesRouter({ db, allow, steps }));
   const starts: PluginStarts = new Map();
   const campaigns = createCampaignRuns({
     ...{ db, steps, starts, rules, timeZone: zone, mail, publicUrl },
@@ -657,6 +660,7 @@ export async function createApp({
   const publicApi = createPublicApi({
     ...{ db, groups, publicUrl, pageSite, fieldTypes, ways, rules },
     ...{ country: country.current, checkFew: checkNow, plugins: maker.plugins, activityDays },
+    timeZone: zone,
     ...{ auth, mail, sending, broadcasts, questions, entries, campaigns, testMode },
     ...{ categoryKinds, scores: scoreRules },
   });
@@ -820,6 +824,12 @@ export async function createApp({
           },
           saveContact: (db, details) =>
             saveContact(db, details, { fieldTypes, ways, plugin: title }),
+          changeScores: async (db, contactId, change) => {
+            const by = { plugin: title, timeZone: zone };
+            return (await changeScores(db, contactId, change, by)).scores;
+          },
+          readScores: async (db) =>
+            (await readScores(db)).map(({ name, title }) => ({ name, title })),
           setContactable: (db, contactId, way, reason) =>
             setContactable(db, contactId, way, {
               ...{ reason, details: { plugin: title }, scores: scoreRules },

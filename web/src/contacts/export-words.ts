@@ -18,6 +18,8 @@ const en = {
   bothHint: 'The values get a column of their own',
   /** The title of the second column. */
   valueOf: (field: string) => `${field} (value)`,
+  /** The column with the level of a score. */
+  level: (score: string) => `${score} (level)`,
   format: 'Kind of file',
   csv: 'CSV, for a spreadsheet',
   notForPlugins: 'Sensitive fields do not go to a plugin, so you cannot choose them here.',
@@ -48,6 +50,7 @@ const nl: typeof en = {
   both: 'Allebei',
   bothHint: 'De waarden krijgen een eigen kolom',
   valueOf: (field) => `${field} (waarde)`,
+  level: (score) => `${score} (niveau)`,
   format: 'Soort bestand',
   csv: 'CSV, voor een spreadsheet',
   notForPlugins: 'Gevoelige velden gaan niet naar een plugin, dus je kunt ze hier niet kiezen.',

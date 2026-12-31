@@ -50,6 +50,9 @@ José. With more words, a contact needs all of them, in any order.
 - The contact who did something last is first. Contacts without any activity come after them, with the
   newest first. Choose **Name**, **Last activity** or **Added** above the list to
   change the order.
+- Each [score](scores.md) can be a column too, with the points and the level. Choose its title above the list to put
+  the most points first, and again for the fewest. People without scores come last. On a phone, a list in
+  that order shows the points where the last activity usually is.
 - **Columns** decides what you see of each contact. Vocator remembers it for you, and nobody else sees the
   change.
 
@@ -64,7 +67,7 @@ last update.
 **Save as segment** makes a [segment](segments.md) with these rules. It is there when your role lets you
 change segments. What you typed in the search field does not go along.
 
-You cannot filter on a sensitive field without **See sensitive fields**, or on segments when your role does
+You cannot filter on a sensitive field without **See sensitive fields**, or on segments or scores when your role does
 not show them.
 
 ### Last activity
