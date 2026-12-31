@@ -22,6 +22,7 @@ import type {
   PluginEditorBlock,
   PluginQuestionInfo,
   PluginComparison,
+  PluginBinKind,
   PluginContactAction,
   PluginFormAction,
   PluginExportFormat,
@@ -129,6 +130,7 @@ export interface Plugin {
   contactEvents: PluginContactEvent[];
   spamChecks: PluginSpamCheck[];
   contactActions: PluginContactAction[];
+  binKinds: PluginBinKind[];
   formActions: PluginFormAction[];
   exportFormats: PluginExportFormat[];
   error: string | null;

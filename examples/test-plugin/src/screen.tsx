@@ -179,6 +179,12 @@ function Mail() {
     `${base}/emails`,
   );
 
+  async function remove(id: string) {
+    await api(`${base}/emails/${id}`, { method: 'DELETE' });
+    emails.reload();
+    toast({ title: text.inBin });
+  }
+
   /** Sends what a mail provider would tell Vocator about this email. */
   async function report(id: string, kind: (typeof kinds)[number]) {
     try {
@@ -210,17 +216,29 @@ function Mail() {
                 key={id}
                 title={subject}
                 detail={`${recipient}, ${time(at)}`}
-                after={kinds.map((kind) => (
-                  <Button
-                    key={kind}
-                    kind="quiet"
-                    size="small"
-                    aria-label={text.reportOf(text.report[kind], subject)}
-                    onClick={() => report(id, kind)}
-                  >
-                    {text.report[kind]}
-                  </Button>
-                ))}
+                after={
+                  <>
+                    {kinds.map((kind) => (
+                      <Button
+                        key={kind}
+                        kind="quiet"
+                        size="small"
+                        aria-label={text.reportOf(text.report[kind], subject)}
+                        onClick={() => report(id, kind)}
+                      >
+                        {text.report[kind]}
+                      </Button>
+                    ))}
+                    <Button
+                      kind="quiet"
+                      size="small"
+                      aria-label={text.reportOf(text.delete, subject)}
+                      onClick={() => remove(id)}
+                    >
+                      {text.delete}
+                    </Button>
+                  </>
+                }
               />
             ))}
           </List>

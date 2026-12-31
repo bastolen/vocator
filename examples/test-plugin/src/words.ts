@@ -32,6 +32,8 @@ export const words = {
     mail: 'Kept emails',
     mailIntro: 'When the test plugin is the mail service, emails come here instead of in an inbox.',
     noMail: 'No emails yet',
+    delete: 'Delete',
+    inBin: 'It is in the bin, under Settings.',
     report: { arrived: 'Arrived', bounced: 'Bounced', spam: 'Spam', unsubscribed: 'Unsubscribed' },
     reportOf: (what: string, subject: string) => `${what}: ${subject}`,
     noReports: 'First turn on the reports in the settings for email. That needs https.',
@@ -118,6 +120,8 @@ export const words = {
     mailIntro:
       'Als de testplugin de maildienst is, komen e-mails hier terecht in plaats van in een inbox.',
     noMail: 'Nog geen e-mails',
+    delete: 'Verwijderen',
+    inBin: 'Het staat in de prullenbak, onder Instellingen.',
     report: {
       arrived: 'Aangekomen',
       bounced: 'Teruggekomen',

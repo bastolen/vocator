@@ -41,7 +41,7 @@ import { openAllowedHosts } from './allowed-hosts.ts';
 import { tellAboutApps } from './app-notices.ts';
 import { appsRouter } from './apps.ts';
 import { createAuth } from './auth.ts';
-import { createBin } from './bin.ts';
+import { createBin, putInBin, type BinKind } from './bin.ts';
 import { createMailboxes } from './bounce-mailbox.ts';
 import { createBounces } from './bounces.ts';
 import { createBroadcasts } from './broadcasts.ts';
@@ -122,6 +122,7 @@ import {
   type PluginCampaignStart,
   type PluginEditorBlock,
   type PluginComparison,
+  type PluginBinKind,
   type PluginContactAction,
   type PluginFormAction,
   type PluginContactEvent,
@@ -219,6 +220,8 @@ interface PluginInfo {
   contactEvents: PluginContactEvent[];
   /** What someone can do with many contacts at once. */
   contactActions: PluginContactAction[];
+  /** What it puts in the bin. */
+  binKinds: PluginBinKind[];
   formActions: PluginFormAction[];
   exportFormats: PluginExportFormat[];
   error: string | null;
@@ -679,6 +682,7 @@ export async function createApp({
       fieldTypes: ownTypes,
       contactEvents,
       contactActions,
+      binKinds,
       formActions: ownFormActions,
       exportFormats,
       mergeSources,
@@ -694,6 +698,7 @@ export async function createApp({
     const checks = new Map<string, FieldCheck>();
     const runs = new Map<string, ContactAction>();
     const formRuns = new Map<string, FormActionRun>();
+    const ownBin = new Map<string, Pick<BinKind, 'restore' | 'erase'>>();
     const writers = new Map<string, ExportFormat>();
     const ownWays = new Map<string, Comparison>();
     const values = new Map<string, PluginRule>();
@@ -731,6 +736,11 @@ export async function createApp({
           if (!rule || (rule.kind === 'event') !== isEvent) {
             const type = isEvent ? ' with the type "event"' : '';
             throw new Error(`"${key}" is not under "rules"${type} in the package.json.`);
+          }
+        };
+        const checkBinKind = (key: string) => {
+          if (!binKinds.some((known) => known.key === key)) {
+            throw new Error(`"${key}" is not under "binKinds" in the package.json.`);
           }
         };
         const own = new Map<string, EmailBlock<Unchecked>>();
@@ -844,6 +854,14 @@ export async function createApp({
               throw new Error(`"${key}" is not under "contactActions" in the package.json.`);
             }
             runs.set(key, run);
+          },
+          addBinKind(key, kind) {
+            checkBinKind(key);
+            ownBin.set(key, kind);
+          },
+          moveToBin(db, { kind, userId, ...item }) {
+            checkBinKind(kind);
+            return putInBin(db, { ...item, kind: `${id}:${kind}` }, { userId });
           },
           addFormAction(key, run) {
             if (!ownFormActions.some((known) => known.key === key)) {
@@ -1025,6 +1043,10 @@ export async function createApp({
         if (noAction) {
           throw new Error(`server.ts does not add the action "${noAction.title}".`);
         }
+        const noKind = binKinds.find(({ key }) => !ownBin.has(key));
+        if (noKind) {
+          throw new Error(`server.ts does not add the kind "${noKind.title}" for the bin.`);
+        }
         const noFormAction = ownFormActions.find(({ key }) => !formRuns.has(key));
         if (noFormAction) {
           throw new Error(`server.ts does not add the form action "${noFormAction.title}".`);
@@ -1104,6 +1126,9 @@ export async function createApp({
       for (const { key, permission } of contactActions) {
         actions.set(`${id}:${key}`, { permission, run: sure(runs.get(key)) });
       }
+      for (const { key, title, titles, permission } of binKinds) {
+        bin.add({ ...sure(ownBin.get(key)), id: `${id}:${key}`, title, titles, permission });
+      }
       for (const { key, permission, needsContact, fields } of ownFormActions) {
         formActions.add(id, key, {
           permission,
@@ -1162,6 +1187,7 @@ export async function createApp({
       importSources: ownSources,
       contactEvents,
       contactActions,
+      binKinds,
       formActions: ownFormActions,
       exportFormats,
       error,

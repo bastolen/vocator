@@ -1615,6 +1615,30 @@ test.each([
   expect(() => addPlugin(pluginsDir, makePackage('typo', { vocator }))).toThrow(message);
 });
 
+test('a plugin has to say what happens with the kinds for the bin in its package.json', async () => {
+  const permissions = [{ key: 'delete', title: 'Delete cards', description: 'Delete a card' }];
+  const binKinds = [{ key: 'card', title: 'Gift card', permission: 'delete' }];
+  const vocator = { id: 'no-bin', title: 'No bin', permissions, binKinds };
+  addPlugin(pluginsDir, makePackage('no-bin', { vocator }, 'export default () => {}'));
+  onTestFinished(() => removePlugin(pluginsDir, 'no-bin'));
+  const send = await startApp();
+  expect(await (await send('/auth/api/plugins')).json()).toContainEqual(
+    expect.objectContaining({ id: 'no-bin', error: expect.stringContaining('card') }),
+  );
+});
+
+const binCard = { key: 'card', title: 'Card', permission: 'delete' };
+test.each([
+  ['a wrong key', [{ ...binCard, key: '1' }], 'cannot be the key'],
+  ['no title', [{ ...binCard, title: '' }], 'has no title'],
+  ['the same key twice', [binCard, binCard], 'is there twice'],
+  ['no permission', [{ ...binCard, permission: undefined }], 'needs a permission'],
+])('a kind for the bin with %s is not installed', (_name, binKinds, message) => {
+  const permissions = [{ key: 'delete', title: 'Delete cards', description: 'Delete a card' }];
+  const vocator = { id: 'typo', title: 'Typo', permissions, binKinds };
+  expect(() => addPlugin(pluginsDir, makePackage('typo', { vocator }))).toThrow(message);
+});
+
 test('a plugin has to add the form actions in its package.json', async () => {
   const formActions = [{ key: 'gift', title: 'Send a gift card' }];
   const vocator = { id: 'no-card', title: 'No card', formActions };
