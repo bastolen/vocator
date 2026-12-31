@@ -5,6 +5,9 @@ import { z } from 'zod';
 import type { CampaignUse, Database, PluginContext, User } from '@vocator/plugin-kit/server';
 
 import { record, type Kind } from './activity.ts';
+import { putInBin, type BinKind } from './bin.ts';
+import { brokenSegments, findBroken } from './broken-segments.ts';
+import { byPerson } from './by.ts';
 import {
   CampaignContent,
   CampaignStartSchema,
@@ -14,17 +17,24 @@ import {
   type CampaignProblem,
   type CampaignStart,
 } from './campaign-content.ts';
+import { endRuns } from './campaign-ends.ts';
 import { eventSubjects, type EventName } from './campaign-event-fields.ts';
 import { eventFields, lastEvent, learn, learnedNames, valuesIn } from './campaign-events.ts';
-import { addLiveRoutes, readState, statusOf, type CampaignState } from './campaign-live.ts';
+import {
+  addLiveRoutes,
+  readState,
+  removePlan,
+  statusOf,
+  type CampaignState,
+} from './campaign-live.ts';
 import { allSteps, shapeOf, type Shape } from './campaign-paths.ts';
-import type { PauseReason } from './campaign-pauses.ts';
+import { noPause, type PauseReason } from './campaign-pauses.ts';
 import { givenSubjects, type PluginStart, type PluginStarts } from './campaign-plugin-starts.ts';
 import { readFollowed, type FollowedEmail } from './campaign-responses.ts';
 import type { CampaignRuns } from './campaign-runs.ts';
 import { addSecretRoutes, forgetUnused } from './campaign-secrets.ts';
 import { spamProblems } from './campaign-spam.ts';
-import { findBroken, usesOf, type CampaignSteps } from './campaign-steps.ts';
+import { usesOf, type CampaignSteps } from './campaign-steps.ts';
 import { addTestRoutes } from './campaign-tests.ts';
 import { refuseWhileLive } from './campaign-uses.ts';
 import { copyCategories } from './category-links.ts';
@@ -69,6 +79,8 @@ declare module '@vocator/plugin-kit/server' {
       plannedFor: Date | null;
       plannedEndOlder: Generated<boolean>;
       stoppedAt: Date | null;
+      /** Since when it is in the bin. Then it is stopped and nobody is in it. */
+      deletedAt: ColumnType<Date | null, never, Date | null>;
       createdBy: string | null;
       createdAt: Generated<Date>;
       changedBy: string | null;
@@ -113,7 +125,8 @@ export interface CampaignChoices {
   }[];
   /** The fields of a contact. */
   contact: CampaignField[];
-  segments: { id: string; name: string; people: number }[];
+  /** `broken` is one with a rule about something that is gone. */
+  segments: { id: string; name: string; people: number; broken: boolean }[];
   campaigns: { id: string; name: string }[];
   /** Who can be the owner of a contact, or get an email about one. */
   users: { id: string; name: string }[];
@@ -183,6 +196,10 @@ export function campaignsRouter({
   ...tools
 }: Options) {
   const router = Router();
+  const problemsOf = campaignProblems({
+    ...{ db, steps, starts, questions, rules, timeZone, following, hosts },
+  });
+  const subjectsOf = subjectsWith(questions);
 
   router.get('/', allow('campaigns.view'), async (_request, response) => {
     const campaigns = await db
@@ -199,6 +216,7 @@ export function campaignsRouter({
           .where('endedAt', 'is', null)
           .as('peopleNow'),
       )
+      .where('campaigns.deletedAt', 'is', null)
       .orderBy('changedAt', 'desc')
       .orderBy('campaigns.id')
       .execute();
@@ -243,16 +261,19 @@ export function campaignsRouter({
     const forms = await db
       .selectFrom('forms')
       .select(['id', 'name', 'draft', 'published'])
+      .where('deletedAt', 'is', null)
       .orderBy((row) => row.fn('lower', ['name']))
       .execute();
     const segments = await db
       .selectFrom('segments')
       .select(['id', 'name', 'people'])
+      .where('deletedAt', 'is', null)
       .orderBy((row) => row.fn('lower', ['name']))
       .execute();
     const campaigns = await db
       .selectFrom('campaigns')
       .select(['id', 'name'])
+      .where('deletedAt', 'is', null)
       .orderBy((row) => row.fn('lower', ['name']))
       .execute();
     const users = await possibleOwners(db).orderBy('users.name').execute();
@@ -263,8 +284,10 @@ export function campaignsRouter({
           .orderBy((row) => row.fn('lower', ['name']))
           .execute()
       : [];
+    const broken = new Set((await brokenSegments(db, rules)).map(({ id }) => id));
     const choices: CampaignChoices = {
-      ...{ segments, campaigns, users, tags: tags.map(({ name }) => name) },
+      segments: segments.map((segment) => ({ ...segment, broken: broken.has(segment.id) })),
+      ...{ campaigns, users, tags: tags.map(({ name }) => name) },
       starts: [...starts.values()].map((start) => ({
         ...start,
         subjects: givenSubjects(start),
@@ -346,6 +369,7 @@ export function campaignsRouter({
       .select(['campaigns.id', 'campaigns.name', 'draft', 'revision', 'liveRevision'])
       .select(['changedAt', 'changedBy as changedById', 'users.name as changedBy'])
       .where('campaigns.id', '=', id)
+      .where('campaigns.deletedAt', 'is', null)
       .executeTakeFirst();
     if (!campaign) {
       throw noCampaign();
@@ -365,6 +389,7 @@ export function campaignsRouter({
         .selectFrom('campaigns')
         .select(['revision', 'draft'])
         .where('id', '=', id)
+        .where('deletedAt', 'is', null)
         .forUpdate()
         .executeTakeFirst();
       if (!campaign) {
@@ -394,6 +419,7 @@ export function campaignsRouter({
         .selectFrom('campaigns')
         .select('name')
         .where('id', '=', id)
+        .where('deletedAt', 'is', null)
         .forUpdate()
         .executeTakeFirst();
       if (!old) {
@@ -422,6 +448,7 @@ export function campaignsRouter({
         .selectFrom('campaigns')
         .select(['name', 'draft'])
         .where('id', '=', from)
+        .where('deletedAt', 'is', null)
         .executeTakeFirst();
       if (!campaign) {
         throw noCampaign();
@@ -438,26 +465,35 @@ export function campaignsRouter({
   router.delete('/:id', allow('campaigns.delete'), async (request, response) => {
     const { id } = Id.parse(request.params);
     await db.transaction().execute(async (transaction) => {
-      const live = await transaction
-        .selectFrom('campaigns')
-        .select('liveVersion')
-        .where('id', '=', id)
-        .forUpdate()
-        .executeTakeFirst();
-      if (live?.liveVersion) {
-        throw fail(409, 'Stop this campaign first.', 'campaign-live');
-      }
-      await refuseWhileLive(transaction, { type: 'campaign', id });
       const campaign = await transaction
-        .deleteFrom('campaigns')
+        .selectFrom('campaigns')
+        .select(['name', 'createdBy', 'liveVersion', 'plannedVersion'])
         .where('id', '=', id)
-        .returning('name')
+        .where('deletedAt', 'is', null)
+        .forUpdate()
         .executeTakeFirst();
       if (!campaign) {
         return;
       }
-      await write(transaction, request, 'campaign.deleted', { id, name: campaign.name });
-      await forgetUnused(transaction);
+      if (campaign.liveVersion) {
+        throw fail(409, 'Stop this campaign first.', 'campaign-live');
+      }
+      await refuseWhileLive(transaction, { type: 'campaign', id });
+      // Nothing happens in it any more, so only the lists have to leave it out.
+      if (campaign.plannedVersion) {
+        await removePlan(transaction, id, campaign.plannedVersion);
+      }
+      await endRuns(transaction, id, 'stopped');
+      await transaction.deleteFrom('campaignKeptStarts').where('campaignId', '=', id).execute();
+      await transaction
+        .updateTable('campaigns')
+        .set({ deletedAt: sql`now()`, ...noPause })
+        .where('id', '=', id)
+        .execute();
+      const { name, createdBy } = campaign;
+      const item = { kind: 'campaign', id, name, ownerId: createdBy };
+      await putInBin(transaction, item, byPerson(request));
+      await write(transaction, request, 'campaign.deleted', { id, name });
     });
     response.json({ id });
   });
@@ -473,8 +509,25 @@ export function campaignsRouter({
     typesOf: (content) => typesOf(content, questions),
   });
 
+  return router;
+}
+
+const subjectsWith =
+  (questions: PluginQuestions) =>
+  ({ blocks }: FormContent) =>
+    entrySubjects(blocks, (question) => questions.baseOf(question), countries);
+
+type ProblemOptions = Pick<
+  Options,
+  'db' | 'steps' | 'starts' | 'questions' | 'rules' | 'timeZone' | 'following' | 'hosts'
+>;
+
+/** Finds what a campaign misses. */
+function campaignProblems(options: ProblemOptions) {
+  const { db, steps, starts, questions, rules, timeZone, following, hosts } = options;
+  const subjectsOf = subjectsWith(questions);
   /** Everything that is missing, from the start to the last step. */
-  async function problemsOf(
+  return async function problemsOf(
     id: string,
     { start, exits, steps: all, spam }: CampaignContent,
   ): Promise<CampaignProblem[]> {
@@ -488,6 +541,7 @@ export function campaignsRouter({
           .selectFrom('segments')
           .select('id')
           .where('id', '=', start.segment)
+          .where('deletedAt', 'is', null)
           .executeTakeFirst());
       if (!segment) {
         problems.push({ at: 'start', problem: start.segment ? 'segment-gone' : 'no-segment' });
@@ -542,19 +596,48 @@ export function campaignsRouter({
       ...(await steps.findProblems(all, tools)),
       ...(spam ? [...(await steps.findProblems(spam, tools)), ...spamProblems(spam)] : []),
     ];
-  }
-
-  const subjectsOf = ({ blocks }: FormContent) =>
-    entrySubjects(blocks, (question) => questions.baseOf(question), countries);
-
-  return router;
+  };
 }
+
+/** The live campaigns that miss something now, which was there when they went live. */
+export async function brokenCampaigns(options: ProblemOptions) {
+  const problemsOf = campaignProblems(options);
+  const campaigns = await options.db
+    .selectFrom('campaigns')
+    .innerJoin('campaignVersions', 'campaignVersions.id', 'liveVersion')
+    .select(['campaigns.id', 'name', 'content'])
+    .where('deletedAt', 'is', null)
+    .orderBy((row) => row.fn('lower', ['name']))
+    .execute();
+  const broken: { id: string; name: string }[] = [];
+  for (const { id, name, content } of campaigns) {
+    const problems = await problemsOf(id, content);
+    // After a date has passed, a live campaign just goes on.
+    if (problems.some(({ problem }) => problem !== 'date-past')) {
+      broken.push({ id, name });
+    }
+  }
+  return broken;
+}
+
+/** It comes back stopped, with all versions and results. */
+export const campaignInBin: BinKind = {
+  ...{ id: 'campaign', permission: 'campaigns.delete' },
+  async restore(db, id) {
+    await db.updateTable('campaigns').set({ deletedAt: null }).where('id', '=', id).execute();
+  },
+  async erase(db, id) {
+    await db.deleteFrom('campaigns').where('id', '=', id).execute();
+    await forgetUnused(db);
+  },
+};
 
 async function findDraft(db: Kysely<Database>, id: string) {
   const campaign = await db
     .selectFrom('campaigns')
     .select('draft')
     .where('id', '=', id)
+    .where('deletedAt', 'is', null)
     .executeTakeFirst();
   if (!campaign) {
     throw fail(404, 'This campaign does not exist.', 'no-campaign');
@@ -569,6 +652,7 @@ const findForm = async (db: Kysely<Database>, start: CampaignStart) => {
         .selectFrom('forms')
         .select(['name', 'draft', 'published'])
         .where('id', '=', form)
+        .where('deletedAt', 'is', null)
         .executeTakeFirst()
     : undefined;
 };
@@ -600,6 +684,7 @@ export async function startSources(
     .selectFrom('campaigns')
     .select('draft')
     .where('id', '=', id)
+    .where('deletedAt', 'is', null)
     .executeTakeFirst();
   if (campaign?.draft.start.type === 'segment') {
     const nl = ['Naam van het segment', 'In het segment gekomen op'];
@@ -645,6 +730,7 @@ async function findUses(db: Kysely<Database>, steps: CampaignSteps, { type, id }
   const campaigns = await db
     .selectFrom('campaigns')
     .select(['name', 'draft'])
+    .where('deletedAt', 'is', null)
     .orderBy((row) => row.fn('lower', ['name']))
     // One that looks at itself goes away with it.
     .$if(type === 'campaign', (query) => query.where('id', '!=', id))

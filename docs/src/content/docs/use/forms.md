@@ -137,9 +137,20 @@ to each option you see whether the contact field has it. An answer that the fiel
 entry. With **Use the options of the contact field** you take over all of them.
 
 :::caution
-Think twice before you use the contact field **External ID**. A visitor can fill in the ID of someone else, and their
-answers then go to that contact.
+Think twice before you use the contact field **External ID** or **Vocator ID**. Whoever has the ID of someone else can
+change that contact with the form.
 :::
+
+### Send the Vocator ID along
+
+Every contact has a Vocator ID, also an [anonymous one](contacts.md#anonymous-contacts). With it, a form knows for certain
+which contact it is about:
+
+1. Add a **Hidden field**, and choose the contact field **Vocator ID**.
+2. Fill it in from outside the form. Your own website can do that, an app [through the API](../api/forms.md#keep-the-same-contact),
+   or a link in an email with the [merge tag](emails.md#the-vocator-id) for it.
+
+Visitors never see whether an ID exists. See also [which contact gets the answers](form-entries.md#which-contact-gets-the-answers).
 
 You cannot delete a contact field while a form uses it.
 
@@ -193,8 +204,8 @@ someone sent it.
 The entry is always saved first, and visitors never wait for an email. When an action fails, nothing is lost: see
 [What happened with an entry](form-entries.md#what-happened-with-an-entry).
 
-Tags and segments need a contact. Without an email address or an external ID in the form, Vocator skips those actions,
-unless [website tracking](website-tracking.md#recognize-people) recognizes a contact.
+An [anonymous contact](contacts.md#anonymous-contacts) gets the tags, and a colleague gets the email. Vocator skips the
+actions for a segment and for an email to the person, because that contact is never in a segment and gets no emails.
 
 You can only choose a segment that you may change yourself, and a colleague who may see entries. To email the person, you
 need the permission **Send to one person** for emails.
@@ -344,6 +355,6 @@ Vocator keeps the draft and the published version, and no older ones.
 
 ## Duplicate, rename or delete a form
 
-Open the menu with the three dots. A copy starts as a draft, with everything that is in the draft of the form. When you
-delete a form, all its [entries](form-entries.md) go too, and you cannot undo that. The contacts stay. Vocator shows which
+Open the menu with the three dots. A copy starts as a draft, with everything that is in the draft of the form. A deleted
+form goes in the [bin](bin.md#forms) with all its [entries](form-entries.md), and you can restore it for 30 days. The contacts stay. Vocator shows which
 landing pages and patterns have the form, because visitors do not see it there any more.

@@ -534,6 +534,9 @@ rule that was. For a rule about a sensitive field, the same people see it. When 
 
 These are in the menu of a campaign. For a copy you choose again what starts it.
 
+Stop a campaign before you delete it. For 30 days you can restore it from the [bin](bin.md#campaigns). It then comes back stopped,
+with all its versions and results. People who were still in it do not go on.
+
 When you delete an email, a form, a segment or a contact field, Vocator first says which campaigns use it. The step stays in the
 campaign, and gets a mark. While the campaign is live, you cannot delete them.
 

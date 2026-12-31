@@ -158,6 +158,7 @@ export function addLiveRoutes(router: Router, options: Options) {
         .selectFrom('campaigns')
         .select(['name', 'draft', 'revision', 'plannedVersion'])
         .where('id', '=', id)
+        .where('deletedAt', 'is', null)
         .forUpdate()
         .executeTakeFirst();
       if (!campaign) {
@@ -344,6 +345,7 @@ export function addLiveRoutes(router: Router, options: Options) {
 
   router.get('/:id/versions/:number', allow('campaigns.view'), async (request, response) => {
     const { id, number } = OneVersion.parse(request.params);
+    await find(db, id);
     const version = await db
       .selectFrom('campaignVersions')
       .select(['number', 'content', 'liveAt'])
@@ -362,6 +364,7 @@ const find = async (db: Kysely<Database>, id: string) => {
     .selectFrom('campaigns')
     .select(['draft', 'liveVersion', 'plannedVersion', 'plannedFor'])
     .where('id', '=', id)
+    .where('deletedAt', 'is', null)
     .executeTakeFirst();
   if (!campaign) {
     throw noCampaign();
@@ -370,7 +373,7 @@ const find = async (db: Kysely<Database>, id: string) => {
 };
 
 /** Nobody was in this version, unless a form was sent right after its moment. Then it stays. */
-async function removePlan(transaction: Kysely<Database>, id: string, version: string) {
+export async function removePlan(transaction: Kysely<Database>, id: string, version: string) {
   // The draft can be another one than the version that stays live.
   await transaction
     .updateTable('campaigns')

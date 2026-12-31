@@ -48,7 +48,7 @@ declare module '@vocator/plugin-kit/server' {
       createdAt: Generated<Date>;
       changedBy: string | null;
       changedAt: Generated<Date>;
-      deletedAt: ColumnType<Date | null, never, Date | null>;
+      deletedAt: ColumnType<Date | null, never, Date | RawBuilder<Date> | null>;
       /** The plugin that brought it, and its folder there: `hello:harbor`. */
       plugin: string | null;
     };
@@ -114,14 +114,12 @@ export function themesRouter({ db, allow, plugins }: Options & { plugins: Plugin
         )`.as('emails'),
       )
       .select(
-        sql<number>`(select count(*)::int from pages where draft->>'theme' = themes.id::text)`.as(
-          'pages',
-        ),
+        sql<number>`(select count(*)::int from pages
+          where draft->>'theme' = themes.id::text and deleted_at is null)`.as('pages'),
       )
       .select(
-        sql<number>`(select count(*)::int from forms where draft->>'theme' = themes.id::text)`.as(
-          'forms',
-        ),
+        sql<number>`(select count(*)::int from forms
+          where draft->>'theme' = themes.id::text and deleted_at is null)`.as('forms'),
       )
       .where('deletedAt', 'is', null)
       .orderBy((row) => row.fn('lower', ['themes.name']))
@@ -171,7 +169,7 @@ export function themesRouter({ db, allow, plugins }: Options & { plugins: Plugin
       .selectFrom(kind)
       .select(sql<number>`count(*)::int`.as('count'))
       .where(sql`draft->>'theme'`, 'is', null)
-      .$if(kind === 'emails', (all) => all.where(sql<SqlBool>`deleted_at is null`))
+      .where(sql<SqlBool>`deleted_at is null`)
       .executeTakeFirstOrThrow();
     return count;
   }
@@ -302,7 +300,8 @@ export function themesRouter({ db, allow, plugins }: Options & { plugins: Plugin
     await db.transaction().execute(async (transaction) => {
       const theme = await transaction
         .updateTable('themes')
-        .set({ deletedAt: new Date(), isDefault: false })
+        // It still knows that it was the default, until someone chooses another one.
+        .set({ deletedAt: sql<Date>`now()` })
         .where('id', '=', id)
         .where('deletedAt', 'is', null)
         .returning(['name', 'plugin'])
@@ -313,8 +312,12 @@ export function themesRouter({ db, allow, plugins }: Options & { plugins: Plugin
       if (theme.plugin) {
         throw ofPlugin();
       }
-      await removeContents(transaction, id);
-      await removeUnused(transaction);
+      await transaction
+        .updateTable('emailTemplates')
+        .set({ deletedAt: sql<Date>`now()` })
+        .where('themeId', '=', id)
+        .execute();
+      await putInBin(transaction, { kind: 'theme', id, name: theme.name }, byPerson(request));
       await write(transaction, request, 'theme.deleted', { id, name: theme.name });
     });
     response.json({ id });
@@ -447,6 +450,51 @@ export const templateInBin: BinKind = {
   erase: (db, id) => db.deleteFrom('emailTemplates').where('id', '=', id).execute(),
 };
 
+/** The most characters in the name of a theme. */
+const mostName = 100;
+
+/** Its templates and patterns wait with it. What still uses it after that keeps its look. */
+export const themeInBin: BinKind = {
+  ...{ id: 'theme', permission: 'themes.manage' },
+  async restore(db, id) {
+    // Someone who adds a theme with this name, or chooses a default, at the same moment waits.
+    await sql`lock table themes in share row exclusive mode`.execute(db);
+    const { name, theme } = await db
+      .selectFrom('themes')
+      .select(['name', 'theme'])
+      .where('id', '=', id)
+      .executeTakeFirstOrThrow();
+    const others = await db
+      .selectFrom('themes')
+      .select('name')
+      .where('deletedAt', 'is', null)
+      .execute();
+    const free = freeName(
+      name,
+      others.map(({ name }) => name),
+      mostName,
+    );
+    // Its names in other languages would look the same as those of the other one.
+    const renamed = free === name ? theme : { ...theme, name: free, names: undefined };
+    await db
+      .updateTable('themes')
+      .set({ deletedAt: null, name: free, theme: renamed })
+      .where('id', '=', id)
+      .execute();
+    await db
+      .updateTable('emailTemplates')
+      .set({ deletedAt: null })
+      .where('themeId', '=', id)
+      .execute();
+    return free;
+  },
+  async erase(db, id) {
+    await db.updateTable('themes').set({ isDefault: false }).where('id', '=', id).execute();
+    await removeContents(db, id);
+    await removeUnused(db);
+  },
+};
+
 /**
  * What a new email starts with: a template, or empty with this theme. Without a choice, that is the
  * theme for new emails.
@@ -494,6 +542,7 @@ export async function defaultTheme(db: Kysely<Database>): Promise<{ theme?: stri
     .selectFrom('themes')
     .select('id')
     .where('isDefault', '=', true)
+    .where('deletedAt', 'is', null)
     .executeTakeFirst();
   return theme ? { theme: theme.id } : {};
 }
@@ -573,10 +622,11 @@ export async function removeContents(db: Kysely<Database>, themeId: string) {
   await db.deleteFrom('themePatterns').where('themeId', '=', themeId).execute();
 }
 
-/** Removes the deleted themes that nothing uses any more, also the ones from before. */
+/** Removes the deleted themes that nothing uses any more, also the ones from before. Not from the bin. */
 export async function removeUnused(db: Kysely<Database>) {
   await sql`
     delete from themes where deleted_at is not null
+      and not exists (select from bin_items where kind = 'theme' and item_id = themes.id::text)
       and not exists (select from emails where draft->>'theme' = themes.id::text)
       and not exists (select from email_versions where content->>'theme' = themes.id::text)
       and not exists (select from email_templates where content->>'theme' = themes.id::text)

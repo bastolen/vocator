@@ -260,12 +260,15 @@ test('drafts follow a newer theme, and a published version keeps its own', async
   expect(await preview()).toBe(shown);
 });
 
+const erase = (id: string) => answer(send(`/auth/api/bin/theme/${id}`, remove));
+
 test('a deleted theme stays for the emails that have it, and goes with the last one', async () => {
   const used = await upload('Used');
   const unused = await upload('Unused');
   await answer(choose(used));
   const email = await makeEmail();
   await answer(send(`${themes}/${unused}`, remove));
+  await erase(unused);
   expect(await exists(unused)).toBe(false);
   await answer(send(`${themes}/${used}`, remove));
   await answer(send(`${themes}/${used}`, remove));
@@ -282,10 +285,13 @@ test('a deleted theme stays for the emails that have it, and goes with the last 
   expect((await read(await makeEmail())).draft.theme).toBeUndefined();
 
   // Its name is free again, and the old one goes when nothing needs it.
+  await erase(used);
+  expect(await exists(used)).toBe(true);
   const again = await upload('Used');
   await answer(send(`${emails}/${email}`, remove));
   await answer(send(`/auth/api/bin/email/${email}`, remove));
   await answer(send(`${themes}/${again}`, remove));
+  await erase(again);
   expect([await exists(used), await exists(again)]).toEqual([false, false]);
   // An email that somehow still points to it gets the look of Vocator itself.
   expect(await themeOf(db, { theme: used })).toEqual({ theme: ownLook, css: '' });

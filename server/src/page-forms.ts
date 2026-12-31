@@ -21,6 +21,7 @@ export async function findMissingForms(db: Kysely<Database>, blocks: Block[]): P
     .select('id')
     .select(sql<boolean>`published is not null`.as('published'))
     .where(sql<boolean>`id = any(${chosen.map(({ form }) => form)}::uuid[])`)
+    .where('deletedAt', 'is', null)
     .execute();
   const known = new Map(forms.map(({ id, published }) => [id, published]));
   return chosen.flatMap(({ at, form }): Problem[] => {
@@ -54,13 +55,13 @@ export async function findFormUses(db: Kysely<Database>, form: string) {
       where deleted_at is null and (${has('draft')} or ${has('published')})
     )
     select 'page' as kind, id, name from pages
-    where ${has('draft')} or ${has('published')} or exists (
+    where deleted_at is null and (${has('draft')} or ${has('published')} or exists (
       select from inside where jsonb_build_array(
         jsonb_build_object('type', 'pattern', 'pattern', inside.id)
       ) <@ (draft->'blocks') or jsonb_build_array(
         jsonb_build_object('type', 'pattern', 'pattern', inside.id)
       ) <@ (published->'blocks')
-    )
+    ))
     union all select 'pattern', id, name from inside
     order by kind, name, id`.execute(db);
   return rows;

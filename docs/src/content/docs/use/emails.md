@@ -409,7 +409,7 @@ sent before stop working when you change it.
 ### Delete a picture
 
 You cannot delete a picture that is in a published version or in a synced [pattern](patterns.md). Vocator
-shows where it is.
+shows where it is. That also counts for what is in the [bin](bin.md), because someone can restore it.
 
 Before you delete another picture, Vocator shows which drafts, templates and patterns have it. A draft then says at
 the block that its picture was deleted, and you can only publish it after you choose another one. The same
@@ -465,6 +465,13 @@ have that name.
 
 A field with one or more choices is in the list twice. `{{contact:country}}` shows the label, such as Netherlands.
 `{{contact:country.value}}` shows the value, such as NL, which is useful in a link.
+
+### The Vocator ID
+
+`{{contact:vocatorId}}` is the Vocator ID of the contact. Use it in a link to a page with a form, such as
+`https://example.com/form?contact={{contact:vocatorId}}`, so the form [knows who it is](forms.md#send-the-vocator-id-along).
+
+Whoever gets that link can change the contact with the form, also when the email was forwarded.
 
 ### Answers of a form
 

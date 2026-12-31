@@ -175,6 +175,8 @@ test.each([
   ['server', 'PlannedSource'],
   ['server', 'CategoryKind'],
   ['server', 'CategoryItem'],
+  ['server', 'SearchGroup'],
+  ['server', 'SearchResult'],
   ['server', 'ApiRequest'],
   ['server', 'BinKind'],
   ['server', 'NewBinItem'],
@@ -311,6 +313,23 @@ test('its items go in categories, and a copy too', async () => {
   expect(await read(`/categories/kinds/${kind}`)).toMatchObject({
     items: { [copy.id]: [category] },
   });
+});
+
+test('its items and what it can start are in "Find anything"', async () => {
+  const { id } = await own('/things', { name: 'Blue poster' });
+  const find = (typed: string, who = admin): Promise<Json> =>
+    who('/auth/api/search', { method: 'POST', json: { typed } }).then((answer) => answer.json());
+  const group = { id: 'test-plugin:things', title: 'Test items', icon: 'file' };
+  const results = [{ title: 'Blue poster', to: '/plugins/test-plugin/things' }];
+  expect((await find('pos blue')).groups).toMatchObject([{ ...group, results }]);
+  expect((await find(id)).groups).toEqual([]);
+  expect((await find('test-plugin-slow')).groups).toMatchObject([{ ...group, failed: true }]);
+  const other = await vocator.logInWithRole({ 'contacts.view': 'all' });
+  expect((await find('blue', other)).groups).toEqual([]);
+
+  const [{ quickActions }] = await read('/plugins');
+  expect(quickActions).toMatchObject([{ path: 'things', permission: 'test-plugin.edit' }]);
+  await own(`/things/${id}`, undefined, 'DELETE');
 });
 
 test('it saves, changes and merges contacts', async () => {

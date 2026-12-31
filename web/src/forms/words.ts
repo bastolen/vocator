@@ -30,7 +30,7 @@ const en = {
   usedOn: (pages: string) => `This form is on: ${pages}. Visitors do not see it there any more.`,
   usedElsewhere: 'This form is also on landing pages or in patterns that you may not see.',
   deleteText:
-    'The draft, the published version and all entries go away. The contacts stay. This cannot be undone.',
+    'You can restore it from the bin for 30 days, with all entries. Until then nobody can see or export them. The contacts stay.',
 
   // The draft and what is published
   version: 'Version',
@@ -241,6 +241,8 @@ const en = {
   externalId: 'Visitors can fill in the ID of someone else.',
   externalIdText:
     'Their answers would then go to that contact. Only use this for an ID that nobody can guess.',
+  vocatorIdText:
+    'Whoever has the Vocator ID of a contact can change that contact with this form. Use a hidden field, and let your website, an app or a link in an email fill it in.',
 
   // Texts of the form
   sending: 'While sending',
@@ -401,7 +403,7 @@ const nl: typeof en = {
   usedElsewhere:
     'Dit formulier staat ook op landingspagina’s of in patronen die jij niet mag zien.',
   deleteText:
-    'Het concept, de gepubliceerde versie en alle inzendingen verdwijnen. De contacten blijven. Je kunt dit niet ongedaan maken.',
+    'Je kunt het 30 dagen lang terugzetten uit de prullenbak, met alle inzendingen. Tot die tijd kan niemand die bekijken of exporteren. De contacten blijven.',
 
   version: 'Versie',
   draft: 'Concept',
@@ -609,6 +611,8 @@ const nl: typeof en = {
   externalId: 'Bezoekers kunnen het ID van iemand anders invullen.',
   externalIdText:
     'Hun antwoorden gaan dan naar dat contact. Gebruik dit alleen voor een ID dat niemand kan raden.',
+  vocatorIdText:
+    'Wie het Vocator-ID van een contact heeft, kan dat contact met dit formulier wijzigen. Gebruik een verborgen veld, en laat je website, een app of een link in een e-mail het invullen.',
 
   sending: 'Tijdens het versturen',
   sendingText: 'Tekst (optioneel)',

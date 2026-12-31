@@ -733,7 +733,11 @@ test('after deleting a synced pattern, everything keeps its content as normal bl
   }
   await answer(send(`/auth/api/templates/${template}`, remove));
   await answer(send(`/auth/api/bin/template/${template}`, remove));
-  await answer(send(`${path}/${normal}`, remove));
+  for (const one of [normal, id]) {
+    await answer(send(`${path}/${one}`, remove));
+    expect(await isThere()).toBe(true);
+    await answer(send(`/auth/api/bin/pattern/${one}`, remove));
+  }
   expect(await isThere()).toBe(false);
 });
 

@@ -122,7 +122,7 @@ in the last 30 days.
 
 Only visits of people who [agreed to being followed](website-tracking.md#follow-visitors) count, and only as long as
 [Vocator keeps them](website-tracking.md#how-long-visits-stay). **At most** and **never** also fit people who never visited, or whom
-Vocator does not follow. Anonymous visitors are never in a segment. When Vocator [recognizes](website-tracking.md#recognize-people)
+Vocator does not follow. Anonymous contacts are never in a segment. When Vocator [recognizes](website-tracking.md#recognize-people)
 one, their earlier visits count too.
 
 You can use these rules in the filter above the contacts and in campaigns as well, such as in a split.
@@ -167,7 +167,7 @@ number does not count.
 Vocator counts them in each update, and when you add or remove someone by hand. When an email address or a phone
 number of a contact changes, the numbers follow with the next update.
 
-Anonymous visitors are never in a segment.
+Anonymous contacts are never in a segment.
 
 ## Add or remove someone by hand
 
@@ -201,7 +201,7 @@ Both are in the menu with the three dots. A copy has the same rules and the same
 choices by hand. The people that the rules choose come in with the next update.
 
 You cannot delete a segment while another one has a rule about it. Vocator shows which ones. Deleting a segment does
-not delete contacts.
+not delete contacts. For 30 days you can restore it from the [bin](bin.md#segments), with its rules and your choices by hand.
 
 ## Who sees what
 

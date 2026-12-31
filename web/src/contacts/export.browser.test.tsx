@@ -1,7 +1,7 @@
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router';
 import { afterEach, expect, test, vi } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 
 import { UserContext, type CurrentUser } from '@vocator/plugin-kit/screen';
 import { LanguageProvider } from '@vocator/ui-kit';
@@ -78,11 +78,15 @@ async function open({
 }
 
 const button = (name: string) => page.getByRole('button', { name, exact: true });
+async function openExport() {
+  await button('More').click();
+  await page.getByRole('menuitem', { name: 'Export' }).click();
+}
 const idsOf = ({ columns }: Record<string, Json>) => columns.map(({ id }: { id: string }) => id);
 
 test('downloads the list as it is, with the columns of the list', async () => {
   const { asked, saved } = await open();
-  await button('Export').click();
+  await openExport();
   await expect.element(page.getByText('This is for 120 contacts.')).toBeVisible();
   await button('Download 120 contacts').click();
   await expect
@@ -96,7 +100,7 @@ test('downloads the list as it is, with the columns of the list', async () => {
 
 test('gives the values of options a column of their own', async () => {
   const { asked } = await open();
-  await button('Export').click();
+  await openExport();
   await button('Choose all columns').click();
   await page.getByRole('radio', { name: /^Both/ }).click();
   await button('Download 120 contacts').click();
@@ -126,7 +130,7 @@ test('saves nothing when the download breaks off', async () => {
   const broken = () =>
     new Response(new ReadableStream({ start: (stream) => stream.error(new Error('gone')) }));
   const { saved } = await open({ file: broken });
-  await button('Export').click();
+  await openExport();
   await button('Download 120 contacts').click();
   await expect.element(page.getByText(/^The download stopped before/)).toBeVisible();
   expect(saved).toEqual([]);
@@ -134,12 +138,28 @@ test('saves nothing when the download breaks off', async () => {
 
 test('nobody sees it without the permission', async () => {
   await open({ may: ['contacts.view', 'contacts.edit'] });
-  await expect.element(button('Export')).not.toBeInTheDocument();
+  await button('More').click();
+  await expect.element(page.getByRole('menuitem', { name: 'Import' })).toBeVisible();
+  expect(page.getByRole('menuitem').elements()).toHaveLength(1);
+});
+
+test('the keyboard goes back to the menu after the export', async () => {
+  await open();
+  await openExport();
+  await expect.element(page.getByRole('dialog')).toBeVisible();
+  await userEvent.keyboard('{Escape}');
+  await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
+  await expect.element(button('More')).toHaveFocus();
+});
+
+test('without anything in it there is no menu', async () => {
+  await open({ may: ['contacts.view'] });
+  await expect.element(button('More')).not.toBeInTheDocument();
 });
 
 test('shows the columns below each other', async () => {
   await open();
-  await button('Export').click();
+  await openExport();
   await page
     .getByRole('dialog')
     .getByRole('button', { name: /Columns/ })

@@ -415,6 +415,8 @@ export interface FormField extends Omit<FieldRules, 'options'> {
 
 export const standardFields: FormField[] = (
   [
+    // As in an import. The name of a custom field has no capitals, so none can be the same.
+    ['vocatorId', 'text'],
     ['email', 'email'],
     ['external_id', 'text'],
     ['first_name', 'text'],

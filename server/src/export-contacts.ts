@@ -61,12 +61,14 @@ interface Options {
   confirmChanges: RequestHandler;
   rules: PluginRules;
   timeZone: () => Promise<string>;
+  /** The default country. */
+  country: () => Promise<string | undefined>;
   formats: ExportFormats;
 }
 
 /** Downloads contacts as a file, at `/auth/api/contacts/export`. No copy of it stays here. */
 export function exportRouter(options: Options) {
-  const { db, allow, confirmChanges, rules, timeZone, formats } = options;
+  const { db, allow, confirmChanges, rules, timeZone, country, formats } = options;
   const router = Router();
 
   router.post(
@@ -84,7 +86,7 @@ export function exportRouter(options: Options) {
       }
       const columns = await readColumns(db, user, asked, plugin !== undefined);
       const found = await db.transaction().execute(async (transaction) => {
-        const tools = { rules, timeZone };
+        const tools = { rules, timeZone, country };
         const query = await chosen(transaction, user, target, 'contacts.export', tools);
         return inOrder(query.select('contacts.id'), order).execute();
       });

@@ -83,9 +83,9 @@ export const commands = [
   },
   {
     ...{ name: 'visit:clean-up', scheduled: true },
-    description: 'Deletes visits of websites and anonymous visitors that are too old.',
+    description: 'Deletes visits of websites and anonymous contacts that are too old.',
     descriptions: {
-      nl: 'Verwijdert bezoeken aan websites en anonieme bezoekers die te oud zijn.',
+      nl: 'Verwijdert bezoeken aan websites en anonieme contacten die te oud zijn.',
     },
   },
   {

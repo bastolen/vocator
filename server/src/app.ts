@@ -45,12 +45,13 @@ import { createBin, putInBin, type BinKind } from './bin.ts';
 import { createMailboxes } from './bounce-mailbox.ts';
 import { createBounces } from './bounces.ts';
 import { createBroadcasts } from './broadcasts.ts';
+import { brokenSegments } from './broken-segments.ts';
 import { createBulkChanges, type ContactActions } from './bulk-changes.ts';
 import { toPluginStart, type PluginStarts } from './campaign-plugin-starts.ts';
 import { createCampaignRuns } from './campaign-runs.ts';
 import { createCampaignSteps } from './campaign-steps.ts';
 import { createStepRuns } from './campaign-work.ts';
-import { campaignsRouter, startSources } from './campaigns.ts';
+import { brokenCampaigns, campaignInBin, campaignsRouter, startSources } from './campaigns.ts';
 import { categoriesRouter } from './categories.ts';
 import { createCategoryKinds } from './category-kinds.ts';
 import { copyCategories, forgetItem } from './category-links.ts';
@@ -91,7 +92,7 @@ import { createPluginQuestions } from './form-questions.ts';
 import { formPreviewRouter, publicFormsRouter } from './form-routes.ts';
 import { createSpamChecks, createVisits } from './form-visits.ts';
 import { openFormWebsites } from './form-websites.ts';
-import { formsRouter } from './forms.ts';
+import { brokenForms, formInBin, formsRouter } from './forms.ts';
 import { generalRouter } from './general.ts';
 import { checkAnswers, refuseOpenRoutes } from './guards.ts';
 import { securityHeaders } from './headers.ts';
@@ -107,8 +108,15 @@ import { connectRouter, oauthPlaces, tokenRouter } from './oauth.ts';
 import { createCallSystem } from './outgoing.ts';
 import { pluginPath } from './page-plugins.ts';
 import { checkPath, openPageSite } from './page-site.ts';
-import { forSearchEngines, notFoundPage, pagesRouter, publicPages } from './pages.ts';
-import { patternsRouter } from './patterns.ts';
+import {
+  forSearchEngines,
+  notFoundPage,
+  brokenPages,
+  pageInBin,
+  pagesRouter,
+  publicPages,
+} from './pages.ts';
+import { patternInBin, patternsRouter } from './patterns.ts';
 import { adminOnly, createAllow, listPermissions } from './permissions.ts';
 import { mediaRouter, picturesRouter } from './pictures.ts';
 import { plannedRouter } from './planned.ts';
@@ -130,6 +138,7 @@ import {
   type PluginFieldType,
   type PluginImportSource,
   type PluginMenu,
+  type PluginQuickAction,
   type PluginPart,
   type PluginQuestionInfo,
   type PluginSpamCheck,
@@ -142,9 +151,11 @@ import type { PluginRule, PluginRules } from './rule-query.ts';
 import { saveContact } from './save-contact.ts';
 import { contactScoresRouter } from './score-points.ts';
 import { scoresRouter } from './scores.ts';
+import { coreGroups } from './search-groups.ts';
+import { createSearch, type Group } from './search.ts';
 import { createVault, encryptAgain } from './secrets.ts';
 import { securityRouter } from './security.ts';
-import { segmentsRouter } from './segments.ts';
+import { segmentInBin, segmentsRouter } from './segments.ts';
 import { createSending } from './sending.ts';
 import { sentEmailsRouter, viewRouter } from './sent-emails.ts';
 import { serverRouter } from './server-status.ts';
@@ -154,7 +165,7 @@ import { sure } from './sure.ts';
 import { noticeTestMode } from './test-mode-end.ts';
 import { testModeRouter } from './test-mode-routes.ts';
 import { openTestMode } from './test-mode.ts';
-import { templateInBin, templatesRouter, themesRouter } from './themes.ts';
+import { templateInBin, templatesRouter, themeInBin, themesRouter } from './themes.ts';
 import { openTimeZone } from './time-zone.ts';
 import { timelineRouter } from './timeline.ts';
 import { scriptPath } from './tracking-place.ts';
@@ -210,6 +221,7 @@ interface PluginInfo {
   description: string;
   permissions: string[];
   menu: PluginMenu;
+  quickActions: PluginQuickAction[];
   blocks: PluginEditorBlock[];
   questions: PluginQuestionInfo[];
   campaignSteps: PluginBlockInfo[];
@@ -461,7 +473,8 @@ export async function createApp({
       console.error('Could not look for duplicate contacts.', error),
     );
   const bulk = createBulkChanges({
-    ...{ db, allow, confirmChanges, rules, timeZone: zone, actions, checkFew: checkNow },
+    ...{ db, allow, confirmChanges, rules, timeZone: zone, country: country.current },
+    ...{ actions, checkFew: checkNow },
     addToCampaign: async (db, campaign, who) =>
       (await campaigns.startByHand(db, campaign, who)).filter((result) =>
         ['started', 'kept'].includes(result),
@@ -471,12 +484,15 @@ export async function createApp({
   const formats: ExportFormats = new Map();
   api.use(
     '/contacts/export',
-    exportRouter({ db, allow, confirmChanges, rules, timeZone: zone, formats }),
+    exportRouter({
+      ...{ db, allow, confirmChanges, rules, timeZone: zone },
+      ...{ country: country.current, formats },
+    }),
   );
   api.use(
     '/contacts',
     contactsRouter({
-      ...{ db, allow, fieldTypes, ways, rules, timeZone: zone },
+      ...{ db, allow, fieldTypes, ways, rules, timeZone: zone, country: country.current },
       following: following.current,
     }),
   );
@@ -589,7 +605,10 @@ export async function createApp({
   const categoryKinds = createCategoryKinds();
   api.use('/categories', categoriesRouter({ db, allow, kinds: categoryKinds }));
   const bin = createBin({ db, allow });
-  [emailInBin, templateInBin, fieldInBin(checkNow)].forEach(bin.add);
+  [
+    ...[emailInBin, formInBin, pageInBin, campaignInBin, segmentInBin],
+    ...[patternInBin, templateInBin, themeInBin, fieldInBin(checkNow)],
+  ].forEach(bin.add);
   api.use('/bin', bin.router);
   api.use('/pictures', picturesRouter({ db, allow }));
   api.use('/themes', themesRouter({ db, allow, plugins: installed }));
@@ -605,10 +624,22 @@ export async function createApp({
     ...{ db, allow, timeZone: zone },
     ...{
       parts: coreParts(activityDays, installed),
-      attention: coreAttention(domains, tracking.read, maker.plugins),
+      attention: coreAttention(domains, tracking.read, maker.plugins, {
+        segments: () => brokenSegments(db, rules),
+        forms: () => brokenForms(db, { questions, actions: formActions }),
+        pages: () => brokenPages(db, maker.plugins),
+        campaigns: () =>
+          brokenCampaigns({
+            ...{ db, steps, starts, questions, rules, timeZone: zone },
+            ...{ following: following.current, hosts: allowedHosts.current },
+          }),
+      }),
     },
   });
   api.use('/dashboard', dashboard.router);
+  // Plugins start later, and add their groups then.
+  const search = createSearch({ db, allow, groups: coreGroups(installed, country.current) });
+  api.use('/search', search.router);
   // Plugins start later, and add their requests then.
   const publicApi = createPublicApi({
     ...{ db, groups, publicUrl, pageSite, fieldTypes, ways, rules },
@@ -684,6 +715,7 @@ export async function createApp({
       spamChecks: ownSpamChecks,
       parts,
       setupSteps,
+      quickActions,
       fieldTypes: ownTypes,
       contactEvents,
       contactActions,
@@ -712,6 +744,7 @@ export async function createApp({
     const attention: Source<AttentionRow[]>[] = [];
     const plans = new Map<string, PlannedSource>();
     const ownKinds = new Map<string, CategoryKind>();
+    const searchGroups: Group[] = [];
     const setupParts = new Map<string, SetupStep>();
     const serverChecks = new Map<string, ServerCheck>();
     const holds: Parameters<typeof sending.holdBack>[0][] = [];
@@ -946,6 +979,13 @@ export async function createApp({
           },
           forgetCategoryItem: (db, key, item) => forgetItem(db, `${id}:${key}`, item),
           copyCategories: (db, key, from, to) => copyCategories(db, `${id}:${key}`, from, to),
+          addSearchGroup(key, group) {
+            if (group.permission) {
+              // Throws when it does not exist.
+              allow(group.permission);
+            }
+            searchGroups.push({ ...group, id: `${id}:${key}`, admin: false });
+          },
           addSetupStep(key, step) {
             if (!setupSteps.some((known) => known.key === key)) {
               throw new Error(`"${key}" is not under "setupSteps" in the package.json.`);
@@ -1115,6 +1155,7 @@ export async function createApp({
       for (const [source, read] of fillers) {
         maker.plugins.values.set(source, read);
       }
+      searchGroups.forEach(search.add);
       holds.forEach(sending.holdBack);
       emailChecks.push(...ownChecks);
       for (const [key, kind] of ownKinds) {
@@ -1181,6 +1222,7 @@ export async function createApp({
       description,
       permissions: permissions.map(({ key }) => key),
       menu,
+      quickActions,
       blocks,
       questions: ownQuestions,
       campaignSteps,
@@ -1251,7 +1293,7 @@ export async function createApp({
     mailboxes,
     /** Tries again what failed after people sent a form, for the command `form:entry:retry`. */
     retryEntries: entries.retryAll,
-    /** Deletes old visits and anonymous visitors, for the command `visit:clean-up`. */
+    /** Deletes old visits and anonymous contacts, for the command `visit:clean-up`. */
     cleanUpVisits: async (signal: AbortSignal, log: Pick<Console, 'log'>) =>
       cleanUpVisits(db, await tracking.read(), signal, log),
     /** Deletes for good what is in the bin for too long, for the command `bin:clean-up`. */

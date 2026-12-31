@@ -6,6 +6,7 @@ import type { Database, PluginContext } from '@vocator/plugin-kit/server';
 
 import { stepsOf, type CampaignStep } from './campaign-content.ts';
 import type { WriteCampaign } from './campaign-live.ts';
+import { check } from './campaign-results.ts';
 import { titleOf } from './contacts.ts';
 import { fail } from './errors.ts';
 import { sure } from './sure.ts';
@@ -58,6 +59,7 @@ export function addFailureRoutes(router: Router, { db, allow, write }: Options) 
 
   router.get('/:id/failed', allow('campaigns.view'), async ({ params, user }, response) => {
     const { id } = Id.parse(params);
+    await check(db, id);
     const groups = await stays(id)
       .select(['versionId', 'number', 'step', 'content'])
       .select(sql<number>`count(*)::int`.as('runs'))
@@ -116,6 +118,7 @@ export function addFailureRoutes(router: Router, { db, allow, write }: Options) 
         .selectFrom('campaigns')
         .select(['name', 'pausedAt'])
         .where('id', '=', id)
+        .where('deletedAt', 'is', null)
         .executeTakeFirst();
       if (!campaign) {
         throw fail(404, 'This campaign does not exist.', 'no-campaign');

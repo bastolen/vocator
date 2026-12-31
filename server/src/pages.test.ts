@@ -306,7 +306,7 @@ test('a published page keeps its pictures', async () => {
   const drop = () => admin(`/auth/api/pictures/${picture.id}`, remove);
   await expectRefused(drop(), 409, 'picture-in-version');
   const uses = await answer(admin(`/auth/api/pictures/${picture.id}/uses`));
-  expect(uses.pages).toEqual([{ id, name: 'With pictures', published: true }]);
+  expect(uses.pages).toEqual([{ id, name: 'With pictures', published: true, inBin: false }]);
   await answer(send(`${path}/${id}/unpublish`, { json: {} }));
   await answer(drop());
 });

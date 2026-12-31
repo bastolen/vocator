@@ -496,6 +496,15 @@ export function createCampaignRuns({
   ): Promise<Exclude<HandResult, 'kept'> | undefined> {
     const { id: campaignId, name, versionId, content } = campaign;
     const { once: onlyOnce, single } = content.start;
+    // A plugin can start one for a visitor, but nobody can email an anonymous contact.
+    const contact = await db
+      .selectFrom('contacts')
+      .select('known')
+      .where('id', '=', contactId)
+      .executeTakeFirst();
+    if (!contact?.known) {
+      return;
+    }
     if (onlyOnce || single) {
       // Two starts at the same moment would otherwise not see each other.
       await sql`select pg_advisory_xact_lock(hashtext(${campaignId}), hashtext(${contactId}))`.execute(

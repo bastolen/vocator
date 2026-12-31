@@ -18,6 +18,7 @@ const item = (kind: string, id: string, name: string, more: Partial<Item> = {}) 
 });
 let items: ReturnType<typeof item>[];
 let calls: string[];
+let bodies: unknown[];
 let address: string;
 let stop = () => {};
 afterEach(() => stop());
@@ -34,12 +35,19 @@ async function open({ start = '/settings/bin', may = true, width = 1200 } = {}) 
     item('email', 'one', 'Open day'),
     item('template', 'two', 'Newsletter', { daysLeft: 0, userName: null, app: 'Shop' }),
     item('shop:card', 'three', 'Birthday', { daysLeft: 1 }),
+    ...(start.endsWith('page')
+      ? [item('page', 'four', 'Course', { warning: { address: 'course' } })]
+      : []),
   ];
   calls = [];
+  bodies = [];
   vi.spyOn(window, 'fetch').mockImplementation(async (url, options) => {
     const { pathname, searchParams } = new URL(String(url), location.href);
     if (options?.method && options.method !== 'GET') {
       calls.push(`${options.method} ${decodeURIComponent(pathname)}`);
+      if (options.body) {
+        bodies.push(JSON.parse(String(options.body)));
+      }
       const gone = items.find(({ id }) => pathname.includes(`/${id}`));
       items = items.filter((one) => one !== gone);
       return Response.json({ name: gone?.id === 'two' ? 'Newsletter 2' : gone?.name });
@@ -93,6 +101,18 @@ test('restores something, and says so when it got another name', async () => {
   await expect.element(page.getByText(/Newsletter 2/)).toBeVisible();
   expect(calls).toEqual(['POST /auth/api/bin/template/two/restore']);
   await expect.element(page.getByText('2 items')).toHaveFocus();
+});
+
+test('says first that a landing page comes back with another address', async () => {
+  await open({ start: '/settings/bin?kind=page' });
+  await button('Restore: Course').click();
+  const dialog = page.getByRole('dialog');
+  await expect.poll(textOf(dialog)).toMatch(/Another landing page has the address .*\/course/);
+  expect(calls).toEqual([]);
+  await dialog.getByRole('button', { name: 'Restore' }).click();
+  await expect.element(page.getByText(/is restored/)).toBeVisible();
+  expect(calls).toEqual(['POST /auth/api/bin/page/four/restore']);
+  expect(bodies).toEqual([{ warned: true }]);
 });
 
 test('asks before it deletes something for good', async () => {

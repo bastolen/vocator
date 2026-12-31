@@ -110,7 +110,7 @@ test('a large change waits for the command, for everyone who matches the filter'
   });
 });
 
-test('the search and the anonymous visitors decide who is in it', async () => {
+test('the search and the anonymous contacts decide who is in it', async () => {
   await contact('Anna');
   await contact('Ben');
   await db.insertInto('contacts').values({ firstName: 'Anna' }).execute();
@@ -226,7 +226,7 @@ function another(actions: ContactActions = new Map()) {
   const timeZone = async () => 'UTC';
   return createBulkChanges({
     ...{ db, allow: allow as never, confirmChanges, rules: new Map(), timeZone, actions },
-    ...{ checkFew: async () => {}, addToCampaign: async () => 0 },
+    ...{ checkFew: async () => {}, addToCampaign: async () => 0, country: async () => undefined },
   });
 }
 const statusOf = (id: string) =>

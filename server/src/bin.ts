@@ -28,6 +28,11 @@ declare module '@vocator/plugin-kit/server' {
 /** For how many days someone can restore what was deleted. */
 export const daysToRestore = 30;
 
+/** Another landing page has the address of this one, so it comes back offline with another address. */
+export interface BinWarning {
+  address: string;
+}
+
 /** A kind of thing that goes in the bin. Those of plugins have a title too, because the screens do not know them. */
 export interface BinKind {
   /** Such as `email`, or `hello:list` for a plugin. */
@@ -42,6 +47,8 @@ export interface BinKind {
   hasOwnCommand?: boolean;
   /** It writes in the activity log itself. */
   records?: boolean;
+  /** What someone has to know before they restore it. */
+  warn?(db: Kysely<Database>, id: string): Promise<BinWarning | undefined>;
   /** Gives its name when that is another one now, because someone took the old one. */
   restore(db: Kysely<Database>, id: string, by: By): Promise<string | void>;
   /** Deletes it with everything that belongs to it. */
@@ -50,13 +57,12 @@ export interface BinKind {
   afterRestore?(): Promise<void>;
 }
 
-/** The name itself, or with the first number that nobody has, such as "Newsletter 2". */
-export function freeName(name: string, others: string[]) {
+/** The name itself, or with the first number that nobody has, such as "Newsletter 2". It has at most so many characters. */
+export function freeName(name: string, others: string[], most = 200) {
   const taken = new Set(others.map((other) => other.toLowerCase()));
   let free = name;
   for (let number = 2; taken.has(free.toLowerCase()); number++) {
-    // A name has at most 200 characters.
-    free = `${name.slice(0, 200 - String(number).length - 1)} ${number}`;
+    free = `${name.slice(0, most - String(number).length - 1)} ${number}`;
   }
   return free;
 }
@@ -98,6 +104,7 @@ export interface BinAnswer {
     /** Empty for a command on the server, and when nobody knows. */
     userName: string | null;
     app: string | null;
+    warning?: BinWarning;
   }[];
   total: number;
   pageSize: number;
@@ -112,6 +119,8 @@ const Query = z.object({
   kind: z.string().max(200).optional(),
   page: z.coerce.number().int().min(1).max(1_000_000).default(1),
 });
+/** Whether someone saw what the bin says about it first. */
+const Restore = z.object({ warned: z.boolean().default(false) });
 const Item = z.object({ kind: z.string().max(200), id: z.string().max(200) });
 
 interface Options {
@@ -168,8 +177,14 @@ export function createBin({ db, allow }: Options) {
     const { total } = await found
       .select((row) => row.fn.countAll<string>().as('total'))
       .executeTakeFirstOrThrow();
+    const shown = await Promise.all(
+      items.map(async (item) => ({
+        ...{ ...item, deletedAt: item.deletedAt.toISOString() },
+        warning: await kinds.get(item.kind)?.warn?.(db, item.id),
+      })),
+    );
     response.json({
-      items: items.map((item) => ({ ...item, deletedAt: item.deletedAt.toISOString() })),
+      items: shown,
       ...{ total: Number(total), pageSize, daysToRestore },
       kinds: seenBy(user).map(({ id, title, titles }) => ({ id, title, titles })),
     } satisfies BinAnswer);
@@ -178,8 +193,12 @@ export function createBin({ db, allow }: Options) {
   router.post('/:kind/:id/restore', allow('signed-in'), async (request, response) => {
     const by = byPerson(request);
     const item = Item.parse(request.params);
+    const { warned } = Restore.parse(request.body ?? {});
     const { kind, name } = await db.transaction().execute(async (transaction) => {
       const { kind, name: before } = await take(transaction, request.user, item);
+      if (!warned && (await kind.warn?.(transaction, item.id))) {
+        throw fail(409, 'Another landing page has this address now.', 'address-taken');
+      }
       const name = (await kind.restore(transaction, item.id, by)) ?? before;
       if (!kind.records) {
         const details = { ...about(kind), ...(name !== before && { name: [before, name] }) };

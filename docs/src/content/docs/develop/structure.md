@@ -78,6 +78,9 @@ sidebar:
   transaction, with `addEvent` or in the same query. The value of a sensitive field is never in it.
   `timeline-runs.ts` finds the segments that belong in one item. On the screen, `web/src/contacts/timeline.tsx` says
   for each kind of event what happened in `useItem`, and who did it or what caused it in `useReason`.
+- **The bin.** What people delete keeps its row, with a time in `deleted_at`, and `bin_items` says who did it. So every query for a
+  list, a choice or a page has `where('deletedAt', 'is', null)`. Each kind has a `BinKind` next to its routes, such as
+  `formInBin`, which restores it or deletes it for good. `bin-content.test.ts` checks that a deleted item is nowhere.
 - **Categories.** `category-kinds.ts` has every kind of item that can be in a category: those of Vocator and those of plugins.
   `category-links.ts` is for features that have such items, for a copy and for the API. A trigger takes an item of Vocator
   out of its categories when it is deleted. On the screen, `web/src/categories/tools.tsx` has the field and the filter.
@@ -102,6 +105,10 @@ sidebar:
 - **OAuth.** `oauth.ts` lets Better Auth make the codes and tokens. It reads the apps from the view `oauth_clients`, and
   Vocator checks the secrets itself. The other addresses that Better Auth has for this stay closed. Whether a token
   still works, and for whom, is in `letIn` of `public-api.ts`, with every request.
+- **Find anything.** `search.ts` asks every group at the same time, with a limit of a second for each, and `search-groups.ts` has
+  the groups of Vocator. A new kind of item with a name needs a group there. `search-text.ts` decides what matches and what
+  comes first, also in the browser. `web/src/search` has the rest: screens, settings and what someone can start. A new
+  setting needs its name in `screens.ts`. What people search for never goes in a log.
 - **Duplicates.** `duplicates.ts` compares contacts, with `fuzzy.ts` for what does not matter, such as accents,
   and `duplicates-routes.ts` has the routes. `merge-contacts.ts` makes one contact of two. A new table with something
   about a contact also needs a place there, or merging loses it. Details from another system come in through

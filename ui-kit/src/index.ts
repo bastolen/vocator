@@ -37,6 +37,14 @@ export {
   type SwitchProps,
   type TagFieldProps,
 } from './components/fields.tsx';
+export {
+  FindAnything,
+  FindButton,
+  FindField,
+  type FindAnythingProps,
+  type FoundGroup,
+  type FoundItem,
+} from './components/find-anything.tsx';
 export { FieldFrame, type FieldProps } from './components/field-frame.tsx';
 export { Flag } from './components/flags.tsx';
 export { RowsField, type RowsFieldProps } from './components/rows-field.tsx';
@@ -52,13 +60,10 @@ export {
 export * from './components/layout.tsx';
 export {
   Explain,
-  FindAnything,
   Menu,
   Popover,
   QuickChoice,
   Tip,
-  type FindAnythingProps,
-  type FoundItem,
   type MenuGroup,
   type MenuPart,
   type MenuItem,

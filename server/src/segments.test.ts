@@ -423,7 +423,7 @@ test('knows how many people have an email address and a phone number', async () 
   expect(await numbers()).toEqual([2, 1, 1]);
 });
 
-test('an anonymous visitor is in no segment', async () => {
+test('an anonymous contact is in no segment', async () => {
   const { id: visitor } = await db
     .insertInto('contacts')
     .values({ firstName: 'Anna' })

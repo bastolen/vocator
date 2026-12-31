@@ -17,6 +17,7 @@ import { addressFrom } from '../../../server/src/page-content.ts';
 import { FormScreen, useKeepTyped } from '../form-screen.tsx';
 import { lastAddress } from '../list-address.ts';
 import { useCloseOver } from '../over.ts';
+import { useFilledIn } from '../search/filled-in.ts';
 import { useTask } from '../use-task.ts';
 import { words } from '../words.ts';
 import { AddressField } from './address.tsx';
@@ -31,10 +32,11 @@ export function NewPage({ asPage }: { asPage?: boolean }) {
   const back = lastAddress('/pages');
   const close = useCloseOver(back);
   const mayEdit = useUser().may('pages.edit');
-  const [name, setName] = useState('');
+  const given = useFilledIn('/pages/new');
+  const [name, setName] = useState(given);
   /** Until someone changes it, the address follows the name. */
   const [address, setAddress] = useState<string>();
-  const typed = useKeepTyped(Boolean(name.trim() || address));
+  const typed = useKeepTyped(Boolean(name.trim() !== given || address));
   const { busy, run, problem, clear } = useTask();
   if (!mayEdit) {
     return (

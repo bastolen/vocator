@@ -34,8 +34,8 @@ interface Uses {
   /** `published` is for a synced pattern that emails show with this picture. */
   patterns: { id: string; name: string; published: boolean }[];
   /** `published` is for one that visitors get with this picture. */
-  forms: { id: string; name: string; published: boolean }[];
-  pages: { id: string; name: string; published: boolean }[];
+  forms: { id: string; name: string; published: boolean; inBin?: boolean }[];
+  pages: { id: string; name: string; published: boolean; inBin?: boolean }[];
 }
 
 /** Keeps a name from mixing up the direction of the sentence around it, as `<bdi>` does. */
@@ -403,12 +403,10 @@ function DeletePicture({
   const list = (names: string[]) => new Intl.ListFormat(locale).format(names);
   const name = isolate(picture.name);
 
-  const published = (kind: 'patterns' | 'forms' | 'pages') =>
-    uses.data?.[kind].filter(({ published }) => published) ?? [];
   const live = {
-    patterns: published('patterns'),
-    forms: published('forms'),
-    pages: published('pages'),
+    patterns: uses.data?.patterns.filter(({ published }) => published) ?? [],
+    forms: uses.data?.forms.filter(({ published }) => published) ?? [],
+    pages: uses.data?.pages.filter(({ published }) => published) ?? [],
   };
   const isLive = Object.values(live).some((some) => some.length);
   if (uses.data && !uses.data.versions.length && !isLive) {
@@ -468,11 +466,17 @@ function DeletePicture({
             {live.patterns.map(({ id, name }) => (
               <li key={id}>{text.syncedPattern(isolate(name))}</li>
             ))}
-            {live.forms.map(({ id, name }) => (
-              <li key={id}>{text.form(isolate(name))}</li>
+            {live.forms.map(({ id, name, inBin }) => (
+              <li key={id}>
+                {text.form(isolate(name))}
+                {inBin && `, ${text.inBin}`}
+              </li>
             ))}
-            {live.pages.map(({ id, name }) => (
-              <li key={id}>{text.page(isolate(name))}</li>
+            {live.pages.map(({ id, name, inBin }) => (
+              <li key={id}>
+                {text.page(isolate(name))}
+                {inBin && `, ${text.inBin}`}
+              </li>
             ))}
           </ul>
         )}

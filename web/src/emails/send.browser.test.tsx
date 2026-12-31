@@ -20,6 +20,7 @@ const now = new Date().toISOString();
 const segments = [
   { id: 'readers', name: 'Readers', people: 1200, updatedAt: now, closed: false },
   { id: 'staff', name: 'Staff', people: 1, updatedAt: null, closed: false },
+  { id: 'odd', name: 'Odd', people: 7, updatedAt: now, closed: false, broken: true },
   { id: 'secret', name: 'Secret', people: 5, updatedAt: now, closed: true },
 ];
 const base: Broadcast = {
@@ -133,6 +134,14 @@ test('it shows how many people get it and why others do not, and sends after a q
     .toMatchObject({
       ...{ email: 'e1', segments: ['readers'], without: [], again: false, way: 'background' },
     });
+});
+
+test('it warns about a segment with a rule about something that is gone', async () => {
+  open({ count: { people: 7, skipped: {}, isEstimate: false } });
+  await choose('Readers');
+  expect(page.getByText(/Check the rules of/).elements()).toHaveLength(0);
+  await choose('Odd');
+  await expect.element(page.getByText(/Check the rules of .*Odd/)).toBeVisible();
 });
 
 test('an estimate says so, and a segment with a sensitive field is not offered', async () => {

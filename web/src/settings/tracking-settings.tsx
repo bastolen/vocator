@@ -45,7 +45,7 @@ const envNames = {
   searchWords: 'TRACKING_SEARCH_WORDS',
 } as const;
 type Key = keyof typeof envNames;
-const numbers = ['perAddress', 'perVisitor', 'visitDays', 'visitorDays'] as const;
+export const numbers = ['perAddress', 'perVisitor', 'visitDays', 'visitorDays'] as const;
 type NumberKey = (typeof numbers)[number];
 
 type UseDraft = (data: TrackingData) => SettingDraft;

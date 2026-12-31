@@ -1,8 +1,10 @@
 import { createContext, useContext } from 'react';
 
 import { useApi } from '@vocator/plugin-kit/screen';
+import { useWords } from '@vocator/ui-kit';
 
 import type { FormField } from '../../../server/src/form-content.ts';
+import { contactWords } from '../contacts/words.ts';
 import { isStandard, useStandardTitle } from '../fields/groups.ts';
 
 interface Fields {
@@ -19,12 +21,15 @@ export const useLoadFields = () => useApi<Fields>('/forms/fields');
 export function useFormFields() {
   const { fields, countries } = useContext(FormFieldsContext);
   const standardTitle = useStandardTitle();
+  const { vocatorId } = useWords(contactWords);
+  const titleOf = ({ name, title }: FormField) =>
+    name === 'vocatorId' ? vocatorId : isStandard(name) ? standardTitle(name) : (title ?? name);
   return {
     countries,
     fields: fields.map((field) => ({
       ...field,
-      title: isStandard(field.name) ? standardTitle(field.name) : (field.title ?? field.name),
-      isStandard: isStandard(field.name),
+      title: titleOf(field),
+      isStandard: field.name === 'vocatorId' || isStandard(field.name),
     })),
   };
 }

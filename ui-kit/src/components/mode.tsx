@@ -92,8 +92,8 @@ export function useModeRow(): MenuRow<Mode> {
 }
 
 /**
- * The same choice for screens without a menu, such as the login. It floats in the corner, and on a
- * phone it comes after the rest, where it covers nothing.
+ * The same choice for screens without a menu, such as the login. It floats in the corner. On a phone
+ * it would cover something there, so it stays where you put it.
  */
 export function ModeButton() {
   const row = useModeRow();
@@ -107,7 +107,7 @@ export function ModeButton() {
           type="button"
           {...open}
           aria-label={`${row.label}: ${chosen.label}`}
-          className="grid size-11 shrink-0 place-items-center rounded-full bg-float text-text shadow-float hover:bg-surface-strong max-sm:mt-8 max-sm:self-end sm:fixed sm:end-4 sm:bottom-4 sm:z-10 forced-colors:border"
+          className="grid size-11 shrink-0 place-items-center rounded-full text-text hover:bg-surface-strong sm:fixed sm:end-4 sm:bottom-4 sm:z-10 sm:shadow-float sm:not-hover:bg-float forced-colors:border"
         >
           <Glyph icon={row.value === 'device' ? CircleHalfIcon : chosen.icon} size={20} />
         </button>

@@ -15,6 +15,8 @@ import {
 import { eventFieldsOf, eventSubjects } from '../../../server/src/campaign-event-fields.ts';
 import type { CampaignChoices } from '../../../server/src/campaigns.ts';
 import type { EntrySubject } from '../../../server/src/form-conditions.ts';
+import { BrokenSegments } from '../segments/broken-segments.tsx';
+import { segmentWords } from '../segments/words.ts';
 import { sure } from '../sure.ts';
 import { eventWords } from './event-words.ts';
 import { campaignWords, type CampaignWords } from './words.ts';
@@ -129,13 +131,15 @@ interface Props {
 export function StartWith({ start, onChange, choices, hint, later }: Props) {
   const text = useWords(campaignWords);
   const { number } = useLanguage();
+  const { misses } = useWords(segmentWords);
   if (start.type !== 'segment' && start.type !== 'form') {
     return null;
   }
   const isSegment = start.type === 'segment';
   const options = isSegment
-    ? (choices?.segments ?? []).map(({ id, name, people }) => ({
-        ...{ value: id, label: name, detail: text.inSegment(people, number(people)) },
+    ? (choices?.segments ?? []).map(({ id, name, people, broken }) => ({
+        ...{ value: id, label: name },
+        detail: [text.inSegment(people, number(people)), ...(broken ? [misses] : [])].join(', '),
       }))
     : (choices?.forms ?? []).map(({ id, name, published }) => ({
         ...{ value: id, label: name },
@@ -143,21 +147,24 @@ export function StartWith({ start, onChange, choices, hint, later }: Props) {
       }));
   const value = startId(start);
   return (
-    <ChoiceField
-      label={isSegment ? text.segment : text.form}
-      hint={hint}
-      placeholder={later ?? (isSegment ? text.chooseSegment : text.chooseForm)}
-      options={options}
-      // It can be deleted meanwhile.
-      value={options.some((option) => option.value === value) ? sure(value) : ''}
-      onChange={(id) =>
-        onChange(
-          start.type === 'segment'
-            ? { ...start, segment: id || undefined }
-            : { ...start, form: id || undefined },
-        )
-      }
-    />
+    <>
+      <ChoiceField
+        label={isSegment ? text.segment : text.form}
+        hint={hint}
+        placeholder={later ?? (isSegment ? text.chooseSegment : text.chooseForm)}
+        options={options}
+        // It can be deleted meanwhile.
+        value={options.some((option) => option.value === value) ? sure(value) : ''}
+        onChange={(id) =>
+          onChange(
+            start.type === 'segment'
+              ? { ...start, segment: id || undefined }
+              : { ...start, form: id || undefined },
+          )
+        }
+      />
+      {isSegment && <BrokenSegments segments={choices?.segments ?? []} chosen={[value]} />}
+    </>
   );
 }
 

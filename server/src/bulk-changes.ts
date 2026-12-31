@@ -76,6 +76,8 @@ interface Options {
   confirmChanges: RequestHandler;
   rules: PluginRules;
   timeZone: () => Promise<string>;
+  /** The default country. */
+  country: () => Promise<string | undefined>;
   actions: ContactActions;
   addToCampaign: AddToCampaign;
   /** Looks for duplicates right away, when that is little work. */
@@ -97,7 +99,7 @@ export async function chosen(
   user: User,
   target: z.infer<typeof Target>,
   permission: string,
-  { rules, timeZone }: Pick<Options, 'rules' | 'timeZone'>,
+  { rules, timeZone, country }: Pick<Options, 'rules' | 'timeZone' | 'country'>,
 ) {
   const query =
     'ids' in target
@@ -105,7 +107,7 @@ export async function chosen(
           .selectFrom('contacts')
           .where('contacts.id', 'in', target.ids)
           .where(user.reach('contacts.view', 'contacts.ownerId'))
-      : await matching(db, user, target, rules, timeZone);
+      : await matching(db, user, target, rules, timeZone, country);
   // Someone can see contacts that they may not change.
   return query.where(user.reach(permission, 'contacts.ownerId'));
 }

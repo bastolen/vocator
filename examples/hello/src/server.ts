@@ -53,6 +53,7 @@ const plugin: ServerPlugin = async ({
   addApiRequest,
   addDashboardPart,
   addAttention,
+  addSearchGroup,
   addSetupStep,
   addServerCheck,
 }) => {
@@ -261,6 +262,24 @@ const plugin: ServerPlugin = async ({
           ...{ action: 'Say hello', actions: { nl: 'Zeg hallo' }, to: '/plugins/hello' },
         },
       ];
+    },
+  });
+
+  // In "Find anything". `matches` compares in the same way as the rest of Vocator, and `reach` leaves out
+  // the greetings that someone may not see.
+  addSearchGroup('greetings', {
+    ...{ title: 'Greetings', titles: { nl: 'Groeten' }, icon: 'people' },
+    permission: 'hello.view',
+    async find({ db, matches, reach }) {
+      const greetings = await db
+        .selectFrom('helloGreetings')
+        .select('name')
+        .distinct()
+        .where(matches('helloGreetings.name'))
+        .where(reach('hello.view', 'helloGreetings.userId'))
+        .limit(200)
+        .execute();
+      return greetings.map(({ name }) => ({ title: name, to: '/plugins/hello' }));
     },
   });
 

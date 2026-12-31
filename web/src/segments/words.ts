@@ -93,7 +93,12 @@ const en = {
   copied: (name: string) => `${name} is copied`,
   delete: 'Delete segment',
   deleteText:
-    'The rules are gone for good, and so is who was in it and when. The contacts themselves stay.',
+    'You can restore it from the bin for 30 days, with its rules and whoever you added or removed by hand. The contacts themselves stay.',
+  /** Behind its name. */
+  misses: 'misses something',
+  brokenTitle: (names: string) => `Check the rules of ${names}`,
+  broken:
+    'A rule is about something that is gone, so other people can be in it than you expect. While a segment is deleted, a rule that someone is in it is true for nobody, and a rule that someone is not in it is true for everyone.',
   inUseTitle: (name: string) => `${name} is in use`,
   inUse: 'You cannot delete it while these segments have a rule about it:',
   inUseHidden:
@@ -353,7 +358,11 @@ const nl: typeof en = {
   copied: (name) => `${name} is gekopieerd`,
   delete: 'Segment verwijderen',
   deleteText:
-    'De regels zijn dan definitief weg, en ook wie er wanneer in zat. De contacten zelf blijven.',
+    'Je kunt het 30 dagen lang terugzetten uit de prullenbak, met de regels en wie je er met de hand in of uit hebt gezet. De contacten zelf blijven.',
+  misses: 'mist iets',
+  brokenTitle: (names) => `Controleer de regels van ${names}`,
+  broken:
+    'Een regel gaat over iets wat weg is, dus er kunnen andere mensen in zitten dan je verwacht. Zolang een segment verwijderd is, klopt een regel dat iemand erin zit voor niemand, en een regel dat iemand er niet in zit voor iedereen.',
   inUseTitle: (name) => `${name} is in gebruik`,
   inUse: 'Je kunt het niet verwijderen zolang deze segmenten er een regel over hebben:',
   inUseHidden:

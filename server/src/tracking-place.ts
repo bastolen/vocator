@@ -28,7 +28,7 @@ export const limits = {
   perVisitor: { least: 10, usual: 120, most: 1_000_000 },
   /** How many days visits stay. */
   visitDays: { least: 1, usual: 730, most: 3650 },
-  /** After how many days without a visit an anonymous visitor goes. */
+  /** After how many days without a visit an anonymous contact goes. */
   visitorDays: { least: 1, usual: 90, most: 3650 },
   /** How many IP addresses and ranges can be left out. */
   ranges: 200,

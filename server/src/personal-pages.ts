@@ -68,6 +68,7 @@ async function findPersonal(db: Kysely<Database>, pageSite: PageSite, links: str
     .selectFrom('pages')
     .leftJoin('pageAddresses', 'pageAddresses.pageId', 'pages.id')
     .select(['pages.address', 'pageAddresses.address as old', 'isHome'])
+    .where('pages.deletedAt', 'is', null)
     .where((is) =>
       is.or([
         is('pages.address', 'in', wanted),

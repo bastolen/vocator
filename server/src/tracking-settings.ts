@@ -78,7 +78,7 @@ export interface Tracking extends Record<Noticed, boolean> {
   perVisitor: number;
   /** How many days visits stay. */
   visitDays: number;
-  /** After how many days without a visit an anonymous visitor goes. */
+  /** After how many days without a visit an anonymous contact goes. */
   visitorDays: number;
 }
 

@@ -1,5 +1,6 @@
 import {
   ColumnsIcon,
+  DotsThreeIcon,
   FileArrowDownIcon,
   FileArrowUpIcon,
   FunnelSimpleIcon,
@@ -9,6 +10,7 @@ import {
   XIcon,
 } from '@phosphor-icons/react';
 import { useEffect, useId, useRef, useState } from 'react';
+import { useNavigate } from 'react-router';
 
 import { api, useUser, type Contact } from '@vocator/plugin-kit/screen';
 import {
@@ -33,6 +35,7 @@ import {
   TextLink,
   useLanguage,
   useWords,
+  type MenuItem,
 } from '@vocator/ui-kit';
 
 import { allRules } from '../../../server/src/rules.ts';
@@ -91,6 +94,7 @@ export function ContactsPage() {
   const { number } = useLanguage();
   const phone = usePhone();
   const openOver = useOpenOver();
+  const navigate = useNavigate();
   const { may } = useUser();
   const mayEdit = may('contacts.edit');
   const [exports, setExports] = useState(false);
@@ -167,48 +171,41 @@ export function ContactsPage() {
   const add = () => openOver('/contacts/new');
   const nothingYet =
     total === 0 && !search.query.trim() && !search.anonymous && !filter && !importId;
+  const more: MenuItem[] = [];
+  if (mayEdit) {
+    const onSelect = () => void navigate('/contacts/import');
+    more.push({ label: imports.import, icon: FileArrowUpIcon, onSelect });
+  }
+  if (may('contacts.export') && total) {
+    const onSelect = () => setExports(true);
+    more.push({ label: file.export, icon: FileArrowDownIcon, onSelect });
+  }
   return (
     <Page
       title={own.contacts}
-      count={total === undefined || nothingYet ? undefined : text.count(total, number(total))}
+      // The line is there from the start, so the list does not move when the number comes in.
+      intro={
+        nothingYet ? undefined : total === undefined ? '\u00a0' : text.count(total, number(total))
+      }
       actions={
         !nothingYet && (
           <>
-            {may('contacts.export') &&
-              total !== undefined &&
-              total > 0 &&
-              (phone ? (
-                <IconButton
-                  label={file.export}
-                  icon={FileArrowDownIcon}
-                  onClick={() => setExports(true)}
-                />
-              ) : (
-                <Button kind="second" icon={FileArrowDownIcon} onClick={() => setExports(true)}>
-                  {file.export}
-                </Button>
-              ))}
-            {mayEdit &&
-              (phone ? (
-                <IconButton label={imports.title} icon={FileArrowUpIcon} to="/contacts/import" />
-              ) : (
-                <Button kind="second" icon={FileArrowUpIcon} to="/contacts/import">
-                  {imports.import}
-                </Button>
-              ))}
-            {mayEdit &&
-              (phone ? (
-                <IconButton
-                  label={text.newContact}
-                  icon={PlusIcon}
-                  onClick={add}
-                  className="bg-action! text-on-action"
-                />
-              ) : (
-                <Button icon={PlusIcon} onClick={add}>
-                  {text.newContact}
-                </Button>
-              ))}
+            {more.length > 0 && (
+              <Menu
+                align="end"
+                items={more}
+                trigger={(open) => (
+                  <IconButton {...open} outlined icon={DotsThreeIcon} label={many.more} />
+                )}
+              />
+            )}
+            {/* It gets shorter where it does not fit next to the title, also in Dutch. */}
+            {mayEdit && (
+              <Button icon={PlusIcon} aria-label={text.newContact} onClick={add}>
+                <span className="max-[419px]:hidden">{text.newContact}</span>
+                <span className="max-[359px]:hidden min-[420px]:hidden">{text.newShort}</span>
+              </Button>
+            )}
           </>
         )
       }
@@ -243,7 +240,7 @@ export function ContactsPage() {
             </FilterChip>
           )}
           <span role="status" className="ms-auto">
-            {/* Everyone else sees the number next to the title change. */}
+            {/* Everyone else sees the number under the title change. */}
             <span className="sr-only">
               {(search.query.trim() || filter) &&
                 found.current &&

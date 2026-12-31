@@ -35,6 +35,7 @@ import { Words } from './email-content.ts';
 import type { EmailFollowing } from './email-following.ts';
 import { fail, isTaken } from './errors.ts';
 import type { FieldValue } from './field-types.ts';
+import { phoneWays } from './fuzzy.ts';
 import { mostAlike } from './match-kinds.ts';
 import { aboutRules, checkUse } from './rule-access.ts';
 import { makeRoom, toCondition, type PluginRules } from './rule-query.ts';
@@ -115,19 +116,21 @@ interface Options {
   ways: PluginWays;
   rules: PluginRules;
   timeZone: () => Promise<string>;
+  /** The default country. */
+  country: () => Promise<string | undefined>;
   following: EmailFollowing['current'];
 }
 
 /** The routes of contacts, at `/auth/api/contacts`. What someone types is never in an address. */
 export function contactsRouter(options: Options) {
-  const { db, allow, fieldTypes, ways, rules: plugins, timeZone, following } = options;
+  const { db, allow, fieldTypes, ways, rules: plugins, timeZone, country, following } = options;
   const router = Router();
 
   // Also the number of the page is in here, so this is a POST that changes nothing.
   router.post('/search', allow('contacts.view'), async ({ user, body }, response) => {
     const { sort, down, page, ...wanted } = Search.parse(body);
     const { contacts, total } = await db.transaction().execute(async (transaction) => {
-      const found = await matching(transaction, user, wanted, plugins, timeZone);
+      const found = await matching(transaction, user, wanted, plugins, timeZone, country);
       const listed = found
         .leftJoin('users', 'users.id', 'contacts.ownerId')
         .select(contactColumns)
@@ -207,7 +210,7 @@ export function contactsRouter(options: Options) {
 
   router.post('/', allow('contacts.edit', { reach: false }), async ({ user, body }, response) => {
     const { addTags = [], removeTags: _, fields: given = {}, ...values } = Change.parse(body);
-    // An anonymous visitor only comes from a website.
+    // An anonymous contact only comes from a website or a form.
     if (!values.email && !values.externalId) {
       throw notKnown();
     }
@@ -438,10 +441,9 @@ export const changeContact = (
       throw noContact();
     }
     const { email, externalId } = { ...old, ...withoutMissing(values) };
-    // An anonymous visitor can have tags and an owner, but no details of a person.
     const { ownerId, ...details } = withoutMissing(values);
-    const isPersonal = Object.keys({ ...details, ...given }).length > 0;
-    if (!email && !externalId && isPersonal) {
+    // An anonymous contact can stay one, but nobody becomes one.
+    if (!email && !externalId && (old.email || old.externalId)) {
       throw notKnown();
     }
     await checkOwner(db, ownerId);
@@ -520,6 +522,8 @@ export async function matching(
   { query, anonymous, rules, import: imported }: z.infer<typeof Matching>,
   plugins: PluginRules,
   timeZone: () => Promise<string>,
+  /** For phone numbers without a country code. */
+  country: () => Promise<string | undefined>,
 ) {
   let found = db.selectFrom('contacts').where(user.reach('contacts.view', 'contacts.ownerId'));
   if (!anonymous) {
@@ -538,7 +542,7 @@ export async function matching(
         ),
     );
   }
-  for (const words of wordsOf(query)) {
+  for (const words of wordsOf(query, await country())) {
     found = found.where((row) =>
       row.or(
         words.flatMap((word) => {
@@ -631,10 +635,10 @@ export const mayDo = (user: User, permission: string) =>
  * What a contact has to have, in any order. Each is a list of ways to write it: a phone number is also
  * found by its digits.
  */
-function wordsOf(query: string) {
-  const digits = query.replace(/\D/g, '');
-  if (digits.length > 2 && /^[\d\s()+./-]+$/.test(query)) {
-    return [[query.trim(), digits]];
+export function wordsOf(query: string, country?: string) {
+  const digits = phoneWays(query, country);
+  if (digits.length) {
+    return [[query.trim(), ...digits]];
   }
   return query
     .split(/\s+/)

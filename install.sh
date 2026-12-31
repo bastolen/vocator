@@ -598,7 +598,7 @@ END
 # TRACKING_MODE is count, or off to wait until the website allows it. With follow, Vocator stores who
 # visits what without asking, which the EU does not allow. The views from the ignored IP addresses do
 # not count, and neither does what is over the most views per minute from one address or one visitor.
-# Visits stay for so many days, and anonymous visitors for so many days after their last visit.
+# Visits stay for so many days, and anonymous contacts for so many days after their last visit.
 #TRACKING=on
 #TRACKING_WEBSITES='example.com, example.org'
 #TRACKING_OWN_VIEWS=example.org

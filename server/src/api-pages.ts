@@ -110,6 +110,7 @@ const readPages = (db: Kysely<Database>) =>
     .select(sql<string>`coalesce(published, draft)->>'language'`.as('language'))
     .select(sql<boolean>`published is not null`.as('published'))
     .select(sql<boolean>`published_revision is distinct from revision`.as('changed'))
+    .where('pages.deletedAt', 'is', null)
     .orderBy('pages.id');
 
 type Row = Awaited<ReturnType<ReturnType<typeof readPages>['execute']>>[number];

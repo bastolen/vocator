@@ -54,10 +54,13 @@ export function ContactForm({
   contact,
   asPage,
   back,
+  given,
   onClose,
   onSaved,
 }: {
   contact?: Contact;
+  /** What a new contact starts with. */
+  given?: Partial<Values>;
   /** Instead of a dialog. */
   asPage?: boolean;
   back?: string;
@@ -70,7 +73,11 @@ export function ContactForm({
   const own = useWords(words);
   const fields = useWords(fieldWords);
   const [values, setValues] = useState(
-    () => Object.fromEntries(names.map((name) => [name, contact?.[name] ?? ''])) as Values,
+    () =>
+      ({
+        ...Object.fromEntries(names.map((name) => [name, contact?.[name] ?? ''])),
+        ...given,
+      }) as Values,
   );
   const loading = useAboutContacts();
   const about = loading.data;
@@ -95,16 +102,21 @@ export function ContactForm({
   };
   const isWarned = similar?.values === JSON.stringify(json);
   const typed = useKeepTyped(
-    different.some((name) => values[name].trim() || contact?.[name]) || changed.length > 0,
+    different.some(
+      (name) => values[name] !== given?.[name] && (values[name].trim() || contact?.[name]),
+    ) || changed.length > 0,
   );
   const close = () => typed.close(onClose);
+
+  /** It can stay that way, but nobody becomes anonymous. */
+  const isAnonymous = contact && !contact.email && !contact.externalId;
 
   /** What is wrong with what someone filled in, by the name of the field. */
   function check() {
     const errors: Record<string, string> = {};
     if (values.email.trim() && !isEmail(values.email)) {
       errors.email = text.badEmail;
-    } else if (!values.email.trim() && !values.externalId.trim()) {
+    } else if (!isAnonymous && !values.email.trim() && !values.externalId.trim()) {
       errors.email = text.needed;
     }
     if (values.phone.trim() && !/\d/.test(values.phone)) {

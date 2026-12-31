@@ -37,7 +37,8 @@ const en = {
   copied: (name: string) => `${name} is ready to change`,
   copyText: 'The copy has the same steps. Choose what starts it.',
   deleteCampaign: 'Delete campaign',
-  deleteText: 'All its steps go away. The emails and forms stay. This cannot be undone.',
+  deleteText:
+    'You can restore it from the bin for 30 days, with all versions and results. People who are still in it leave it for good.',
 
   // The draft
   saved: 'Everything is saved',
@@ -556,7 +557,7 @@ const nl: CampaignWords = {
   copyText: 'De kopie heeft dezelfde stappen. Kies waarmee die begint.',
   deleteCampaign: 'Campagne verwijderen',
   deleteText:
-    'Alle stappen gaan weg. De e-mails en formulieren blijven. Je kunt dit niet ongedaan maken.',
+    'Je kunt de campagne 30 dagen lang terugzetten uit de prullenbak, met alle versies en resultaten. Wie er nog in zit, gaat er definitief uit.',
 
   saved: 'Alles is opgeslagen',
   saving: 'Concept wordt opgeslagen',

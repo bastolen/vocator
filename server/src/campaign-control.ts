@@ -112,6 +112,7 @@ export const findToChange = async (transaction: Kysely<Database>, id: string) =>
     .selectFrom('campaigns')
     .select(['name', 'liveVersion', 'plannedVersion', 'pausedAt'])
     .where('id', '=', id)
+    .where('deletedAt', 'is', null)
     .forUpdate()
     .executeTakeFirst();
   if (!campaign) {

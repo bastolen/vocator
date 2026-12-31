@@ -5,6 +5,8 @@ import { z } from 'zod';
 import type { Database, PluginContext } from '@vocator/plugin-kit/server';
 
 import { record, type Kind } from './activity.ts';
+import { putInBin, type BinKind } from './bin.ts';
+import { byPerson } from './by.ts';
 import {
   leavesOf,
   Content,
@@ -53,7 +55,7 @@ declare module '@vocator/plugin-kit/server' {
       createdAt: Generated<Date>;
       changedBy: string | null;
       changedAt: Generated<Date>;
-      deletedAt: ColumnType<Date | null, never, Date>;
+      deletedAt: ColumnType<Date | null, never, Date | null>;
     };
     patternPictures: { patternId: string; pictureId: string };
   }
@@ -478,30 +480,21 @@ export function patternsRouter({ db, allow, maker }: Options) {
     await db.transaction().execute(async (transaction) => {
       const pattern = await transaction
         .updateTable('patterns')
-        .set({ deletedAt: new Date() })
+        .set({ deletedAt: sql<Date>`now()` })
         .where('id', '=', id)
         .where('deletedAt', 'is', null)
-        .returning('name')
+        .returning(['name', 'createdBy'])
         .executeTakeFirst();
       if (!pattern) {
         return;
       }
       // Its pictures are now as those of normal blocks. Versions keep their own.
       await transaction.deleteFrom('patternPictures').where('patternId', '=', id).execute();
-      // The ones from before that nothing uses any more. Someone can still undo in an open editor.
-      const uses = (content: string) =>
-        sql`${sql.raw(content)}->'blocks' @> jsonb_build_array(jsonb_build_object('pattern', patterns.id::text))`;
-      await sql`
-        delete from patterns where deleted_at < now() - interval '1 day'
-          and not exists (select from emails where ${uses('draft')})
-          and not exists (select from email_versions where ${uses('content')})
-          and not exists (select from email_templates where ${uses('content')})
-          and not exists (select from pages where ${uses('draft')} or ${uses('published')})
-          and not exists (
-            select from patterns other where other.deleted_at is null
-              and (${uses('other.draft')} or ${uses('other.published')})
-          )`.execute(transaction);
-      await write(transaction, request, 'pattern.deleted', { id, name: pattern.name });
+      const { name, createdBy } = pattern;
+      const item = { kind: 'pattern', id, name, ownerId: createdBy };
+      await putInBin(transaction, item, byPerson(request));
+      await removeUnused(transaction);
+      await write(transaction, request, 'pattern.deleted', { id, name });
     });
     response.json({ id });
   });
@@ -515,6 +508,43 @@ export function patternsRouter({ db, allow, maker }: Options) {
   ];
 
   return router;
+}
+
+/** What still points to it follows it again. */
+export const patternInBin: BinKind = {
+  ...{ id: 'pattern', permission: 'patterns.delete' },
+  async restore(db, id) {
+    const { published } = await db
+      .updateTable('patterns')
+      .set({ deletedAt: null })
+      .where('id', '=', id)
+      .returning('published')
+      .executeTakeFirstOrThrow();
+    if (published) {
+      await keepPatternPictures(db, id, published);
+    }
+  },
+  erase: (db, id) => removeUnused(db, id),
+};
+
+/**
+ * Removes the deleted patterns that nothing uses any more, also the ones from before. Not from the
+ * bin, and not from today, because someone can still undo in an open editor. `erased` goes right away.
+ */
+async function removeUnused(db: Kysely<Database>, erased?: string) {
+  const uses = (content: string) =>
+    sql`${sql.raw(content)}->'blocks' @> jsonb_build_array(jsonb_build_object('pattern', patterns.id::text))`;
+  await sql`
+    delete from patterns where deleted_at is not null
+      and (deleted_at < now() - interval '1 day' or id = ${erased ?? null}::uuid)
+      and not exists (select from bin_items where kind = 'pattern' and item_id = patterns.id::text)
+      and not exists (select from emails where ${uses('draft')})
+      and not exists (select from email_versions where ${uses('content')})
+      and not exists (select from email_templates where ${uses('content')})
+      and not exists (select from pages where ${uses('draft')} or ${uses('published')})
+      and not exists (
+        select from patterns other where ${uses('other.draft')} or ${uses('other.published')}
+      )`.execute(db);
 }
 
 /** Makes the published emails with this pattern again. Gives how many have other HTML now. */
@@ -602,7 +632,9 @@ export async function findUses(db: Kysely<Database>, id?: string) {
       from email_templates, ${inside('content')}
       where content->'mjml' is null and deleted_at is null
       union select 'page', id, name, null, place #>> '{}' from pages, ${inside('draft')}
+      where deleted_at is null
       union select 'live-page', id, name, null, place #>> '{}' from pages, ${inside('published')}
+      where deleted_at is null
       union select 'pattern', id, name, null, place #>> '{}'
       from patterns, ${inside('draft')} where deleted_at is null
       union select 'pattern', id, name, null, place #>> '{}'

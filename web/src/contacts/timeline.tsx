@@ -514,9 +514,13 @@ function useItem(
       };
     }
     if (kind === 'visitor.recognized') {
+      const { detail, ...more } = changed(event);
       return {
-        title: text.recognized(isolate(details.website ?? '')),
-        icon: IdentificationBadgeIcon,
+        ...{
+          title: text.recognized(isolate(details.website ?? '')),
+          icon: IdentificationBadgeIcon,
+        },
+        ...{ detail: stack(details.wasAnonymous && text.wasAnonymous, detail), ...more },
       };
     }
     if (kind === 'visitor.forgotten') {
@@ -535,7 +539,9 @@ function useItem(
       };
     }
     if (kind === 'contact.merged') {
-      return { title: text.merged(other), icon: ArrowsMergeIcon, ...changed(event) };
+      const isNameless = details.wasAnonymous && !event.other && !details.merged;
+      const title = text.merged(isNameless ? text.anAnonymous : other);
+      return { title, icon: ArrowsMergeIcon, ...changed(event) };
     }
     if (kind === 'contact.different') {
       return details.different

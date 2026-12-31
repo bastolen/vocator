@@ -37,29 +37,37 @@ import { duplicateWords } from './words.ts';
 
 type Two<Value> = readonly [Value, Value];
 
+const isAnonymous = ({ email, externalId }: OneContact) => !email && !externalId;
+
 /** Two contacts next to each other, to choose per field what stays. */
 export function MergePage() {
   const { one, other } = useParams();
   return <LoadedPair key={`${one} ${other}`} ids={[sure(one), sure(other)]} />;
 }
 
+/** Loads both, and shows the one that most likely has the right details first. */
 function LoadedPair({ ids }: { ids: Two<string> }) {
   const text = useWords(duplicateWords);
   const one = useApi<OneContact>(`/contacts/${ids[0]}`);
   const other = useApi<OneContact>(`/contacts/${ids[1]}`);
   const about = useAboutContacts();
   const all = [one, other, about];
+  // Someone chose the contact on the page of the anonymous one.
+  const anonymous = [one.data, other.data].find((contact) => contact && isAnonymous(contact));
+  const back = anonymous ? `/contacts/${anonymous.id}` : '/contacts/duplicates';
   const reload = () => all.forEach((part) => part.reload());
   const isGone =
     all.some(({ error }) => error instanceof ApiError && [400, 404].includes(error.status)) ||
     // Someone else merged them already, so both addresses lead to the same contact.
     (one.data && one.data.id === other.data?.id);
   const failed = all.find(({ state }) => state === 'failed');
-  const back = '/contacts/duplicates';
   if (!isGone && one.data && other.data && about.data) {
-    // Whoever changed last is on the left, because those details are the most likely ones.
-    const pair = [one.data, other.data].toSorted((one, other) =>
-      other.changedAt.localeCompare(one.changedAt),
+    // Whoever changed last is on the left, because those details are the most likely ones. An anonymous
+    // contact is always on the right.
+    const pair = [one.data, other.data].toSorted(
+      (one, other) =>
+        Number(isAnonymous(one)) - Number(isAnonymous(other)) ||
+        other.changedAt.localeCompare(one.changedAt),
     ) as [OneContact, OneContact];
     return (
       <Merge
@@ -185,7 +193,11 @@ function Merge({
   }
 
   return (
-    <Page title={text.mergeTitle} intro={text.mergeIntro} back={back}>
+    <Page
+      title={text.mergeTitle}
+      intro={isAnonymous(pair[1]) ? text.mergeIntroAnonymous : text.mergeIntro}
+      back={back}
+    >
       <Stack gap="large" className="max-w-[920px]">
         {!mayMerge && <Notice title={text.mayNotMerge} />}
         {problem && (

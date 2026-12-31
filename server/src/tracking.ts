@@ -477,6 +477,7 @@ export function createTracker({
       .selectFrom('pages')
       .select('id')
       .where((is) => (address ? is('address', '=', address) : is('isHome', '=', true)))
+      .where('deletedAt', 'is', null)
       .where('published', 'is not', null)
       .where(sql<boolean>`published -> 'untracked' is null`)
       .executeTakeFirst();

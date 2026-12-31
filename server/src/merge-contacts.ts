@@ -82,10 +82,9 @@ export function mergeRouter({ db, allow, ways, movers, rules }: Options) {
         const [older, newer] = await transaction
           .selectFrom('contacts')
           .select([...mainFields, 'id', 'ownerId', 'fields', 'activeAt'])
-          .select(['createdAt', 'createdBy', 'changedAt'])
+          .select(['createdAt', 'createdBy', 'changedAt', 'known'])
           .select(['blockedAt', 'blockedReason', ...unsubscribed, ...bounced])
           .where('id', 'in', [seen[0].id, seen[1].id])
-          .where('known', '=', true)
           // One of the two goes away for good.
           .where(user.reach('contacts.edit', 'contacts.ownerId'))
           .where(user.reach('contacts.delete', 'contacts.ownerId'))
@@ -152,15 +151,19 @@ export function mergeRouter({ db, allow, ways, movers, rules }: Options) {
           }
         }
 
-        // The email address decides which one stays, so who may share it does not change. Otherwise it is
-        // the one that was there first.
-        const isNewer = older.email !== details.email && newer.email === details.email;
+        // An anonymous contact never stays. Then the email address decides, so who may share it does not
+        // change. Otherwise it is the one that was there first.
+        const isNewer =
+          older.known === newer.known
+            ? older.email !== details.email && newer.email === details.email
+            : newer.known;
         const [stays, goes] = isNewer ? [newer, older] : [older, newer];
         const ids = { oldId: goes.id, contactId: stays.id };
 
         // What happened, as the contact that stays saw it.
         const happened = {
           ...{ main: {}, fields: {}, merged: titleOf(goes) },
+          ...(!goes.known && { wasAnonymous: true }),
           notKept: { main: {}, fields: {} },
         } as ContactChanges & Required<Pick<ContactChanges, 'main' | 'fields' | 'notKept'>>;
         const { notKept } = happened;

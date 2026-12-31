@@ -23,6 +23,8 @@ import {
 } from '../../../server/src/campaign-content.ts';
 import type { FollowedEmail } from '../../../server/src/campaign-responses.ts';
 import { newId } from '../emails/draft.ts';
+import { BrokenSegments } from '../segments/broken-segments.tsx';
+import { segmentWords } from '../segments/words.ts';
 import { sure } from '../sure.ts';
 import { useCampaign, type OwnTools } from './context.ts';
 import { eventWords } from './event-words.ts';
@@ -199,6 +201,7 @@ const plugin = 'plugin/';
  */
 export function UntilFields({ settings, onChange, tools }: Props<UntilSettings>) {
   const text = useWords(waitWords);
+  const { misses } = useWords(segmentWords);
   const own = useWords(campaignWords);
   const { choices } = useCampaign();
   const { amount, unit } = settings;
@@ -286,16 +289,22 @@ export function UntilFields({ settings, onChange, tools }: Props<UntilSettings>)
         </>
       )}
       {settings.for === 'segment' && (
-        <ChoiceField
-          label={own.segment}
-          hint={text.segmentHint}
-          placeholder={own.chooseSegment}
-          options={named(tools.segments)}
-          value={
-            tools.segments.some(({ id }) => id === settings.segment) ? sure(settings.segment) : ''
-          }
-          onChange={(segment) => onChange({ segment })}
-        />
+        <>
+          <ChoiceField
+            label={own.segment}
+            hint={text.segmentHint}
+            placeholder={own.chooseSegment}
+            options={tools.segments.map(({ id, name, broken }) => ({
+              ...{ value: id, label: name },
+              ...(broken && { detail: misses }),
+            }))}
+            value={
+              tools.segments.some(({ id }) => id === settings.segment) ? sure(settings.segment) : ''
+            }
+            onChange={(segment) => onChange({ segment })}
+          />
+          <BrokenSegments segments={tools.segments} chosen={[settings.segment]} />
+        </>
       )}
       {settings.for === 'page' && (
         <>

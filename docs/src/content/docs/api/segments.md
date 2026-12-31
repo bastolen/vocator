@@ -125,3 +125,8 @@ before `rulesChangedAt`, or `null` for a new segment.
 Who is in a segment can give away what is in a sensitive field. So without the permission **See sensitive fields**,
 a segment with a rule about one is `closed` for the app. It gets the name and the numbers, and not the rules or the people. It
 cannot change such a segment either.
+
+## Delete a segment
+
+`DELETE /segments/{id}` puts a segment in the [bin](../use/bin.md#segments). People can restore it there for 30 days. For
+the API it is gone right away.

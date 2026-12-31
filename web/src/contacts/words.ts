@@ -13,14 +13,16 @@ const en = {
   noneFoundText: 'Check the spelling, or search for a part of the name or email address.',
   clearSearch: 'Clear search',
   columns: 'Columns',
-  showAnonymous: 'Show anonymous visitors',
-  anonymous: 'Anonymous visitor',
+  showAnonymous: 'Show anonymous contacts',
+  anonymous: 'Anonymous contact',
   added: 'Added',
   lastActivity: 'Last activity',
   noActivity: 'No activity yet',
 
   // A contact
   newContact: 'New contact',
+  /** The same on a narrow phone, next to the title. */
+  newShort: 'New',
   editContact: 'Edit contact',
   add: 'Add contact',
   addedNow: (name: string) => `${name} is added`,
@@ -65,6 +67,16 @@ const en = {
   goneText: 'It was deleted, or your role does not let you see it.',
   toContacts: 'Go to contacts',
 
+  isAnonymous: 'This contact is anonymous.',
+  isAnonymousText:
+    'It gets no emails and is in no segment or campaign. With an email address or external ID it becomes a normal contact.',
+  mergeWith: 'Merge with a contact',
+  mergeWithText: (name: string) =>
+    `Choose who ${name} is. On the next page you see both, and choose what stays.`,
+  mergeInto: 'Contact',
+  mergePlaceholder: 'Search by name or email address',
+  mergeNext: 'Next',
+
   deleteVisits: 'Delete website visits',
   deleteVisitsQuestion: (name: string) => `Delete the website visits of ${name}?`,
   deleteVisitsText:
@@ -86,13 +98,14 @@ const nl: typeof en = {
   noneFoundText: 'Controleer de spelling, of zoek op een deel van de naam of het e-mailadres.',
   clearSearch: 'Zoekopdracht wissen',
   columns: 'Kolommen',
-  showAnonymous: 'Anonieme bezoekers tonen',
-  anonymous: 'Anonieme bezoeker',
+  showAnonymous: 'Anonieme contacten tonen',
+  anonymous: 'Anoniem contact',
   added: 'Toegevoegd',
   lastActivity: 'Laatste activiteit',
   noActivity: 'Nog geen activiteit',
 
   newContact: 'Nieuw contact',
+  newShort: 'Nieuw',
   editContact: 'Contact bewerken',
   add: 'Contact toevoegen',
   addedNow: (name) => `${name} is toegevoegd`,
@@ -136,6 +149,16 @@ const nl: typeof en = {
   gone: 'Dit contact is hier niet',
   goneText: 'Het is verwijderd, of je rol laat het je niet zien.',
   toContacts: 'Naar contacten',
+
+  isAnonymous: 'Dit contact is anoniem.',
+  isAnonymousText:
+    'Het krijgt geen e-mails en zit niet in segmenten of campagnes. Met een e-mailadres of extern ID wordt het een gewoon contact.',
+  mergeWith: 'Samenvoegen met een contact',
+  mergeWithText: (name) =>
+    `Kies wie ${name} is. Op de volgende pagina zie je beide, en kies je wat blijft.`,
+  mergeInto: 'Contact',
+  mergePlaceholder: 'Zoek op naam of e-mailadres',
+  mergeNext: 'Volgende',
 
   deleteVisits: 'Websitebezoeken verwijderen',
   deleteVisitsQuestion: (name) => `Websitebezoeken van ${name} verwijderen?`,

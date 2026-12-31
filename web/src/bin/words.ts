@@ -43,11 +43,40 @@ const en = {
   eraseText: 'It goes away with everything that belongs to it.',
   noUndo: 'You cannot undo this.',
   inBin: 'In the bin',
+  addressQuestion: (name: string) => `Restore ${name} with another address?`,
+  addressTaken: (address: string) =>
+    `Another landing page has the address ${address} now. So this one gets a number behind its address, and it is not published. You can choose another address and publish it again.`,
   kinds: {
     email: {
       ...{ title: 'Email', the: 'the email', one: 'email', other: 'emails' },
       erase:
         'The draft, all versions and the results go away. The timeline of contacts still shows what they got. Links that you fixed after sending open their old address again.',
+    },
+    form: {
+      ...{ title: 'Form', the: 'the form', one: 'form', other: 'forms' },
+      erase:
+        'The draft, the published version and all entries go away. The contacts stay, and so does what the form changed in them.',
+    },
+    page: {
+      ...{ title: 'Landing page', the: 'the landing page' },
+      ...{ one: 'landing page', other: 'landing pages' },
+      erase: 'The draft, the published version and the views go away.',
+    },
+    campaign: {
+      ...{ title: 'Campaign', the: 'the campaign', one: 'campaign', other: 'campaigns' },
+      erase: 'All versions and the results go away. The timeline of contacts stays.',
+    },
+    segment: {
+      ...{ title: 'Segment', the: 'the segment', one: 'segment', other: 'segments' },
+      erase: 'The rules go away, and so does who was in it and when. The contacts themselves stay.',
+    },
+    pattern: {
+      ...{ title: 'Pattern', the: 'the pattern', one: 'pattern', other: 'patterns' },
+      erase: 'Whatever has its blocks keeps them as normal blocks.',
+    },
+    theme: {
+      ...{ title: 'Theme', the: 'the theme', one: 'theme', other: 'themes' },
+      erase: 'Its templates and patterns go away. What uses this theme keeps its look.',
     },
     template: {
       ...{ title: 'Template', the: 'the template', one: 'template', other: 'templates' },
@@ -91,11 +120,41 @@ const nl: typeof en = {
   eraseText: 'Alles wat erbij hoort, verdwijnt ook.',
   noUndo: 'Je kunt dit niet ongedaan maken.',
   inBin: 'In de prullenbak',
+  addressQuestion: (name) => `${name} terugzetten met een ander adres?`,
+  addressTaken: (address) =>
+    `Een andere landingspagina heeft nu het adres ${address}. Daarom krijgt deze een nummer achter het adres, en is de pagina niet gepubliceerd. Je kunt een ander adres kiezen en de pagina opnieuw publiceren.`,
   kinds: {
     email: {
       ...{ title: 'E-mail', the: 'de e-mail', one: 'e-mail', other: 'e-mails' },
       erase:
         'Het concept, alle versies en de resultaten verdwijnen. In de tijdlijn van contacten blijft staan wat ze kregen. Links die je na het versturen hebt hersteld, openen weer hun oude adres.',
+    },
+    form: {
+      ...{ title: 'Formulier', the: 'het formulier', one: 'formulier', other: 'formulieren' },
+      erase:
+        'Het concept, de gepubliceerde versie en alle inzendingen verdwijnen. De contacten blijven, met wat het formulier bij hen heeft gewijzigd.',
+    },
+    page: {
+      ...{ title: 'Landingspagina', the: 'de landingspagina' },
+      ...{ one: 'landingspagina', other: 'landingspagina’s' },
+      erase: 'Het concept, de gepubliceerde versie en de weergaven verdwijnen.',
+    },
+    campaign: {
+      ...{ title: 'Campagne', the: 'de campagne', one: 'campagne', other: 'campagnes' },
+      erase: 'Alle versies en de resultaten verdwijnen. De tijdlijn van contacten blijft.',
+    },
+    segment: {
+      ...{ title: 'Segment', the: 'het segment', one: 'segment', other: 'segmenten' },
+      erase: 'De regels verdwijnen, en ook wie er wanneer in zat. De contacten zelf blijven.',
+    },
+    pattern: {
+      ...{ title: 'Patroon', the: 'het patroon', one: 'patroon', other: 'patronen' },
+      erase: 'Waar de blokken ervan staan, blijven ze staan als gewone blokken.',
+    },
+    theme: {
+      ...{ title: 'Thema', the: 'het thema', one: 'thema', other: 'thema’s' },
+      erase:
+        'De templates en patronen ervan verdwijnen. Wat dit thema gebruikt, houdt dezelfde opmaak.',
     },
     template: {
       ...{ title: 'Template', the: 'de template', one: 'template', other: 'templates' },

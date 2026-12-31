@@ -54,7 +54,7 @@ export function findField(fields: MergeFieldName[], words: string) {
 
 /** Something that is written as a field, also when nobody knows it now. */
 const isWhole = (name: string) =>
-  /^(event:[\w.-]+|[a-z][a-z0-9-]*:[a-z][a-z0-9_]*(\.value)?)$/.test(name);
+  /^(event:[\w.-]+|contact:vocatorId|[a-z][a-z0-9-]*:[a-z][a-z0-9_]*(\.value)?)$/.test(name);
 
 /** The longest text for when a field is empty. */
 const most = 200;

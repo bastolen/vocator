@@ -8,6 +8,7 @@ import type { RuleGroup } from '../../../server/src/rules.ts';
 import { FormScreen, useKeepTyped } from '../form-screen.tsx';
 import { lastAddress } from '../list-address.ts';
 import { useCloseOver } from '../over.ts';
+import { useFilledIn } from '../search/filled-in.ts';
 import { useTask } from '../use-task.ts';
 import { words } from '../words.ts';
 import { segmentWords } from './words.ts';
@@ -87,9 +88,10 @@ export function NewSegment({ asPage }: { asPage?: boolean }) {
   const back = lastAddress('/segments');
   const close = useCloseOver(back);
   const mayEdit = useUser().may('segments.edit');
-  const [name, setName] = useState('');
+  const given = useFilledIn('/segments/new');
+  const [name, setName] = useState(given);
   const [description, setDescription] = useState('');
-  const typed = useKeepTyped(Boolean(name.trim() || description.trim()));
+  const typed = useKeepTyped(Boolean(name.trim() !== given || description.trim()));
   const { busy, run, problem } = useTask();
   if (!mayEdit) {
     return (

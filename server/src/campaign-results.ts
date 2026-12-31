@@ -404,11 +404,12 @@ async function findGivingAway(
     );
 }
 
-async function check(db: Kysely<Database>, id: string) {
+export async function check(db: Kysely<Database>, id: string) {
   const found = await db
     .selectFrom('campaigns')
     .select('id')
     .where('id', '=', id)
+    .where('deletedAt', 'is', null)
     .executeTakeFirst();
   if (!found) {
     throw fail(404, 'This campaign does not exist.', 'no-campaign');
