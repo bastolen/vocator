@@ -137,6 +137,7 @@ test('every tool adds what someone asks for, and leaves the rest alone', async (
       'website-views',
       'website-visits',
       'campaigns',
+      'categories',
       'dashboard',
     ],
   ]);
