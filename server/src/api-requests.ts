@@ -31,6 +31,11 @@ const App = z.object({
     .describe('The user that the app acts for, with OAuth.'),
   perMinute: z.int().describe('How many requests the app can send in a minute.'),
   expiresAt: z.iso.datetime().nullable().describe('When the app stops working, if it does.'),
+  testMode: z
+    .boolean()
+    .describe(
+      'Whether test mode is on. Only addresses that an administrator allows get email then. An app cannot change this.',
+    ),
 });
 
 /** The requests of Vocator itself. Plugins add theirs with `addApiRequest`, in the same way. */
@@ -52,6 +57,7 @@ export const coreRequests = (
         user: null,
         perMinute: 6000,
         expiresAt: null,
+        testMode: false,
       },
     },
     async run({ app, db }) {
@@ -64,6 +70,7 @@ export const coreRequests = (
       return {
         ...{ id, name, permissions, perMinute, expiresAt: expiresAt?.toISOString() ?? null },
         user: user ? { id: user.id, name: user.name, email: user.email } : null,
+        testMode: (await tools.testMode?.current())?.isOn ?? false,
       };
     },
   }),

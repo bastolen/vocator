@@ -126,7 +126,10 @@ const en = {
     'link-changed': 'Someone else fixed this link in the meantime. Reload the page to see it.',
     'link-in-pattern': 'This link is in a synced pattern, so it cannot be fixed yet.',
     'link-tag': 'You can only use merge tags that are in the email that was sent.',
-    'link-field': 'A merge tag can only come after the domain, as in https://example.com/?name=',
+    'link-field':
+      'A merge tag cannot be a part of the domain. Put it at the very start, or after the domain, as in https://example.com/?name=',
+    'link-default':
+      'Write a default web address after the |, as in {{contact:website|https://example.com}}',
     'link-wrong': 'Give the full address of a website, such as https://example.com',
     'no-broadcast': 'This broadcast does not exist.',
     'moment-past': 'Choose a moment that is still to come.',
@@ -181,6 +184,8 @@ const en = {
     'no-email-codes': 'This account cannot use codes by email.',
     'too-many-emails': 'Too many codes were sent. Try again in 15 minutes.',
     'not-sent': 'The email could not be sent. Try again later.',
+    'test-mode':
+      'Test mode is on, and this address is not allowed. An administrator can add it to the list.',
     'bulk-changed': 'There are more or fewer contacts now. Check the number and try again.',
     'no-bulk-change': 'This change does not exist any more.',
     'no-format': 'The plugin for this kind of file does not run any more. Reload the page.',
@@ -553,6 +558,39 @@ const en = {
   network: 'Network',
   sending: 'Sending',
   defaults: 'Defaults',
+  testMode: 'Test mode',
+  testModeIntro:
+    'With test mode, only addresses that you allow get email. Campaigns and broadcasts run as usual.',
+  testModeBar: 'Test mode is on. Only allowed addresses get email.',
+  toTestMode: 'Test mode settings',
+  turnOnTest: 'Turn on test mode',
+  turnOnTestText:
+    'Everyone who works here sees that it is on. Invitations, new passwords and sign-in codes always go out.',
+  turnOffTest: 'Turn off test mode',
+  turnOffTestText:
+    'From then on, everyone can get email again. What was held back is not sent afterwards.',
+  turnOn: 'Turn on',
+  turnOff: 'Turn off',
+  stillRunning: (campaigns: string, broadcasts: string) =>
+    `Live campaigns: ${campaigns}. Broadcasts that still have to go out: ${broadcasts}.`,
+  pauseFirst: 'Pause them first',
+  pauseFirstHint:
+    'You then start each of them again yourself. Without this, they go on for real people.',
+  testAddresses: 'Allowed addresses',
+  testAddressesHint:
+    'An email address, a domain such as example.com, or *.example.com for its subdomains. With an empty list, nobody gets email.',
+  testAddress: (number: string) => `Address ${number}`,
+  addTestAddress: 'Add an address',
+  notTestAddress: 'Fill in an email address or a domain, such as ada@example.com or example.com',
+  noTestAddresses: 'Nobody',
+  testData: 'Data to other systems',
+  testDataNote: 'What campaigns and plugins send in test mode',
+  testDataLabel: 'Also send data to other systems',
+  testDataHint:
+    'Only to the allowed hosts. Without this, nothing goes to other systems in test mode.',
+  testDataOn: 'Goes to the allowed hosts',
+  testDataOff: 'Not sent',
+  reasonTestMode: 'change test mode',
   tracking: 'Tracking',
   formSettingsIntro: 'What counts for all your forms.',
   limits: 'Limits',
@@ -1099,7 +1137,9 @@ const nl: typeof en = {
       'Deze link staat in een gesynchroniseerd patroon, dus je kunt hem nog niet herstellen.',
     'link-tag': 'Je kunt alleen merge tags gebruiken die in de verstuurde e-mail staan.',
     'link-field':
-      'Een merge tag kan alleen na het domein komen, zoals in https://example.com/?naam=',
+      'Een merge tag kan geen deel van het domein zijn. Zet hem helemaal vooraan, of na het domein, zoals in https://example.com/?naam=',
+    'link-default':
+      'Schrijf een standaard webadres na de |, zoals in {{contact:website|https://example.com}}',
     'link-wrong': 'Geef het volledige adres van een website, zoals https://example.com',
     'no-broadcast': 'Deze broadcast bestaat niet.',
     'moment-past': 'Kies een moment dat nog moet komen.',
@@ -1159,6 +1199,8 @@ const nl: typeof en = {
     'no-email-codes': 'Dit account kan geen codes per e-mail gebruiken.',
     'too-many-emails': 'Er zijn te veel codes verstuurd. Probeer het over 15 minuten opnieuw.',
     'not-sent': 'De e-mail kon niet worden verstuurd. Probeer het later opnieuw.',
+    'test-mode':
+      'De testmodus staat aan, en dit adres is niet toegestaan. Een beheerder kan het aan de lijst toevoegen.',
     'bulk-changed':
       'Er zijn nu meer of minder contacten. Controleer het aantal en probeer het opnieuw.',
     'no-bulk-change': 'Deze wijziging bestaat niet meer.',
@@ -1545,6 +1587,39 @@ const nl: typeof en = {
   network: 'Netwerk',
   sending: 'Verzenden',
   defaults: 'Standaarden',
+  testMode: 'Testmodus',
+  testModeIntro:
+    'In de testmodus krijgen alleen adressen die je toestaat e-mail. Campagnes en broadcasts lopen gewoon door.',
+  testModeBar: 'De testmodus staat aan. Alleen toegestane adressen krijgen e-mail.',
+  toTestMode: 'Instellingen van de testmodus',
+  turnOnTest: 'Testmodus aanzetten',
+  turnOnTestText:
+    'Iedereen die hier werkt, ziet dat hij aan staat. Uitnodigingen, nieuwe wachtwoorden en inlogcodes worden altijd verstuurd.',
+  turnOffTest: 'Testmodus uitzetten',
+  turnOffTestText:
+    'Vanaf dan kan iedereen weer e-mail krijgen. Wat is tegengehouden, wordt niet alsnog verstuurd.',
+  turnOn: 'Aanzetten',
+  turnOff: 'Uitzetten',
+  stillRunning: (campaigns, broadcasts) =>
+    `Live campagnes: ${campaigns}. Broadcasts die nog moeten worden verstuurd: ${broadcasts}.`,
+  pauseFirst: 'Eerst pauzeren',
+  pauseFirstHint:
+    'Je start ze daarna zelf één voor één weer. Zonder dit gaan ze door voor echte mensen.',
+  testAddresses: 'Toegestane adressen',
+  testAddressesHint:
+    'Een e-mailadres, een domein zoals voorbeeld.nl, of *.voorbeeld.nl voor de subdomeinen. Met een lege lijst krijgt niemand e-mail.',
+  testAddress: (number) => `Adres ${number}`,
+  addTestAddress: 'Adres toevoegen',
+  notTestAddress: 'Vul een e-mailadres of een domein in, zoals ada@voorbeeld.nl of voorbeeld.nl',
+  noTestAddresses: 'Niemand',
+  testData: 'Gegevens naar andere systemen',
+  testDataNote: 'Wat campagnes en plugins in de testmodus versturen',
+  testDataLabel: 'Ook gegevens naar andere systemen sturen',
+  testDataHint:
+    'Alleen naar de toegestane hosts. Zonder dit gaat er in de testmodus niets naar andere systemen.',
+  testDataOn: 'Gaan naar de toegestane hosts',
+  testDataOff: 'Worden niet verstuurd',
+  reasonTestMode: 'de testmodus te wijzigen',
   tracking: 'Tracking',
   formSettingsIntro: 'Wat voor al je formulieren geldt.',
   limits: 'Limieten',

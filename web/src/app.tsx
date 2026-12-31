@@ -96,11 +96,13 @@ import { SecurityPage } from './settings/security-page.tsx';
 import { ServerPage } from './settings/server-page.tsx';
 import { SettingsIndex, SettingsMenu } from './settings/settings-menu.tsx';
 import { Moved, movedSettings, useSettings } from './settings/settings-pages.tsx';
+import { TestModePage } from './settings/test-mode-page.tsx';
 import { ThemesPage } from './settings/themes-page.tsx';
 import { TrackingPage } from './settings/tracking-page.tsx';
 import { UsersPage } from './settings/users-page.tsx';
 import { sure } from './sure.ts';
 import { otherwise, TerminalContext } from './terminal.ts';
+import { TestModeBar } from './test-mode-bar.tsx';
 import { useLogOut } from './use-log-out.ts';
 import { isOneScreen, useMenu } from './use-menu.ts';
 import { usePhone } from './use-phone.ts';
@@ -138,7 +140,7 @@ export interface Plugin {
 export function App() {
   return (
     <WithSession>
-      {({ user, setup, setupReopened, mode, canEmail, terminal }, reload) =>
+      {({ user, setup, setupReopened, mode, canEmail, testMode, terminal }, reload) =>
         user && setup && !setupReopened ? (
           <Leave to="/auth/setup" />
         ) : user ? (
@@ -146,11 +148,16 @@ export function App() {
             <TerminalContext value={terminal ?? otherwise}>
               <Routes>
                 {/* Someone comes from another app here, so there is no menu to wander off with. */}
-                <Route path="/connect" element={<ConnectPage />} />
                 <Route
-                  path="*"
-                  element={<Workspace mode={mode} canEmail={canEmail} reload={reload} />}
+                  path="/connect"
+                  element={
+                    <>
+                      {testMode && <TestModeBar />}
+                      <ConnectPage />
+                    </>
+                  }
                 />
+                <Route path="*" element={<Workspace {...{ mode, canEmail, testMode, reload }} />} />
               </Routes>
             </TerminalContext>
           </UserContext>
@@ -166,10 +173,12 @@ export function App() {
 function Workspace({
   mode,
   canEmail,
+  testMode,
   reload,
 }: {
   mode: Mode | null;
   canEmail: boolean;
+  testMode: boolean;
   reload: () => void;
 }) {
   useSavedMode(mode);
@@ -209,6 +218,7 @@ function Workspace({
       <div data-app className="flex min-h-screen flex-col">
         <SkipLink to="content" />
         <ScreenName />
+        {testMode && <TestModeBar />}
         <div className="contents max-sm:hidden">
           <TopMenu
             logo={
@@ -370,6 +380,12 @@ function Workspace({
                           </>
                         )}
                         {user.admin && <Route path="/settings/server" element={<ServerPage />} />}
+                        {user.admin && (
+                          <Route
+                            path="/settings/email/test-mode"
+                            element={<TestModePage reloadSession={reload} />}
+                          />
+                        )}
                         {(user.admin || user.may('general.view')) && (
                           <Route path="/settings/server/network" element={<NetworkPage />} />
                         )}

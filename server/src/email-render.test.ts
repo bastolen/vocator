@@ -9,10 +9,13 @@ import {
   type Part,
 } from './email-content.ts';
 import {
+  addressOf,
   fill,
   fillHtml,
   fillSubject,
   findMistake,
+  linkName,
+  linksIn,
   render,
   toMjml,
   type Pieces,
@@ -98,8 +101,11 @@ test('a merge tag in the address of a link is encoded, and never changes the web
   const problemOf = (link: string) =>
     findProblems(email([{ id: 'a', type: 'button', text: [text('Join')], link }]))[0]?.problem;
   for (const bad of [
-    '{{contact:email}}',
     'https://{{contact:first_name}}.example.com/',
+    'https://{{contact:first_name|example.com}}',
+    '{{contact:first_name|https://example.com}}.example.com',
+    '{{contact:first_name|https://example.com}}{{contact:last_name}}',
+    '{{email:view_online_link}}/more',
     'https://example.com{{contact:first_name}}',
     'https://example.com\\{{contact:first_name}}',
     'mailto:{{contact:email}}',
@@ -107,8 +113,80 @@ test('a merge tag in the address of a link is encoded, and never changes the web
   ]) {
     expect([bad, problemOf(bad)]).toEqual([bad, 'link-field']);
   }
+  for (const bad of ['', '|', '|none', '|javascript:alert(1)', '|https://ada@example.com']) {
+    expect([bad, problemOf(`{{contact:site${bad}}}/offer`)]).toEqual([bad, 'link-default']);
+  }
+  expect(problemOf('{{contact:site|https://example.com}}?a={{town}}')).toBe('tag');
   expect(problemOf('https://example.com/{{town}}')).toBe('tag');
   expect(problemOf('example.com')).toBe('link');
+});
+
+test('a merge tag can say to which website a link goes', async () => {
+  const site = '{{contact:site|https://example.com/all}}';
+  const link = `${site}/offer?name={{contact:first_name|there}}`;
+  const blocks: Block[] = [
+    { id: 'a', type: 'button', text: [text('Go')], link },
+    { id: 'b', type: 'text', lines: [line({ type: 'text', text: 'Here', link: site })] },
+  ];
+  const content = { ...email(blocks), utm: { source: 'news' } };
+  expect(findProblems(content)).toEqual([]);
+  const coded = { ...content, mjml: await toMjml(content) };
+  expect(findProblems(coded)).toEqual([]);
+
+  for (const { html, plain } of [await render(content), await render(coded)]) {
+    expect([...new Set(linksIn({ html, plain }).map(linkName))]).toEqual([link, site]);
+    const goes = (site?: string) => {
+      const person = { 'contact:site': site, 'contact:first_name': 'Ada & Bo' };
+      const [button, words] = linksIn({ html, plain }).map((link) => addressOf(link, person));
+      expect(fillHtml(html, person)).toContain(`href="${button?.replaceAll('&', '&#38;')}"`);
+      return [button, words];
+    };
+    const end = 'name=Ada%20%26%20Bo&utm_source=news';
+    expect(goes('shop.example')).toEqual([
+      `https://shop.example/offer?${end}`,
+      'https://shop.example/?utm_source=news',
+    ]);
+    // What is in the address of this person stays.
+    expect(goes('https://shop.example/nl?id=7&utm_source=shop#top')).toEqual([
+      'https://shop.example/nl/offer?id=7&utm_source=shop&name=Ada%20%26%20Bo#top',
+      'https://shop.example/nl?id=7&utm_source=shop#top',
+    ]);
+    for (const bad of [undefined, ' ', 'none', 'javascript:alert(1)', 'https://a:b@shop.example']) {
+      expect(goes(bad)).toEqual([
+        `https://example.com/all/offer?${end}`,
+        'https://example.com/all?utm_source=news',
+      ]);
+    }
+  }
+});
+
+test('code has the same rules for a merge tag in a link', async () => {
+  const code = (link: string) => ({
+    ...email([]),
+    mjml: `<mjml><mj-body><mj-section><mj-column><mj-button href="${link}">Go</mj-button></mj-column></mj-section></mj-body></mjml>`,
+  });
+  const problemOf = (link: string) => findProblems(code(link))[0];
+  const without = '{{contact:site}}/offer';
+  expect(problemOf(without)).toEqual({ at: 'mjml', problem: 'link-default', detail: without });
+  for (const bad of ['https://{{contact:site}}', '{{contact:site|https://example.com}}.nl']) {
+    expect(problemOf(bad)).toEqual({ at: 'mjml', problem: 'link-field', detail: bad });
+  }
+  for (const good of [
+    '{{ contact:site | example.com }}?a=1&amp;b={{contact:first_name}}',
+    'https://example.com/{{contact:first_name}}',
+    'mailto:{{contact:email}}',
+    '{{email:view_online_link}}',
+    '#',
+  ]) {
+    expect([good, problemOf(good)]).toEqual([good, undefined]);
+  }
+  // One from before still opens the address that someone has.
+  const { html } = await render(code(without));
+  expect(fillHtml(html, { 'contact:site': 'shop.example' })).toContain(
+    'href="https://shop.example/offer"',
+  );
+  const view = await render(code('{{email:view_online_link}}'));
+  expect(linksIn(view)).toEqual([]);
 });
 
 test('nothing that someone writes becomes a tag, also not one of MJML', async () => {
@@ -541,7 +619,8 @@ test('UTM tags also come behind links in code that someone wrote in another way'
     'href="https://example.com/two?a=1&b=2&utm_source=news#top"',
     '"https://example.com/three?name=friend&utm_source=news"',
     'href="https://example.com/four?utm_source=news"',
-    'href="noor@example.com"',
+    // Not the address of a website, and without a default one.
+    'href=""',
     'href="mailto:noor@example.com"',
     'href="tel:+31201234567"',
     'href="#top"',

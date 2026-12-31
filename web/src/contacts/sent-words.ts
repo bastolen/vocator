@@ -40,6 +40,8 @@ const en = {
   } satisfies Events as Events,
   opened: (email: string) => `Email ${email} opened`,
   clicked: (email: string) => `Clicked a link in email ${email}`,
+  /** In front of the address. */
+  openedAddress: 'Opened',
   checked: (email: string) => `Links in email ${email} checked automatically`,
   checkedText: (count: number, shown: string) =>
     plural('en', count, {
@@ -94,6 +96,7 @@ const en = {
     blocked: 'This person is on do not contact.',
     bounced: 'Emails do not arrive at this address.',
     enough: 'This person already got the most marketing emails for now.',
+    'test-mode': 'Not sent, because test mode is on.',
   } satisfies Problems as Problems,
 };
 
@@ -139,6 +142,7 @@ const nl: typeof en = {
   },
   opened: (email) => `E-mail ${email} geopend`,
   clicked: (email) => `Op een link in e-mail ${email} geklikt`,
+  openedAddress: 'Geopend:',
   checked: (email) => `Links in e-mail ${email} automatisch gecontroleerd`,
   checkedText: (count, shown) =>
     plural('nl', count, {
@@ -192,6 +196,7 @@ const nl: typeof en = {
     blocked: 'Deze persoon staat op niet contacteren.',
     bounced: 'E-mails komen niet aan op dit adres.',
     enough: 'Deze persoon kreeg voorlopig al het maximale aantal marketingmails.',
+    'test-mode': 'Niet verstuurd, omdat de testmodus aan staat.',
   },
 };
 

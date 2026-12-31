@@ -127,6 +127,7 @@ export function useSettings() {
               to: '/settings/email/defaults',
               title: text.defaults,
             },
+            admin && { to: '/settings/email/test-mode', title: text.testMode },
           ),
         },
         {

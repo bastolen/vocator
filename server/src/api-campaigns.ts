@@ -73,6 +73,7 @@ const Results = z.object({
             id: z.uuid().nullable(),
             sent: Count,
             notSent: Count,
+            heldByTestMode: Count.describe('Test mode held these back. They are not in `notSent`.'),
             opened: Count.nullable().describe('Empty when Vocator does not follow who opens it.'),
             clicked: Count.nullable().describe('Empty when Vocator does not follow clicks.'),
             unsubscribed: Count,
@@ -201,6 +202,7 @@ export const campaignRequests = (tools: ApiTools): Record<string, ApiRequest> =>
             ...{ id: 'thanks', type: 'email', done: 512, waiting: 0, failed: 0, paths: [] },
             email: {
               ...{ id: '0199f1e1-0c4d-7f0a-b3a5-6d1c9e2f8a77', sent: 508, notSent: 4 },
+              heldByTestMode: 0,
               ...{ opened: 301, clicked: 122, unsubscribed: 2 },
             },
           },
@@ -466,6 +468,7 @@ function toResults(
             ? {
                 id: (settings as { email?: string }).email ?? null,
                 ...{ sent: email?.sent ?? 0, notSent: email?.notSent ?? 0 },
+                heldByTestMode: email?.test ?? 0,
                 opened: email?.followsOpens ? email.opened : null,
                 clicked: email?.followsClicks ? email.clicked : null,
                 unsubscribed: email?.unsubscribed ?? 0,

@@ -65,6 +65,7 @@ import {
 
 import {
   linkProblem,
+  websiteField,
   type Block,
   type Columns,
   type Leaf,
@@ -522,8 +523,15 @@ export function TextColor({
   );
 }
 
-/** What an address is called in the text: without the start, and without its merge tags. */
+/**
+ * What an address is called in the text: without the start, and without its merge tags. When one says
+ * to which website it goes, that one is the text.
+ */
 export const shortLink = (href: string) => {
+  const website = websiteField(href);
+  if (website) {
+    return `{{${website.field}|${website.fallback}}}`;
+  }
   const [start] = href.split('{{', 1);
   return start === href
     ? href.replace(/^(mailto|tel):/, '')

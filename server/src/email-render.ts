@@ -22,6 +22,7 @@ import { drawTable, plainTable } from './email-blocks/table.ts';
 import {
   fieldId,
   fieldInText,
+  isOwnLink,
   wholeLink,
   leavesOf,
   stylesOf,
@@ -63,6 +64,7 @@ import { nowCalled } from './old-fields.ts';
 import { findOwnProblems, pluginBlocksIn, reasonOf, type PluginBlocks } from './plugin-blocks.ts';
 import { sure } from './sure.ts';
 import { tagLink } from './utm.ts';
+import { joinAddress, webAddress } from './web-address.ts';
 
 /** A part of an email in MJML. */
 export interface Node {
@@ -188,14 +190,16 @@ export async function render(content: Content, theme: Look = ownLook, media = no
     if (whole) {
       return put({ field: whole, fallback: '' });
     }
-    if (!isWebLink(link)) {
-      return link;
-    }
-    const number = links.length + 1;
+    // In code, the merge tags are places already.
     const filled = link.replace(fieldInText, (_, field: string, fallback = '') =>
       put({ field, fallback: fallback.trim() }),
     );
-    const place = `${mark}:${places.push({ number, address: cut(filled), utm }) - 1};`;
+    const address = cut(filled);
+    if (!isWebLink(link) && !websiteIn(address)) {
+      return link;
+    }
+    const number = links.length + 1;
+    const place = `${mark}:${places.push({ number, address, utm }) - 1};`;
     links.push({ link, place });
     return place;
   };
@@ -843,9 +847,27 @@ export const fill = (
     })
     .join('');
 
-/** Where a link goes for one person, with the UTM tags. */
-export const addressOf = ({ address, utm }: WebLink, person: Person | FillField): string =>
-  tagLink(fill(address, person, encodeURIComponent), utm);
+/** The merge tag that says to which website an address goes, if it starts with one. */
+export function websiteIn([first, second]: Pieces) {
+  const isField = typeof first === 'object' && 'field' in first && !isOwnLink(first.field);
+  const isGood = second === undefined || (typeof second === 'string' && /^[/?#]/.test(second));
+  return isField && isGood ? first : undefined;
+}
+
+/**
+ * Where a link goes for one person, with the UTM tags. When a merge tag says to which website, what
+ * this person has there is checked. Without a good address, the link goes to the default one.
+ */
+export function addressOf({ address, utm }: WebLink, person: Person | FillField): string {
+  const website = websiteIn(address);
+  if (!website) {
+    return tagLink(fill(address, person, encodeURIComponent), utm);
+  }
+  const { field, fallback } = website;
+  const start = webAddress(fill([{ field, fallback: '' }], person)) ?? webAddress(fallback);
+  const rest = fill(address.slice(1), person, encodeURIComponent);
+  return start ? tagLink(joinAddress(start, rest), utm) : '';
+}
 
 export const fillHtml = (
   pieces: Pieces,

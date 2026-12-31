@@ -83,6 +83,8 @@ out again. Look at them before you start the commands again.
 
 6. Put the lines back in your crontab. They are in `crontab.txt`.
 
+To try things out with the same data, [make a safe copy](safe-copy.md) instead.
+
 ## Move to another server
 
 This also works to change from Docker volumes to folders, or the other way around, in a new folder on the same server.

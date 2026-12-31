@@ -52,6 +52,7 @@ The newest entries are at the top, and you can filter on a person, a kind of ent
 - Apps that someone connected to their account or disconnected
 - Broadcasts that were started, planned, paused, continued or stopped
 - Changes to the most emails per second and the [frequency limit](email.md#frequency-limit), and to how Vocator sends [email](email.md), but not to what
+- [Test mode](email.md#test-mode) that was turned on or off, and changes to who can get email then
 - Plugins that were added, updated or removed
 - What [plugins](../plugins/activity.md) write down themselves
 

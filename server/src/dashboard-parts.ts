@@ -466,6 +466,10 @@ const whyPaused: Record<string, [en: string, nl: string]> = {
     'Too many people marked it as spam. The rest waits.',
     'Te veel mensen markeerden hem als spam. De rest wacht.',
   ],
+  'test-mode': [
+    'Test mode was turned off. It waits until you continue it.',
+    'De testmodus is uitgezet. Hij wacht tot je doorgaat.',
+  ],
 };
 
 /** Broadcasts that stopped before the end, also the ones whose page was closed. */
@@ -480,7 +484,7 @@ async function pausedBroadcasts({ db }: LoadTools): Promise<AttentionRow[]> {
     .limit(100)
     .execute();
   return paused.map(({ emailId, name, problem }) => {
-    const isBad = problem !== null && problem !== 'closed';
+    const isBad = problem !== null && !['closed', 'test-mode'].includes(problem);
     const [detail, nl] = whyPaused[problem ?? ''] ?? [
       isBad ? 'Something went wrong. The rest still waits.' : 'The rest still waits.',
       isBad ? 'Er ging iets mis. De rest wacht nog.' : 'De rest wacht nog.',

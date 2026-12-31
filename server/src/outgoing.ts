@@ -5,6 +5,7 @@ import { BlockList, isIP, type LookupFunction } from 'node:net';
 
 import { readHost } from './host-names.ts';
 import { sure } from './sure.ts';
+import type { TestMode } from './test-mode.ts';
 
 /**
  * Requests to an address that someone filled in, such as in a campaign. They only go to the hosts that an
@@ -69,7 +70,9 @@ export type OutgoingProblem =
   /** The host is allowed, but it points into the own network, and that IP address is not allowed. */
   | 'private'
   /** Nothing answered, or not in time. */
-  | 'offline';
+  | 'offline'
+  /** Test mode is on, so nothing goes to other systems. */
+  | 'test-mode';
 
 export class OutgoingError extends Error {
   problem: OutgoingProblem;
@@ -78,6 +81,14 @@ export class OutgoingError extends Error {
     super(message);
     this.problem = problem;
   }
+}
+
+/** Whether test mode is why it did not work. A plugin can have put an error of its own around it. */
+export function isStoppedByTest(error: unknown): boolean {
+  if (error instanceof OutgoingError) {
+    return error.problem === 'test-mode';
+  }
+  return error instanceof Error && error.cause !== undefined && isStoppedByTest(error.cause);
 }
 
 const portOf = ({ port, protocol }: URL) => port || (protocol === 'http:' ? '80' : '443');
@@ -235,3 +246,21 @@ export async function sendOutgoing(
   sent.end(content);
   return promise;
 }
+
+/** Sends the requests of campaigns and plugins to the hosts that are allowed, unless test mode is on. */
+export const createCallSystem =
+  (hosts: () => Promise<string[]>, testMode: Pick<TestMode, 'current'>) =>
+  async (request: OutgoingRequest) => {
+    const allowed = await hosts();
+    // What is wrong with the address counts in test mode too.
+    readAddress(request.address, allowed);
+    const { isOn, sendsData } = await testMode.current();
+    if (isOn && !sendsData) {
+      throw new OutgoingError(
+        'test-mode',
+        'Test mode is on, so Vocator sends nothing to other systems.',
+      );
+    }
+    return sendOutgoing(request, allowed);
+  };
+export type CallSystem = ReturnType<typeof createCallSystem>;

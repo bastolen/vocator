@@ -22,14 +22,14 @@ const { id, status } = await sendEmail({
 - With `once`, the same text never sends a second email. Use it when your code can run twice for one thing.
 - Call it after your own transaction, because an email cannot be taken back.
 
-| `status`  | What it means                                                                                      |
-| --------- | -------------------------------------------------------------------------------------------------- |
-| `sent`    | The mail service took it                                                                           |
-| `waiting` | It did not work now. Vocator [tries again](../install/commands.md#send-emails-that-wait) for a day |
-| `failed`  | It did not work, and `problem` says why                                                            |
-| `held`    | A plugin held it back, or the contact unsubscribed or is on do not contact                         |
-| `unclear` | Nobody knows whether it went out, so Vocator does not send it again                                |
-| `sending` | With the same `once`, another request is busy with it                                              |
+| `status`  | What it means                                                                                                |
+| --------- | ------------------------------------------------------------------------------------------------------------ |
+| `sent`    | The mail service took it                                                                                     |
+| `waiting` | It did not work now. Vocator [tries again](../install/commands.md#send-emails-that-wait) for a day           |
+| `failed`  | It did not work, and `problem` says why                                                                      |
+| `held`    | A plugin or [test mode](make.md#test-mode) held it back, or the contact unsubscribed or is on do not contact |
+| `unclear` | Nobody knows whether it went out, so Vocator does not send it again                                          |
+| `sending` | With the same `once`, another request is busy with it                                                        |
 
 ## Hold an email back
 
@@ -110,6 +110,10 @@ Vocator stops in those ten seconds, it does not run for that click.
 
 When someone [fixed the link](#fix-a-link) before the click, `opened` is the address that it went to. `link` is always the
 one in the email.
+
+`opened` is also there when the link starts with a merge tag, for [another website for each
+contact](../use/emails.md#a-website-for-each-contact). It is then the address that this person went to, without UTM tags.
+For a sensitive field, it is left out.
 
 ## Fix a link
 

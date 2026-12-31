@@ -99,7 +99,11 @@ const en = {
     'not-live': 'Did not start, because that campaign is not live',
     circle: 'Did not start, because campaigns started each other ten times in a row',
   },
-  told: { sent: 'Sent', 'no-owner': 'Nobody got an email, because there is no owner' },
+  told: {
+    sent: 'Sent',
+    'no-owner': 'Nobody got an email, because there is no owner',
+    'test-mode': 'Nothing was sent, because test mode is on',
+  },
   inTest: 'In a test, this step changes nothing and sends nothing.',
 };
 
@@ -196,7 +200,11 @@ const nl: typeof en = {
     'not-live': 'Niet gestart, omdat die campagne niet live is',
     circle: 'Niet gestart, omdat campagnes elkaar tien keer achter elkaar startten',
   },
-  told: { sent: 'Verstuurd', 'no-owner': 'Niemand kreeg een e-mail, omdat er geen eigenaar is' },
+  told: {
+    sent: 'Verstuurd',
+    'no-owner': 'Niemand kreeg een e-mail, omdat er geen eigenaar is',
+    'test-mode': 'Er is niets verstuurd, omdat de testmodus aan staat',
+  },
   inTest: 'In een test wijzigt en verstuurt deze stap niets.',
 };
 

@@ -18,7 +18,14 @@ import type { PluginRules } from './rule-query.ts';
 import { updateAll } from './segment-updates.ts';
 import { sure } from './sure.ts';
 import type { Json } from './testing-json.ts';
-import { createTestDatabase, makeTestApp, startVocator, testSecret, type Send } from './testing.ts';
+import {
+  createTestDatabase,
+  makeTestApp,
+  setTestMode,
+  startVocator,
+  testSecret,
+  type Send,
+} from './testing.ts';
 
 /**
  * The test plugin in `examples/test-plugin` uses everything that a plugin can add. The first tests
@@ -640,6 +647,14 @@ test('apps can send it every kind of request', async () => {
 test('it calls another system, only at a host that is allowed', async () => {
   expect(await own('/call', { address: `http://${hostOfSystem()}` })).toEqual({ status: 200 });
   expect((await own('/call', { address: 'https://example.com' })).problem).toContain('allowed');
+});
+
+test('it knows whether test mode is on, which also stops its requests', async () => {
+  expect(await own('/test-mode')).toEqual({ isOn: false, sendsData: true });
+  await setTestMode(admin, []);
+  expect(await own('/test-mode')).toEqual({ isOn: true, sendsData: false });
+  expect((await own('/call', { address: `http://${hostOfSystem()}` })).problem).toBeTruthy();
+  await setTestMode(admin, undefined, { pause: false });
 });
 
 test('its permissions decide who sees what, and emptying the log is in the activity', async () => {

@@ -352,6 +352,8 @@ const en = {
   pausedBy: (when: string, who: string) => `Paused since ${when} by ${who}.`,
   pausedItself: (when: string) => `Vocator paused this campaign on ${when}.`,
   pausedWhy: (runs: string) => `Within an hour, a step did not work for ${runs} runs.`,
+  pausedByTest:
+    'It paused because test mode was turned off, so that nobody gets an email by accident.',
   pausedText: 'Nobody goes on to a next step, and whoever would start now is kept.',
   continue: 'Continue',
   continueTitle: 'Continue this campaign?',
@@ -856,6 +858,8 @@ const nl: CampaignWords = {
   pausedBy: (when, who) => `Gepauzeerd sinds ${when} door ${who}.`,
   pausedItself: (when) => `Vocator heeft deze campagne gepauzeerd op ${when}.`,
   pausedWhy: (runs) => `Binnen een uur werkte een stap niet bij ${runs} doorlopen.`,
+  pausedByTest:
+    'Hij is gepauzeerd omdat de testmodus uitging, zodat niemand per ongeluk een e-mail krijgt.',
   pausedText: 'Niemand gaat verder naar een volgende stap, en wie nu zou beginnen, wordt bewaard.',
   continue: 'Hervatten',
   continueTitle: 'Deze campagne hervatten?',

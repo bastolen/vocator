@@ -14,6 +14,7 @@ import { createMail, openMailSettings, type Mail } from './mail.ts';
 import { createVault } from './secrets.ts';
 import { createSettings } from './settings.ts';
 import { openDatabase } from './start.ts';
+import { openTestMode } from './test-mode.ts';
 import { makeAdmin } from './users.ts';
 
 const help = `${describe('admin:create')}
@@ -74,7 +75,7 @@ export async function createAdmin(args: string[]) {
     const password = values.link ? undefined : await askPassword();
 
     const settings = createSettings(db, createVault(config.secret), config.env);
-    const mail = createMail(openMailSettings(settings, db));
+    const mail = createMail(openMailSettings(settings, db), openTestMode(settings));
     const auth = createAuth({ ...config, db, mail });
     const id = await makeAdmin(db, email, name);
     if (password) {
@@ -98,7 +99,11 @@ async function send(to: string, name: string, link: string, mail: Mail) {
     return;
   }
   try {
-    await mail.send({ to, ...(await emails().newPassword({ name, link, hours: 48 })) });
+    await mail.send({
+      to,
+      always: true,
+      ...(await emails().newPassword({ name, link, hours: 48 })),
+    });
     console.log(`It is also on its way to ${to}.`);
   } catch (error) {
     console.log(`Sending it to ${to} did not work: ${(error as Error).message}`);

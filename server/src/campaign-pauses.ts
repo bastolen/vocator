@@ -11,12 +11,14 @@ import { findPeople } from './notice-people.ts';
 import { sure } from './sure.ts';
 
 /** At which step a campaign paused by itself. */
-export interface PauseReason {
+export interface FailedStep {
   version: number;
   step: string;
   /** For how many runs it did not work in the last hour. */
   failed: number;
 }
+/** With `testMode`, it paused because test mode ended. */
+export type PauseReason = FailedStep | { testMode: true };
 
 /** A step has to fail for this many runs, and for more than half of them, before a campaign pauses. */
 export const manyFailed = 20;
@@ -71,7 +73,7 @@ export async function pauseWhenManyFail(db: Kysely<Database>, { campaignId, vers
       .select('number')
       .where('id', '=', versionId)
       .executeTakeFirstOrThrow();
-    const reason: PauseReason = { version: number, step, failed };
+    const reason: FailedStep = { version: number, step, failed };
     await transaction
       .updateTable('campaigns')
       .set({ pausedAt: sql`now()`, pausedBy: null, pauseUntold: true })

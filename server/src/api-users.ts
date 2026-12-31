@@ -118,7 +118,7 @@ export const userRequests = (tools: ApiTools): Record<string, ApiRequest> => ({
       afterwards(async () => {
         const link = await auth.createPasswordLink(id);
         const message = await emails(language).invitation({ name, link, from: app.name });
-        await mail.send({ to: email, ...message });
+        await mail.send({ to: email, always: true, ...message });
       });
       return oneUser(db, id);
     },

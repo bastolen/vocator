@@ -9,7 +9,7 @@ import { formAfter, formTexts, type FormBlock } from './form-content.ts';
 import { createVisits } from './form-visits.ts';
 import type { Failure } from './mail.ts';
 import type { Json } from './testing-json.ts';
-import { createTestDatabase, startVocator, testSecret, type Send } from './testing.ts';
+import { createTestDatabase, setTestMode, startVocator, testSecret, type Send } from './testing.ts';
 
 const { db, drop } = await createTestDatabase();
 const mails: (Email & { to: string })[] = [];
@@ -198,7 +198,7 @@ test('the results say what the runs did, where they are and what the email did',
   });
   expect(found.emails).toEqual({
     email: {
-      ...{ sent: 2, notSent: 0, followsClicks: 2, followsOpens: 2 },
+      ...{ sent: 2, notSent: 0, test: 0, followsClicks: 2, followsOpens: 2 },
       ...{ clicked: 1, opened: 0, unsubscribed: 0 },
     },
   });
@@ -283,4 +283,13 @@ test('nobody learns the value of a sensitive field from where someone is', async
   expect(await seen('')).toMatchObject([{ contact: { name: email }, hidden: true, step: null }]);
   const nobody = await vocator.logInWithRole({ 'campaigns.view': 'all' });
   expect((await nobody(`${path}/${id}/people`)).status).toBe(403);
+});
+
+test('an email that test mode held back is counted apart', async () => {
+  await setTestMode(admin, []);
+  const { id } = await start([step('email', 'email', { email: await addEmail() })]);
+  await run();
+  const { emails } = await results(id);
+  await setTestMode(admin, undefined, { pause: false });
+  expect(emails.email).toMatchObject({ sent: 0, notSent: 0, test: 1 });
 });

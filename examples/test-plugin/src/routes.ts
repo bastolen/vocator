@@ -245,6 +245,14 @@ export function addRoutes(vocator: PluginContext, give: Give) {
     }
   });
 
+  router.get(
+    '/test-mode',
+    allow('test-plugin.view', { reach: false }),
+    async (_request, response) => {
+      response.json(await vocator.readTestMode());
+    },
+  );
+
   router.get('/emails', allow('test-plugin.mail.view'), async (_request, response) => {
     const emails = await db
       .selectFrom('testPluginEmails')

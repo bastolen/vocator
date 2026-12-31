@@ -30,6 +30,7 @@ import { takePath } from './campaign-work.ts';
 import { noContact } from './contacts.ts';
 import { mayEmail } from './email-limits.ts';
 import { fieldsIn, fill, fillHtml, fillSubject } from './email-render.ts';
+import { notInTestMode } from './emails.ts';
 import { fail } from './errors.ts';
 import { findNewestHtml } from './finished-html.ts';
 import type { FormContent } from './form-content.ts';
@@ -281,6 +282,7 @@ export function addTestRoutes(router: Router, options: Options) {
         return { ...done, ...words, ...(said?.path !== undefined && { path: said.path }) };
       }
 
+      /** Sends the email of a step to who runs the test, or says what is in the way. */
       async function testEmail({ email }: EmailSettings): Promise<TestDone['email']> {
         const made = await makeEmail(user, contactId, email, context);
         const shown = user.may('emails.view') ? { subject: made.subject, hides: made.hides } : {};
@@ -304,6 +306,9 @@ export function addTestRoutes(router: Router, options: Options) {
           .select('email')
           .where('id', '=', user.id)
           .executeTakeFirstOrThrow();
+        if (!(await mail.mayReach(to))) {
+          throw notInTestMode();
+        }
         try {
           await mail.send({
             ...{ to, subject: `[Test] ${made.subject}`.trim(), attachments: [] },

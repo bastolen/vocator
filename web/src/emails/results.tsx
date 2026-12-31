@@ -41,7 +41,7 @@ import type { Broadcast } from './use-broadcasts.ts';
 
 const periods = ['7', '30', 'all'] as const;
 type Days = (typeof periods)[number];
-type Only = '' | 'opened' | 'clicked' | 'unsubscribed' | 'bounced' | 'spam' | 'failed';
+type Only = '' | 'opened' | 'clicked' | 'unsubscribed' | 'bounced' | 'spam' | 'failed' | 'test';
 type Person = Omit<EmailPerson, 'at' | `${string}At`> &
   Record<'at', string> &
   Record<'openedAt' | 'clickedAt' | 'unsubscribedAt' | 'bouncedAt' | 'spamAt', string | null>;
@@ -261,6 +261,7 @@ function Others({ numbers, brief }: { numbers: EmailNumbers; brief?: boolean }) 
     ...(numbers.bounced || !brief ? [{ title: text.bounced, count: numbers.bounced }] : []),
     ...(numbers.spam || !brief ? [{ title: text.spam, count: numbers.spam }] : []),
     ...(numbers.failed || !brief ? [{ title: text.notSent, count: numbers.failed }] : []),
+    ...(numbers.test ? [{ title: text.test, count: numbers.test }] : []),
     ...(numbers.automatic && !brief
       ? [{ title: text.automatic, count: numbers.automatic, hint: text.automaticHint }]
       : []),
@@ -477,6 +478,7 @@ function People({ email, numbers }: { email: Email; numbers: EmailNumbers }) {
     ['bounced', text.bounced],
     ['spam', text.spam],
     ['failed', text.notSent],
+    ...(numbers.test ? [['test', text.test] as [Only, string]] : []),
   ];
   return (
     <Section

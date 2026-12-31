@@ -94,13 +94,21 @@ function Warning({ warning, isMarketing, onGo }: WarningProps) {
     );
   }
   const { at } = warning;
+  const words = (parts: string[]) =>
+    new Intl.ListFormat(locale).format(parts.map((part) => `\u2068${part}\u2069`));
   const place = at === 'subject' ? text.subject : at === 'preview' ? text.previewLine : text.editor;
   return (
     <Notice stacked tone="wait">
       <p>
         {warning.kind === 'too-large'
           ? text.tooLargeForGmail(number(Math.round(warning.size / 1024)), isMarketing)
-          : `\u2068${warning.plugin}\u2069: ${warning.texts?.[language] ?? warning.text}`}
+          : warning.kind === 'open-link'
+            ? text.openLink(
+                words([nameOf(warning.field)]),
+                words(warning.forms),
+                warning.forms.length,
+              )
+            : `\u2068${warning.plugin}\u2069: ${warning.texts?.[language] ?? warning.text}`}
       </p>
       <GoTo onClick={() => onGo(at)}>{text.goToPlace(place)}</GoTo>
     </Notice>

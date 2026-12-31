@@ -7,7 +7,7 @@ import type { Content } from './email-content.ts';
 import type { Failure, SendMail } from './mail.ts';
 import { findUser } from './permissions.ts';
 import { sure } from './sure.ts';
-import { createTestDatabase, startVocator, type Send } from './testing.ts';
+import { createTestDatabase, setTestMode, startVocator, type Send } from './testing.ts';
 
 const { db, drop } = await createTestDatabase();
 const got: string[] = [];
@@ -625,4 +625,70 @@ test('the timeline says which broadcast it was, and the dashboard shows a paused
   const path = '/auth/api/dashboard/parts/attention/count';
   const text = await (await admin(path, { json: { force: true } })).text();
   expect(text).toContain('The broadcast of {name} is paused');
+});
+
+describe('in test mode', () => {
+  afterEach(() => setTestMode(admin, undefined, { pause: false }));
+
+  test('only allowed addresses get it, and the others are counted apart', async () => {
+    const members = await persons(3);
+    const [first] = members as [string];
+    const segments = [await segment('Test', members)];
+    const email = await makeEmail({ kind: 'marketing' });
+    await setTestMode(admin, addresses([first]));
+    expect(await ask('/count', { email, segments })).toMatchObject({
+      ...{ people: 1, skipped: { 'test-mode': 2 } },
+    });
+    const { id } = await start(email, segments);
+    await run();
+    expect(got).toEqual(addresses([first]));
+    expect(await ask(`/${id}`)).toMatchObject({
+      ...{ status: 'sent', total: 3, isTest: true, count: { sent: 1, test: 2 } },
+    });
+    // What was held back is no email that they already got.
+    await setTestMode(admin, undefined);
+    expect(await ask('/count', { email, segments })).toMatchObject({
+      ...{ people: 2, skipped: { got: 1 } },
+    });
+  });
+
+  test('who unsubscribed keeps that reason', async () => {
+    const gone = await person({ unsubscribedAt: new Date() });
+    const email = await makeEmail({ kind: 'marketing' });
+    await setTestMode(admin, []);
+    expect(await ask('/count', { email, segments: [await segment('Gone', [gone])] })).toMatchObject(
+      { people: 0, skipped: { unsubscribed: 1 } },
+    );
+  });
+
+  test('one that started stays a test after test mode is off', async () => {
+    const members = await persons(2);
+    const [first] = members as [string];
+    await setTestMode(admin, addresses([first]));
+    const { id } = await start(await makeEmail(), [await segment('Halfway', members)]);
+    let isFirst = true;
+    whileSending = async () => {
+      if (isFirst) {
+        isFirst = false;
+        await setTestMode(admin, undefined);
+      }
+    };
+    await run();
+    await run();
+    expect(got).toEqual(addresses([first]));
+    expect(await ask(`/${id}`)).toMatchObject({ status: 'sent', count: { sent: 1, test: 1 } });
+  });
+
+  test('turning it off pauses a planned one, and someone continues it', async () => {
+    await setTestMode(admin, []);
+    const soon = new Date(Date.now() + 60 * 60_000).toISOString();
+    const members = await persons(1);
+    const segments = [await segment('Later', members)];
+    const { id } = await start(await makeEmail(), segments, { startAt: soon });
+    await setTestMode(admin, undefined);
+    expect(await ask(`/${id}`)).toMatchObject({ status: 'paused', problem: 'test-mode' });
+    await run();
+    expect(got).toEqual([]);
+    expect((await ask(`/${id}/continue`, { way: 'background' })).http).toBe(200);
+  });
 });

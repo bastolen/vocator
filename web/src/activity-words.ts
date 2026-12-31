@@ -109,6 +109,7 @@ const en = {
     theme: 'Themes',
     template: 'Templates',
     mail: 'Email',
+    'test-mode': 'Test mode',
     general: 'General settings',
     pattern: 'Patterns',
     form: 'Forms',
@@ -503,6 +504,34 @@ const en = {
         emails === '0'
           ? `${who} turned the frequency limit off`
           : `${who} set the frequency limit to ${emails} marketing emails per person, days: ${days}`,
+    },
+    'test-mode.on': {
+      label: 'Test mode turned on',
+      sentence: (who, _, { allowed }) =>
+        allowed
+          ? `${who} turned on test mode. These can get email: ${allowed}`
+          : `${who} turned on test mode, and nobody can get email`,
+    },
+    'test-mode.off': {
+      label: 'Test mode turned off',
+      sentence: (who, _, { campaigns, broadcasts }) =>
+        campaigns === undefined
+          ? `${who} turned off test mode`
+          : `${who} turned off test mode. Paused campaigns: ${campaigns}. Paused broadcasts: ${broadcasts}`,
+    },
+    'test-mode.addresses': {
+      label: 'Allowed addresses of test mode changed',
+      sentence: (who, _, { to }) =>
+        to
+          ? `${who} changed who can get email in test mode: ${to}`
+          : `${who} removed every address that can get email in test mode`,
+    },
+    'test-mode.data': {
+      label: 'Data in test mode changed',
+      sentence: (who, _, { to }) =>
+        to === 'on'
+          ? `${who} let test mode send data to other systems`
+          : `${who} stopped data to other systems in test mode`,
     },
     'mail.following': {
       label: 'Opens and clicks changed',
@@ -997,6 +1026,7 @@ const nl: typeof en = {
     theme: 'Thema’s',
     template: 'Templates',
     mail: 'E-mail',
+    'test-mode': 'Testmodus',
     general: 'Algemene instellingen',
     pattern: 'Patronen',
     form: 'Formulieren',
@@ -1414,6 +1444,34 @@ const nl: typeof en = {
         emails === '0'
           ? `${who} heeft de frequentielimiet uitgezet`
           : `${who} heeft de frequentielimiet ingesteld op ${emails} marketingmails per persoon, dagen: ${days}`,
+    },
+    'test-mode.on': {
+      label: 'Testmodus aangezet',
+      sentence: (who, _, { allowed }) =>
+        allowed
+          ? `${who} heeft de testmodus aangezet. Deze kunnen e-mail krijgen: ${allowed}`
+          : `${who} heeft de testmodus aangezet, en niemand kan e-mail krijgen`,
+    },
+    'test-mode.off': {
+      label: 'Testmodus uitgezet',
+      sentence: (who, _, { campaigns, broadcasts }) =>
+        campaigns === undefined
+          ? `${who} heeft de testmodus uitgezet`
+          : `${who} heeft de testmodus uitgezet. Gepauzeerde campagnes: ${campaigns}. Gepauzeerde broadcasts: ${broadcasts}`,
+    },
+    'test-mode.addresses': {
+      label: 'Toegestane adressen van de testmodus gewijzigd',
+      sentence: (who, _, { to }) =>
+        to
+          ? `${who} heeft gewijzigd wie in de testmodus e-mail kan krijgen: ${to}`
+          : `${who} heeft elk adres verwijderd dat in de testmodus e-mail kan krijgen`,
+    },
+    'test-mode.data': {
+      label: 'Gegevens in de testmodus gewijzigd',
+      sentence: (who, _, { to }) =>
+        to === 'on'
+          ? `${who} laat de testmodus gegevens naar andere systemen sturen`
+          : `${who} heeft gegevens naar andere systemen in de testmodus gestopt`,
     },
     'mail.following': {
       label: 'Openingen en klikken gewijzigd',

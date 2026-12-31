@@ -555,6 +555,13 @@ END
 #MAIL_OPENS=totals
 #MAIL_CLICKS=on
 
+# Test mode: on or off. Only the addresses in the list get email, and nothing goes to other systems unless
+# TEST_MODE_SEND_DATA is on. An address, a domain, or *.example.com for its subdomains, with a comma between
+# them. Without TEST_MODE: what administrators choose under Settings, Email.
+#TEST_MODE=on
+#TEST_MODE_ADDRESSES='ada@example.com, example.org'
+#TEST_MODE_SEND_DATA=off
+
 # After how many days Vocator deletes an entry of the activity log, which says who signed in and who
 # changed what, with names and IP addresses. A whole number, 1 or more. Without it: 31.
 #ACTIVITY_DAYS=31

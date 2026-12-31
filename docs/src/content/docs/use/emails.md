@@ -514,16 +514,44 @@ the words after the `|`.
 ### In a link
 
 A merge tag also works in the address of a link, a button, a picture or an icon, such as
-`https://example.com/?name={{contact:first_name|friend}}`. It can only come after the domain, so nobody ends up on another
-website, and it does not work in `mailto:` and `tel:`. Vocator encodes what it fills in, so a space or `&` in a name does not break the address. UTM
+`https://example.com/?name={{contact:first_name|friend}}`. It can never be a part of the domain, and it does not work in
+`mailto:` and `tel:`. Vocator encodes what it fills in, so a space or `&` in a name does not break the address. UTM
 tags come after it as usual. In the **Preview** you see the address filled in.
+
+### A website for each contact
+
+Do your contacts each have their own website, such as a page with their order? Start the link with the merge tag of the
+field that has the address:
+
+```text
+{{contact:target_site|https://example.com}}
+{{contact:target_site|https://example.com}}/offer?name={{contact:first_name|there}}
+```
+
+The address after the `|` is the default one, and you cannot publish the email without it. Vocator checks what each
+person has in the field:
+
+| In the field                                                                              | Where the link goes       |
+| ----------------------------------------------------------------------------------------- | ------------------------- |
+| `https://shop.example/nl`                                                                 | `https://shop.example/nl` |
+| `shop.example`                                                                            | `https://shop.example`    |
+| Nothing, or something that is not a web address, such as “none”                           | The default address       |
+| An address that is not safe, such as one with `javascript:` or with a name and a password | The default address       |
+
+- **What comes after it** starts with `/`, `?` or `#`. Vocator puts it behind the address of the person, and behind the
+  default one: `https://shop.example/nl` and `/offer` become `https://shop.example/nl/offer`.
+- **Every merge tag works**, also of [extra data](#extra-data), the answers of a form and plugins.
+- **The address stays** as it was when the email went out, also when the field changes later.
+- **Forms.** When a published form can fill in the field, anyone can choose where the link goes. Vocator then
+  [warns you](#publish-a-version) before you publish.
+- **On a landing page** it works too. Visitors who do not come from an email go to the default address.
 
 ## Edit code
 
 **Edit code** turns the email into [MJML](https://documentation.mjml.io), a language for emails that
 work in every inbox. You then write the code yourself, and Vocator says on which line something is
 wrong. A merge tag is `{{contact:first_name|there}}`, with the word for when it is empty. In code you always
-write the part before the `:` too. Vocator does not read other files, so `mj-include` does nothing.
+write the part before the `:` too. The same rules count for a merge tag [in a link](#in-a-link). Vocator does not read other files, so `mj-include` does nothing.
 
 A cover becomes `<mj-cover>`, which is not in MJML itself. It goes in an `<mj-column>` and has one or more
 `<mj-section>` in it, for what is on the picture.
@@ -550,6 +578,8 @@ Before it publishes, Vocator warns you about:
 
 - **A merge tag without a default text.** Whoever has nothing filled in there gets an empty space. Write
   [what to use then](#when-it-is-empty) after the `|`. The email address and the links that Vocator makes are always there.
+- **A link that anyone can change.** A form can fill in the field that says [to which website](#a-website-for-each-contact)
+  the link goes. The warning names the forms.
 - **An email that is too large for Gmail.** Gmail cuts off the end above about 102 KB, often with the unsubscribe link in
   it. Vocator warns from 100 KB. Only the text, the links and the design count, and pictures do not. Delete some blocks to make it smaller.
 
@@ -681,7 +711,9 @@ You need the permission **View** for emails. The list of people only has the con
 
 A link to a website goes through your Vocator, which counts the click and sends the person on. **Links** has every
 link in what was sent, also the ones that nobody clicked. A link that is in the email twice is one row. With a merge tag
-in the address, the results show the tag and not what was filled in. The same link with another
+in the address, the results show the tag and not what was filled in, also when everyone goes to
+[their own website](#a-website-for-each-contact). The timeline of a contact then shows both the tag and the address that
+opened. For a [sensitive field](contact-fields.md), only people who may see it see that address. The same link with another
 [default](#when-it-is-empty) is a row of its own.
 
 These do not count:
@@ -704,7 +736,8 @@ that is still being sent. A later version of the email keeps the fix where the s
 - **More than one place.** When the address is in the email more than once, choose where to fix it, such as a button or a
   picture. All places are ticked at the start. When you leave some out, the list gets two rows.
 - **The new address** is a web page, or one of your own landing pages. It can have the merge tags that are in the email
-  already. Vocator adds the [UTM tags](#utm-tags) as before.
+  already. Vocator adds the [UTM tags](#utm-tags) as before. A link that starts with a merge tag can get another default
+  address in the same way.
 - **The numbers.** The row then shows how many people clicked the new and the old address, and the total. Someone who
   clicked both counts once in the total.
 - **Undo a fix** with the same button. The old address is filled in already.

@@ -21,6 +21,7 @@ const en = {
   bounced: 'Bounced',
   spam: 'Marked as spam',
   notSent: 'Not sent',
+  test: 'Held back by test mode',
   automatic: 'Automatic clicks',
   automaticHint: 'Programs that check links, such as virus scanners. They are not in the results.',
   graph: 'How many people opened and clicked for the first time',
@@ -63,6 +64,7 @@ const nl: typeof en = {
   bounced: 'Gebounced',
   spam: 'Als spam gemarkeerd',
   notSent: 'Niet verstuurd',
+  test: 'Tegengehouden door de testmodus',
   automatic: 'Automatische klikken',
   automaticHint:
     'Programma’s die links controleren, zoals virusscanners. Ze tellen niet mee in de resultaten.',

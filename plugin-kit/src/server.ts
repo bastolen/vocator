@@ -939,7 +939,10 @@ export interface ClickedEmail {
   broadcastId?: string;
   /** The address with the merge tags still in it, so it is the same for everyone. */
   link: string;
-  /** The address that it opened, when someone fixed the link before this click. */
+  /**
+   * The address that it opened, when someone fixed the link before this click, or when `link` starts
+   * with a merge tag. The value of a sensitive field never comes here.
+   */
   opened?: string;
   at: Date;
 }
@@ -1182,6 +1185,9 @@ export interface PluginContext {
    * Sends a request to another system, such as a web shop. It only goes to the hosts that an administrator
    * allows, so nobody can send data somewhere else. It never follows a redirect. When there is no answer within ten
    * seconds, or the address is not allowed, it throws an error. Vocator itself uses this for campaigns.
+   *
+   * It also throws when test mode stops data to other systems. Let that error through in a campaign step or
+   * the action of a form. The campaign then goes on, and Vocator says that nothing was sent.
    */
   callSystem(request: {
     address: string;
@@ -1190,6 +1196,11 @@ export interface PluginContext {
     headers?: Record<string, string>;
     content?: string;
   }): Promise<{ status: number; content: string }>;
+  /**
+   * Whether test mode is on, and whether data may go to other systems now. `sendEmail` and `callSystem` look
+   * at it themselves. Look here first when your plugin makes a connection of its own.
+   */
+  readTestMode(): Promise<{ isOn: boolean; sendsData: boolean }>;
   /**
    * Adds a contact, or changes the one that is there already. The duplicate rules decide which. Give it
    * your transaction to save something of your own along with it, and keep that short, because others

@@ -28,6 +28,7 @@ import { createSystemStep } from './campaign-system.ts';
 import { createWaits } from './campaign-waits.ts';
 import { titleOf } from './contacts.ts';
 import type { Mail } from './mail.ts';
+import type { CallSystem } from './outgoing.ts';
 import { findUser } from './permissions.ts';
 import {
   campaignSubjects,
@@ -46,8 +47,7 @@ interface Options extends ChangeTools {
   mail: Mail;
   publicUrl: string;
   vault: Vault;
-  /** The hosts that an administrator allows. */
-  hosts: () => Promise<string[]>;
+  callSystem: CallSystem;
 }
 
 /** What a step does when it is the turn of someone. */
@@ -65,12 +65,12 @@ export function createStepRuns({
   mail,
   publicUrl,
   vault,
-  hosts,
+  callSystem,
   ...tools
 }: Options): Record<string, StepRun> {
   const { rules, timeZone } = tools;
   const waits = createWaits(tools);
-  const tellSystem = createSystemStep({ ...tools, vault, hosts });
+  const tellSystem = createSystemStep({ ...tools, vault, callSystem });
   const changes = Object.entries(createContactSteps(tools)).map(([type, work]) => [
     type,
     (async (settings, run) => ({
@@ -149,8 +149,7 @@ export function createStepRuns({
     },
 
     async system(settings: SystemSettings, run) {
-      await tellSystem(settings, run);
-      return { details: { told: 'sent' } };
+      return { details: { told: await tellSystem(settings, run) } };
     },
 
     /**
@@ -175,8 +174,8 @@ export function createStepRuns({
             ? `${publicUrl}/auth/forms/${form.id}/entries/${id}`
             : undefined,
         });
-        await mail.send({ to: user?.email ?? sure(settings.address), ...email });
-        return { details: { told: 'sent' } };
+        const { isHeld } = await mail.send({ to: user?.email ?? sure(settings.address), ...email });
+        return { details: { told: isHeld ? 'test-mode' : 'sent' } };
       }
       const contact = await db
         .selectFrom('contacts')
@@ -201,8 +200,8 @@ export function createStepRuns({
         // Someone at another address cannot open the contact.
         link: user && `${publicUrl}/auth/contacts/${contactId}`,
       });
-      await mail.send({ to: user?.email ?? sure(settings.address), ...email });
-      return { details: { told: 'sent' } };
+      const { isHeld } = await mail.send({ to: user?.email ?? sure(settings.address), ...email });
+      return { details: { told: isHeld ? 'test-mode' : 'sent' } };
     },
   };
 }

@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, expect, test, vi } from 'vitest';
 
-import type { Mail } from './mail.ts';
+import type { SendMail } from './mail.ts';
 import { sure } from './sure.ts';
 import {
   createTestDatabase,
@@ -32,7 +32,7 @@ const makeRole = async (name: string, permissions = {}) =>
 beforeAll(async () => {
   vocator = await startVocator({
     db,
-    sendMail: (async (mail: (typeof sent)[number]) => void sent.push(mail)) as Mail['send'],
+    sendMail: (async (mail: (typeof sent)[number]) => void sent.push(mail)) as SendMail,
   });
   admin = await vocator.logInAsAdmin();
   editor = await makeRole('Editor', { 'contacts.view': 'all' });

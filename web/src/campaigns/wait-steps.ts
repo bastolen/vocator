@@ -4,6 +4,7 @@ import type {
   ResponseSettings,
   UntilSettings,
 } from '../../../server/src/campaign-content.ts';
+import { websiteField } from '../../../server/src/email-content.ts';
 import type { OwnTools } from './context.ts';
 import { period } from './timing.ts';
 import { waitWords } from './wait-words.ts';
@@ -32,8 +33,11 @@ export function namesOfEmails(steps: CampaignStep[], emails: { id: string; name:
 
 /** The links in an email are often on the same website, so what comes after its name says more. */
 export function shortLink(link: string) {
-  const whole = link.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '');
-  const at = whole.search(/[/?#]/);
+  const website = websiteField(link);
+  // The default address is not where most people go.
+  const address = website ? `{{${website.field}}}${website.rest}` : link;
+  const whole = address.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '');
+  const at = website ? 0 : whole.search(/[/?#]/);
   const short = at > 0 ? whole.slice(at) : whole;
   return short.length > 40 ? `${short.slice(0, 39)}…` : short;
 }

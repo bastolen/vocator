@@ -19,7 +19,7 @@ afterEach(() => stop());
 const numbers: EmailResults['numbers'] = {
   ...{ sent: 708, failed: 3, single: 0, clicked: 86, followsClicks: 708, followsOpens: 708 },
   ...{ opensOfPeople: false, opened: 304, unsubscribed: 4, automatic: 12 },
-  ...{ arrived: 690, bounced: 12, spam: 1 },
+  ...{ arrived: 690, bounced: 12, spam: 1, test: 0 },
 };
 const school = 'https://school.example/{{contact:first_name}}';
 const days = ['2027-01-12', '2027-01-13', '2027-01-14', '2027-01-15', '2027-01-16'];

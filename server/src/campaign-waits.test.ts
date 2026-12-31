@@ -9,7 +9,7 @@ import { formAfter, formTexts, type FormBlock } from './form-content.ts';
 import { createVisits } from './form-visits.ts';
 import type { Failure } from './mail.ts';
 import { sure } from './sure.ts';
-import { createTestDatabase, startVocator, testSecret, type Send } from './testing.ts';
+import { createTestDatabase, setTestMode, startVocator, testSecret, type Send } from './testing.ts';
 
 const { db, drop } = await createTestDatabase();
 const mails: (Email & { to: string })[] = [];
@@ -467,4 +467,25 @@ test('in a test, someone says what this person does', async () => {
   expect(await go({ at: 'until', path: 'else' })).toMatchObject({
     ...{ done: { step: 'until', path: 'else' }, ended: 'end' },
   });
+});
+
+test('in test mode, someone waits the full time for an email that was held back', async () => {
+  const steps = [
+    step('email', 'email', { email: await addEmail() }),
+    until({ for: 'email', step: 'email', did: 'clicked' }),
+  ];
+  await setTestMode(admin, ['ada@example.com']);
+  const { id } = await start(steps);
+  await run();
+  expect(await did(id)).toEqual(['email']);
+  const sent = await db
+    .selectFrom('sentEmails')
+    .select(['status', 'problem'])
+    .orderBy('startedAt', 'desc')
+    .executeTakeFirstOrThrow();
+  expect(sent).toEqual({ status: 'held', problem: 'test-mode' });
+  await letTimePass(id, '8 days');
+  await run();
+  await setTestMode(admin, undefined, { pause: false });
+  expect(await did(id)).toEqual(['email', 'until>else']);
 });

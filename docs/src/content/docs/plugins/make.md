@@ -37,6 +37,7 @@ Your function in `server.ts` gets:
 | `addCampaignStep('call', { … })`       | Adds [a step for campaigns](campaign-steps.md)                                                                                 |
 | `startCampaigns(db, 'ordered', { … })` | [Starts campaigns](campaign-starts.md) for a contact                                                                           |
 | `callSystem({ address, … })`           | [Sends a request to another system](campaign-steps.md#send-something-to-another-system), only at a host that is allowed        |
+| `readTestMode()`                       | Says whether [test mode](#test-mode) is on                                                                                     |
 | `addSpamCheck('links', …)`             | Adds [a check for spam](form-questions.md#look-for-spam) in what people send with a form                                       |
 | `addContactField({ … })`               | Adds [a field to contacts](contacts.md#add-a-field)                                                                            |
 | `addContactEvent(db, { … })`           | Adds something to [the timeline of a contact](contacts.md#add-to-the-timeline)                                                 |
@@ -76,6 +77,21 @@ Check input with [Zod](https://zod.dev). Vocator answers with status 400 when it
 Start every route with `allow`. If one has none, your plugin does not start, and the page Plugins
 says which route it is.
 :::
+
+### Test mode
+
+In [test mode](../use/email.md#test-mode), only allowed addresses get email, and nothing goes to other systems. `sendEmail` and
+`callSystem` look at that themselves. When your plugin makes a connection of its own, such as with `fetch`, ask Vocator first:
+
+```ts title="src/server.ts"
+const { sendsData } = await readTestMode();
+if (!sendsData) {
+  return;
+}
+```
+
+`sendsData` is whether data may go to other systems now, and `isOn` whether test mode is on. Ask it every time, because an administrator can change it while
+your plugin runs.
 
 ## The screen
 

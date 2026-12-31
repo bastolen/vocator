@@ -2,7 +2,7 @@ import { sql, type Kysely } from 'kysely';
 
 import type { Database } from '@vocator/plugin-kit/server';
 
-import { linkProblem, type Content } from './email-content.ts';
+import { linkProblem, websiteField, type Content } from './email-content.ts';
 import { fieldsIn, piecesOf } from './email-render.ts';
 import { fail } from './errors.ts';
 import { placesIn, type LinkPlace } from './link-places.ts';
@@ -139,10 +139,13 @@ export function checkAddress(address: string, wrong: Place[], fields: string[]) 
     throw fail(400, 'This merge tag is not in the email that was sent.', 'link-tag');
   }
   if (problem === 'link-field') {
-    throw fail(400, 'A merge tag can only come after the domain.', 'link-field');
+    throw fail(400, 'A merge tag cannot be a part of the domain.', 'link-field');
+  }
+  if (problem === 'link-default') {
+    throw fail(400, 'The merge tag needs the address of a website as default.', 'link-default');
   }
   // A link to an email address does not go through Vocator, so it is never the way out of one that does.
-  if (problem || !/^https?:/i.test(address)) {
+  if (problem || !(/^https?:/i.test(address) || websiteField(address))) {
     throw fail(400, 'This is not the address of a website.', 'link-wrong');
   }
 }

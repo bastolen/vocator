@@ -26,6 +26,8 @@ export interface Setting<T = unknown> {
    * after the name, as in "SMTP_URL has to start with smtp://", and never repeats the text.
    */
   rule: z.ZodType<T, string>;
+  /** What it is when only others of its group are in .env. Without this, that is a mistake. */
+  without?: string;
   /** Encrypts it in the database. It never goes to a browser. */
   secret?: true;
 }
@@ -134,18 +136,21 @@ export const inEnv = () =>
 export function readEnv<S extends Record<string, Setting>>(settings: S, env: Env) {
   // Docker Compose passes on what is not in .env as an empty text.
   const names = namesOf(settings);
-  const texts = Object.entries(settings).map(([key, { env: name }]) => [
+  const texts = Object.entries(settings).map(([key, { env: name, without }]) => [
     key,
-    name && env[name]?.trim(),
+    (name && env[name]?.trim()) || without,
   ]);
   const missing = names.filter((name) => !env[name]?.trim());
   if (missing.length === names.length) {
     return;
   }
-  if (missing.length) {
+  const needed = Object.values(settings).flatMap(({ env, without }) =>
+    env && without === undefined && missing.includes(env) ? env : [],
+  );
+  if (needed.length) {
     const there = names.filter((name) => !missing.includes(name));
     throw new Error(
-      `Set ${missing.join(' and ')} too, because it belongs to ${there.join(' and ')}.`,
+      `Set ${needed.join(' and ')} too, because it belongs to ${there.join(' and ')}.`,
     );
   }
   return check(settings, Object.fromEntries(texts) as Texts<S>);

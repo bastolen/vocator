@@ -25,6 +25,8 @@ import {
 } from './settings.ts';
 import { smtp } from './smtp.ts';
 import { sure } from './sure.ts';
+import { isTestAddress } from './test-addresses.ts';
+import type { TestMode } from './test-mode.ts';
 import type { EmailKind } from './unsubscribing.ts';
 
 declare module '@vocator/plugin-kit/server' {
@@ -62,14 +64,22 @@ export interface Mail {
     marketing?: string;
     service?: string;
   }>;
-  send(mail: Message & Choice): Promise<unknown>;
+  /** Test mode holds an email back without an error. */
+  send(mail: Message & Choice & Always): Promise<{ isHeld: boolean }>;
+  /** Whether test mode lets an email go to this address. */
+  mayReach(address: string): Promise<boolean>;
   /** Sends an email that can be tried again. Gives what went wrong, or how the service calls it. */
   attempt(mail: Message & Choice): Promise<Failure | { serviceId?: string }>;
 }
 
+interface Always {
+  /** Also goes out in test mode. Only for what someone needs to get into Vocator, or to keep it safe. */
+  always?: true;
+}
+
 /** Why an email did not go out, and what to do now. */
 export interface Failure {
-  problem: MailProblem | 'no-service';
+  problem: MailProblem | 'no-service' | 'test-mode';
   /** Whether it can work later without someone changing anything. */
   forNow: boolean;
   /** The service got it and did not answer. Sending it again can mean that someone gets it twice. */
@@ -365,15 +375,21 @@ export interface Choice {
 
 /**
  * Looks at the settings for every email, so a change counts at once. `otherwise` sends them when
- * nothing is set.
+ * nothing is set. All email leaves Vocator here, so this is also where test mode holds it back.
  */
 export function createMail(
   settings: MailSettings,
+  testMode: Pick<TestMode, 'list'>,
   otherwise?: SendMail,
   /** Who the emails of `otherwise` come from. */
   otherSender?: MailSender,
 ): Mail {
+  async function mayReach(address: string) {
+    const list = await testMode.list();
+    return !list || isTestAddress(address, list);
+  }
   return {
+    mayReach,
     canSend: async () => Boolean(otherwise ?? (await settings.find())),
     async senders() {
       const all = await settings.senders();
@@ -393,22 +409,29 @@ export function createMail(
       }
       return { all: known, marketing, service };
     },
-    async send({ sender, kind, ...mail }) {
+    async send({ sender, kind, always, ...mail }) {
+      if (!always && !(await mayReach(mail.to))) {
+        return { isHeld: true };
+      }
       const found = await settings.find({ sender, kind });
       if (found) {
         const { service, values, from, returnTo } = found;
-        return service.send(values, { from, returnTo, ...mail });
-      }
-      if (!otherwise) {
+        await service.send(values, { from, returnTo, ...mail });
+      } else if (otherwise) {
+        await otherwise(mail);
+      } else {
         throw new Error('Vocator has no mail server to send this with.');
       }
-      return otherwise(mail);
+      return { isHeld: false };
     },
     /**
      * Tries to send an email once. It does not throw, but says what went wrong and if a later try
      * can work.
      */
     async attempt({ sender, kind, ...mail }) {
+      if (!(await mayReach(mail.to))) {
+        return { problem: 'test-mode', forNow: false, maybeSent: false };
+      }
       const found = await settings.find({ sender, kind });
       if (!found && !otherwise) {
         return { problem: 'no-service', forNow: true, maybeSent: false };

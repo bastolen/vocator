@@ -36,7 +36,7 @@ import {
   toMjml,
   type Pieces,
 } from './email-render.ts';
-import { askPlugins, findWarnings, type EmailCheck } from './email-warnings.ts';
+import { askPlugins, findWarnings, readOpenForms, type EmailCheck } from './email-warnings.ts';
 import { hideAnswers, readEntryValues } from './entry-values.ts';
 import { fail } from './errors.ts';
 import { dropHtml, findHtml, finish, keepHtml, listHtml, lockHtml } from './finished-html.ts';
@@ -314,6 +314,7 @@ export function emailsRouter(options: Options) {
     line: await currentLine(),
     following: await following(),
     sample: await readSample(db, sources, maker.publicUrl),
+    forms: await readOpenForms(db),
   });
   type Surroundings = Awaited<ReturnType<typeof findSurroundings>>;
 
@@ -565,6 +566,9 @@ export function emailsRouter(options: Options) {
     if (!(await mail.canSend())) {
       throw fail(409, 'This Vocator cannot send email yet.', 'cannot-email');
     }
+    if (!(await mail.mayReach(to))) {
+      throw notInTestMode();
+    }
     const { name, kind, sender, subject, replyTo, data, html, plain, number } =
       await withLineIfNeeded(await findEmail(db, maker, id, version), currentLine);
     if (!(await mayEmail(db, request.user.id, 'test'))) {
@@ -751,6 +755,10 @@ async function newestNumber(db: Kysely<Database>, emailId: string) {
     .executeTakeFirst();
   return newest?.number ?? 0;
 }
+
+/** For the test of an email, because nobody would see why it never arrives. */
+export const notInTestMode = () =>
+  fail(409, 'Test mode is on, and this address is not allowed.', 'test-mode');
 
 export const noEmail = () => fail(404, 'This email does not exist.', 'no-email');
 const noVersion = () => fail(404, 'This version does not exist.', 'no-version');

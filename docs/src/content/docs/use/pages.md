@@ -70,6 +70,7 @@ Vocator puts a long random code behind the address, made for that one email. It 
 - **After 90 days**, the link still opens the page, but with the words for everyone.
 - **Changes.** The page shows the details as they are now, not as they were when you sent the email.
 - **Search engines and browsers** are asked not to keep a personal page.
+- **Links** can go to [another website for each contact](emails.md#a-website-for-each-contact).
 - **Forms** on the page stay empty.
 - **Test emails** have no code, because nobody got them. Use the [preview](#preview) to see the page as a contact.
 

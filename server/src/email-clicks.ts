@@ -24,6 +24,7 @@ import { pixelHeaders, redirectHeaders } from './headers.ts';
 import type { PageSite } from './page-site.ts';
 import { isPerson } from './page-views.ts';
 import { isCode, toPersonalPage } from './personal-pages.ts';
+import { readOpened } from './sent-values.ts';
 import { drawPage, languageOf } from './small-page.ts';
 import { beforeEnd } from './unsubscribe-line.ts';
 
@@ -314,10 +315,15 @@ export function createEmailClicks({
       await openedByPerson({ id: sentId });
     }
     await contactWasActive(db, contactId, at);
+    // As with everything that plugins hear about, without what is sensitive.
+    const openedBy = await readOpened(db, [{ sent: sentId, link: opened ?? link }], {
+      may: (permission) => permission !== 'contacts.sensitive',
+    });
+    const address = openedBy({ sent: sentId, link: opened ?? link }) ?? opened;
     const told: ClickedEmail = {
       ...{ id: sentId, contactId, emailId, name, version, link, at },
       ...(broadcastId && { broadcastId }),
-      ...(opened !== null && { opened }),
+      ...(address !== null && { opened: address }),
     };
     for (const tell of listeners) {
       await tell(told).catch((error) => console.error('Something after a click failed.', error));

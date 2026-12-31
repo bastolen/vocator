@@ -137,6 +137,7 @@ export function StepResults({
           ...(email.followsClicks ? [{ name: names.clicked, count: email.clicked }] : []),
           { name: names.unsubscribed, count: email.unsubscribed },
           ...(email.notSent ? [{ name: names.notSent, count: email.notSent }] : []),
+          ...(email.test ? [{ name: names.test, count: email.test }] : []),
         ]
       : step.paths
         ? pathTitles(step, kinds, tools, own.pathAt).map((name, index) => ({

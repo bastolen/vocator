@@ -37,7 +37,7 @@ const SentEmail = z.object({
     .string()
     .nullable()
     .describe(
-      'Why it did not go out, such as `unsubscribed`, `blocked`, `bounced`, `no-address` or `recipient`.',
+      'Why it did not go out, such as `unsubscribed`, `blocked`, `bounced`, `no-address`, `recipient` or `test-mode`.',
     ),
   createdAt: Time,
   sentAt: when('When the mail service took it.'),
@@ -75,7 +75,7 @@ export const sentEmailRequests = ({ mail, sending }: ApiTools): Record<string, A
     ...{ method: 'POST', path: '/emails/{id}/send', permission: 'emails.send' },
     title: 'Send an email to one person',
     description:
-      'Sends the newest published version to one contact. The answer comes before it went out, so its status is `waiting`. Get the sent email to see how it went. When it does not work right away, Vocator tries again for a day. Someone who unsubscribed gets no marketing emails, and the status is then `held`.',
+      'Sends the newest published version to one contact. The answer comes before it went out, so its status is `waiting`. Get the sent email to see how it went. When it does not work right away, Vocator tries again for a day. Someone who unsubscribed gets no marketing emails, and the status is then `held`. The same goes for an address that test mode does not allow.',
     params: z.object({ id: z.uuid().describe('The ID of the email.') }),
     body: NewEmail,
     answer: SentEmail,

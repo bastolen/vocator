@@ -55,7 +55,9 @@ export function CampaignNotices({
     onDone();
   }
   const since = pause && date(pause.at, moment);
-  const failed = pause?.reason && (
+  const reason = pause?.reason;
+  const step = reason && 'failed' in reason ? reason : undefined;
+  const failed = step && (
     <Button size="small" kind="second" onClick={onFailed}>
       {text.seeFailed}
     </Button>
@@ -77,16 +79,18 @@ export function CampaignNotices({
     <div className="mb-4 flex flex-col gap-3">
       {pause && (
         <Notice
-          tone={pause.reason ? 'bad' : 'wait'}
-          icon={pause.reason ? undefined : PauseIcon}
+          tone={step ? 'bad' : 'wait'}
+          icon={step ? undefined : PauseIcon}
           title={
-            pause.reason
+            // Without a name, nobody was there: test mode went off in .env.
+            step || (reason && !pause.by)
               ? text.pausedItself(sure(since))
               : text.pausedBy(sure(since), `\u2068${pause.by ?? text.someone}\u2069`)
           }
           action={!phone && failed}
         >
-          {pause.reason && `${text.pausedWhy(number(pause.reason.failed))} `}
+          {step && `${text.pausedWhy(number(step.failed))} `}
+          {reason && !step && `${text.pausedByTest} `}
           {text.pausedText}
           {below(failed)}
         </Notice>
