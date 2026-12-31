@@ -451,3 +451,16 @@ test('says how someone was recognized', async () => {
   expect(plain()).toContain('Brochure');
   expect(plain()).toMatch(/Link in the email .*Welcome/);
 });
+
+test('says that an anonymous contact became part of this one, with what came along', async () => {
+  const details = { wasAnonymous: true, main: { phone: [null, '010 123'] } };
+  open([
+    event({ kind: 'contact.merged', details: { ...details, form: { name: 'Brochure' } } }),
+    event({ kind: 'visitor.recognized', details: { ...details, website: 'school.example' } }),
+  ]);
+  await expect.element(page.getByText('Merged with an anonymous contact')).toBeVisible();
+  await expect.element(page.getByText(/Recognized on/)).toBeVisible();
+  expect(plain()).toContain('What an anonymous contact had is now here.');
+  await button('Show changes').first().click();
+  await expect.element(page.getByText('010 123')).toBeVisible();
+});

@@ -480,9 +480,9 @@ const en = {
       sentence: (who) => `${who} deleted the code of the tag manager on landing pages`,
     },
     'tracking.visitor-days': {
-      label: 'How long anonymous visitors stay changed',
+      label: 'How long anonymous contacts stay changed',
       sentence: (who, _, { from, to }) =>
-        `${who} changed after how many days anonymous visitors go from ${from} to ${to}`,
+        `${who} changed after how many days anonymous contacts go from ${from} to ${to}`,
     },
     'general.unsubscribe-line': {
       label: 'Line to unsubscribe changed',
@@ -1435,9 +1435,9 @@ const nl: typeof en = {
       sentence: (who) => `${who} heeft de code van de tagmanager op landingspagina’s verwijderd`,
     },
     'tracking.visitor-days': {
-      label: 'Bewaartijd van anonieme bezoekers gewijzigd',
+      label: 'Bewaartijd van anonieme contacten gewijzigd',
       sentence: (who, _, { from, to }) =>
-        `${who} heeft gewijzigd na hoeveel dagen anonieme bezoekers weggaan, van ${from} naar ${to}`,
+        `${who} heeft gewijzigd na hoeveel dagen anonieme contacten weggaan, van ${from} naar ${to}`,
     },
     'general.unsubscribe-line': {
       label: 'Regel om uit te schrijven gewijzigd',

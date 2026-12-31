@@ -288,7 +288,9 @@ function Answers({ answers }: { answers: Answer[] }) {
             <ShownAnswer answer={answer} />
             {answer.value === null && <Quiet>{text.hiddenText}</Quiet>}
             {answer.consent && <Consent {...answer.consent} />}
-            {answer.notKept && <Quiet>{text.notKept}</Quiet>}
+            {answer.notKept && (
+              <Quiet>{answer.whyNotKept ? text.whyNotKept[answer.whyNotKept] : text.notKept}</Quiet>
+            )}
           </Lines>
         ),
       }))}

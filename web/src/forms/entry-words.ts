@@ -62,6 +62,12 @@ const en = {
   /** For a question that is not in the form any more. */
   goneQuestion: (name: string) => `${name}, not in the form any more`,
   notKept: 'The contact field cannot hold this answer, so it is only here.',
+  /** Why an answer about who someone is did not go to the contact. */
+  whyNotKept: {
+    unknown: 'No contact has this ID, so it was not used.',
+    shared: 'More than one contact has this ID, so it was not used.',
+    'other-contact': 'This is of another contact, so it was not used. They may be the same person.',
+  },
 
   // One entry
   entry: (when: string) => `Entry of ${when}`,
@@ -73,7 +79,7 @@ const en = {
   unknown: 'Not known',
   agreedTo: (text: string) => `Agreed to: ${text}`,
   wasTicked: 'The box was ticked in advance.',
-  whyNoContact: 'This entry has no email address and no external ID, so nobody knows who sent it.',
+  whyNoContact: 'This entry is from before every entry got a contact.',
   problem: 'The answers did not go to a contact',
   problemText: 'Something went wrong in Vocator. The log of the server says what.',
   suspected: 'This looks like spam',
@@ -95,7 +101,8 @@ const en = {
   endsSpamHint: 'Otherwise the steps that are left there still happen.',
   deleteEntry: 'Delete entry',
   deleteQuestion: 'Delete this entry?',
-  deleteText: 'The answers go away for good. What they changed in a contact stays.',
+  deleteText:
+    'The answers go away for good. What they changed in a contact stays. An anonymous contact goes too when this was its last entry, unless it has a note, an owner or recent website visits.',
   deleted: 'The entry is deleted',
 
   // In a test of an email
@@ -174,6 +181,12 @@ const nl: typeof en = {
   hiddenText: 'Met jouw rol kun je gevoelige contactvelden niet zien.',
   goneQuestion: (name) => `${name}, niet meer in het formulier`,
   notKept: 'Dit antwoord past niet in het contactveld, dus het staat alleen hier.',
+  whyNotKept: {
+    unknown: 'Geen contact heeft dit ID, dus het is niet gebruikt.',
+    shared: 'Meer dan één contact heeft dit ID, dus het is niet gebruikt.',
+    'other-contact':
+      'Dit is van een ander contact, dus het is niet gebruikt. Misschien zijn ze dezelfde persoon.',
+  },
 
   entry: (when) => `Inzending van ${when}`,
   answers: 'Antwoorden',
@@ -184,8 +197,7 @@ const nl: typeof en = {
   unknown: 'Niet bekend',
   agreedTo: (text) => `Akkoord met: ${text}`,
   wasTicked: 'Het vakje was vooraf aangevinkt.',
-  whyNoContact:
-    'Deze inzending heeft geen e-mailadres en geen extern ID, dus niemand weet wie dit verstuurde.',
+  whyNoContact: 'Deze inzending is van voordat elke inzending een contact kreeg.',
   problem: 'De antwoorden zijn niet naar een contact gegaan',
   problemText: 'Er ging iets mis in Vocator. In het log van de server staat wat.',
   suspected: 'Dit lijkt op spam',
@@ -209,7 +221,7 @@ const nl: typeof en = {
   deleteEntry: 'Inzending verwijderen',
   deleteQuestion: 'Deze inzending verwijderen?',
   deleteText:
-    'De antwoorden verdwijnen definitief. Wat ze in een contact hebben gewijzigd, blijft.',
+    'De antwoorden verdwijnen definitief. Wat ze in een contact hebben gewijzigd, blijft. Een anoniem contact verdwijnt ook als dit de laatste inzending was, behalve met een notitie, een eigenaar of recente websitebezoeken.',
   deleted: 'De inzending is verwijderd',
 
   answersOf: 'Antwoorden van een formulier',

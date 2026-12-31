@@ -27,11 +27,15 @@ const contacts: Record<string, ReturnType<typeof contact>> = {
     ...{ email: 'two@example.com', phone: '2', tags: ['Teacher'] },
     changedAt: '2026-02-01T00:00:00.000Z',
   }),
+  anonymous: contact('anonymous', {
+    ...{ email: null, firstName: 'Jo', phone: '3', known: false },
+    changedAt: '2026-03-01T00:00:00.000Z',
+  }),
 };
 let stop = () => {};
 afterEach(() => stop());
 
-async function open(answer = () => Response.json({ id: 'one' })) {
+async function open(answer = () => Response.json({ id: 'one' }), pair = 'one/two') {
   await page.viewport(1280, 900);
   const sent: Json[] = [];
   vi.spyOn(window, 'fetch').mockImplementation(async (url, options) => {
@@ -52,7 +56,7 @@ async function open(answer = () => Response.json({ id: 'one' })) {
       { path: '/contacts/merge/:one/:other', element: <MergePage /> },
       { path: '/contacts/:id', element: <p>The contact</p> },
     ],
-    { initialEntries: ['/contacts/merge/one/two'] },
+    { initialEntries: [`/contacts/merge/${pair}`] },
   );
   root.render(
     <LanguageProvider>
@@ -132,4 +136,16 @@ test('two people with the same name can be told apart', async () => {
   const question = page.getByRole('dialog').getByText(/two@example.com.* and .*one@example.com/);
   await expect.element(question).toBeVisible();
   Object.assign(sure(contacts.two), { lastName: null });
+});
+
+test('the details of an anonymous contact are never chosen at first', async () => {
+  const { sent, router } = await open(undefined, 'one/anonymous');
+  // It changed last, and still the other one goes first.
+  await expect
+    .element(page.getByRole('group', { name: 'Phone' }).getByRole('radio').first())
+    .toBeChecked();
+  await button('Merge contacts').click();
+  await inDialog().click();
+  await expect.poll(() => sent[0]?.main).toEqual({ firstName: 'one', phone: 'one' });
+  await expect.poll(() => router.state.location.pathname).toBe('/contacts/one');
 });

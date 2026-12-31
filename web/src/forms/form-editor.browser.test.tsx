@@ -172,7 +172,7 @@ test('it says which options the contact field has', async () => {
   expect(page.getByText('Not in the contact field').elements()).toHaveLength(0);
 });
 
-test('it warns when visitors fill in the external ID', async () => {
+test('it warns when visitors fill in an ID', async () => {
   await open();
   find('[data-block="name"]').focus();
   await page.getByRole('button', { name: /^Contact field/ }).click();
@@ -181,6 +181,10 @@ test('it warns when visitors fill in the external ID', async () => {
   await expect
     .element(page.getByText('Visitors can fill in the ID of someone else.'))
     .toBeVisible();
+  await page.getByRole('button', { name: /^Contact field/ }).click();
+  await page.getByRole('option', { name: 'Vocator ID' }).click();
+  await vi.waitFor(() => expect(now.blocks[0]).toMatchObject({ field: 'vocatorId' }));
+  await expect.element(page.getByText(/Whoever has the Vocator ID/)).toBeVisible();
 });
 
 test('only a consent question can be about marketing emails', async () => {

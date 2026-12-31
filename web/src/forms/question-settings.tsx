@@ -389,9 +389,9 @@ function FieldChoice({ block, tools }: Props) {
         value={isMarketing ? marketing : (block.field ?? '')}
         onChange={choose}
       />
-      {block.field === 'external_id' && (
+      {(block.field === 'external_id' || block.field === 'vocatorId') && (
         <Notice stacked tone="wait" title={text.externalId}>
-          {text.externalIdText}
+          {block.field === 'vocatorId' ? text.vocatorIdText : text.externalIdText}
         </Notice>
       )}
     </>

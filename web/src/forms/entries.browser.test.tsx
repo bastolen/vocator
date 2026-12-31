@@ -163,6 +163,19 @@ test('an entry shows what someone agreed to, and why an answer is only here', as
   expect(words).toContain('Our website');
 });
 
+test('an entry says why an ID or email address was not used', async () => {
+  const answers = [
+    answer({ name: 'id', title: 'ID', value: 'x', notKept: true, whyNotKept: 'unknown' }),
+    answer({
+      ...{ name: 'email', title: 'Email', value: 'tom@example.com' },
+      ...{ notKept: true, whyNotKept: 'other-contact' },
+    }),
+  ];
+  await open('/forms/f/entries/e1', { entry: { answers } });
+  await expect.element(page.getByText('No contact has this ID, so it was not used.')).toBeVisible();
+  await expect.element(page.getByText(/This is of another contact/)).toBeVisible();
+});
+
 test('suspected spam says why, and can become a normal entry', async () => {
   await open('/forms/f/entries/e1', { entry: { spam: ['trap', 'gone:check'] } });
   await expect.element(page.getByText('This looks like spam')).toBeVisible();
