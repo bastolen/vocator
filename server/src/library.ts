@@ -2,15 +2,27 @@ import express, { Router, type RequestHandler } from 'express';
 import { sql, type Kysely } from 'kysely';
 import { z } from 'zod';
 
-import type { Database } from '@vocator/plugin-kit/server';
+import type { Database, PluginContext } from '@vocator/plugin-kit/server';
 
 import { changes, record } from './activity.ts';
+import { putInBin, type BinKind } from './bin.ts';
+import { byPerson } from './by.ts';
 import { Words } from './email-content.ts';
 import { fail } from './errors.ts';
-import { addFile } from './files.ts';
+import { addFile, tryRemoveDeletedFiles } from './files.ts';
 import { guard } from './guards.ts';
-import { addMediaFile, fileColumns, mediaPath, placeFor, sitesOf } from './media-files.ts';
+import {
+  addMediaFile,
+  addressBack,
+  fileColumns,
+  lockAddresses,
+  mediaPath,
+  placeFor,
+  sitesOf,
+  trashedAddress,
+} from './media-files.ts';
 import { findMediaUses } from './media-uses.ts';
+import { binPermission } from './media.ts';
 import { checkPdf, isPdf } from './pdf-file.ts';
 import { notAllowed } from './permissions.ts';
 import { kindOf, remakeInTurn } from './picture-file.ts';
@@ -31,6 +43,7 @@ const withPath = <T extends { address: string }>(file: T) => ({ ...file, path: m
 
 interface Options {
   db: Kysely<Database>;
+  allow: PluginContext['allow'];
   maker: Maker;
 }
 
@@ -45,7 +58,7 @@ const viewer = oneOf('emails.view', 'forms.view', 'pages.view');
 const editor = oneOf('emails.edit', 'forms.edit', 'pages.edit');
 
 /** The routes of the library, at `/auth/api/files`. */
-export function libraryRouter({ db, maker }: Options) {
+export function libraryRouter({ db, allow, maker }: Options) {
   const router = Router();
 
   router.get('/', viewer, async (request, response) => {
@@ -175,6 +188,47 @@ export function libraryRouter({ db, maker }: Options) {
     response.json({ id });
   });
 
+  /**
+   * It goes in the bin, whatever still has it. Its address is free from then on, and another file can
+   * come there.
+   */
+  router.delete('/:id', allow(binPermission), async (request, response) => {
+    const { id } = Id.parse(request.params);
+    await db.transaction().execute(async (transaction) => {
+      await lockAddresses(transaction);
+      const file = await transaction
+        .selectFrom('mediaFiles')
+        .select(['name', 'address', 'type', 'width', 'height', 'createdBy'])
+        .where('id', '=', id)
+        .where('deletedAt', 'is', null)
+        .forUpdate()
+        .executeTakeFirst();
+      if (!file) {
+        return;
+      }
+      const { name, address, type, width, height, createdBy } = file;
+      await transaction
+        .updateTable('mediaFiles')
+        .set({ address: await trashedAddress(transaction, address, type), oldAddress: address })
+        .set({ deletedAt: sql<Date>`now()` })
+        .where('id', '=', id)
+        .execute();
+      await transaction.insertInto('mediaOldIds').values({ id, address, width, height }).execute();
+      await putInBin(
+        transaction,
+        { kind: 'file', id, name, ownerId: createdBy },
+        byPerson(request),
+      );
+      await record(transaction, {
+        kind: 'file.deleted',
+        userId: request.user.id,
+        subject: { id, name },
+        address: request.ip,
+      });
+    });
+    response.json({ id });
+  });
+
   async function find(id: string) {
     const file = await db
       .selectFrom('mediaFiles')
@@ -190,6 +244,62 @@ export function libraryRouter({ db, maker }: Options) {
 
   return router;
 }
+
+const inBin = (db: Kysely<Database>, id: string) =>
+  db
+    .selectFrom('mediaFiles')
+    .select(['alt', 'type', 'address', 'oldAddress'])
+    .where('id', '=', id)
+    .where('deletedAt', 'is not', null)
+    .executeTakeFirst();
+
+/** Which live file has an address now. */
+const fileAt = (db: Kysely<Database>, address: string) =>
+  db
+    .selectFrom('mediaFiles')
+    .select('id')
+    .where('address', '=', address)
+    .where('deletedAt', 'is', null)
+    .executeTakeFirst();
+
+export const fileInBin: BinKind = {
+  ...{ id: 'file', permission: binPermission },
+  async about(db, id) {
+    const file = await inBin(db, id);
+    return file && { detail: file.alt || undefined, path: mediaPath(file) };
+  },
+  async warn(db, id) {
+    const address = (await inBin(db, id))?.oldAddress;
+    return address && (await fileAt(db, address)) ? { address } : undefined;
+  },
+  /**
+   * It gets its old address back, or one with a number when another file is there by now. Everything
+   * that had it goes on with that other file, so this one then also gets another ID.
+   */
+  async restore(db, id) {
+    await lockAddresses(db);
+    const file = sure(await inBin(db, id));
+    const address = await addressBack(db, sure(file.oldAddress), file.type);
+    const old = await db
+      .selectFrom('mediaOldIds')
+      .select('address')
+      .where('id', '=', id)
+      .executeTakeFirst();
+    const isReplaced = old && (await fileAt(db, old.address));
+    if (!isReplaced) {
+      await db.deleteFrom('mediaOldIds').where('id', '=', id).execute();
+    }
+    await db
+      .updateTable('mediaFiles')
+      .set({ address, oldAddress: null, deletedAt: null })
+      .$if(Boolean(isReplaced), (query) => query.set({ id: crypto.randomUUID() }))
+      .where('id', '=', id)
+      .execute();
+  },
+  // PostgreSQL writes down which file on the disk can go, in the same transaction.
+  erase: (db, id) => db.deleteFrom('mediaFiles').where('id', '=', id).execute(),
+  afterErase: tryRemoveDeletedFiles,
+};
 
 /** The name of the file without its ending, because that can be another one afterwards. */
 function nameOf(header = '', type: string) {

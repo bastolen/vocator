@@ -46,6 +46,11 @@ const en = {
   addressQuestion: (name: string) => `Restore ${name} with another address?`,
   addressTaken: (address: string) =>
     `Another landing page has the address ${address} now. So this one gets a number behind its address, and it is not published. You can choose another address and publish it again.`,
+  fileTaken: (address: string) =>
+    `Another file has the address ${address} now. So this one gets a number behind its address. Whatever had this file goes on with the other one.`,
+  noAlt: 'No alt text',
+  look: 'Open',
+  newTab: 'opens in a new tab',
   kinds: {
     email: {
       ...{ title: 'Email', the: 'the email', one: 'email', other: 'emails' },
@@ -81,6 +86,10 @@ const en = {
     template: {
       ...{ title: 'Template', the: 'the template', one: 'template', other: 'templates' },
       erase: 'Emails made from this template stay as they are.',
+    },
+    file: {
+      ...{ title: 'File', the: 'the file', one: 'file', other: 'files' },
+      erase: 'What still has it cannot show it any more.',
     },
     field: {
       ...{ title: 'Contact field', the: 'the contact field' },
@@ -123,6 +132,11 @@ const nl: typeof en = {
   addressQuestion: (name) => `${name} terugzetten met een ander adres?`,
   addressTaken: (address) =>
     `Een andere landingspagina heeft nu het adres ${address}. Daarom krijgt deze een nummer achter het adres, en is de pagina niet gepubliceerd. Je kunt een ander adres kiezen en de pagina opnieuw publiceren.`,
+  fileTaken: (address) =>
+    `Een ander bestand heeft nu het adres ${address}. Daarom krijgt dit bestand een nummer achter het adres. Waar dit bestand stond, blijft het andere staan.`,
+  noAlt: 'Geen alt-tekst',
+  look: 'Openen',
+  newTab: 'opent in een nieuw tabblad',
   kinds: {
     email: {
       ...{ title: 'E-mail', the: 'de e-mail', one: 'e-mail', other: 'e-mails' },
@@ -159,6 +173,10 @@ const nl: typeof en = {
     template: {
       ...{ title: 'Template', the: 'de template', one: 'template', other: 'templates' },
       erase: 'E-mails die met deze template zijn gemaakt, blijven zoals ze zijn.',
+    },
+    file: {
+      ...{ title: 'Bestand', the: 'het bestand', one: 'bestand', other: 'bestanden' },
+      erase: 'Waar het nog staat, kan het niet meer worden getoond.',
     },
     field: {
       ...{ title: 'Contactveld', the: 'het contactveld' },

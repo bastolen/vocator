@@ -6,7 +6,7 @@ import { usePluginBinKinds } from '../plugin-parts.tsx';
 export function useMaySeeBin() {
   const { may } = useUser();
   const ofPlugins = usePluginBinKinds();
-  // `emails.edit` is for the templates that someone made themselves.
+  // `emails.delete` is also for the library, and `emails.edit` is for the templates that someone made themselves.
   return (
     [
       ...['emails.delete', 'emails.edit', 'forms.delete', 'pages.delete', 'campaigns.delete'],

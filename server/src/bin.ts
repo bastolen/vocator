@@ -28,9 +28,15 @@ declare module '@vocator/plugin-kit/server' {
 /** For how many days someone can restore what was deleted. */
 export const daysToRestore = 30;
 
-/** Another landing page has the address of this one, so it comes back offline with another address. */
+/** Something else has the address of this one, so it comes back with another address. */
 export interface BinWarning {
   address: string;
+}
+
+export interface BinAbout {
+  detail?: string;
+  /** Where someone who may see it in the bin can open it. */
+  path?: string;
 }
 
 /** A kind of thing that goes in the bin. Those of plugins have a title too, because the screens do not know them. */
@@ -49,12 +55,16 @@ export interface BinKind {
   records?: boolean;
   /** What someone has to know before they restore it. */
   warn?(db: Kysely<Database>, id: string): Promise<BinWarning | undefined>;
+  /** What the bin shows besides the name, such as the alt text of a picture and where to look at it. */
+  about?(db: Kysely<Database>, id: string): Promise<BinAbout | undefined>;
   /** Gives its name when that is another one now, because someone took the old one. */
   restore(db: Kysely<Database>, id: string, by: By): Promise<string | void>;
   /** Deletes it with everything that belongs to it. */
   erase(db: Kysely<Database>, id: string, by: By): Promise<unknown>;
   /** Work after the transaction of restoring it. */
   afterRestore?(): Promise<void>;
+  /** The same after deleting for good. */
+  afterErase?(db: Kysely<Database>): Promise<void>;
 }
 
 /** The name itself, or with the first number that nobody has, such as "Newsletter 2". It has at most so many characters. */
@@ -105,6 +115,7 @@ export interface BinAnswer {
     userName: string | null;
     app: string | null;
     warning?: BinWarning;
+    about?: BinAbout;
   }[];
   total: number;
   pageSize: number;
@@ -181,6 +192,7 @@ export function createBin({ db, allow }: Options) {
       items.map(async (item) => ({
         ...{ ...item, deletedAt: item.deletedAt.toISOString() },
         warning: await kinds.get(item.kind)?.warn?.(db, item.id),
+        about: await kinds.get(item.kind)?.about?.(db, item.id),
       })),
     );
     response.json({
@@ -197,7 +209,7 @@ export function createBin({ db, allow }: Options) {
     const { kind, name } = await db.transaction().execute(async (transaction) => {
       const { kind, name: before } = await take(transaction, request.user, item);
       if (!warned && (await kind.warn?.(transaction, item.id))) {
-        throw fail(409, 'Another landing page has this address now.', 'address-taken');
+        throw fail(409, 'Something else has this address now.', 'address-taken');
       }
       const name = (await kind.restore(transaction, item.id, by)) ?? before;
       if (!kind.records) {
@@ -213,13 +225,15 @@ export function createBin({ db, allow }: Options) {
   router.delete('/:kind/:id', allow('signed-in'), async (request, response) => {
     const by = byPerson(request);
     const item = Item.parse(request.params);
-    await db.transaction().execute(async (transaction) => {
+    const kind = await db.transaction().execute(async (transaction) => {
       const { kind, name } = await take(transaction, request.user, item);
       await kind.erase(transaction, item.id, by);
       if (!kind.records) {
         await recordBy(transaction, by, 'bin.erased', { ...idOf(item), name }, about(kind));
       }
+      return kind;
     });
+    await kind.afterErase?.(db);
     response.json({ id: item.id });
   });
 
@@ -289,6 +303,10 @@ export function createBin({ db, allow }: Options) {
         log.error(`Could not delete ${id} ${itemId} for good.`, error);
       }
       await pause();
+    }
+    // Also what an earlier time could not finish.
+    for (const { afterErase } of mine) {
+      await afterErase?.(db);
     }
     const total = [...counts.values()].reduce((sum, count) => sum + count, 0);
     if (total) {
