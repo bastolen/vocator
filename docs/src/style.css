@@ -89,6 +89,16 @@ header.header dialog {
   height: 26px;
 }
 
+/* In the bar at the top, and in the menu on a phone. */
+.website-link {
+  color: var(--sl-color-text);
+  text-decoration: none;
+}
+
+.website-link:hover {
+  text-decoration: underline;
+}
+
 /* A long name in a table breaks on a phone, so the table never has to scroll sideways. */
 .sl-markdown-content td code {
   overflow-wrap: anywhere;
