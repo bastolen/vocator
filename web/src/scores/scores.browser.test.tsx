@@ -42,6 +42,35 @@ const ofContact = {
   ],
 };
 
+const plainKind = { kind: 'event', title: '', titles: {}, options: [], sensitive: false };
+const emails = [
+  { value: 'marketing', label: '', whole: true },
+  { value: 'news', label: 'Newsletter', unknown: true },
+];
+const rules = {
+  kinds: [
+    {
+      ...{ ...plainKind, on: 'email:opened' },
+      details: [{ key: 'email', title: '', titles: {}, options: emails }],
+    },
+    {
+      ...{ ...plainKind, on: 'visit:page' },
+      details: [{ key: 'page', title: '', titles: {}, options: [], free: true }],
+    },
+    { ...plainKind, on: 'form:sent' },
+    { ...plainKind, on: 'unsubscribed' },
+  ],
+  rules: [
+    {
+      ...{ id: 'r1', kind: 'visit:page', points: 5, often: 'day' },
+      details: { page: { is: 'contains', value: '/donate' } },
+    },
+    { id: 'r2', kind: 'unsubscribed', details: {}, points: -10, often: 'once' },
+  ],
+  others: [{ type: 'form', id: 'brochure', name: 'Request a brochure', points: [5, 15] }],
+  ...{ hidden: 2, knowsOpens: false },
+};
+
 let sent: { method: string; path: string; body: unknown }[];
 let moved: number;
 let shown: object;
@@ -68,6 +97,7 @@ async function open(start: string, may = (_: string) => true) {
     }
     const answers: Record<string, unknown> = {
       '/scores': { scores: [engagement] },
+      '/scores/one/rules': rules,
       '/contacts/one': person,
       '/contacts/about': { owners: [], tags: [], fields: [], groups: [], columns: null },
     };
@@ -269,4 +299,74 @@ test('leaving someone out of scores is in the menu, asks first, and can end ther
   await page.getByRole('menuitem', { name: 'Give scores again' }).click();
   await see(/\+32.* in 90 days/);
   expect(sent[1]).toMatchObject({ method: 'PUT', body: { leftOut: false } });
+});
+
+test('the rules say what gives points, and only what changed is saved', async () => {
+  await open('/contacts/scores/one');
+  await see('Visits a page that contains ⁨/donate⁩');
+  await see('Unsubscribes');
+  const points = page.getByRole('textbox', { name: 'Points: Unsubscribes' });
+  await expect.element(points).toHaveValue('-10');
+  await points.fill('0');
+  await button('Save').click();
+  await see('Fill in a whole number, but not 0.');
+  expect(sent).toEqual([]);
+  await points.fill('20');
+  await userEvent.tab();
+  await expect.element(points).toHaveValue('+20');
+  await button(/^More for Visits/).click();
+  await page.getByRole('menuitem', { name: 'Remove rule' }).click();
+  await expect.element(button('Add a rule')).toHaveFocus();
+  await button('Save').click();
+  await expect.poll(() => sent).toHaveLength(1);
+  expect(sent[0]).toEqual({
+    ...{ method: 'PATCH', path: '/scores/one' },
+    body: {
+      rules: {
+        saved: [{ id: 'r2', kind: 'unsubscribed', details: {}, points: 20, often: 'once' }],
+        deleted: ['r1'],
+      },
+    },
+  });
+});
+
+test('someone adds a rule in a dialog, which says when opens give no points', async () => {
+  await open('/contacts/scores/one');
+  await button('Add a rule').click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Use rule' }).click();
+  await expect.element(dialog.getByText('Choose what someone does.')).toBeVisible();
+  const choose = async (name: string, option: string) => {
+    await dialog.getByRole('combobox', { name }).click();
+    await page.getByRole('option', { name: option }).click();
+  };
+  await choose('When someone', 'Opens an email');
+  await expect.element(dialog.getByText(/This rule gives no points now/)).toBeVisible();
+  await expect.element(dialog.getByText(/Some inboxes open every email/)).toBeVisible();
+  await choose('When someone', 'Sends any form');
+  await expect
+    .element(dialog.getByRole('combobox', { name: 'How often' }))
+    .toHaveTextContent('Every time');
+  await dialog.getByRole('textbox', { name: 'Points' }).fill('3');
+  await dialog.getByRole('button', { name: 'Use rule' }).click();
+  await expect
+    .element(page.getByRole('textbox', { name: 'Points: Sends any form' }))
+    .toHaveValue('+3');
+  await button('Save').click();
+  await expect.poll(() => sent).toHaveLength(1);
+  expect(sent[0]?.body).toEqual({
+    rules: {
+      saved: [{ kind: 'form:sent', details: {}, points: 3, often: 'every' }],
+      deleted: [],
+    },
+  });
+});
+
+test('a score says which forms and campaigns change it, also for who may only look', async () => {
+  await open('/contacts/scores/one', (permission) => permission === 'scores.view');
+  const link = page.getByRole('link', { name: 'Request a brochure' });
+  await expect.element(link).toHaveAttribute('href', '/forms/brochure');
+  await see('+5, +15');
+  await see('And 2 more that you may not see.');
+  await expect.element(button('Add a rule')).not.toBeInTheDocument();
 });
