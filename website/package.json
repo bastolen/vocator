@@ -9,6 +9,7 @@
     "build": "astro build"
   },
   "devDependencies": {
+    "@astrojs/sitemap": "^3.7.8",
     "@fontsource-variable/hanken-grotesk": "^5.3.1",
     "@fontsource-variable/ysabeau-office": "^5.3.1",
     "astro": "^7.5.2"
