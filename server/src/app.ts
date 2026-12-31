@@ -458,7 +458,8 @@ export async function createApp({
       console.error('Could not look for duplicate contacts.', error),
     );
   const bulk = createBulkChanges({
-    ...{ db, allow, confirmChanges, rules, timeZone: zone, actions, checkFew: checkNow },
+    ...{ db, allow, confirmChanges, rules, timeZone: zone, country: country.current },
+    ...{ actions, checkFew: checkNow },
     addToCampaign: async (db, campaign, who) =>
       (await campaigns.startByHand(db, campaign, who)).filter((result) =>
         ['started', 'kept'].includes(result),
@@ -468,12 +469,15 @@ export async function createApp({
   const formats: ExportFormats = new Map();
   api.use(
     '/contacts/export',
-    exportRouter({ db, allow, confirmChanges, rules, timeZone: zone, formats }),
+    exportRouter({
+      ...{ db, allow, confirmChanges, rules, timeZone: zone },
+      ...{ country: country.current, formats },
+    }),
   );
   api.use(
     '/contacts',
     contactsRouter({
-      ...{ db, allow, fieldTypes, ways, rules, timeZone: zone },
+      ...{ db, allow, fieldTypes, ways, rules, timeZone: zone, country: country.current },
       following: following.current,
     }),
   );

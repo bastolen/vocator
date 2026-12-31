@@ -1,11 +1,13 @@
 import parsePhoneNumber, {
   getCountries,
+  getCountryCallingCode,
   isSupportedCountry,
+  Metadata,
   type CountryCode,
 } from 'libphonenumber-js/max';
 
 import type { FuzzyKind } from './match-kinds.ts';
-import { plainText } from './search-text.ts';
+import { phoneDigits, plainText } from './search-text.ts';
 
 /** Spaces, hyphens, dots, apostrophes and the like. A + stays, so C++ is not C. */
 const punctuation = /[\p{P}\p{Z}\p{Sk}\p{Cc}\p{Cf}\u02b9-\u02bf]/gu;
@@ -35,6 +37,37 @@ export function internationalPhone(phone: string, country?: string) {
     }
   }
   return `=${phone}`;
+}
+
+/**
+ * The ways to write the digits of a part of a phone number that someone searches for: 06 12 is also in
+ * +31 6 12 when the Netherlands is the default country, and the other way round.
+ */
+export function phoneWays(typed: string, country?: string) {
+  const digits = phoneDigits(typed);
+  if (!digits) {
+    return [];
+  }
+  if (!isCountry(country)) {
+    return [digits];
+  }
+  const code = getCountryCallingCode(country);
+  const metadata = new Metadata();
+  metadata.selectNumberingPlan(country);
+  const { numberingPlan } = metadata as unknown as {
+    numberingPlan?: { nationalPrefix(): string | undefined };
+  };
+  const prefix = numberingPlan?.nationalPrefix() ?? '';
+  // People write +31 (0)6, but nobody dials that 0.
+  const international = /^\s*(?:\+|00)([^(]*)(?:\(0\))?(.*)$/.exec(typed);
+  if (international) {
+    const all = `${international[1]}${international[2]}`.replace(/\D/g, '');
+    const national = all.startsWith(code) ? `${prefix}${all.slice(code.length)}` : '';
+    return [digits, all, national].filter((way) => way.length > 2);
+  }
+  return prefix && digits.startsWith(prefix)
+    ? [digits, `${code}${digits.slice(prefix.length)}`]
+    : [digits];
 }
 
 /** The codes of the countries with phone numbers. */
