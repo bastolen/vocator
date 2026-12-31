@@ -83,7 +83,7 @@ interface Tools {
   sending: Sending;
   publicUrl: string;
   rules: PluginRules;
-  timeZone: () => Promise<string>;
+  timeZone: (from?: Kysely<Database>) => Promise<string>;
 }
 
 export type FormActions = ReturnType<typeof createFormActions>;
@@ -170,7 +170,7 @@ export function createFormActions({ db, mail, sending, publicUrl, rules, timeZon
           sure(contactId),
           toPoints(changes),
           { kind: 'form.sent', about: ['form', 'entry'], id: entry.id },
-          await timeZone(),
+          await timeZone(db),
         );
       },
     },

@@ -54,7 +54,7 @@ export interface Happened {
 export type ScoreRules = ReturnType<typeof createScoreRules>;
 
 interface Options {
-  timeZone: () => Promise<string>;
+  timeZone: (from?: Kysely<Database>) => Promise<string>;
   following: EmailFollowing['current'];
 }
 
@@ -120,7 +120,7 @@ export function createScoreRules({ timeZone, following }: Options) {
       if (!fitting.length) {
         return [];
       }
-      const zone = await timeZone();
+      const zone = await timeZone(db);
       const changes = await count(
         db,
         contactId,

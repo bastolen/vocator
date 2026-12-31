@@ -149,7 +149,7 @@ interface Options {
   maker: Maker;
   pageSite: PageSite;
   mail: Mail;
-  timeZone: () => Promise<string>;
+  timeZone: (from?: Kysely<Database>) => Promise<string>;
   /** The line to unsubscribe. */
   currentLine: CurrentLine;
   pacer: Pacer;
@@ -459,7 +459,7 @@ export function createSending(options: Options) {
       const turn = `email-limit ${contactId}`;
       await sql`select pg_advisory_xact_lock(hashtextextended(${turn}, 0))`.execute(transaction);
       if (isCampaign) {
-        const until = await fullUntil(transaction, contactId, most, await timeZone());
+        const until = await fullUntil(transaction, contactId, most, await timeZone(transaction));
         if (until) {
           // The campaign adds it again then, so that its days and hours count too.
           await forget(transaction, id, contactId);
@@ -474,7 +474,7 @@ export function createSending(options: Options) {
       }
     }
 
-    const zone = await timeZone();
+    const zone = await timeZone(transaction);
     const answers =
       source.type === 'form' ? await readEntryValues(transaction, source.entry, zone) : {};
     if (!answers) {

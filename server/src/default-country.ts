@@ -1,4 +1,7 @@
+import type { Kysely } from 'kysely';
 import { z } from 'zod';
+
+import type { Database } from '@vocator/plugin-kit/server';
 
 import { isCountry } from './fuzzy.ts';
 import type { Settings } from './settings.ts';
@@ -21,5 +24,8 @@ export function openCountry(settings: Settings) {
     name: 'default-country',
     settings: { country: { env: 'DEFAULT_COUNTRY', rule: Country } },
   });
-  return { ...group, current: async () => (await group.read())?.country || undefined };
+  return {
+    ...group,
+    current: async (from?: Kysely<Database>) => (await group.read(from))?.country || undefined,
+  };
 }
