@@ -3,8 +3,10 @@ import { sql, type Kysely } from 'kysely';
 import type { Database } from '@vocator/plugin-kit/server';
 
 import { recordBy, type By } from './by.ts';
+import type { EndReason } from './campaign-ends.ts';
 import type { RunCounts } from './campaign-live.ts';
 import { noPause } from './campaign-pauses.ts';
+import { addEvent } from './contact-events.ts';
 import { fail } from './errors.ts';
 
 /** What a colleague and an app can do with a campaign that runs. Give each a transaction. */
@@ -66,23 +68,42 @@ export async function goOn(
   await recordBy(transaction, by, 'campaign.continued', { id, name });
 }
 
-/** Ends the runs of one person, and what was kept of them during a pause. Gives how many runs. */
-export async function endRunsOf(transaction: Kysely<Database>, id: string, contactId: string) {
-  await findToChange(transaction, id);
-  await transaction
+/** Ends the runs of one person, and what was kept of them during a pause. Says whether there were any. */
+export async function endRunsOf(
+  transaction: Kysely<Database>,
+  id: string,
+  contactId: string,
+  reason: Extract<EndReason, 'app' | 'taken-out'>,
+) {
+  const { name } = await findToChange(transaction, id);
+  const kept = await transaction
     .deleteFrom('campaignKeptStarts')
     .where('campaignId', '=', id)
     .where('contactId', '=', contactId)
-    .execute();
+    .executeTakeFirst();
   const ended = await transaction
     .updateTable('campaignRuns')
-    .set({ endedAt: sql`clock_timestamp()`, reason: 'app', dueAt: null })
+    .set({ endedAt: sql`clock_timestamp()`, reason, dueAt: null })
     .where('campaignId', '=', id)
     .where('contactId', '=', contactId)
     .where('endedAt', 'is', null)
     .returning('id')
     .execute();
-  return ended.length;
+  return { name, wasIn: ended.length > 0 || kept.numDeletedRows > 0n };
+}
+
+/** For a colleague, which the timeline of that person says. Gives whether they were still in it. */
+export async function takeOut(
+  transaction: Kysely<Database>,
+  id: string,
+  { contactId, userId }: { contactId: string; userId: string },
+) {
+  const { name, wasIn } = await endRunsOf(transaction, id, contactId, 'taken-out');
+  if (wasIn) {
+    const details = { campaign: { id, name } };
+    await addEvent(transaction, { contactId, kind: 'campaign.taken-out', userId, details });
+  }
+  return wasIn;
 }
 
 /** Nobody else changes it until the end of the transaction. */

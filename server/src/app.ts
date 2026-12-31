@@ -26,6 +26,7 @@ import type {
   ImportSource,
   MailProvider,
   MergeValues,
+  PlannedSource,
   ServerCheck,
   SetupStep,
   SpamCheck,
@@ -101,6 +102,7 @@ import { adminOnly, createAllow, listPermissions } from './permissions.ts';
 import { mediaRouter, picturesRouter } from './pictures.ts';
 import { plannedRouter } from './planned.ts';
 import { createPluginBlocks } from './plugin-blocks.ts';
+import { createPluginPlanned } from './plugin-planned.ts';
 import { retirePluginThemes, savePluginThemes } from './plugin-themes.ts';
 import {
   importServerPart,
@@ -546,7 +548,12 @@ export async function createApp({
       ...{ vault, hosts: allowedHosts.current },
     }),
   );
-  api.use('/contacts', plannedRouter({ db, allow, from: { campaigns, broadcasts } }));
+  // Plugins start later, and add their lines then.
+  const pluginPlanned = createPluginPlanned();
+  api.use(
+    '/contacts',
+    plannedRouter({ db, allow, from: { campaigns, broadcasts }, plugins: pluginPlanned }),
+  );
   api.use(
     '/merge-sources',
     mergeSourcesRouter(db, maker.plugins.sources, (id) => startSources(db, questions, starts, id)),
@@ -666,6 +673,7 @@ export async function createApp({
     const readers = new Map<string, ImportSource>();
     const dashboardParts = new Map<string, Source>();
     const attention: Source<AttentionRow[]>[] = [];
+    const plans = new Map<string, PlannedSource>();
     const setupParts = new Map<string, SetupStep>();
     const serverChecks = new Map<string, ServerCheck>();
     const holds: Parameters<typeof sending.holdBack>[0][] = [];
@@ -855,6 +863,13 @@ export async function createApp({
             }
             attention.push({ ...source, id: `attention/${id}:${key}`, version });
           },
+          addPlanned(key, source) {
+            if (source.permission) {
+              // Throws when it does not exist.
+              allow(source.permission);
+            }
+            plans.set(key, source);
+          },
           addSetupStep(key, step) {
             if (!setupSteps.some((known) => known.key === key)) {
               throw new Error(`"${key}" is not under "setupSteps" in the package.json.`);
@@ -988,6 +1003,13 @@ export async function createApp({
           dashboard.addPart(source);
         }
         attention.forEach(dashboard.addAttention);
+        for (const [key, source] of plans) {
+          const known = parts.filter(({ place }) => place === 'planned.action');
+          pluginPlanned.add({
+            ...{ ...source, id: `${id}:${key}` },
+            known: known.map(({ key }) => key),
+          });
+        }
         for (const step of setupSteps) {
           setup.addStep({ ...step, key: `${id}:${step.key}` }, sure(setupParts.get(step.key)));
         }

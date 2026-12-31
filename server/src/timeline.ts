@@ -146,7 +146,7 @@ export function timelineRouter({ db, allow, rules }: Options) {
       // It was the import that did it. Who started that is on its own page.
       userName: (details as ContactChanges).import ? null : userName,
       details:
-        event.kind.startsWith('contact.') || ['form.sent', 'campaign.started'].includes(event.kind)
+        /^(contact|campaign)\./.test(event.kind) || event.kind === 'form.sent'
           ? withCampaign(
               withEmail(
                 withForm(

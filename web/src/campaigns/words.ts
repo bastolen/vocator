@@ -479,6 +479,7 @@ const en = {
 
   // A run in the timeline of a contact
   startedRun: (campaign: string) => `Started the campaign ${campaign}`,
+  takenOut: (campaign: string) => `Taken out of the campaign ${campaign}`,
   showRun: 'Show steps',
   hideRun: 'Hide steps',
   runState: {
@@ -488,6 +489,7 @@ const en = {
     leave: 'Left at a step',
     'left-segment': 'Ended, because this person left the segment',
     app: 'Ended by an app',
+    'taken-out': 'Taken out by someone',
     exit: 'Left early, by a rule of the campaign',
     stopped: 'Ended, because someone stopped the campaign',
     'not-spam': 'Ended, because it is not spam',
@@ -984,6 +986,7 @@ const nl: CampaignWords = {
   ownZoneHint: 'Vocator gebruikt het veld Tijdzone. Zonder waarde geldt de eigen tijdzone.',
 
   startedRun: (campaign) => `Begon aan de campagne ${campaign}`,
+  takenOut: (campaign) => `Uit de campagne ${campaign} gehaald`,
   showRun: 'Stappen tonen',
   hideRun: 'Stappen verbergen',
   runState: {
@@ -993,6 +996,7 @@ const nl: CampaignWords = {
     leave: 'Verliet de campagne bij een stap',
     'left-segment': 'Beëindigd, omdat deze persoon het segment verliet',
     app: 'Beëindigd door een app',
+    'taken-out': 'Door iemand uit de campagne gehaald',
     exit: 'Eerder weggegaan, door een regel van de campagne',
     stopped: 'Beëindigd, omdat iemand de campagne stopte',
     'not-spam': 'Beëindigd, omdat het geen spam is',

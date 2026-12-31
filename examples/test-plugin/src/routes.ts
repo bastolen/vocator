@@ -90,6 +90,29 @@ export function addRoutes(vocator: PluginContext, give: Give) {
     response.json({ points });
   });
 
+  /** The choice in the menu of the planned line. */
+  router.delete('/contacts/:id/points', allow('test-plugin.edit'), async (request, response) => {
+    const contact = await findContact(request.user, request.params);
+    if (!contact) {
+      response.status(404).json({});
+      return;
+    }
+    await db.transaction().execute(async (transaction) => {
+      const ended = await transaction
+        .deleteFrom('testPluginPoints')
+        .where('contactId', '=', contact.id)
+        .returning('points')
+        .executeTakeFirst();
+      if (ended) {
+        await vocator.addContactEvent(transaction, {
+          ...{ contactId: contact.id, kind: 'ended', userId: request.user.id },
+          what: String(ended.points),
+        });
+      }
+    });
+    response.json({});
+  });
+
   /** As if the contact did something themselves, a moment ago. */
   router.post('/contacts/:id/active', allow('test-plugin.edit'), async (request, response) => {
     const contact = await findContact(request.user, request.params);
