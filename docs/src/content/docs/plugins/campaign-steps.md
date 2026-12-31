@@ -128,6 +128,9 @@ never follows a redirect. When there is no answer within ten seconds or
 the host is not allowed, it throws an error, and Vocator tries the step again later. Any status is an answer, so check
 it yourself. You get `callSystem` in the same place as `db`, so routes and commands can use it too.
 
+In [test mode](make.md#test-mode) it sends nothing and throws an error. You do not have to catch it: the contact goes on,
+at a step with paths along the last one, and the timeline says that nothing was sent.
+
 ## In a test
 
 Someone can [test a campaign with one person](../use/campaigns.md#test-with-one-person). Vocator then never calls `run`. Add
