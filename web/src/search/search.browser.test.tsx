@@ -72,7 +72,7 @@ function Screen() {
   );
 }
 
-function open(permissions?: string[], language = 'en') {
+async function open(permissions?: string[], language = 'en') {
   const place = document.body.appendChild(document.createElement('div'));
   const root = createRoot(place);
   const user: CurrentUser = {
@@ -93,6 +93,8 @@ function open(permissions?: string[], language = 'en') {
     root.unmount();
     place.remove();
   };
+  // Before that, nothing listens to the keys.
+  await expect.element(page.getByRole('button', { name: 'Search' })).toBeVisible();
 }
 
 const shortcut = isMac ? '{Meta>}k{/Meta}' : '{Control>}k{/Control}';
@@ -103,7 +105,7 @@ const options = () => page.getByRole('option').elements();
 const place = page.getByTestId('place');
 
 test('the keys open and close it, but an editor that uses them comes first', async () => {
-  open();
+  await open();
   await userEvent.click(page.getByRole('button', { name: 'Search' }));
   await expect.element(field).toHaveFocus();
   await userEvent.keyboard(shortcut);
@@ -120,7 +122,7 @@ test('the keys open and close it, but an editor that uses them comes first', asy
 });
 
 test('it is empty each time it opens, and then has the screens and what someone can start', async () => {
-  open(['campaigns.view', 'emails.view', 'emails.edit']);
+  await open(['campaigns.view', 'emails.view', 'emails.edit']);
   await userEvent.keyboard(shortcut);
   await expect.element(option('Dashboard')).toBeVisible();
   expect(options().map((option) => option.textContent.replace('Open', '').trim())).toEqual([
@@ -142,7 +144,7 @@ test('only what someone typed last counts, and Enter waits for it', async () => 
       }),
     jan: async () => [group('contacts', 'Contacts', ['Jan', 'Janneke'])],
   };
-  open();
+  await open();
   await userEvent.keyboard(shortcut);
   await userEvent.keyboard('ja');
   await vi.waitFor(() => expect(asked).toEqual(['ja']));
@@ -167,7 +169,7 @@ test('the last line opens the list with the search, and says which part is missi
     group('contacts', 'Contacts', ['A & B'], { list }),
     group('shop:orders', 'Orders', [], { failed: true }),
   ];
-  open();
+  await open();
   await userEvent.keyboard(shortcut);
   await userEvent.fill(field, 'a & b');
   await expect
@@ -179,7 +181,7 @@ test('the last line opens the list with the search, and says which part is missi
 
 test('without an answer, the screens and settings are still there', async () => {
   answers.zone = () => Promise.reject(new Error('Broken'));
-  open();
+  await open();
   await userEvent.keyboard(shortcut);
   await userEvent.keyboard('zone');
   await expect
@@ -189,14 +191,14 @@ test('without an answer, the screens and settings are still there', async () => 
 });
 
 test('settings are found by their name in your own language, when you may see them', async () => {
-  open(undefined, 'nl');
+  await open(undefined, 'nl');
   await userEvent.keyboard(shortcut);
   await userEvent.keyboard('tijdzone');
   await expect.element(option('Tijdzone Instellingen')).toBeVisible();
   await expect.element(page.getByText('Instellingen, Algemeen')).toBeVisible();
   stop();
 
-  open(['campaigns.view']);
+  await open(['campaigns.view']);
   await userEvent.keyboard(shortcut);
   await userEvent.keyboard('time zone');
   await expect.element(page.getByText('Nothing found. Try fewer letters.')).toBeVisible();
@@ -206,7 +208,7 @@ test('settings are found by their name in your own language, when you may see th
 });
 
 test('a new campaign starts with the name, once', async () => {
-  open();
+  await open();
   await userEvent.keyboard(shortcut);
   await userEvent.keyboard('new campaign Open day');
   await expect.element(page.getByText('1 result').first()).toBeInTheDocument();
@@ -218,12 +220,14 @@ test('a new campaign starts with the name, once', async () => {
 test('on a phone, going back closes it', async () => {
   await page.viewport(390, 800);
   answers.jan = async () => [group('contacts', 'Contacts', ['Jan'])];
-  open();
+  await open();
   await userEvent.click(page.getByRole('button', { name: 'Search' }));
   await expect.element(field).toHaveFocus();
   await userEvent.click(page.getByRole('button', { name: 'Close' }));
   await expect.element(field).not.toBeInTheDocument();
   await userEvent.click(page.getByRole('button', { name: 'Search' }));
+  // It opens as a step in the history, which takes a moment.
+  await expect.element(field).toHaveFocus();
   await userEvent.keyboard('jan');
   await userEvent.click(option(/^Jan$/));
   await expect.element(place).toHaveTextContent('/contacts/Jan');

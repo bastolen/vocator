@@ -58,10 +58,10 @@ export function phoneWays(typed: string, country?: string) {
     numberingPlan?: { nationalPrefix(): string | undefined };
   };
   const prefix = numberingPlan?.nationalPrefix() ?? '';
-  // People write +31 (0)6, but nobody dials that 0.
-  const international = /^\s*(?:\+|00)([^(]*)(?:\(0\))?(.*)$/.exec(typed);
-  if (international) {
-    const all = `${international[1]}${international[2]}`.replace(/\D/g, '');
+  const start = typed.trim();
+  if (start.startsWith('+') || start.startsWith('00')) {
+    // People write +31 (0)6, but nobody dials that 0.
+    const all = start.replace('(0)', '').replace(/\D/g, '').replace(/^00/, '');
     const national = all.startsWith(code) ? `${prefix}${all.slice(code.length)}` : '';
     return [digits, all, national].filter((way) => way.length > 2);
   }
