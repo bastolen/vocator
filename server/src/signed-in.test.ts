@@ -100,6 +100,16 @@ test('looks at the ID, the external ID, a unique field and then the email addres
   }
 });
 
+test('accepts the ID of an anonymous contact, but only as an ID', async () => {
+  const { view, identify } = await start({ TRACKING_KEY: key });
+  const anonymous = await add({});
+  const visitor = newCode();
+  await view(visitor);
+  expect(await (await identify(visitor, { id: anonymous })).json()).toEqual({ found: true });
+  expect(await ownerOf()).toEqual([anonymous]);
+  expect(await db.selectFrom('contacts').select('id').execute()).toEqual([{ id: anonymous }]);
+});
+
 test('refuses a wrong signature, and tells nothing about who is there', async () => {
   const { tell, identify } = await start({ TRACKING_KEY: key });
   await add({ email: 'eva@example.com' });
