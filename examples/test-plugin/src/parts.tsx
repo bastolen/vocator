@@ -1,4 +1,4 @@
-import { NotePencilIcon } from '@phosphor-icons/react';
+import { NotePencilIcon, TimerIcon } from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
 
 import {
@@ -189,6 +189,39 @@ function NoteDialog({ contact, reload, onClose }: ContactPartProps & { onClose()
   );
 }
 
+/** Opens from the menu of the planned line, which gives the number of points as `item`. */
+function EndDialog({
+  contact,
+  item,
+  reload,
+  onClose,
+}: ContactPartProps & { item?: string; onClose(): void }) {
+  const text = useWords(words);
+  async function end() {
+    await api(`${base}/contacts/${contact.id}/points`, { method: 'DELETE' });
+    reload();
+    onClose();
+  }
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      onSubmit={end}
+      tone="bad"
+      title={text.endTitle}
+      intro={text.points(Number(item))}
+      actions={
+        <>
+          <Button type="button" kind="second" onClick={onClose}>
+            {text.cancel}
+          </Button>
+          <Button kind="danger">{text.end}</Button>
+        </>
+      }
+    />
+  );
+}
+
 function TopPart({ data }: { data: { id: string; email: string | null; points: number }[] }) {
   const text = useWords(words);
   if (!data.length) {
@@ -239,6 +272,7 @@ export const parts: Parts = {
   points: { Part: PointsCard },
   try: { Part: TryTab },
   note: { icon: NotePencilIcon, Dialog: NoteDialog },
+  end: { icon: TimerIcon, danger: true, Dialog: EndDialog },
   column: { load, Cell: ({ value }) => value ?? 0 },
   top: { Part: TopPart },
   used: { Part: UsedPart },

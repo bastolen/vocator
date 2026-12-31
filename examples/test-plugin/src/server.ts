@@ -10,6 +10,7 @@ import { colorsQuestion } from './colors-question.ts';
 import { addContactFields, addForContacts, addRules } from './contact-parts.ts';
 import { liveBlock } from './live-block.ts';
 import { mailProvider } from './mail-provider.ts';
+import { addPlannedLines } from './planned.ts';
 import { addRoutes, type Give } from './routes.ts';
 import { addPoints, levelOf, log, migrations, pointsOf, readSettings } from './store.ts';
 import { addVisits } from './visits.ts';
@@ -52,6 +53,7 @@ const plugin: ServerPlugin = async (vocator) => {
   addRules(vocator);
   addForContacts(vocator);
   addVisits(vocator);
+  addPlannedLines(vocator);
   await addContactFields(vocator);
 
   vocator.addContactAction('points', async (db, { contactIds, userId }) => {
