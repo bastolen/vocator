@@ -494,6 +494,14 @@ test('a change of a score says what, who and why, and points can be on any line'
       details: { score, points: [{ title: 'Donor', add: 15 }], why: 'Gave at the market' },
     }),
     event({ kind: 'score.level', details: { score, level: ['Low', 'Medium'], because: 'levels' } }),
+    event({
+      kind: 'score.level',
+      details: { score, level: ['Low', 'Medium'], website: 'school.example' },
+    }),
+    event({
+      kind: 'score.level',
+      details: { score, level: ['Low', 'Medium'], email: { name: 'Open day', sent: 'one' } },
+    }),
     event({ kind: 'score.left-out', userName: 'Lotte Vermeer' }),
     event({
       ...{ kind: 'note', userName: 'Lotte Vermeer', note: 'Called' },
@@ -508,4 +516,7 @@ test('a change of a score says what, who and why, and points can be on any line'
   expect(all).toContain('Gave at the market');
   expect(all).toContain('The levels of the score changed');
   expect(all).toContain('Engagement set to 40');
+  expect(all).toContain('Visited school.example');
+  expect(all).toMatch(/email Open day/i);
+  expect(all).not.toContain('Not recorded');
 });

@@ -228,7 +228,7 @@ const tones: Record<ActionStatus, Tone> = {
 
 function Actions({ actions }: { actions: RanAction[] }) {
   const text = useWords(actionWords);
-  const describe = useDescribeAction();
+  const describe = useDescribeAction(actions.map(({ action }) => action));
   return (
     <ul aria-label={text.happened} className="flex flex-col gap-4">
       {actions.map(({ id, action, status, problem, about }) => {

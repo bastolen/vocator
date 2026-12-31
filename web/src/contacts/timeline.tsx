@@ -780,19 +780,7 @@ function useItem(
     ];
     return {
       ...rest,
-      detail: points.length
-        ? stack(
-            detail,
-            <Tags>
-              {points.map((words, index) => (
-                // eslint-disable-next-line react/no-array-index-key -- The same one can be there twice, and it has no state.
-                <Tag key={index} wrap>
-                  {words}
-                </Tag>
-              ))}
-            </Tags>,
-          )
-        : detail,
+      ...{ detail, labels: points },
       id: event.id,
       title: <bdi>{title}</bdi>,
       why: reasonOf(event),
@@ -977,9 +965,13 @@ function useReason(fields: ContactField[]) {
       const title = text.emailLink(isolate(details.email.name));
       return { icon: EnvelopeSimpleIcon, title, detail: stack(...more) };
     }
-    if (kind === 'contact.added' && details.website) {
+    if ((kind === 'contact.added' || kind === 'score.level') && details.website) {
       const title = text.byVisiting(isolate(details.website));
       return { icon: GlobeIcon, title, detail: stack(...more) };
+    }
+    if (details.email && kind === 'score.level') {
+      const title = text.becauseOfEmail(isolate(details.email.name));
+      return { icon: EnvelopeSimpleIcon, title, detail: stack(...more) };
     }
     if (details.email && kind.startsWith('contact.')) {
       const name = isolate(details.email.name);
