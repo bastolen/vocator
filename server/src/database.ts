@@ -27,12 +27,29 @@ declare module '@vocator/plugin-kit/server' {
 }
 
 /** Names are `role_id` in PostgreSQL and `roleId` in the code. Kysely translates between them. */
-export function connect(connectionString: string) {
+function open(connectionString: string) {
   const pool = new pg.Pool({ connectionString });
   pool.on('error', (error) => console.error('Lost a database connection:', error.message));
   return new Kysely<Database>({
     dialect: new PostgresDialect({ pool }),
     plugins: [new CamelCasePlugin({ maintainNestedObjectKeys: true })],
+  });
+}
+
+/**
+ * Transactions have connections of their own. Otherwise they can use all of them, and wait forever when
+ * each needs one more for a query outside the transaction. A transaction inside another one can still do
+ * that, so never start one there.
+ */
+export function connect(connectionString: string) {
+  const db = open(connectionString);
+  const transactions = open(connectionString);
+  const destroy = db.destroy.bind(db);
+  return Object.assign(db, {
+    transaction: () => transactions.transaction(),
+    destroy: async () => {
+      await Promise.all([destroy(), transactions.destroy()]);
+    },
   });
 }
 
