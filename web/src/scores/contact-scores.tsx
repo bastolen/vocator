@@ -251,10 +251,12 @@ function Graph({
   const text = useWords(scoreWords);
   const { date } = useLanguage();
   const shown = useShownTitle();
-  const start = Temporal.PlainDate.from(from);
+  const first = Temporal.PlainDate.from(from);
+  // One day alone makes no line, so then it starts a day earlier, with the points from before.
+  const start = from === to ? first.subtract({ days: 1 }) : first;
   const count = start.until(to, { largestUnit: 'days' }).days + 1;
   const days = Array.from({ length: count }, (_, at) => start.add({ days: at }).toString());
-  const hasYears = from.slice(0, 4) !== to.slice(0, 4);
+  const hasYears = start.year !== Temporal.PlainDate.from(to).year;
   const changed = new Set(scores.flatMap(({ days }) => days.map(({ day }) => day)));
   // At noon, so no time zone makes it the day before.
   const dayOf = (day: string) =>

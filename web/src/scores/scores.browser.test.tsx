@@ -83,13 +83,13 @@ let person: { leftOutOfScoresAt: string | null };
 let stop = () => {};
 afterEach(() => stop());
 
-async function open(start: string, may = (_: string) => true) {
+async function open(start: string, may = (_: string) => true, scores: object = ofContact) {
   await page.viewport(1280, 800);
   sent = [];
   moved = 0;
   users = [];
   uses = [];
-  shown = ofContact;
+  shown = scores;
   person = {
     ...{ id: 'one', firstName: 'Anna', lastName: null, email: 'anna@example.com', tags: [] },
     ...{ fields: {}, createdAt: '2026-12-01T09:00:00Z', mayEdit: true, leftOutOfScoresAt: null },
@@ -286,6 +286,33 @@ test('a contact has a card for each score, and a graph with a table', async () =
   await page.getByRole('option', { name: 'Last year' }).click();
   await expect.poll(() => router.state.location.search).toBe('?scores=365');
   await see(/\+32.* in a year/);
+});
+
+test('points on one day still make a line, which starts a day earlier', async () => {
+  const oneDay = {
+    ...{ ...ofContact, from: '2026-01-01', to: '2026-01-01' },
+    scores: [
+      {
+        ...{ id: 'one', title: 'Engagement', points: 25, level: 'Medium', before: 0 },
+        next: { title: 'High', least: 50 },
+        days: [{ day: '2026-01-01', points: 25 }],
+      },
+      {
+        ...{ id: 'two', title: 'Donor', points: 0, level: 'Low', before: 0 },
+        ...{ next: { title: 'Medium', least: 20 }, days: [] },
+      },
+    ],
+  };
+  await open('/contacts/anna', undefined, oneDay);
+  await see(/\+25.* in 90 days/);
+  const graph = page.getByRole('slider', { name: 'The scores of Anna over time' });
+  (graph.element() as HTMLElement).focus();
+  await userEvent.keyboard('{Home}');
+  const first = graph.element().getAttribute('aria-valuetext');
+  await userEvent.keyboard('{End}');
+  const last = graph.element().getAttribute('aria-valuetext');
+  expect(first).toBe('Dec 31, 2025, Engagement: 0, Donor: 0');
+  expect(last).toBe('Jan 1, 2026, Engagement: 25, Donor: 0');
 });
 
 test('a change by hand needs points and a reason', async () => {
