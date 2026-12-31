@@ -4,11 +4,12 @@ import { docs, quickStart } from '../links';
 
 <section class="sec w two">
   <div>
-    <h2>For whoever installs it</h2>
+    <h2>Free, and yours to keep</h2>
     <p class="lead">
-      You need a server with Docker. The script asks a few questions and writes your settings. Then
-      it shows the commands that start Vocator.
+      No price per contact, and no price per email. You only pay for your own server and the service
+      that sends your emails.
     </p>
+    <p class="more">Whoever looks after your server starts with this command:</p>
     <pre><code>curl -fsSL https://raw.githubusercontent.com/<wbr>bastolen/vocator/<wbr>production/install.sh | sh</code></pre>
     <p class="more">
       <a href={quickStart}>Read the quick start</a>
@@ -16,43 +17,39 @@ import { docs, quickStart } from '../links';
   </div>
   <dl class="facts">
     <div>
-      <dt>Built with</dt>
-      <dd>TypeScript and React. PostgreSQL is the only other service it needs.</dd>
-    </div>
-    <div>
-      <dt>Sends through</dt>
-      <dd>Your own mail server, Amazon SES or Mailjet.</dd>
-    </div>
-    <div>
-      <dt>Plugins</dt>
+      <dt>Your shop</dt>
       <dd>
-        Add screens, blocks, campaign steps, segment rules and mail services.
-        <a href={`${docs}/plugins/make/`}>Make a plugin</a>
-      </dd>
-    </div>
-    <div>
-      <dt>API</dt>
-      <dd>
-        Let your shop or your own script add contacts and start campaigns.
+        Let your shop or your own script add contacts and start campaigns.{' '}
         <a href={`${docs}/api/start/`}>Start with the API</a>
       </dd>
     </div>
     <div>
-      <dt>Works with</dt>
-      <dd>A phone, a computer, or only a keyboard. In light and dark, in English and Dutch.</dd>
+      <dt>Your emails</dt>
+      <dd>They go out through your own mail server, Amazon SES or Mailjet.</dd>
     </div>
     <div>
-      <dt>If you leave</dt>
+      <dt>Your wishes</dt>
       <dd>
-        Download your contacts whenever you like. The code is open under the GPL, so your Vocator
-        keeps working.
+        Do you miss something? A plugin can add it, such as a block, a campaign step or a whole
+        screen. <a href={`${docs}/plugins/make/`}>Make a plugin</a>
       </dd>
     </div>
     <div>
-      <dt>New</dt>
+      <dt>Your team</dt>
       <dd>
-        0.1.0 is the first release. Webhooks, A/B testing, points and search across the whole app
-        are not in it yet.
+        Works on a phone, on a computer or with only a keyboard. In light and dark, in English and
+        Dutch.
+      </dd>
+    </div>
+    <div>
+      <dt>Your server</dt>
+      <dd>All it needs is Docker. A script asks a few questions and writes the settings.</dd>
+    </div>
+    <div>
+      <dt>Your way out</dt>
+      <dd>
+        Download your contacts whenever you like. The code is open under the GPL, so your Vocator
+        keeps working.
       </dd>
     </div>
   </dl>
