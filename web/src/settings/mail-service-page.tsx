@@ -13,6 +13,7 @@ import {
   Notice,
   Page,
   Section,
+  TextLink,
   toast,
   useLanguage,
   useWords,
@@ -26,6 +27,8 @@ import { Mailbox } from './mail-mailbox.tsx';
 import { Overview } from './mail-overview.tsx';
 import { ServiceForm } from './mail-service-form.tsx';
 import { mailWords } from './mail-words.ts';
+
+const help = 'https://docs.vocator.app/use/connect-mail-service/';
 
 export function NewServicePage({ reloadSession }: { reloadSession: () => void }) {
   const text = useWords(mailWords);
@@ -193,7 +196,7 @@ function DeleteService({
   );
 }
 
-/** How Vocator hears which emails came back. */
+/** How Vocator hears what happened to emails. */
 function Reports({ service, reload }: { service: Service; reload: () => void }) {
   const text = useWords(words);
   const { date, language } = useLanguage();
@@ -204,6 +207,7 @@ function Reports({ service, reload }: { service: Service; reload: () => void }) 
   const { reports } = service;
   const moment = (at: string) => date(at, { dateStyle: 'long', timeStyle: 'short' });
   const address = reports?.address;
+  const isOpen = address?.startsWith('https:');
   const steps = reports?.stepsIn?.[language] ?? reports?.steps;
 
   async function turnOn() {
@@ -228,11 +232,23 @@ function Reports({ service, reload }: { service: Service; reload: () => void }) 
                 : text.reportsNothing}
           </p>
         )}
-        {address &&
-          (address.startsWith('https:') ? (
-            <>
-              {problem && <Notice tone="bad" title={problem} />}
-              {reports.canTurnOn ? (
+        {reports?.isSilent && (
+          <Notice tone="wait" stacked title={text.reportsSilent}>
+            <p>{text.reportsSilentText}</p>
+            <ul className="my-2 flex list-disc flex-col gap-1 ps-5">
+              {text.reportsCauses.map((cause) => (
+                <li key={cause}>{cause}</li>
+              ))}
+            </ul>
+            <TextLink to={`${help}#nothing-comes-in`}>{text.reportsSilentHow}</TextLink>
+          </Notice>
+        )}
+        {address && (
+          <>
+            {!isOpen && <Notice tone="wait">{text.reportsNeedHttps}</Notice>}
+            {problem && <Notice tone="bad" title={problem} />}
+            {isOpen &&
+              (reports.canTurnOn ? (
                 <div>
                   <Button
                     kind={reports.turnedOnAt ? 'second' : undefined}
@@ -241,29 +257,34 @@ function Reports({ service, reload }: { service: Service; reload: () => void }) 
                   >
                     {reports.turnedOnAt ? text.reportsTurnOnAgain : text.reportsTurnOn}
                   </Button>
-                  <p className="mt-2 text-small text-text-muted">{text.reportsTurnOnText}</p>
+                  <p className="mt-2 text-small text-text-muted">
+                    {reports.turnedOnAt ? text.reportsAgainText : text.reportsTurnOnText}
+                  </p>
                 </div>
               ) : (
-                <div>
-                  {steps && (
-                    <>
-                      <p>{text.reportsSteps}</p>
-                      <ol className="my-3 flex list-decimal flex-col gap-2 ps-5">
-                        {steps.map((step) => (
-                          <li key={step}>{step}</li>
-                        ))}
-                      </ol>
-                    </>
-                  )}
-                  <p className="mb-2 font-semibold">{text.reportsAddress}</p>
-                  <CodeBlock>{address}</CodeBlock>
-                  <p className="mt-2 text-small text-text-muted">{text.reportsSecret}</p>
-                </div>
-              )}
-            </>
-          ) : (
-            <Notice tone="wait">{text.reportsNeedHttps}</Notice>
-          ))}
+                steps && (
+                  <div>
+                    <p>{text.reportsSteps}</p>
+                    <ol className="mt-3 flex list-decimal flex-col gap-2 ps-5">
+                      {steps.map((step) => (
+                        <li key={step}>{step}</li>
+                      ))}
+                    </ol>
+                  </div>
+                )
+              ))}
+            <div>
+              <p className="mb-2 font-semibold">{text.reportsAddress}</p>
+              <CodeBlock>{address}</CodeBlock>
+              <p className="mt-2 text-small text-text-muted">{text.reportsSecret}</p>
+            </div>
+          </>
+        )}
+        {reports && (
+          <p className="text-small text-text-muted">
+            {text.reportsOpens} <TextLink to={help}>{text.reportsHow}</TextLink>
+          </p>
+        )}
       </Section>
     </div>
   );
