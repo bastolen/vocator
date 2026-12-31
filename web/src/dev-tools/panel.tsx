@@ -1,4 +1,4 @@
-import { CheckIcon, WrenchIcon, XIcon } from '@phosphor-icons/react';
+import { CaretRightIcon, CheckIcon, WrenchIcon, XIcon } from '@phosphor-icons/react';
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 
 import { Button, IconButton, Notice } from '@vocator/ui-kit';
@@ -127,6 +127,31 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+/** A part that opens and closes. It starts the same way each time the panel opens. */
+function FoldingPart({
+  title,
+  open,
+  children,
+}: {
+  title: string;
+  open?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <details open={open} className="group/part">
+      <summary className="flex min-h-8 cursor-pointer list-none items-center gap-2 rounded-control hover:bg-quiet-hover max-sm:min-h-11 [&::-webkit-details-marker]:hidden">
+        <CaretRightIcon
+          aria-hidden
+          size={13}
+          className="shrink-0 text-link transition-transform group-open/part:rotate-90"
+        />
+        <h3 className="font-semibold">{title}</h3>
+      </summary>
+      <div className="flex flex-col gap-2 pt-2">{children}</div>
+    </details>
+  );
+}
+
 function Place({ about: { branch, database, address, inbox } }: { about: About }) {
   const rows = { Branch: branch ?? 'Unknown', Database: database, Address: address };
   return (
@@ -199,7 +224,7 @@ function SignIn({ about: { user: current, users } }: { about: About }) {
     );
   }
   return (
-    <Part title="Sign in as">
+    <FoldingPart title="Sign in as" open>
       <ul className="flex flex-col gap-1">
         {users.map(({ id, name, role }) => (
           <li key={id} className="flex min-h-9 items-center gap-3 max-sm:min-h-11">
@@ -231,7 +256,7 @@ function SignIn({ about: { user: current, users } }: { about: About }) {
         ))}
       </ul>
       {problem}
-    </Part>
+    </FoldingPart>
   );
 }
 
@@ -262,7 +287,7 @@ function ExampleData({ about: { tools, database, hasOwnData } }: { about: About 
     });
 
   return (
-    <Part title="Add example data">
+    <FoldingPart title="Add example data">
       <p className="text-small text-text-muted">This only adds. Everything that is there stays.</p>
       {tools.map((tool) => (
         <AddTool
@@ -304,7 +329,7 @@ function ExampleData({ about: { tools, database, hasOwnData } }: { about: About 
           {failed === tool.key && problem}
         </AddTool>
       ))}
-    </Part>
+    </FoldingPart>
   );
 }
 
