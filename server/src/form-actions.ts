@@ -60,7 +60,12 @@ interface ActionKind {
   takesAnonymous?: boolean;
   /** The visitor waits for it, so it only works in the database. */
   quick: boolean;
-  /** Gets a transaction. An error undoes all of it. */
+  /**
+   * It only sends an email, so it gets no transaction. That would keep a connection busy until the mail
+   * server answers, while sending needs more of them.
+   */
+  sends?: boolean;
+  /** Gets a transaction, unless it `sends`. An error undoes all of it. */
   run(db: Kysely<Database>, about: About, action: FormAction): Promise<unknown>;
 }
 
@@ -175,7 +180,7 @@ export function createFormActions({ db, mail, sending, publicUrl, rules, timeZon
       },
     },
     colleague: {
-      ...{ needsContact: false, quick: false },
+      ...{ needsContact: false, quick: false, sends: true },
       async run(db, { form, entry }, { user: id, answers, language }) {
         const user = id && (await findUser(db, id));
         // The email is about an entry, so it only goes to someone who may see those.
@@ -201,7 +206,7 @@ export function createFormActions({ db, mail, sending, publicUrl, rules, timeZon
       },
     },
     person: {
-      ...{ needsContact: true, quick: false },
+      ...{ needsContact: true, quick: false, sends: true },
       async run(db, { form, entry, contactId }, { id: actionId, email: emailId }) {
         const email =
           emailId &&
@@ -330,10 +335,15 @@ export function createFormActions({ db, mail, sending, publicUrl, rules, timeZon
         if (!kind) {
           throw fail(404, 'The plugin of this action is not there.', 'no-plugin');
         }
-        await db.transaction().execute(async (transaction) => {
-          await kind.run(transaction, about, action);
-          await end(transaction, 'done');
-        });
+        if (kind.sends) {
+          await kind.run(db, about, action);
+          await end(db, 'done');
+        } else {
+          await db.transaction().execute(async (transaction) => {
+            await kind.run(transaction, about, action);
+            await end(transaction, 'done');
+          });
+        }
       } catch (error) {
         const { code = '' } = isStoppedByTest(error) ? heldByTest() : (error as { code?: string });
         if (final.includes(code)) {
