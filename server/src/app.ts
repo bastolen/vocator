@@ -55,6 +55,7 @@ import { brokenCampaigns, campaignInBin, campaignsRouter, startSources } from '.
 import { categoriesRouter } from './categories.ts';
 import { createCategoryKinds } from './category-kinds.ts';
 import { copyCategories, forgetItem } from './category-links.ts';
+import { changeScores } from './change-scores.ts';
 import { commandsRouter } from './commands-routes.ts';
 import type { Terminal } from './config.ts';
 import { addEvent } from './contact-events.ts';
@@ -150,7 +151,7 @@ import { rolesRouter } from './roles.ts';
 import type { PluginRule, PluginRules } from './rule-query.ts';
 import { saveContact } from './save-contact.ts';
 import { contactScoresRouter } from './score-points.ts';
-import { scoresRouter } from './scores.ts';
+import { readScores, scoresRouter } from './scores.ts';
 import { coreGroups } from './search-groups.ts';
 import { createSearch, type Group } from './search.ts';
 import { createVault, encryptAgain } from './secrets.ts';
@@ -644,8 +645,8 @@ export async function createApp({
   const publicApi = createPublicApi({
     ...{ db, groups, publicUrl, pageSite, fieldTypes, ways, rules },
     ...{ country: country.current, checkFew: checkNow, plugins: maker.plugins, activityDays },
-    ...{ auth, mail, sending, broadcasts, questions, entries, campaigns, testMode },
     timeZone: zone,
+    ...{ auth, mail, sending, broadcasts, questions, entries, campaigns, testMode },
     categoryKinds,
   });
   api.use('/connect', connectRouter({ db, auth, allow, groups, publicUrl }));
@@ -807,6 +808,12 @@ export async function createApp({
           },
           saveContact: (db, details) =>
             saveContact(db, details, { fieldTypes, ways, plugin: title }),
+          changeScores: async (db, contactId, change) => {
+            const by = { plugin: title, timeZone: zone };
+            return (await changeScores(db, contactId, change, by)).scores;
+          },
+          readScores: async (db) =>
+            (await readScores(db)).map(({ name, title }) => ({ name, title })),
           setContactable: (db, contactId, way, reason) =>
             setContactable(db, contactId, way, { reason, details: { plugin: title } }),
           async sendEmail({ contactId, emailId, why, once }) {

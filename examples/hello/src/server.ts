@@ -32,6 +32,8 @@ const plugin: ServerPlugin = async ({
   allow,
   record,
   addContactEvent,
+  changeScores,
+  readScores,
   addEmailBlock,
   addPageBlock,
   addEmailPattern,
@@ -77,6 +79,23 @@ const plugin: ServerPlugin = async ({
     }
   }
   addCampaignStep('greet', greetStep(greet));
+
+  /**
+   * Gives a point to the score Engagement, for as long as that exists. People can delete it. Your own
+   * plugin can let them choose a score in its settings, with the same list.
+   */
+  async function givePoint(db: Kysely<Database>, contactId: string) {
+    const scores = await readScores(db);
+    const contact = await db
+      .selectFrom('contacts')
+      .select('known')
+      .where('id', '=', contactId)
+      .executeTakeFirst();
+    // An anonymous contact has no scores.
+    if (contact?.known && scores.some(({ name }) => name === 'engagement')) {
+      await changeScores(db, contactId, { add: { engagement: 1 }, reason: 'Greeting' });
+    }
+  }
 
   // Fills in {{greeting:from}}: who greeted this contact last. It gives nothing for someone who was never
   // greeted, and the email then has the words for when it is empty.
@@ -401,6 +420,7 @@ const plugin: ServerPlugin = async ({
       if (greeted) {
         const userId = request.user.id;
         await addContactEvent(transaction, { contactId: id, kind: 'greeted', userId });
+        await givePoint(transaction, id);
       }
       return greeted;
     });

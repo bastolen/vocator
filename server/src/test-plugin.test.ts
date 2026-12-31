@@ -153,6 +153,7 @@ test('it uses every function that Vocator gives to a plugin', () => {
 test.each([
   ['server', 'ActivityEntry'],
   ['server', 'NewContactEvent'],
+  ['server', 'ScoreChange'],
   ['server', 'ContactEventRule'],
   ['server', 'MailSetting'],
   ['server', 'MailReports', 'steps', 'stepsIn'],
@@ -361,6 +362,29 @@ test('it saves, changes and merges contacts', async () => {
   // Also with the ID of before.
   expect(await own(`/contacts/${other}/points`, {})).toEqual({ points: 3 });
   expect(await hooks(id)).toContainEqual(['whenContactsMerge', null]);
+});
+
+test('it changes scores, with its name and the reason in the timeline', async () => {
+  const id = await makeContact({ email: 'scores@example.com' });
+  expect(await own(`/contacts/${id}/scores`, {})).toMatchObject({ scores: { engagement: 15 } });
+  const [event] = await eventsOf(id);
+  expect(event).toMatchObject({
+    kind: 'score.changed',
+    details: { plugin: 'Test plugin', why: 'Test plugin', points: [{ set: 15 }] },
+  });
+  expect(await hooks(id)).toEqual([['changeScores', '{"engagement":15}']]);
+
+  await read(`/contacts/${id}/scores/left-out`, { method: 'PUT', json: { leftOut: true } });
+  expect((await own(`/contacts/${id}/scores`, {})).scores).toEqual({});
+  const anonymous = await db
+    .insertInto('contacts')
+    .defaultValues()
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  const refused = await admin(`/auth/api/plugins/test-plugin/contacts/${anonymous.id}/scores`, {
+    json: {},
+  });
+  expect([refused.status, (await refused.json()).code]).toEqual([409, 'contact-anonymous']);
 });
 
 test('it imports and exports contacts', async () => {
