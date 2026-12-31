@@ -13,6 +13,7 @@
 - **Emails** in an editor with blocks, themes and patterns, to one person or to whole segments
 - **Campaigns** that send emails, wait, split and change contacts by themselves
 - **Forms and landing pages**, at your own address or on your website
+- **A library** for the pictures and PDFs in them
 - **Website tracking** that you host yourself
 - **Search, categories and a bin**, to find, group and restore what you make
 - **Users** with roles, passkeys and a two-step login
