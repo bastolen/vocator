@@ -99,6 +99,7 @@ export async function emailSubjects(db: Kysely<Database>): Promise<Subject[]> {
     .selectFrom('emails')
     .select(['id', 'name'])
     .where('publishedRevision', 'is not', null)
+    .where('deletedAt', 'is', null)
     .orderBy((row) => row.fn('lower', ['name']))
     .execute();
   const options = [

@@ -25,7 +25,7 @@ import { createPlannedBroadcasts } from './broadcast-planned.ts';
 import { byPerson, recordBy, type By } from './by.ts';
 import type { AppName } from './contact-events.ts';
 import type { EmailLimit } from './email-limit.ts';
-import { noEmail } from './emails.ts';
+import { noEmail, liveEmailId } from './emails.ts';
 import { fail } from './errors.ts';
 import { exactly } from './exactly.ts';
 import type { Mail } from './mail.ts';
@@ -141,6 +141,7 @@ export function createBroadcasts(options: Options) {
       .selectFrom('emails')
       .select(['name', 'kind', 'publishedRevision'])
       .where('id', '=', id)
+      .where('deletedAt', 'is', null)
       .executeTakeFirst();
     if (!email) {
       throw noEmail();
@@ -419,6 +420,7 @@ export function createBroadcasts(options: Options) {
           .selectFrom('emails')
           .select('kind')
           .where('id', '=', row.emailId)
+          .where('deletedAt', 'is', null)
           .executeTakeFirst());
       if (!email) {
         return void (await pause('no-email'));
@@ -607,11 +609,14 @@ async function list(
 ) {
   const rows = await db
     .selectFrom('broadcasts')
-    .select(['id', 'emailId', 'name', 'segments', 'without', 'again', 'way', 'status', 'problem'])
+    .select(['id', 'name', 'segments', 'without', 'again', 'way', 'status', 'problem'])
+    .select(liveEmailId('broadcasts.emailId').as('emailId'))
     .select(['startAt', 'startedAt', 'endedAt', 'total', 'limited', 'userName', 'createdAt'])
     .select(sql<boolean>`test_addresses is not null`.as('isTest'))
     .select(exactly('createdAt'))
-    .$if(email !== undefined, (all) => all.where('emailId', '=', sure(email)))
+    .$if(email !== undefined, (all) =>
+      all.where(liveEmailId('broadcasts.emailId'), '=', sure(email)),
+    )
     .$if(id !== undefined, (all) => all.where('id', '=', sure(id)))
     .orderBy('createdAt', 'desc')
     .$if(before !== undefined, (all) =>

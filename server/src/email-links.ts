@@ -78,10 +78,18 @@ interface Options {
 /** Other addresses for links in emails that went out already, at `/auth/api/emails/<id>/links`. */
 export function emailLinksRouter({ db, allow, maker }: Options) {
   const router = Router();
+  /** What is in the bin still has its links, for the people who got it. */
+  async function mustBeThere(id: string) {
+    const email = db.selectFrom('emails').select('id').where('id', '=', id);
+    if (!(await email.where('deletedAt', 'is', null).executeTakeFirst())) {
+      throw noEmail();
+    }
+  }
 
   router.get('/:id/links/fix', allow('emails.edit'), async ({ params, query }, response) => {
     const { id } = Id.parse(params);
     const which = Which.parse(query);
+    await mustBeThere(id);
     const { html, places, inPattern } = await findLink(db, id, which.now, maker);
     const own = Map.groupBy(places, ({ key }) => key);
     const counts = await countEmails(db, id, [...new Set(places.map(({ htmlId }) => htmlId))]);
@@ -119,6 +127,7 @@ export function emailLinksRouter({ db, allow, maker }: Options) {
   router.post('/:id/links/patterns', allow('emails.edit'), async ({ params, body }, response) => {
     const { id } = Id.parse(params);
     const { now, places: keys } = Which.extend({ places: Fix.shape.places }).parse(body);
+    await mustBeThere(id);
     const { places, inPattern } = await findLink(db, id, now, maker);
     const chosen = places.filter(({ key }) => keys.includes(key));
     const found: PatternToFix[] = [];
@@ -241,6 +250,7 @@ export const fixLink = (
       .selectFrom('emails')
       .select(['name', 'draft', 'revision', 'publishedRevision'])
       .where('id', '=', id)
+      .where('deletedAt', 'is', null)
       .forUpdate()
       .executeTakeFirst();
     if (!email) {

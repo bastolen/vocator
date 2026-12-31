@@ -71,6 +71,7 @@ export function sentEmailsRouter({ db, allow, mail, sending, publicUrl }: Option
       .selectFrom('emails')
       .select(['name', 'publishedRevision'])
       .where('id', '=', emailId)
+      .where('deletedAt', 'is', null)
       .executeTakeFirst();
     if (!email) {
       throw noEmail();

@@ -235,6 +235,7 @@ const email: StepWork<EmailSettings> = {
       .selectFrom('emails')
       .select(['name', 'publishedRevision'])
       .where('id', '=', id)
+      .where('deletedAt', 'is', null)
       .executeTakeFirst();
     if (!found) {
       return [

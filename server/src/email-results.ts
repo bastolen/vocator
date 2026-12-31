@@ -6,7 +6,7 @@ import type { BounceReason, Database, PluginContext } from '@vocator/plugin-kit/
 
 import { titleOf } from './contacts.ts';
 import { linkName, linksIn } from './email-render.ts';
-import { noEmail } from './emails.ts';
+import { noEmail, liveEmailId } from './emails.ts';
 import type { Finished } from './finished-html.ts';
 import type { SentStatus } from './sending.ts';
 import { sure } from './sure.ts';
@@ -129,6 +129,7 @@ export function emailResultsRouter({ db, allow, timeZone }: Options) {
       .selectFrom('emails')
       .select('id')
       .where('id', '=', id)
+      .where('deletedAt', 'is', null)
       .executeTakeFirst();
     if (!email) {
       throw noEmail();
@@ -166,6 +167,7 @@ export function emailResultsRouter({ db, allow, timeZone }: Options) {
             .as('clickedAt'),
         )
         .where(isOf({ email: id, broadcast }))
+        .where(liveEmailId('sentEmails.emailId'), 'is not', null)
         .where('endedAt', 'is not', null)
         .where(user.reach('contacts.view', 'contacts.ownerId'))
         .$if(only !== undefined, (all) => all.where(choices[sure(only)]))

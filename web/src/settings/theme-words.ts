@@ -90,7 +90,8 @@ const en = {
   savedDetail: (theme: string, maker?: string) => (maker ? `${theme}, saved by ${maker}` : theme),
   deleteThis: (name: string) => `Delete ${name}`,
   deleteTemplate: 'Delete template',
-  deleteTemplateText: 'Emails made from this template stay as they are. You cannot undo this.',
+  deleteTemplateText:
+    'Emails made from this template stay as they are. You can restore it from the bin for 30 days.',
 
   notRight: 'This theme is not right yet.',
   notRightText: 'Nothing has changed in Vocator. Change this in the theme and try again.',
@@ -206,7 +207,7 @@ const nl: typeof en = {
   deleteThis: (name) => `${name} verwijderen`,
   deleteTemplate: 'Template verwijderen',
   deleteTemplateText:
-    'E-mails die met deze template zijn gemaakt, blijven zoals ze zijn. Je kunt dit niet ongedaan maken.',
+    'E-mails die met deze template zijn gemaakt, blijven zoals ze zijn. Je kunt de template 30 dagen terugzetten uit de prullenbak.',
 
   notRight: 'Dit thema klopt nog niet.',
   notRightText:

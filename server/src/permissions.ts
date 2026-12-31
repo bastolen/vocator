@@ -285,9 +285,9 @@ export const corePermissions: PermissionGroup[] = [
       },
       {
         ...{ key: 'emails.delete', ...usual.delete, owned: false, needs: 'emails.view' },
-        description: 'Delete emails with all their versions, and pictures, for good.',
+        description: 'Delete emails and pictures, and restore emails from the bin.',
         descriptions: {
-          nl: 'E-mails met al hun versies, en afbeeldingen, definitief verwijderen.',
+          nl: 'E-mails en afbeeldingen verwijderen, en e-mails terugzetten uit de prullenbak.',
         },
       },
     ],

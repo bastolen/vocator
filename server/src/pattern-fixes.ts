@@ -39,6 +39,8 @@ interface PatternLink {
 interface Affected {
   id: string;
   name: string;
+  /** Someone can restore it, so it changes too, but nobody sees it. */
+  inBin: boolean;
   html: Awaited<ReturnType<typeof findLink>>['html'];
   places: Place[];
 }
@@ -50,8 +52,8 @@ async function findEmails(
   maker: Maker,
 ): Promise<Affected[]> {
   const uses = JSON.stringify([{ type: 'pattern', pattern: id }]);
-  const { rows } = await sql<{ id: string; name: string }>`
-    select id, name from emails where exists (
+  const { rows } = await sql<Pick<Affected, 'id' | 'name' | 'inBin'>>`
+    select id, name, deleted_at is not null as in_bin from emails where exists (
       select from email_versions where email_id = emails.id
         and content->'mjml' is null and content->'blocks' @> ${uses}::jsonb
     ) order by lower(name), id`.execute(db);
@@ -117,10 +119,10 @@ export async function readPattern(
   const isThere = await changePattern(db, published, change, maker);
   const uses = isThere ? await findUses(db, link.id) : [];
   const emails = new Map(
-    [...uses.filter(isEmail), ...(await findEmails(db, link, maker))].map(({ id, name }) => [
-      id,
-      name,
-    ]),
+    [
+      ...uses.filter(isEmail),
+      ...(await findEmails(db, link, maker)).filter(({ inBin }) => !inBin),
+    ].map(({ id, name }) => [id, name]),
   );
   emails.delete(link.emailId);
   const pages = new Map(uses.filter(isPage).map(({ id, name }) => [id, name]));

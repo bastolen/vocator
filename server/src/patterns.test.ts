@@ -729,8 +729,10 @@ test('after deleting a synced pattern, everything keeps its content as normal bl
   expect(await isThere()).toBe(true);
   for (const one of [email, coded, started, copy]) {
     await answer(send(`${emails}/${one}`, remove));
+    await answer(send(`/auth/api/bin/email/${one}`, remove));
   }
   await answer(send(`/auth/api/templates/${template}`, remove));
+  await answer(send(`/auth/api/bin/template/${template}`, remove));
   await answer(send(`${path}/${normal}`, remove));
   expect(await isThere()).toBe(false);
 });
@@ -855,7 +857,7 @@ test('the pictures in a pattern count as used', async () => {
   await answer(send(`${path}/${id}`, remove));
   expect(await uses(shown)).toEqual({
     ...none,
-    versions: [{ id: email, name: 'Spring', numbers: [1] }],
+    versions: [{ id: email, name: 'Spring', numbers: [1], inBin: false }],
     drafts: [{ id: email, name: 'Spring' }],
   });
   await expectRefused(send(`${pictures}/${shown.id}`, remove), 409, 'picture-in-version');

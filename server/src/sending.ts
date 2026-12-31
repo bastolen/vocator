@@ -220,6 +220,7 @@ export function createSending(options: Options) {
       .selectFrom('emails')
       .select('name')
       .where('id', '=', emailId)
+      .where('deletedAt', 'is', null)
       .executeTakeFirst();
     return transaction
       .insertInto('sentEmails')
@@ -584,6 +585,7 @@ export function createSending(options: Options) {
         .innerJoin('emails', 'emails.id', 'emailId')
         .select(['emailVersions.id', 'name', 'number', 'content', 'kind'])
         .where('emailId', '=', emailId)
+        .where('emails.deletedAt', 'is', null)
         .orderBy('number', 'desc')
         .limit(1)
         .executeTakeFirst());

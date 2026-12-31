@@ -6,6 +6,7 @@ import type { ContactVisit, Database } from '@vocator/plugin-kit/server';
 import { addEvent } from './contact-events.ts';
 import { contactWasActive } from './contacts.ts';
 import type { Devices } from './devices.ts';
+import { liveEmailId } from './emails.ts';
 import type { Movers } from './merge-contacts.ts';
 import type { EventKind } from './tracking-place.ts';
 import { hashOf, lockBrowser, recognize, useCode } from './visitors.ts';
@@ -416,7 +417,7 @@ export async function readVisits(db: Kysely<Database>, ids: string[]) {
       ) events
       left join lateral (
         select page.source, utm, case when sent.id is not null
-          then jsonb_strip_nulls(jsonb_build_object('id', email_id, 'name', name)) end as email
+          then jsonb_strip_nulls(jsonb_build_object('id', ${liveEmailId('sent.email_id')}, 'name', name)) end as email
         from website_visit_pages page left join sent_emails sent on sent.id = page.sent_id
         where visit_id = website_visits.id
           and (page.source is not null or utm <> '{}' or sent.id is not null)

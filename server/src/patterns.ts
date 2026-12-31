@@ -522,20 +522,33 @@ export async function renewEmails(transaction: Kysely<Database>, id: string, mak
   const place = JSON.stringify([{ type: 'pattern', pattern: id }]);
   const { rows: drafts } = await sql<{ content: Content }>`
     select draft as content from emails
-    where draft->'mjml' is null and draft->'blocks' @> ${place}::jsonb`.execute(transaction);
+    where deleted_at is null and draft->'mjml' is null and draft->'blocks' @> ${place}::jsonb`.execute(
+    transaction,
+  );
   // The next change of such a draft would be refused, and nobody would know why.
   for (const { content } of drafts) {
     checkLimits(await withPatterns(transaction, content));
   }
 
   // As it was published, so without what someone changed in the draft after that.
-  const { rows: versions } = await sql<{ id: string; content: Content; theme: UsedTheme | null }>`
-    select id, content, theme from (${newestVersions}) newest
+  // Someone can restore an email in the bin, so it changes too.
+  const { rows: versions } = await sql<{
+    id: string;
+    content: Content;
+    theme: UsedTheme | null;
+    inBin: boolean;
+  }>`
+    select newest.id, content, theme, deleted_at is not null as in_bin
+    from (${newestVersions}) newest join emails on emails.id = email_id
     where content->'mjml' is null and content->'blocks' @> ${place}::jsonb`.execute(transaction);
   let count = 0;
   for (const version of versions) {
     const theme = version.theme ?? { theme: ownLook, css: '' };
     const made = await finish(transaction, withSources(version.content), theme, maker);
+    // Nobody sees why something in the bin would stop them, so that keeps what it has.
+    if (version.inBin && (made.leftOut.length || !fits(made.content))) {
+      continue;
+    }
     // Its live version still has the block, so the new one would lose it.
     if (made.leftOut.length) {
       throw pluginGone();
@@ -545,13 +558,15 @@ export async function renewEmails(transaction: Kysely<Database>, id: string, mak
       continue;
     }
     await keepPictures(transaction, version.id, made);
-    count += 1;
+    count += version.inBin ? 0 : 1;
   }
   return count;
 }
 
+const fits = (content: unknown) => Content.safeParse(content).success;
+
 function checkLimits(content: unknown) {
-  if (Content.safeParse(content).success) {
+  if (fits(content)) {
     return;
   }
   throw fail(400, 'An email with this pattern gets too long.', 'pattern-too-large');
@@ -579,12 +594,13 @@ export async function findUses(db: Kysely<Database>, id?: string) {
   const { rows } = await sql<Use>`
     select * from (
       select 'draft' as kind, id, name, null::integer as number, place #>> '{}' as pattern
-      from emails, ${inside('draft')} where draft->'mjml' is null
+      from emails, ${inside('draft')} where draft->'mjml' is null and deleted_at is null
       union select 'version', emails.id, name, number, place #>> '{}'
       from (${newestVersions}) newest join emails on emails.id = email_id, ${inside('content')}
-      where content->'mjml' is null
+      where content->'mjml' is null and deleted_at is null
       union select 'template', id, name, null, place #>> '{}'
-      from email_templates, ${inside('content')} where content->'mjml' is null
+      from email_templates, ${inside('content')}
+      where content->'mjml' is null and deleted_at is null
       union select 'page', id, name, null, place #>> '{}' from pages, ${inside('draft')}
       union select 'live-page', id, name, null, place #>> '{}' from pages, ${inside('published')}
       union select 'pattern', id, name, null, place #>> '{}'

@@ -46,6 +46,7 @@ const en = {
   cannotDelete: (name: string) => `${name} cannot be deleted`,
   inVersions:
     'What is published keeps its pictures. You can delete this one after deleting these emails, and after publishing these patterns, forms and landing pages without it:',
+  inBin: 'in the bin',
   versions: (numbers: string, count: number) =>
     count === 1 ? `version ${numbers}` : `versions ${numbers}`,
 };
@@ -98,6 +99,7 @@ const nl: typeof en = {
   cannotDelete: (name) => `${name} kan niet worden verwijderd`,
   inVersions:
     'Wat gepubliceerd is, houdt zijn afbeeldingen. Je kunt deze pas verwijderen als deze e-mails verwijderd zijn, en deze patronen, formulieren en landingspagina’s zonder de afbeelding zijn gepubliceerd:',
+  inBin: 'in de prullenbak',
   versions: (numbers, count) => (count === 1 ? `versie ${numbers}` : `versies ${numbers}`),
 };
 

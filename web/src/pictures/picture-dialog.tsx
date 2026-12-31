@@ -28,7 +28,7 @@ import { pictureWords } from './words.ts';
 
 /** Which emails, templates, patterns, forms and landing pages have a picture. */
 interface Uses {
-  versions: { id: string; name: string; numbers: number[] }[];
+  versions: { id: string; name: string; numbers: number[]; inBin?: boolean }[];
   drafts: { id: string; name: string }[];
   templates: { id: string; name: string }[];
   /** `published` is for a synced pattern that emails show with this picture. */
@@ -458,10 +458,11 @@ function DeletePicture({
       <Content {...uses} kind="text">
         {({ versions }) => (
           <ul className="flex list-disc flex-col gap-1 ps-5">
-            {versions.map(({ id, name, numbers }) => (
+            {versions.map(({ id, name, numbers, inBin }) => (
               <li key={id}>
                 <bdi>{name}</bdi>,{' '}
                 {text.versions(list(numbers.map((one) => number(one))), numbers.length)}
+                {inBin && `, ${text.inBin}`}
               </li>
             ))}
             {live.patterns.map(({ id, name }) => (

@@ -284,6 +284,7 @@ test('a deleted theme stays for the emails that have it, and goes with the last 
   // Its name is free again, and the old one goes when nothing needs it.
   const again = await upload('Used');
   await answer(send(`${emails}/${email}`, remove));
+  await answer(send(`/auth/api/bin/email/${email}`, remove));
   await answer(send(`${themes}/${again}`, remove));
   expect([await exists(used), await exists(again)]).toEqual([false, false]);
   // An email that somehow still points to it gets the look of Vocator itself.

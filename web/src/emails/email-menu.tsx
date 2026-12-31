@@ -92,7 +92,6 @@ function Delete({
   const use = useApi<{
     count: number;
     segments: { id: string; name: string }[];
-    hasFixes?: boolean;
   }>(`/emails/${id}/segments`);
   const { busy, run, problem } = useTask();
   if (!use.data) {
@@ -125,7 +124,6 @@ function Delete({
       deleteLabel={text.deleteEmail}
     >
       {problem ?? text.deleteText}
-      {use.data.hasFixes && <span className="mt-2 block">{text.deleteFixes}</span>}
       <CampaignUses type="email" id={id} />
     </DeleteDialog>
   );

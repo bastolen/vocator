@@ -300,6 +300,8 @@ test('a version never changes, also not in the database', async () => {
 
   // The whole email can go, with its versions.
   expect((await send(`${path}/${id}`, remove)).status).toBe(200);
+  expect(await row()).toBeDefined();
+  expect((await send(`/auth/api/bin/email/${id}`, remove)).status).toBe(200);
   expect(await row()).toBeUndefined();
 });
 

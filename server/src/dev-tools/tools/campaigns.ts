@@ -24,7 +24,12 @@ export default {
   /** Makes campaigns with all kinds of steps, and puts people in some of them. */
   async add(db, count) {
     const users = await db.selectFrom('users').select('id').where('active', '=', true).execute();
-    const emails = await db.selectFrom('emails').select('id').limit(100).execute();
+    const emails = await db
+      .selectFrom('emails')
+      .select('id')
+      .where('deletedAt', 'is', null)
+      .limit(100)
+      .execute();
     const forms = await db.selectFrom('forms').select('id').limit(100).execute();
     const segments = await db.selectFrom('segments').select('id').limit(100).execute();
     const id = () => crypto.randomUUID().replaceAll('-', '');

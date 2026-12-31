@@ -187,6 +187,7 @@ export function createFormActions({ db, mail, sending, publicUrl, rules, timeZon
             .selectFrom('emails')
             .select('publishedRevision')
             .where('id', '=', emailId)
+            .where('deletedAt', 'is', null)
             .executeTakeFirst());
         if (!email) {
           throw fail(404, 'This email does not exist.', 'no-email');
@@ -426,6 +427,7 @@ export function createFormActions({ db, mail, sending, publicUrl, rules, timeZon
         .selectFrom('emails')
         .select('publishedRevision')
         .where('id', '=', action.email)
+        .where('deletedAt', 'is', null)
         .executeTakeFirst();
       if (!email) {
         return 'action-gone';

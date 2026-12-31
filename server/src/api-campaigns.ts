@@ -489,7 +489,12 @@ async function toPlanned(
       : undefined;
   const ids = planned.flatMap((one) => emailOf(one) ?? []);
   const emails = ids.length
-    ? await db.selectFrom('emails').select(['id', 'name']).where('id', 'in', ids).execute()
+    ? await db
+        .selectFrom('emails')
+        .select(['id', 'name'])
+        .where('id', 'in', ids)
+        .where('deletedAt', 'is', null)
+        .execute()
     : [];
   return planned.map((one) => {
     const common = {
