@@ -19,6 +19,8 @@ export interface Session {
   /** An administrator opened the finished setup again, and can leave it at any time. */
   setupReopened: boolean;
   canEmail: boolean;
+  /** Only allowed addresses get email. */
+  testMode: boolean;
   /** Only for a user. */
   terminal: Terminal | null;
 }

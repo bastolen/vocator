@@ -75,7 +75,7 @@ function open(
       <UserContext
         value={
           {
-            id: 'u',
+            ...{ id: 'u', admin: false },
             may: (key: string) => may && !key.startsWith('general.'),
           } as unknown as CurrentUser
         }
