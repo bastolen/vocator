@@ -8,6 +8,9 @@ import { byPerson, recordBy, type By } from './by.ts';
 import { Words } from './email-content.ts';
 import { fail, isTaken } from './errors.ts';
 import { FieldName } from './field-types.ts';
+import { saveRules } from './save-score-rules.ts';
+import { ChangedRules } from './score-changes.ts';
+import type { ScoreRules } from './score-rules.ts';
 import { sure } from './sure.ts';
 
 declare module '@vocator/plugin-kit/server' {
@@ -75,7 +78,7 @@ const NewScore = z.object({
   description: Details.description.default(''),
   levels: Levels.optional(),
 });
-const ChangedScore = z.object({ ...Details, levels: Levels }).partial();
+const ChangedScore = z.object({ ...Details, levels: Levels, rules: ChangedRules }).partial();
 const Id = z.object({ id: z.uuid() });
 
 /** What a new score has, until someone changes it. */
@@ -88,10 +91,11 @@ const usualLevels: Levels = [
 interface Options {
   db: Kysely<Database>;
   allow: PluginContext['allow'];
+  rules: ScoreRules;
 }
 
 /** The routes of scores and their levels, at `/auth/api/scores`. */
-export function scoresRouter({ db, allow }: Options) {
+export function scoresRouter({ db, allow, rules: scoreRules }: Options) {
   const router = Router();
 
   router.get('/', allow('scores.view'), async (_, response) => {
@@ -121,10 +125,16 @@ export function scoresRouter({ db, allow }: Options) {
 
   router.patch('/:id', allow('scores.edit'), async (request, response) => {
     const { id } = Id.parse(request.params);
-    const change = ChangedScore.parse(request.body);
-    await db
-      .transaction()
-      .execute((transaction) => changeScore(transaction, id, change, byPerson(request)));
+    const { rules, ...change } = ChangedScore.parse(request.body);
+    const { user } = request;
+    await db.transaction().execute(async (transaction) => {
+      if (rules) {
+        // First the score, so two people who change its rules wait for each other.
+        await lockScore(transaction, id);
+        await saveRules(transaction, id, rules, user, await scoreRules.readKinds(transaction));
+      }
+      await changeScore(transaction, id, change, byPerson(request), Boolean(rules));
+    });
     response.json({ id });
   });
 
@@ -184,27 +194,41 @@ export const addScore = (
     return id;
   });
 
+/** Two people who change a score wait for each other. New points do not wait for this. */
+async function lockScore(db: Kysely<Database>, id: string) {
+  const score = await db
+    .selectFrom('scores')
+    .select('id')
+    .where('id', '=', id)
+    .forNoKeyUpdate()
+    .executeTakeFirst();
+  if (!score) {
+    throw noScore();
+  }
+}
+
 /** Changes what is given, and leaves the rest. Give it a transaction. */
 export const changeScore = (
   db: Kysely<Database>,
   id: string,
   { levels, ...values }: z.infer<typeof ChangedScore>,
   by: By,
+  /** Something else about it changed too, such as its rules. */
+  hasMore = false,
 ) =>
   explain(async () => {
-    // Two people who change the levels wait for each other. New points do not wait for this.
-    await db.selectFrom('scores').select('id').where('id', '=', id).forNoKeyUpdate().execute();
+    await lockScore(db, id);
     const old = (await readScores(db, id))[0];
     if (!old) {
       throw noScore();
     }
     const change = Object.fromEntries(
       Object.entries(values).filter(
-        ([name, value]) => value !== undefined && value !== old[name as keyof typeof values],
+        ([name, value]) => value !== undefined && value !== old[name as 'title' | 'description'],
       ),
     );
     const hasOther = levels !== undefined && !areSame(old.levels, levels);
-    if (!hasOther && !Object.keys(change).length) {
+    if (!hasOther && !hasMore && !Object.keys(change).length) {
       return;
     }
     const title = values.title ?? old.title;

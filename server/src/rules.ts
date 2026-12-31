@@ -102,6 +102,8 @@ const Part = z.strictObject({
   value: z.union([Value, z.array(z.string().max(longest)).max(100)]).optional(),
 });
 export type Part = z.infer<typeof Part>;
+/** What someone chose about an event, by the key of a detail. */
+export const Where = z.record(z.string().max(100), Part);
 
 export interface Rule {
   on: string;
@@ -128,7 +130,7 @@ const OneRule = z.strictObject({
   on: z.string().max(200),
   is: Operator,
   value: Value.optional(),
-  where: z.record(z.string().max(100), Part).optional(),
+  where: Where.optional(),
   when: Part.optional(),
   not: z.literal(true).optional(),
 });
@@ -265,7 +267,7 @@ export const isGoodWhen = (when: Rule['when']) =>
     inputs[inputOf(moment.kind, when.is)].safeParse(when.value).success);
 
 /** Whether someone chose something for each part in `where`. */
-const isGoodWhere = (where: Rule['where'] = {}, details: Detail[] = []) =>
+export const isGoodWhere = (where: Rule['where'] = {}, details: Detail[] = []) =>
   Object.entries(where).every(([key, { is, value }]) => {
     const detail = details.find((detail) => detail.key === key);
     return is === 'contains' || is === 'starts'

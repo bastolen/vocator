@@ -104,7 +104,7 @@ export const isOpen = ({ permission }: Subject, user: Pick<User, 'may'>) =>
   !permission || user.may(permission);
 
 /** Someone still sees that there is a rule about it, but not what it chose. */
-const withoutChoices = ({ details = [], ...subject }: Subject): Subject => ({
+export const withoutChoices = ({ details = [], ...subject }: Subject): Subject => ({
   ...{ ...subject, closed: true },
   details: details.map((detail) => ({ ...detail, options: [] })),
 });
