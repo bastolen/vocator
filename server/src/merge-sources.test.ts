@@ -3,6 +3,7 @@ import { afterAll, beforeAll, expect, test } from 'vitest';
 
 import { connect, migrate } from './database.ts';
 import { newContent, type Block, type Content, type Part } from './email-content.ts';
+import type { PublishWarning } from './email-warnings.ts';
 import { findHtml, keepHtml } from './finished-html.ts';
 import { migrations } from './migrations/index.ts';
 import { sure } from './sure.ts';
@@ -52,8 +53,12 @@ async function save(id: string, draft: Content, name = 'Newsletter') {
   expect(response.status).toBe(200);
   return { revision: to, problems: (await response.json()).problems };
 }
-const publish = (id: string, revision: string) =>
-  admin(`/auth/api/emails/${id}/publish`, { json: { revision } });
+/** Publishes it with all its warnings. */
+async function publish(id: string, revision: string) {
+  const warnings: PublishWarning[] = await json(`/emails/${id}/warnings`);
+  const seen = warnings.flatMap(({ keys }) => keys);
+  return admin(`/auth/api/emails/${id}/publish`, { json: { revision, seen } });
+}
 
 async function addField(name: string, more: object = {}): Promise<string> {
   const response = await admin('/auth/api/contact-fields', {
