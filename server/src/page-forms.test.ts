@@ -220,6 +220,7 @@ test('counts people who open a page, and keeps nothing about them', async () => 
   expect(Object.keys(sure(row)).sort()).toEqual(['day', 'pageId', 'views']);
 
   await answer(send(`/auth/api/pages/${id}`, { method: 'DELETE' }));
+  await answer(send(`/auth/api/bin/page/${id}`, { method: 'DELETE' }));
   expect(await db.selectFrom('pageViews').where('pageId', '=', id).execute()).toEqual([]);
 });
 

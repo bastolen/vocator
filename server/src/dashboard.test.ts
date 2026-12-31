@@ -134,16 +134,12 @@ test('everyone only sees the parts of pages that they may open', async () => {
   const nobody = await vocator.logInWithRole({});
   expect(await layoutOf(nobody)).toMatchObject({ bar: false, columns: [[], []], others: [] });
   const reader = await vocator.logInWithRole({ 'segments.view': 'all' });
-  expect(await layoutOf(reader)).toMatchObject({ bar: false, columns: [['segments'], []] });
+  expect(await layoutOf(reader)).toMatchObject({
+    bar: false,
+    columns: [['attention'], ['segments']],
+  });
 
-  for (const part of [
-    'new-contacts',
-    'attention',
-    'views',
-    'imports',
-    'form-entries',
-    'activity',
-  ]) {
+  for (const part of ['new-contacts', 'views', 'imports', 'form-entries', 'activity']) {
     expect((await reader(`/auth/api/dashboard/parts/${part}`)).status).toBe(403);
     const counted = await reader(`/auth/api/dashboard/parts/${part}/count`, { json: {} });
     expect(counted.status).toBe(403);
