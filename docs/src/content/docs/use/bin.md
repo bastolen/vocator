@@ -19,9 +19,10 @@ These go in the bin:
 - [patterns and themes](#patterns-and-themes)
 - [templates](emails.md#templates) that people saved from an email
 - [contact fields](contact-fields.md#delete-a-field), with the values of all contacts. They are also under **Deleted fields**
+- [pictures and PDFs](#files) from the library
 - what a [plugin](../plugins/bin.md) puts there
 
-Everything else that you delete is gone right away, such as contacts, notes, pictures, users and a single entry
+Everything else that you delete is gone right away, such as contacts, notes, users and a single entry
 of a form.
 
 ## Find something
@@ -35,7 +36,7 @@ you saved yourself.
 ## Restore
 
 Choose **Restore**. It comes back at the same place, with everything that belongs to it. If something that it needs is gone too,
-such as a picture or a merge tag, it says so at that place, as always. For what is published or live, the
+such as a merge tag, it says so at that place, as always. For what is published or live, the
 [dashboard](dashboard.md#the-parts) says so too.
 
 A name is free as soon as something is in the bin. If there is a new template, segment or theme with
@@ -98,6 +99,16 @@ pattern again, except where someone saved those blocks in the meantime.
 A [theme](themes.md) comes back with its own templates and patterns. Emails, pages and forms keep its look all the time. If it was the
 theme for everything new, it is that again, unless someone chose another one in the meantime.
 
+## Files
+
+A picture or PDF in the bin has another address, which starts with `/media/trashed/`. Only people who see it in the bin can open that. **Open** shows
+the file, and under its name is the alt text of a picture.
+
+After you restore a file, it has its old address again, and everything that used it shows it again.
+
+If another file has that address now, Vocator says so before you restore. The restored file then gets a number behind its address, and what used
+it keeps showing the other file.
+
 ## Delete for good
 
 Choose **Delete for good** to not wait for 30 days. You cannot undo this.
@@ -109,6 +120,7 @@ Choose **Delete for good** to not wait for 30 days. You cannot undo this.
 - Of a landing page, the views go away, and of a campaign the results.
 - Of a pattern or theme, what uses it keeps its blocks or its look.
 - Of a contact field, the values of all contacts go away.
+- Of a picture or PDF, the file itself goes away.
 
 After 30 days, the command [`bin:clean-up`](../install/commands.md#clean-up-the-bin) on the server does the same. For contact fields,
 [`cleanup:run`](../install/commands.md#clean-up) does it. If they do not run, everything stays in the bin.

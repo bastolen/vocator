@@ -43,7 +43,8 @@ The newest entries are at the top, and you can filter on a person, a kind of ent
 - [Categories](categories.md) that were made, changed or deleted, and items that were added to or removed from them
 - What someone restored from the [bin](bin.md) or deleted for good, and how many of each kind the command deleted after 30 days
 - Themes that were added, replaced, deleted or chosen for everything new, and templates that were made or deleted
-- Pictures that were added or deleted, or got another name or alt text
+- Pictures and PDFs in the [library](library.md) that were added or deleted, got another name or alt text, or whose address was hidden
+  or shown
 - Changes to the [time zone](segments.md#time-zone), the [default country](duplicates.md#exact-or-fuzzy) and the
   [websites that may show forms](forms.md#allowed-websites)
 - Changes to [website tracking](website-tracking.md), but not which IP addresses it leaves out

@@ -17,7 +17,7 @@ It is empty each time you open it, and then shows the main screens and what you 
 | Contacts                                                 | Name, email address, phone, external ID, ID and [searchable fields](contact-fields.md) |
 | Segments, campaigns, forms, categories and scores        | Name                                                                                   |
 | Emails                                                   | Name and subject, and the name of a [broadcast](emails.md#send-it-to-segments)         |
-| Landing pages                                            | Name and address                                                                       |
+| Landing pages, and files in the [library](library.md)    | Name and address                                                                       |
 | Users                                                    | Name and email address                                                                 |
 | Themes, contact fields, imports, roles, apps and plugins | Name                                                                                   |
 | Screens and settings                                     | Name, in your own language                                                             |

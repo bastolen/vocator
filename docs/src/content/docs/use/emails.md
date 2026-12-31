@@ -400,7 +400,8 @@ Vocator makes a new picture of each file:
 
 :::caution
 Inboxes have to load your pictures, so anyone who has the address of a picture can open it, without
-signing in. The address is too long to guess. Do not upload anything that has to stay secret.
+signing in. The address has the name of the file in it, unless you [hide it](library.md#hide-the-address). Do not
+upload anything that has to stay secret.
 
 The address starts with the [address of your Vocator](../install/settings.md). Pictures in emails that you
 sent before stop working when you change it.
@@ -408,13 +409,15 @@ sent before stop working when you change it.
 
 ### Delete a picture
 
-You cannot delete a picture that is in a published version or in a synced [pattern](patterns.md). Vocator
-shows where it is. That also counts for what is in the [bin](bin.md), because someone can restore it.
+Every picture is in the [library](library.md), where you can also [delete](library.md#delete-a-file) and
+[replace](library.md#replace-a-file) it. A draft with a deleted picture says so at the block, and you can only publish it after
+you choose another one or restore it from the [bin](bin.md#files). The same goes for a new email that starts from a template
+with that picture.
 
-Before you delete another picture, Vocator shows which drafts, templates and patterns have it. A draft then says at
-the block that its picture was deleted, and you can only publish it after you choose another one. The same
-goes for a new email that starts from such a template. Emails that you sent or copied to somewhere else
-cannot show a deleted picture any more, although an inbox can keep its own copy for a long time.
+### Link to a PDF
+
+To let people open a PDF, upload it in the [library](library.md). Then choose it under **PDF from the library**, at the link of a
+button, a text or a picture.
 
 ## With the keyboard
 

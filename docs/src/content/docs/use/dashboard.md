@@ -44,7 +44,7 @@ Under **Needs attention** are:
 - imports of the last seven days that stopped before the end
 - forms with [entries](form-entries.md#what-happened-with-an-entry) of the last seven days where something went wrong
 - [broadcasts](emails.md#send-it-to-segments) that are paused, for people who may see emails
-- published [emails](emails.md) that miss a merge tag or a block that they need, for people who may see emails
+- published [emails](emails.md) that miss a merge tag, a block or a [file](library.md) that they need, for people who may see emails
 - [segments](segments.md), published [forms](forms.md) and [landing pages](pages.md), and live [campaigns](campaigns.md) that need
   something that is gone, for people who may see them
 - [campaigns](campaigns.md#when-something-goes-wrong) that paused by themselves, or where people stay at a step that does not work
