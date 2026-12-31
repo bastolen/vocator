@@ -68,6 +68,8 @@ import { PluginQuestionsProvider } from './forms/plugin-questions.tsx';
 import { ImportNews } from './imports/import-news.tsx';
 import { ImportPage } from './imports/import-page.tsx';
 import { ImportsPage } from './imports/imports-page.tsx';
+import { LibraryPage } from './library/library-page.tsx';
+import { maySeeLibrary } from './library/may.ts';
 import { ConnectPage } from './login/connect.tsx';
 import { Mark } from './mark.tsx';
 import { Covered, useOver } from './over.ts';
@@ -362,6 +364,7 @@ function Workspace({
                             <Route path="/pages/:id" element={<PagePage />} />
                           </>
                         )}
+                        {maySeeLibrary(user) && <Route path="/library" element={<LibraryPage />} />}
                         {user.may('categories.view') && (
                           <>
                             <Route path="/categories" element={<CategoriesPage />} />

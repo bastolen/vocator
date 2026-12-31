@@ -2,15 +2,13 @@ import { CheckIcon, ImagesIcon, MagnifyingGlassIcon } from '@phosphor-icons/reac
 import { useEffect, useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
-import { api, useApi, useUser } from '@vocator/plugin-kit/screen';
+import { useApi, useUser } from '@vocator/plugin-kit/screen';
 import {
   Button,
   Content,
   cx,
-  DeleteDialog,
   Dialog,
   Empty,
-  Field,
   FileField,
   Glyph,
   Pages,
@@ -19,27 +17,14 @@ import {
   useWords,
 } from '@vocator/ui-kit';
 
-import { picturesPerPage } from '../../../server/src/picture-limits.ts';
-import { useTask } from '../use-task.ts';
+import { filesPerPage } from '../../../server/src/picture-limits.ts';
+import { DeleteFile, EditFile } from '../library/file-dialogs.tsx';
+import { isolate, useSize } from '../library/file-parts.tsx';
+import { mayAddFiles } from '../library/may.ts';
 import { useWhen } from '../when.ts';
 import { words } from '../words.ts';
-import { accept, useUpload, type Picture } from './use-upload.ts';
+import { accept, useUpload, type FileList, type LibraryFile } from './use-upload.ts';
 import { pictureWords } from './words.ts';
-
-/** Which emails, templates, patterns, forms and landing pages have a picture. */
-interface Uses {
-  versions: { id: string; name: string; numbers: number[]; inBin?: boolean }[];
-  drafts: { id: string; name: string }[];
-  templates: { id: string; name: string }[];
-  /** `published` is for a synced pattern that emails show with this picture. */
-  patterns: { id: string; name: string; published: boolean }[];
-  /** `published` is for one that visitors get with this picture. */
-  forms: { id: string; name: string; published: boolean; inBin?: boolean }[];
-  pages: { id: string; name: string; published: boolean; inBin?: boolean }[];
-}
-
-/** Keeps a name from mixing up the direction of the sentence around it, as `<bdi>` does. */
-const isolate = (name: string) => `\u2068${name}\u2069`;
 
 /** Shows every picture, to choose one of them. Someone can also add, change and delete them here. */
 export function PictureDialog({
@@ -47,22 +32,21 @@ export function PictureDialog({
   onChoose,
 }: {
   onClose: () => void;
-  onChoose: (picture: Picture) => void;
+  onChoose: (picture: LibraryFile) => void;
 }) {
   const text = useWords(pictureWords);
   const own = useWords(words);
   const me = useUser();
-  const mayEdit = me.may('emails.edit');
-  const mayAdd = mayEdit || me.may('forms.edit') || me.may('pages.edit');
+  const mayAdd = mayAddFiles(me);
   const [typed, setTyped] = useState('');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
-  const [selected, setSelected] = useState<Picture>();
+  const [selected, setSelected] = useState<LibraryFile>();
   const [news, setNews] = useState('');
   const [open, setOpen] = useState<'edit' | 'delete'>();
   const searchField = useRef<HTMLInputElement>(null);
-  const list = useApi<{ pictures: Picture[]; total: number }>(
-    `/pictures?page=${page}&search=${encodeURIComponent(search)}`,
+  const list = useApi<FileList>(
+    `/files?kind=picture&page=${page}&search=${encodeURIComponent(search)}`,
   );
   const { progress, upload, problem } = useUpload((picture) => {
     setTyped('');
@@ -87,7 +71,7 @@ export function PictureDialog({
 
   // The last page can be gone after deleting.
   const total = list.data?.total ?? 0;
-  const lastPage = Math.max(1, Math.ceil(total / picturesPerPage));
+  const lastPage = Math.max(1, Math.ceil(total / filesPerPage));
   if (list.data && page > lastPage) {
     setPage(lastPage);
   }
@@ -136,7 +120,7 @@ export function PictureDialog({
           onChange={({ target }) => setTyped(target.value)}
         />
         <Content {...list}>
-          {({ pictures, total }) =>
+          {({ files, total }) =>
             total === 0 ? (
               search ? (
                 <Empty icon={MagnifyingGlassIcon} title={text.notFound}>
@@ -150,13 +134,13 @@ export function PictureDialog({
             ) : (
               <div className="flex flex-col gap-4">
                 <Grid
-                  pictures={pictures}
+                  pictures={files}
                   selected={selected?.id}
                   onSelect={setSelected}
                   onChoose={onChoose}
                 />
-                {total > picturesPerPage && (
-                  <Pages page={page} pageSize={picturesPerPage} total={total} onPage={setPage} />
+                {total > filesPerPage && (
+                  <Pages page={page} pageSize={filesPerPage} total={total} onPage={setPage} />
                 )}
               </div>
             )
@@ -165,14 +149,14 @@ export function PictureDialog({
         {selected && (
           <Selected
             picture={selected}
-            onEdit={mayEdit ? () => setOpen('edit') : undefined}
+            onEdit={mayAdd ? () => setOpen('edit') : undefined}
             onDelete={me.may('emails.delete') ? () => setOpen('delete') : undefined}
           />
         )}
       </Dialog>
       {selected && open === 'edit' && (
-        <EditPicture
-          picture={selected}
+        <EditFile
+          file={selected}
           onClose={() => setOpen(undefined)}
           onDone={(change) => {
             setOpen(undefined);
@@ -182,8 +166,8 @@ export function PictureDialog({
         />
       )}
       {selected && open === 'delete' && (
-        <DeletePicture
-          picture={selected}
+        <DeleteFile
+          file={selected}
           onClose={() => setOpen(undefined)}
           onDone={() => {
             flushSync(() => {
@@ -208,10 +192,10 @@ function Grid({
   onSelect,
   onChoose,
 }: {
-  pictures: Picture[];
+  pictures: LibraryFile[];
   selected: string | undefined;
-  onSelect: (picture: Picture) => void;
-  onChoose: (picture: Picture) => void;
+  onSelect: (picture: LibraryFile) => void;
+  onChoose: (picture: LibraryFile) => void;
 }) {
   const text = useWords(pictureWords);
   const name = useId();
@@ -273,7 +257,7 @@ function Selected({
   onEdit,
   onDelete,
 }: {
-  picture: Picture;
+  picture: LibraryFile;
   onEdit?: () => void;
   onDelete?: () => void;
 }) {
@@ -281,11 +265,7 @@ function Selected({
   const own = useWords(words);
   const { number } = useLanguage();
   const when = useWhen();
-  const kilobytes = Math.max(1, Math.round(picture.size / 1024));
-  const size =
-    kilobytes < 1000
-      ? number(kilobytes, { style: 'unit', unit: 'kilobyte' })
-      : number(kilobytes / 1024, { style: 'unit', unit: 'megabyte', maximumFractionDigits: 1 });
+  const sizeOf = useSize();
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-card bg-surface-tint px-4 py-3">
       <div className="min-w-0 grow">
@@ -293,8 +273,8 @@ function Selected({
           <bdi>{picture.name}</bdi>
         </p>
         <p className="flex flex-wrap gap-x-3 text-small text-text-muted">
-          <bdi dir="ltr">{text.size(number(picture.width), number(picture.height))}</bdi>
-          <bdi>{size}</bdi>
+          <bdi dir="ltr">{text.size(number(picture.width ?? 0), number(picture.height ?? 0))}</bdi>
+          <bdi>{sizeOf(picture.size)}</bdi>
           <span>{when.moment(picture.createdAt)}</span>
         </p>
       </div>
@@ -317,170 +297,5 @@ function Selected({
         )}
       </div>
     </div>
-  );
-}
-
-function EditPicture({
-  picture,
-  onClose,
-  onDone,
-}: {
-  picture: Picture;
-  onClose: () => void;
-  onDone: (change: Pick<Picture, 'name' | 'alt'>) => void;
-}) {
-  const text = useWords(pictureWords);
-  const own = useWords(words);
-  const [name, setName] = useState(picture.name);
-  const [alt, setAlt] = useState(picture.alt);
-  const [tried, setTried] = useState(false);
-  const { busy, run, problem } = useTask();
-
-  async function save() {
-    setTried(true);
-    const change = { name: name.trim(), alt: alt.trim() };
-    if (!change.name) {
-      return;
-    }
-    const saved = await run(() => api(`/pictures/${picture.id}`, { method: 'PUT', json: change }));
-    if (saved) {
-      onDone(change);
-    }
-  }
-
-  return (
-    <Dialog
-      width="medium"
-      open
-      onClose={onClose}
-      onSubmit={save}
-      title={text.editPicture}
-      actions={
-        <>
-          <Button type="button" kind="second" onClick={onClose}>
-            {own.cancel}
-          </Button>
-          <Button busy={busy}>{own.save}</Button>
-        </>
-      }
-    >
-      <Field
-        label={own.name}
-        hint={text.nameHint}
-        error={problem ?? (tried && !name.trim() ? text.nameEmpty : undefined)}
-        autoComplete="off"
-        maxLength={200}
-        value={name}
-        onChange={({ target }) => setName(target.value)}
-      />
-      <Field
-        label={text.alt}
-        hint={text.startAltHint}
-        autoComplete="off"
-        maxLength={500}
-        value={alt}
-        onChange={({ target }) => setAlt(target.value)}
-      />
-    </Dialog>
-  );
-}
-
-/** First looks which emails have the picture, because that decides whether it can go. */
-function DeletePicture({
-  picture,
-  onClose,
-  onDone,
-}: {
-  picture: Picture;
-  onClose: () => void;
-  onDone: () => void;
-}) {
-  const text = useWords(pictureWords);
-  const own = useWords(words);
-  const { locale, number } = useLanguage();
-  const uses = useApi<Uses>(`/pictures/${picture.id}/uses`);
-  const { busy, run, problem } = useTask();
-  const list = (names: string[]) => new Intl.ListFormat(locale).format(names);
-  const name = isolate(picture.name);
-
-  const live = {
-    patterns: uses.data?.patterns.filter(({ published }) => published) ?? [],
-    forms: uses.data?.forms.filter(({ published }) => published) ?? [],
-    pages: uses.data?.pages.filter(({ published }) => published) ?? [],
-  };
-  const isLive = Object.values(live).some((some) => some.length);
-  if (uses.data && !uses.data.versions.length && !isLive) {
-    const namesOf = (uses: { name: string }[]) => list(uses.map(({ name }) => isolate(name)));
-    const drafts = namesOf(uses.data.drafts);
-    const templates = namesOf(uses.data.templates);
-    const patterns = namesOf(uses.data.patterns);
-    const forms = namesOf(uses.data.forms);
-    const pages = namesOf(uses.data.pages);
-    const remove = async () => {
-      if (await run(() => api(`/pictures/${picture.id}`, { method: 'DELETE' }))) {
-        onDone();
-      }
-    };
-    return (
-      <DeleteDialog
-        open
-        busy={busy}
-        onClose={onClose}
-        onDelete={remove}
-        title={own.deleteQuestion(name)}
-        deleteLabel={text.deletePicture}
-      >
-        {problem ??
-          [
-            drafts && text.inDrafts(drafts),
-            templates && text.inTemplates(templates),
-            patterns && text.inPatterns(patterns),
-            forms && text.inForms(forms),
-            pages && text.inPages(pages),
-            text.deleteText,
-            text.noUndo,
-          ]
-            .filter(Boolean)
-            .join(' ')}
-      </DeleteDialog>
-    );
-  }
-  return (
-    <Dialog
-      width={uses.data && 'medium'}
-      open
-      onClose={onClose}
-      title={uses.data ? text.cannotDelete(name) : own.deleteQuestion(name)}
-      intro={uses.data && text.inVersions}
-    >
-      <Content {...uses} kind="text">
-        {({ versions }) => (
-          <ul className="flex list-disc flex-col gap-1 ps-5">
-            {versions.map(({ id, name, numbers, inBin }) => (
-              <li key={id}>
-                <bdi>{name}</bdi>,{' '}
-                {text.versions(list(numbers.map((one) => number(one))), numbers.length)}
-                {inBin && `, ${text.inBin}`}
-              </li>
-            ))}
-            {live.patterns.map(({ id, name }) => (
-              <li key={id}>{text.syncedPattern(isolate(name))}</li>
-            ))}
-            {live.forms.map(({ id, name, inBin }) => (
-              <li key={id}>
-                {text.form(isolate(name))}
-                {inBin && `, ${text.inBin}`}
-              </li>
-            ))}
-            {live.pages.map(({ id, name, inBin }) => (
-              <li key={id}>
-                {text.page(isolate(name))}
-                {inBin && `, ${text.inBin}`}
-              </li>
-            ))}
-          </ul>
-        )}
-      </Content>
-    </Dialog>
   );
 }
