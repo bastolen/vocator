@@ -609,7 +609,7 @@ async function checkThere(db: Kysely<Database>, id: string) {
   }
 }
 
-/** An anonymous visitor is no contact yet, so they cannot be in a segment. */
+/** Nobody can email an anonymous contact, so it is never in a segment. */
 async function checkContact(db: Kysely<Database>, user: By['user'], id: string) {
   const contact = await db
     .selectFrom('contacts')

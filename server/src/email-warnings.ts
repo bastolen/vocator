@@ -106,7 +106,7 @@ export function findWarnings(
 }
 
 /** These are always filled in: nobody gets an email without an address, and Vocator makes the links. */
-const alwaysThere = ['contact:email', viewLink, unsubscribeLink];
+const alwaysThere = ['contact:email', 'contact:vocatorId', viewLink, unsubscribeLink];
 
 /** The merge tags that leave an empty space for some people, also those in links. */
 const withoutDefault = (pieces: Pieces): string[] =>

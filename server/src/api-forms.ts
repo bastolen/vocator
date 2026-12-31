@@ -196,7 +196,16 @@ const NewEntry = z.strictObject({
     .optional()
     .describe('The page with the form. Vocator takes the UTM tags out of it.'),
 });
-const SavedEntry = z.object({ id: z.uuid().describe('The ID of the entry.'), after: After });
+const SavedEntry = z.object({
+  id: z.uuid().describe('The ID of the entry.'),
+  contactId: z
+    .uuid()
+    .nullable()
+    .describe(
+      'The Vocator ID of the contact that it went to, also when that is an anonymous one. Send it along in a question for the Vocator ID, and the next entry goes to the same contact. `null` when something went wrong, and then Vocator tries again.',
+    ),
+  after: After,
+});
 
 const texts = z.record(z.string(), z.string());
 const Entry = z.object({
@@ -225,7 +234,9 @@ const Entry = z.object({
   contactId: z
     .uuid()
     .nullable()
-    .describe('The contact that it went to. Only for an app that may see the contact.'),
+    .describe(
+      'The contact that it went to, also when the app may not see that contact. Suspected spam has none.',
+    ),
   app: z.object({ id: z.uuid(), name: z.string() }).nullable().describe('The app that sent it.'),
   spam: z.boolean().describe('Whether it looks like spam. Then nothing happened with it.'),
   address: z.string().nullable().describe('The IP address of the visitor.'),
@@ -356,18 +367,22 @@ export const formRequests = (tools: ApiTools): Record<string, ApiRequest> => {
           address: '203.0.113.7',
           page: 'https://www.example.com/courses?utm_source=newsletter',
         },
-        answer: { id: example.entry.id, after: thanks },
+        answer: { id: example.entry.id, contactId: example.entry.contactId, after: thanks },
       },
       async run({ app, db, params: { id }, body, address, afterwards }) {
         const form = await findForm(db, id);
         const read = readGiven(form.published, body.answers, questions);
         const visit = { form: id, id: crypto.randomUUID(), ...pageOfVisit(body.page) };
-        const entry = await sure(entries).keep(db, form, visit, read, {
-          ...{ address: body.address ?? address, spam: [] },
-          app: { id: app.id, name: app.name },
-        });
-        afterwards(() => sure(entries).follow(id, sure(entry).id, visit, []));
-        return { id: sure(entry).id, after: shownAfter(form.published.after) };
+        const work = sure(entries);
+        const entry = sure(
+          await work.keep(db, form, visit, read, {
+            ...{ address: body.address ?? address, spam: [] },
+            app: { id: app.id, name: app.name },
+          }),
+        );
+        const contactId = (await work.giveNow(db, entry.id)) ?? null;
+        afterwards(() => work.follow(id, entry.id, visit, [], true));
+        return { id: entry.id, contactId, after: shownAfter(form.published.after) };
       },
     }),
 
@@ -406,7 +421,7 @@ export const formRequests = (tools: ApiTools): Record<string, ApiRequest> => {
           .orderBy('formEntries.id')
           .limit(tools.pageSize + 1)
           .execute();
-        const show = await shownEntries(db, app, rows);
+        const show = await shownEntries(db, app);
         return tools.page(rows, `/forms/${id}/entries`, { since, spam }, (row) => [row.id], show);
       },
     }),
@@ -423,7 +438,7 @@ export const formRequests = (tools: ApiTools): Record<string, ApiRequest> => {
         if (!rows[0]) {
           throw refuse('no-entry');
         }
-        return (await shownEntries(db, app, rows))(rows[0]);
+        return (await shownEntries(db, app))(rows[0]);
       },
     }),
   };
@@ -616,19 +631,8 @@ const readEntries = (db: Kysely<Database>, formId: string) =>
 type EntryRow = Awaited<ReturnType<ReturnType<typeof readEntries>['execute']>>[number];
 
 /** Gives what shows an entry, without what this app may not see. */
-async function shownEntries(db: Kysely<Database>, app: ApiApp, rows: EntryRow[]) {
+async function shownEntries(db: Kysely<Database>, app: ApiApp) {
   const open = await openFields(db, app);
-  const ids = rows.flatMap(({ contactId }) => contactId ?? []);
-  const contacts =
-    ids.length && app.may('contacts.view')
-      ? await db
-          .selectFrom('contacts')
-          .select('id')
-          .where('id', 'in', ids)
-          .where(app.reach('contacts.view', 'contacts.ownerId'))
-          .execute()
-      : [];
-  const visible = new Set(contacts.map(({ id }) => id));
   return (entry: EntryRow): z.input<typeof Entry> => {
     const { id, createdAt, contactId, app, spam, address, page, utm } = entry;
     const answers = showAnswers(entry, open);
@@ -641,7 +645,7 @@ async function shownEntries(db: Kysely<Database>, app: ApiApp, rows: EntryRow[])
         seen.flatMap(({ name, consent }) => (consent ? [[name, consent]] : [])),
       ),
       hiddenAnswers: answers.filter(({ value }) => value === null).map(({ name }) => name),
-      contactId: contactId !== null && visible.has(contactId) ? contactId : null,
+      contactId,
     };
   };
 }

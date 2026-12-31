@@ -241,6 +241,8 @@ const en = {
   externalId: 'Visitors can fill in the ID of someone else.',
   externalIdText:
     'Their answers would then go to that contact. Only use this for an ID that nobody can guess.',
+  vocatorIdText:
+    'Whoever has the Vocator ID of a contact can change that contact with this form. Use a hidden field, and let your website, an app or a link in an email fill it in.',
 
   // Texts of the form
   sending: 'While sending',
@@ -609,6 +611,8 @@ const nl: typeof en = {
   externalId: 'Bezoekers kunnen het ID van iemand anders invullen.',
   externalIdText:
     'Hun antwoorden gaan dan naar dat contact. Gebruik dit alleen voor een ID dat niemand kan raden.',
+  vocatorIdText:
+    'Wie het Vocator-ID van een contact heeft, kan dat contact met dit formulier wijzigen. Gebruik een verborgen veld, en laat je website, een app of een link in een e-mail het invullen.',
 
   sending: 'Tijdens het versturen',
   sendingText: 'Tekst (optioneel)',

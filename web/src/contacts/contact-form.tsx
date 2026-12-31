@@ -108,12 +108,15 @@ export function ContactForm({
   );
   const close = () => typed.close(onClose);
 
+  /** It can stay that way, but nobody becomes anonymous. */
+  const isAnonymous = contact && !contact.email && !contact.externalId;
+
   /** What is wrong with what someone filled in, by the name of the field. */
   function check() {
     const errors: Record<string, string> = {};
     if (values.email.trim() && !isEmail(values.email)) {
       errors.email = text.badEmail;
-    } else if (!values.email.trim() && !values.externalId.trim()) {
+    } else if (!isAnonymous && !values.email.trim() && !values.externalId.trim()) {
       errors.email = text.needed;
     }
     if (values.phone.trim() && !/\d/.test(values.phone)) {

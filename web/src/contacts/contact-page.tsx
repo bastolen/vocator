@@ -1,4 +1,5 @@
 import {
+  ArrowsMergeIcon,
   ChartLineUpIcon,
   DotsThreeIcon,
   FlowArrowIcon,
@@ -21,6 +22,7 @@ import {
   Empty,
   IconButton,
   Menu,
+  Notice,
   Page,
   Section,
   Stack,
@@ -57,6 +59,7 @@ import { Tags } from './columns.tsx';
 import { ContactForm } from './contact-form.tsx';
 import { contactableWords } from './contactable-words.ts';
 import { Contactable, StoppedNotice } from './contactable.tsx';
+import { MergeWith } from './merge-with.tsx';
 import { Planned } from './planned.tsx';
 import { SendEmail } from './send-email.tsx';
 import { sentWords } from './sent-words.ts';
@@ -168,9 +171,10 @@ function Person({
       void navigate(lastAddress('/contacts'));
     });
 
-  const mayStart = may('campaigns.view') && may('campaigns.run');
-  // An anonymous visitor has no scores.
-  const hasScores = may('scores.view') && Boolean(contact.email || contact.externalId);
+  const isAnonymous = !contact.email && !contact.externalId;
+  const mayStart = !isAnonymous && may('campaigns.view') && may('campaigns.run');
+  const mayMerge = isAnonymous && contact.mayEdit && contact.mayDelete;
+  const hasScores = may('scores.view') && !isAnonymous;
   const mayLeaveOut = hasScores && contact.mayEdit;
   const letIn = () =>
     quickly(async () => {
@@ -179,6 +183,14 @@ function Person({
       reload();
     });
   const items = [
+    ...(mayMerge
+      ? [
+          {
+            ...{ label: text.mergeWith, icon: ArrowsMergeIcon },
+            onSelect: () => setOpen('merge'),
+          },
+        ]
+      : []),
     ...(mayStart
       ? [
           {
@@ -201,7 +213,7 @@ function Person({
               },
         ]
       : []),
-    ...((mayStart || mayLeaveOut || actions.length) && contact.mayDelete
+    ...((mayStart || mayMerge || mayLeaveOut || actions.length) && contact.mayDelete
       ? (['divider'] as const)
       : []),
     ...(contact.mayDelete
@@ -250,11 +262,13 @@ function Person({
             <Part {...parts} about={about.data} change={change} />
           </Section>
         ))}
-        <Section title={stops.emails}>
-          <Contactable contact={contact} name={isolated} reload={reload} />
-        </Section>
-        {/* An anonymous visitor is never in a segment. */}
-        {may('segments.view') && (contact.email || contact.externalId) && (
+        {/* An anonymous contact gets no emails, and is never in a segment. */}
+        {!isAnonymous && (
+          <Section title={stops.emails}>
+            <Contactable contact={contact} name={isolated} reload={reload} />
+          </Section>
+        )}
+        {!isAnonymous && may('segments.view') && (
           <Section title={own.segments}>
             <ContactSegments contact={contact} onChanged={reload} />
           </Section>
@@ -283,7 +297,7 @@ function Person({
       before={<Avatar name={name} size={64} />}
       actions={
         <>
-          {may('emails.send') && (
+          {!isAnonymous && may('emails.send') && (
             <Button kind="second" icon={PaperPlaneTiltIcon} onClick={() => setOpen('email')}>
               {sent.sendEmail}
             </Button>
@@ -305,6 +319,7 @@ function Person({
         </>
       }
     >
+      {isAnonymous && <Notice title={text.isAnonymous}>{text.isAnonymousText}</Notice>}
       <StoppedNotice contact={contact} />
       {tabs.length ? (
         <Tabs
@@ -361,6 +376,7 @@ function Person({
           }}
         />
       )}
+      {open === 'merge' && <MergeWith contact={contact} name={isolated} onClose={close} />}
       {open === 'scores' && (
         <LeaveOutOfScores
           contact={contact}

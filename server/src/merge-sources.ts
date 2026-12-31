@@ -40,6 +40,7 @@ const standard: [name: string, title: string, dutch: string, sample: string][] =
   ['email', 'Email address', 'E-mailadres', 'noor@example.com'],
   ['phone', 'Phone number', 'Telefoonnummer', '+31 20 794 0000'],
   ['external_id', 'External ID', 'Extern ID', 'C-1024'],
+  ['vocatorId', 'Vocator ID', 'Vocator-ID', '0199f1c2-7a30-7c1e-9d5b-3f2a6c8e4b10'],
 ];
 
 /** What the fields that Vocator starts with have in a preview. */

@@ -466,6 +466,13 @@ have that name.
 A field with one or more choices is in the list twice. `{{contact:country}}` shows the label, such as Netherlands.
 `{{contact:country.value}}` shows the value, such as NL, which is useful in a link.
 
+### The Vocator ID
+
+`{{contact:vocatorId}}` is the Vocator ID of the contact. Use it in a link to a page with a form, such as
+`https://example.com/form?contact={{contact:vocatorId}}`, so the form [knows who it is](forms.md#send-the-vocator-id-along).
+
+Whoever gets that link can change the contact with the form, also when the email was forwarded.
+
 ### Answers of a form
 
 An email can have what someone answered in a [form](forms.md). Choose **Add a merge tag**, then **Answers of a form**, then

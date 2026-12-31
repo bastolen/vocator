@@ -94,10 +94,11 @@ export async function readPerson(
   const contact = contactId
     ? await db
         .selectFrom('contacts')
-        .select(['firstName', 'lastName', 'email', 'phone', 'externalId', 'fields'])
+        .select(['id', 'firstName', 'lastName', 'email', 'phone', 'externalId', 'fields'])
         .where('id', '=', contactId)
         .executeTakeFirstOrThrow()
     : {
+        id: null,
         firstName: '',
         lastName: '',
         email: null,
@@ -111,6 +112,7 @@ export async function readPerson(
     'contact:email': contact.email,
     'contact:phone': contact.phone,
     'contact:external_id': contact.externalId,
+    'contact:vocatorId': contact.id,
   };
   for (const name of ['first_name', 'last_name', 'phone']) {
     if (name in changed) {
@@ -167,7 +169,14 @@ export async function visibleContact(db: Kysely<Database>, id: string, user: Use
 }
 
 /** What every contact has, by the name in a merge tag. These are never sensitive. */
-export const standardNames = ['first_name', 'last_name', 'email', 'phone', 'external_id'];
+export const standardNames = [
+  'first_name',
+  'last_name',
+  'email',
+  'phone',
+  'external_id',
+  'vocatorId',
+];
 
 /** Stands where a value is that someone may not see. */
 export const hidden = '••••';

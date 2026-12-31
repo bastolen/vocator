@@ -308,6 +308,26 @@ test('a form comes back with its entries, which nobody sees meanwhile', async ()
   expect(await attention()).toEqual([]);
 });
 
+test('an anonymous contact goes with its last entry when the form is deleted for good', async () => {
+  const id = await makeForm();
+  const { draft } = await read(`/forms/${id}`);
+  const question = { id: 'about', type: 'text', title: 'About', name: 'about' };
+  await publish(`/forms/${id}`, { ...draft, blocks: [question] });
+  const { json, status } = await app('POST', `/forms/${id}/entries`, {
+    answers: { about: 'The wheel' },
+  });
+  expect([status, json.contactId]).toEqual([201, expect.any(String)]);
+  const contacts = () => db.selectFrom('contacts').select(['id', 'known']).execute();
+
+  await remove(`/forms/${id}`);
+  expect(await contacts()).toEqual([{ id: json.contactId, known: false }]);
+  await restore('form', id);
+  expect(await contacts()).toHaveLength(1);
+  await remove(`/forms/${id}`);
+  await remove(`/bin/form/${id}`);
+  expect(await contacts()).toEqual([]);
+});
+
 test('entries in the bin keep their end, and go away with their contact', async () => {
   const id = await makeForm();
   await put(`/forms/${id}/entries/keep`, { days: 30 });

@@ -243,12 +243,54 @@ test('an answer that is not right comes back with the other answers', async () =
   expect(empty.html).toContain('Fill in this question.');
 });
 
-test('someone without an email address or ID stays only an entry', async () => {
+test('someone without an email address or ID becomes an anonymous contact', async () => {
   const id = await publish([firstName, course]);
   expect((await post(id, { first_name: 'Nobody', course: 'drawing' })).status).toBe(200);
-  expect(await entriesOf(id)).toMatchObject([{ contactId: null, problem: null }]);
+  const [entry] = await entriesOf(id);
+  const contactId = sure(sure(entry).contactId);
   const { entries } = await search(id);
-  expect(entries).toMatchObject([{ hasContact: false, contact: null }]);
+  expect(entries).toMatchObject([{ hasContact: true, contact: { id: contactId, name: 'Nobody' } }]);
+  expect((await eventsOf(contactId)).map(({ kind }) => kind)).toEqual([
+    ...['form.sent', 'contact.added'],
+  ]);
+  const read = async () =>
+    db.selectFrom('contacts').select('known').where('id', '=', contactId).execute();
+  expect(await read()).toEqual([{ known: false }]);
+
+  // It goes together with its entry.
+  const path = `/auth/api/forms/${id}/entries/${sure(entry).id}`;
+  await json(send(path, { method: 'DELETE' }));
+  expect(await read()).toEqual([]);
+});
+
+test('an anonymous contact stays after its last entry when a colleague did something with it', async () => {
+  const id = await publish([firstName]);
+  const names = ['Plain', 'Note', 'Owner', 'Twice'];
+  for (const name of names) {
+    await post(id, { first_name: name });
+  }
+  const [, note, owner, twice] = (await entriesOf(id)).map(({ contactId }) => sure(contactId));
+  await json(send(`/auth/api/contacts/${note}/notes`, { json: { text: 'Called' } }), 201);
+  const { id: userId } = await db.selectFrom('users').select('id').executeTakeFirstOrThrow();
+  await db.updateTable('contacts').set({ ownerId: userId }).where('id', '=', sure(owner)).execute();
+  // This one also has an entry of another form.
+  const other = await publish([firstName]);
+  await post(other, { first_name: 'Other' });
+  await db
+    .updateTable('formEntries')
+    .set({ contactId: twice })
+    .where('formId', '=', other)
+    .execute();
+  await json(send(`/auth/api/forms/${id}`, { method: 'DELETE' }));
+  await json(send(`/auth/api/bin/form/${id}`, { method: 'DELETE' }));
+  const left = await db
+    .selectFrom('contacts')
+    .select('firstName')
+    .where('known', '=', false)
+    .where('firstName', 'in', names)
+    .orderBy('id')
+    .execute();
+  expect(left.map(({ firstName }) => firstName)).toEqual(['Note', 'Owner', 'Twice']);
 });
 
 test('an answer that the contact field cannot take stays with the entry', async () => {

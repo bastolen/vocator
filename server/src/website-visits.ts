@@ -3,6 +3,7 @@ import { sql, type Generated, type Kysely } from 'kysely';
 
 import type { ContactVisit, Database } from '@vocator/plugin-kit/server';
 
+import { isKept } from './anonymous-contacts.ts';
 import { addEvent } from './contact-events.ts';
 import { contactWasActive } from './contacts.ts';
 import type { Devices } from './devices.ts';
@@ -97,7 +98,7 @@ interface Followed {
 
 /**
  * Adds a page or an event to the visit of this browser, and gives what it added. A browser that is new
- * becomes an anonymous visitor.
+ * becomes an anonymous contact.
  */
 export const follow = (
   db: Kysely<Database>,
@@ -430,13 +431,13 @@ export async function readVisits(db: Kysely<Database>, ids: string[]) {
 interface Keep {
   /** How many days visits stay. */
   visitDays: number;
-  /** After how many days without a visit an anonymous visitor goes. */
+  /** After how many days without a visit an anonymous contact goes. */
   visitorDays: number;
 }
 
 /**
- * The command `visit:clean-up`. Only anonymous visitors who came from a website go, and not when they
- * sent a form. It works in parts, so nobody waits long for it.
+ * The command `visit:clean-up`. Only anonymous contacts who came from a website go, and not when they
+ * sent a form or a colleague wrote a note or chose an owner. It works in parts, so nobody waits long for it.
  */
 export async function cleanUpVisits(
   db: Kysely<Database>,
@@ -446,10 +447,10 @@ export async function cleanUpVisits(
 ) {
   const before = (days: number) => sql`now() - ${days}::int * interval '1 day'`;
   const steps = {
-    'anonymous visitors': sql`
+    'anonymous contacts': sql`
       delete from contacts where id in (
         select id from contacts
-        where not known
+        where not known and not ${isKept}
           and exists (select from website_browsers where contact_id = contacts.id)
           and not exists (
             select from website_browsers

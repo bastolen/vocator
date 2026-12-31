@@ -369,7 +369,7 @@ export const segmentRequests = (tools: ApiTools): Record<string, ApiRequest> => 
           .selectFrom('contacts')
           .select('id')
           .where('id', '=', id)
-          // An anonymous visitor is no contact yet, so they cannot be in a segment.
+          // Nobody can email an anonymous contact, so it is never in a segment.
           .where('known', '=', true)
           .where(app.reach('contacts.view', 'contacts.ownerId'))
           .forKeyShare()

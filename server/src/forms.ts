@@ -5,6 +5,7 @@ import { z } from 'zod';
 import type { Database, PluginContext } from '@vocator/plugin-kit/server';
 
 import { record, type Kind } from './activity.ts';
+import { forgetAnonymous } from './anonymous-contacts.ts';
 import { putInBin, type BinKind } from './bin.ts';
 import { byPerson } from './by.ts';
 import { refuseWhileLive } from './campaign-uses.ts';
@@ -489,7 +490,21 @@ export const formInBin: BinKind = {
   async restore(db, id) {
     await db.updateTable('forms').set({ deletedAt: null }).where('id', '=', id).execute();
   },
-  erase: (db, id) => db.deleteFrom('forms').where('id', '=', id).execute(),
+  async erase(db, id) {
+    const anonymous = await db
+      .selectFrom('formEntries')
+      .innerJoin('contacts', 'contacts.id', 'contactId')
+      .select('contactId')
+      .distinct()
+      .where('formId', '=', id)
+      .where('known', '=', false)
+      .execute();
+    await db.deleteFrom('forms').where('id', '=', id).execute();
+    await forgetAnonymous(
+      db,
+      anonymous.map(({ contactId }) => contactId),
+    );
+  },
 };
 
 async function add(

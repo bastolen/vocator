@@ -63,7 +63,7 @@ const countViews = async () => {
   return rows.reduce((sum, { views }) => sum + views, 0);
 };
 
-test('someone who agreed becomes an anonymous visitor with visits', async () => {
+test('someone who agreed becomes an anonymous contact with visits', async () => {
   const { view, logInAsAdmin } = await start();
   const code = newCode();
   expect((await view(code, '/a')).status).toBe(204);
@@ -294,7 +294,7 @@ test('visit:clean-up deletes what is too old, and leaves the rest', async () => 
     .returning('id')
     .executeTakeFirstOrThrow();
   expect(await cleanUp()).toEqual([
-    'Deleted 1 anonymous visitors, 1 visits, 1 devices, 1 browsers.',
+    'Deleted 1 anonymous contacts, 1 visits, 1 devices, 1 browsers.',
   ]);
   const left = (await db.selectFrom('contacts').select('id').execute()).map(({ id }) => id);
   expect(left.sort()).toEqual([known, fresh, other].sort());

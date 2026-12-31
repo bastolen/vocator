@@ -104,7 +104,8 @@ Choose **Delete for good** to not wait for 30 days. You cannot undo this.
 
 - Of an email, the draft, the versions and the results go away. What contacts got stays in their timeline. Links that you
   [fixed](emails.md#fix-a-link) open their old address again.
-- Of a form, all entries go away.
+- Of a form, all entries go away, and so do [anonymous contacts](contacts.md#anonymous-contacts) who then have no entry left.
+  Until then, those contacts stay.
 - Of a landing page, the views go away, and of a campaign the results.
 - Of a pattern or theme, what uses it keeps its blocks or its look.
 - Of a contact field, the values of all contacts go away.

@@ -1292,7 +1292,7 @@ export async function createApp({
     mailboxes,
     /** Tries again what failed after people sent a form, for the command `form:entry:retry`. */
     retryEntries: entries.retryAll,
-    /** Deletes old visits and anonymous visitors, for the command `visit:clean-up`. */
+    /** Deletes old visits and anonymous contacts, for the command `visit:clean-up`. */
     cleanUpVisits: async (signal: AbortSignal, log: Pick<Console, 'log'>) =>
       cleanUpVisits(db, await tracking.read(), signal, log),
     /** Deletes for good what is in the bin for too long, for the command `bin:clean-up`. */

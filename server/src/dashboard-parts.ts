@@ -2,6 +2,7 @@ import { sql, type SqlBool } from 'kysely';
 
 import type { AttentionRow } from '@vocator/plugin-kit/server';
 
+import { isKept } from './anonymous-contacts.ts';
 import { daysToRestore } from './bin.ts';
 import { pauseClosed } from './broadcast-people.ts';
 import { readCommands } from './commands-routes.ts';
@@ -300,8 +301,8 @@ const consequences: Partial<Record<CommandName, { text: string; nl: string }>> =
     nl: 'Oude inzendingen en vermoedelijke spam van formulieren worden niet verwijderd.',
   },
   'visit:clean-up': {
-    text: 'Old visits and anonymous visitors of websites are not deleted.',
-    nl: 'Oude bezoeken en anonieme bezoekers van websites worden niet verwijderd.',
+    text: 'Old visits and anonymous contacts are not deleted.',
+    nl: 'Oude bezoeken en anonieme contacten worden niet verwijderd.',
   },
   'bin:clean-up': {
     text: 'What has been in the bin for 30 days is not deleted for good.',
@@ -380,7 +381,7 @@ async function brokenCommands(
         where last_view_at < now() - interval '1 day' * ${keep.visitDays}::int
       ) or exists (
         select from website_browsers join contacts on contacts.id = contact_id
-        where not known and last_view_at < now() - interval '1 day' * ${keep.visitorDays}::int
+        where not known and not ${isKept} and last_view_at < now() - interval '1 day' * ${keep.visitorDays}::int
           and not exists (select from form_entries where contact_id = contacts.id)
       )),
       ('bin:clean-up', exists (

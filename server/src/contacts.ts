@@ -210,7 +210,7 @@ export function contactsRouter(options: Options) {
 
   router.post('/', allow('contacts.edit', { reach: false }), async ({ user, body }, response) => {
     const { addTags = [], removeTags: _, fields: given = {}, ...values } = Change.parse(body);
-    // An anonymous visitor only comes from a website.
+    // An anonymous contact only comes from a website or a form.
     if (!values.email && !values.externalId) {
       throw notKnown();
     }
@@ -441,10 +441,9 @@ export const changeContact = (
       throw noContact();
     }
     const { email, externalId } = { ...old, ...withoutMissing(values) };
-    // An anonymous visitor can have tags and an owner, but no details of a person.
     const { ownerId, ...details } = withoutMissing(values);
-    const isPersonal = Object.keys({ ...details, ...given }).length > 0;
-    if (!email && !externalId && isPersonal) {
+    // An anonymous contact can stay one, but nobody becomes one.
+    if (!email && !externalId && (old.email || old.externalId)) {
       throw notKnown();
     }
     await checkOwner(db, ownerId);
