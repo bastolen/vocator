@@ -30,6 +30,8 @@ The file starts with the names, the email address, the Vocator ID and the column
   you choose them yourself.
 - For **fields with options**, you choose the labels that people read, the values for other systems, or both. The values
   then get a column of their own.
+- A [score](scores.md) has a column for the points and one for the level, if your role lets you see scores. They are empty for
+  people without scores.
 - **Unsubscribed** and **Do not contact** have the moment since when, and both have a column for the reason. An
   [import](import.md#who-does-not-want-emails) can read them again.
 

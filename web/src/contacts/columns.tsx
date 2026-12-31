@@ -6,10 +6,12 @@ import { Tag, useLanguage, useWords } from '@vocator/ui-kit';
 import { ShownValue } from '../fields/field-value.tsx';
 import type { ContactField } from '../fields/use-fields.ts';
 import { usePluginParts, type AddedPart } from '../plugin-parts.tsx';
+import { levelOf, useShownTitle, type Score } from '../scores/use-scores.ts';
 import { sure } from '../sure.ts';
 import { useNewest } from '../use-newest.ts';
 import { useWhen } from '../when.ts';
 import { words } from '../words.ts';
+import type { ListedContact } from './use-contacts.ts';
 import { contactWords } from './words.ts';
 
 /** A column that someone can choose. Those of Vocator are made in the same way as those of plugins. */
@@ -19,7 +21,9 @@ export interface ContactColumn {
   /** Whether people see it before they choose. */
   atFirst?: boolean;
   load?: (ids: string[]) => Promise<Record<string, unknown>>;
-  Cell?: ComponentType<{ contact: Contact; value: Unchecked }>;
+  /** Whether the list can be in the order of it. */
+  sortable?: boolean;
+  Cell?: ComponentType<{ contact: ListedContact; value: Unchecked }>;
   /** The plugin that adds it. */
   part?: AddedPart<'contacts.column'>;
 }
@@ -93,22 +97,55 @@ const columnOf = (field: ContactField): ContactColumn => ({
   ),
 });
 
+/** The points, with the level that those give. */
+export function Points({ contact, score }: { contact: ListedContact; score: Score }) {
+  const { number } = useLanguage();
+  const { noScore } = useWords(contactWords);
+  const shown = useShownTitle();
+  if (!contact.scores) {
+    return <Quiet>{noScore}</Quiet>;
+  }
+  const points = contact.scores[score.name] ?? 0;
+  const level = levelOf(score.levels, points);
+  return (
+    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      {/* The space is for a screen reader, which otherwise reads both as one word. */}
+      <bdi className="tabular-nums">{number(points)}</bdi>{' '}
+      {level && <Tag>{shown(level.title)}</Tag>}
+    </span>
+  );
+}
+
+/** What the column of a score is called in the address and for the server. */
+export const columnOfScore = ({ name }: Pick<Score, 'name'>) => `score:${name}` as const;
+
 /** Every column besides the name, which is always there. */
-export function useColumns(fields?: ContactField[]): ContactColumn[] {
+export function useColumns(fields?: ContactField[], scores?: Score[]): ContactColumn[] {
   const text = useWords(contactWords);
   const { email } = useWords(words);
   const added = usePluginParts('contacts.column');
   // The same component every time, or React would make every cell again.
   const about = JSON.stringify(fields ?? []);
   const custom = useMemo(() => (JSON.parse(about) as ContactField[]).map(columnOf), [about]);
+  const shown = useShownTitle();
+  const aboutScores = JSON.stringify(scores ?? []);
+  const points = useMemo(
+    () =>
+      (JSON.parse(aboutScores) as Score[]).map((score): ContactColumn => ({
+        ...{ id: columnOfScore(score), title: shown(score.title), sortable: true },
+        Cell: ({ contact }) => <Points contact={contact} score={score} />,
+      })),
+    [aboutScores, shown],
+  );
   return [
     { id: 'email', title: email, Cell: Email },
     { id: 'phone', title: text.phone, atFirst: true, Cell: Phone },
     { id: 'externalId', title: text.externalId, Cell: ExternalId },
     { id: 'tags', title: text.tags, atFirst: true, Cell: Tags },
     { id: 'owner', title: text.owner, atFirst: true, Cell: Owner },
-    { id: 'activity', title: text.lastActivity, atFirst: true, Cell: LastActivity },
-    { id: 'added', title: text.added, atFirst: true, Cell: Added },
+    { id: 'activity', title: text.lastActivity, atFirst: true, sortable: true, Cell: LastActivity },
+    { id: 'added', title: text.added, atFirst: true, sortable: true, Cell: Added },
+    ...points,
     ...custom,
     ...added.map((part) => ({
       ...{ id: part.id, title: part.title, part },

@@ -19,8 +19,10 @@ import { useStandardTitle } from '../fields/groups.ts';
 import { fieldWords } from '../fields/words.ts';
 import { useExportFormats } from '../plugin-parts.tsx';
 import { saveFile, today } from '../save-file.ts';
+import { useShownTitle } from '../scores/use-scores.ts';
 import { useTask } from '../use-task.ts';
 import { words } from '../words.ts';
+import { columnOfScore } from './columns.tsx';
 import { stopWords } from './contactable-words.ts';
 import { exportWords } from './export-words.ts';
 import { useAbout, type Target } from './use-bulk.ts';
@@ -63,12 +65,13 @@ export function ExportDialog(props: Props) {
 }
 
 /** Everything that someone can put in the file, in the order of the file. */
-function useExportColumns({ fields, maySeeSensitive }: AboutContacts) {
+function useExportColumns({ fields, maySeeSensitive, scores = [] }: AboutContacts) {
   const text = useWords(exportWords);
   const contact = useWords(contactWords);
   const stops = useWords(stopWords);
   const field = useWords(fieldWords);
   const standardTitle = useStandardTitle();
+  const shown = useShownTitle();
   return [
     { id: 'vocatorId', title: text.vocatorId, hint: text.vocatorIdHint },
     { id: 'firstName', title: standardTitle('first_name') },
@@ -84,6 +87,14 @@ function useExportColumns({ fields, maySeeSensitive }: AboutContacts) {
     { id: 'blocked', title: stops.blocked },
     { id: 'blockedReason', title: stops.blockedReason },
     { id: 'added', title: contact.added },
+    ...scores.flatMap((score) => {
+      const title = shown(score.title);
+      return [
+        { id: columnOfScore(score), title },
+        // The list shows both in one column.
+        { id: `level:${score.name}`, title: text.level(title), with: columnOfScore(score) },
+      ];
+    }),
     ...fields
       .filter(({ sensitive }) => !sensitive || maySeeSensitive)
       .map(({ name, title, type, sensitive }) => ({
@@ -91,7 +102,15 @@ function useExportColumns({ fields, maySeeSensitive }: AboutContacts) {
         hint: sensitive ? field.sensitive : undefined,
         hasOptions: type === 'choice' || type === 'choices',
       })),
-  ] as { id: string; title: string; hint?: string; sensitive?: boolean; hasOptions?: boolean }[];
+  ] as {
+    id: string;
+    title: string;
+    hint?: string;
+    sensitive?: boolean;
+    hasOptions?: boolean;
+    /** The column of the list that shows this too. */
+    with?: string;
+  }[];
 }
 
 /** The dialog to download contacts: the format, the columns, and how to write options. */
@@ -110,7 +129,10 @@ function Export({ about, order, shown = [], name, ...props }: Props & { about: A
   const [chosen, setChosen] = useState(() =>
     all
       // Those only go along when someone chooses them.
-      .filter(({ id, sensitive }) => !sensitive && [...atFirst, ...shown].includes(id))
+      .filter(
+        ({ id, sensitive, with: other = id }) =>
+          !sensitive && [...atFirst, ...shown].includes(other),
+      )
       .map(({ id }) => id),
   );
   const columns = possible.filter(({ id }) => chosen.includes(id));
