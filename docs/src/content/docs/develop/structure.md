@@ -59,7 +59,9 @@ sidebar:
   everywhere.
 - **Bounces.** `mail-reports.ts` takes the reports of mail services under `/webhooks/mail`, and `bounces.ts` decides what
   they change. The mail provider reads them, such as `ses.ts` with `sns.ts` for the signature of Amazon. Everything finds
-  its email with `service_id`, which is the id in `mail_services` and the id that the service gave.
+  its email with `service_id`, which is the id in `mail_services` and the id that the service gave. An open goes to
+  `email-clicks.ts`, which counts it when Vocator did not see one itself. With only totals it finds the total with the code
+  from `email_open_codes`, and never looks up who got the email.
 - **Domain check.** `domain-records.ts` judges the records in the DNS, and `domain-check.ts` keeps the last result for each
   domain and mail service, with the warnings that someone dismissed. A mail provider with `checkDomain` answers for SPF
   and DKIM itself.

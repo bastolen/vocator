@@ -702,8 +702,9 @@ how many people opened it, clicked and unsubscribed, which links they clicked, a
 that each person opened or clicked, for each hour, day or week. The numbers above it are always of the whole time.
 
 You also see how many emails bounced, so did not arrive, and how many were marked as spam. **Arrived** is only there
-when your [mail service tells it](email.md#bounces-and-spam-reports). It says that the server of the inbox took the
-email, which can still be the spam folder.
+when your [mail service tells it](connect-mail-service.md), with the part of what was sent. It says that the server of the
+inbox took the email, which can still be the spam folder. An email that arrived and came back later only counts as bounced.
+Choose **Arrived** above the list of people to see who got it.
 
 You need the permission **View** for emails. The list of people only has the contacts that your role lets you see.
 
@@ -777,6 +778,9 @@ in the browser does not. See it as an estimate: some inboxes load all pictures b
 
 Under **Advanced**, choose whether opens count per person, only in the totals or not at all. With only totals, Vocator
 does not keep who opened the email, also not in the database. An open counts for 90 days.
+
+When your mail service [follows opens too](connect-mail-service.md#who-sees-who-opened), it tells Vocator about them. The first
+one counts, whoever saw it, so nobody counts twice. In the timeline, an open that only the service saw says so.
 
 A change counts for emails that go out after you [publish](#publish-a-version) it.
 
