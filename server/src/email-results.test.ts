@@ -127,6 +127,11 @@ async function resultsOf(id: string, query = '', from = admin) {
   expect(response.status).toBe(200);
   return (await response.json()) as EmailResults;
 }
+/** A link that nobody fixed, in the results. */
+const row = (index: number, times = 0) => ({
+  ...{ link: links[index], now: links[index], people: times, clicks: times },
+  ...{ counted: true, addresses: [] },
+});
 const timeline = async (contactId: string) =>
   (await (await admin(`/auth/api/contacts/${contactId}/events?only=emails`)).json()).events as {
     kind: string;
@@ -205,7 +210,7 @@ test('a click counts, and marks the email as opened in the totals', async () => 
     ...{ opensOfPeople: false, opened: 1, unsubscribed: 0, automatic: 0 },
     ...{ arrived: null, bounced: 0, spam: 0 },
   });
-  expect(clicked).toEqual([{ link: links[0], people: 1, clicks: 1 }]);
+  expect(clicked).toEqual([row(0, 1), row(1), row(2)]);
   expect(unit).toBe('hour');
   const sum = (key: 'opened' | 'clicked') => points.reduce((sum, point) => sum + point[key], 0);
   expect([sum('opened'), sum('clicked')]).toEqual([1, 1]);
@@ -318,7 +323,7 @@ test('programs that check links are not people', async () => {
   const { numbers, links: clicked } = await resultsOf(email);
   expect(numbers).toMatchObject({ clicked: 0, opened: 0 });
   expect(numbers.automatic).toBeGreaterThan(1);
-  expect(clicked).toEqual([]);
+  expect(clicked).toEqual([row(0), row(1), row(2)]);
   const events = await timeline(contact);
   expect(events.map(({ kind }) => kind)).toEqual(['email.clicked', 'email.sent']);
   expect(sure(events[0]).details.automatic).toBe(numbers.automatic);
@@ -360,7 +365,7 @@ test('a double click is one click', async () => {
   const { followed } = await sendTo(await person(), email);
   await Promise.all([open(sure(followed[0])), open(sure(followed[0]))]);
   await settled();
-  expect((await resultsOf(email)).links).toEqual([{ link: links[0], people: 1, clicks: 1 }]);
+  expect((await resultsOf(email)).links[0]).toEqual(row(0, 1));
 });
 
 test('nobody can fill the database with one link', async () => {
