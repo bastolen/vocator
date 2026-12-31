@@ -14,6 +14,7 @@ type Named = { id: string; name: string }[];
 /** What the steps of Vocator know next to what those of plugins get. */
 export interface OwnTools extends CampaignStepScreenTools {
   segments: CampaignChoices['segments'];
+  scores: Named;
   campaigns: Named;
   forms: Named;
   /** What happens in plugins, such as an order. */
@@ -41,6 +42,7 @@ export const ownTools = (choices: CampaignChoices, language: string, steps: Camp
     id,
     name: titles[language] ?? title,
   })),
+  scores: choices.scores,
   ...{ segments: choices.segments, campaigns: choices.campaigns, users: choices.users },
   ...{ emails: choices.emails, tags: choices.tags, names: fieldNames(choices.contact, language) },
 });

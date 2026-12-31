@@ -164,7 +164,8 @@ test('a score and a level stay while a segment has a rule about them', async () 
   const id = await segment(all(byLevel('any', 'medium')));
   const path = `${auth}/scores/${donor.id}`;
   expect(await answer(admin(`${path}/use`))).toEqual({
-    ...{ segments: [{ id, name: 'Donors' }], total: 1 },
+    uses: [{ type: 'segment', id, name: 'Donors', how: 'keeps' }],
+    hidden: { keeps: 0, rule: 0, changes: 0 },
   });
   const [low, , high] = levelsNow(20, 50);
   expect(await refusal(patch({ levels: [low, high] }))).toEqual([409, 'level-in-use']);
@@ -185,7 +186,7 @@ test('a segment in the bin does not keep a score, and says what is gone after it
     await answer(admin(`${auth}/segments/${id}`, { method: 'DELETE' }));
   }
   const path = `${auth}/scores/${donor.id}`;
-  expect(await answer(admin(`${path}/use`))).toEqual({ segments: [], total: 0 });
+  expect(await answer(admin(`${path}/use`))).toMatchObject({ uses: [] });
   const [low, , high] = levelsNow(20, 50);
   const tried = await answer(admin(`${path}/levels/try`, { json: { levels: [low, high] } }));
   expect(tried.segments).toEqual([]);
@@ -357,13 +358,13 @@ test('a campaign uses the same rules to choose a path, to wait and to leave', as
     [true, undefined],
   ]);
 
-  expect(await answer(admin(`${path}/uses?type=score&id=donor`))).toEqual({
-    ...{ count: 1, names: ['Thanks'] },
-  });
   await answer(
     admin(`${auth}/segments/${start.segment}`, { method: 'PATCH', json: { rules: all() } }),
   );
   const donorPath = `${auth}/scores/${donor.id}`;
+  expect((await answer(admin(`${donorPath}/use`))).uses).toEqual([
+    { type: 'campaign', id, name: 'Thanks', how: 'keeps' },
+  ]);
   expect(await refusal(admin(donorPath, { method: 'DELETE' }))).toEqual([409, 'campaign-live']);
   const [low, medium] = levelsNow(20, 50);
   expect(await refusal(patch({ levels: [low, medium] }))).toEqual([409, 'campaign-live']);

@@ -248,7 +248,8 @@ The page of a contact has a timeline, with the newest first. It shows:
 - who said that a possible duplicate is another person
 - the notes of you and your colleagues
 - which [segments](segments.md) the contact joined and left and what caused it, if your role lets you see segments
-- changes to their [scores](scores.md) by hand with the reason, and each new level, if your role lets you see scores
+- changes to their [scores](scores.md) by hand with the reason, and each new level, if your role lets you see scores. Points for
+  something else are on the line of what happened, such as **+5 Donor** next to a click
 - who [exported](export.md) the contact
 - which [forms](form-entries.md) someone sent, with their answers and what changed
 - which [campaigns](campaigns.md#in-the-timeline) this person started, with the steps that they had, if your role lets you

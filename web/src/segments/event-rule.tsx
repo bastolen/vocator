@@ -96,10 +96,6 @@ export function EventRule({
   }
 
   const count = typeof value === 'number' ? value : 0;
-  /** Only the links of emails that someone chose fit in a list. */
-  const emails = ((where.email?.value ?? []) as string[]).filter((id) =>
-    details.some(({ options }) => options.some(({ value, whole }) => value === id && !whole)),
-  );
   return (
     <RuleLine
       icon={icon}
@@ -161,35 +157,59 @@ export function EventRule({
       }
     >
       {children}
-      {rule.on === 'visit:utm' && <UtmFields {...{ details, where, isWrong }} onChange={choose} />}
-      {(rule.on === 'visit:utm' ? [] : details).map((detail) =>
-        detail.key === 'link' && detail.free ? (
-          <LinkFields
-            key={detail.key}
-            emails={emails}
-            chosen={where[detail.key]}
-            isWrong={isWrong}
-            onChange={(part) => choose(detail.key, part)}
-          />
-        ) : detail.free ? (
-          <TextFields
-            key={detail.key}
-            detail={detail}
-            chosen={where[detail.key]}
-            isWrong={isWrong}
-            onChange={(part) => choose(detail.key, part)}
-          />
-        ) : (
-          <DetailFields
-            key={detail.key}
-            detail={detail}
-            chosen={where[detail.key]?.value as string[] | undefined}
-            isWrong={isWrong}
-            onChange={(value) => choose(detail.key, value && { is: 'any', value })}
-          />
-        ),
-      )}
+      <EventDetails {...{ on: rule.on, details, where, isWrong }} onChoose={choose} />
     </RuleLine>
+  );
+}
+
+/** The fields for which ones count, such as which emails or which page. Rules of scores have them too. */
+export function EventDetails({
+  on,
+  details,
+  where,
+  isWrong,
+  onChoose,
+}: {
+  on: string;
+  details: Detail[];
+  where: NonNullable<Rule['where']>;
+  isWrong: boolean;
+  /** Without a part, every one counts. */
+  onChoose: (key: string, part?: Part) => void;
+}) {
+  /** Only the links of emails that someone chose fit in a list. */
+  const emails = ((where.email?.value ?? []) as string[]).filter((id) =>
+    details.some(({ options }) => options.some(({ value, whole }) => value === id && !whole)),
+  );
+  if (on === 'visit:utm') {
+    return <UtmFields {...{ details, where, isWrong }} onChange={onChoose} />;
+  }
+  return details.map((detail) =>
+    detail.key === 'link' && detail.free ? (
+      <LinkFields
+        key={detail.key}
+        emails={emails}
+        chosen={where[detail.key]}
+        isWrong={isWrong}
+        onChange={(part) => onChoose(detail.key, part)}
+      />
+    ) : detail.free ? (
+      <TextFields
+        key={detail.key}
+        detail={detail}
+        chosen={where[detail.key]}
+        isWrong={isWrong}
+        onChange={(part) => onChoose(detail.key, part)}
+      />
+    ) : (
+      <DetailFields
+        key={detail.key}
+        detail={detail}
+        chosen={where[detail.key]?.value as string[] | undefined}
+        isWrong={isWrong}
+        onChange={(value) => onChoose(detail.key, value && { is: 'any', value })}
+      />
+    ),
   );
 }
 

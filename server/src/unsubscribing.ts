@@ -3,6 +3,7 @@ import { sql, type Kysely } from 'kysely';
 import type { BounceReason, Database } from '@vocator/plugin-kit/server';
 
 import { addEvent, type ContactChanges } from './contact-events.ts';
+import type { ScoreRules } from './point-rules.ts';
 
 /** Marketing needs a way to unsubscribe. A service email is about something that someone did. */
 export const emailKinds = ['marketing', 'service'] as const;
@@ -18,6 +19,8 @@ export interface Because {
   cause?: 'bounce' | 'spam';
   /** Why nothing arrived. */
   bounce?: BounceReason;
+  /** Rules of scores count it, because this person wants no email any more. */
+  scores?: ScoreRules;
   details?: Pick<
     ContactChanges,
     'app' | 'plugin' | 'import' | 'form' | 'email' | 'reason' | 'campaign'
@@ -42,7 +45,7 @@ export async function setContactable(
   db: Kysely<Database>,
   contactId: string,
   way: Way,
-  { reason, since, userId, cause, bounce, details }: Because = {},
+  { reason, since, userId, cause, bounce, scores, details }: Because = {},
 ) {
   const { column, on } = ways[way];
   const why = reason?.trim() || null;
@@ -74,7 +77,7 @@ export async function setContactable(
   if (!changed) {
     return false;
   }
-  await addEvent(db, {
+  const line = await addEvent(db, {
     ...{ contactId, userId, kind: `contact.${way}` },
     details: {
       ...details,
@@ -83,6 +86,9 @@ export async function setContactable(
       ...(bounce && { bounce: { reason: bounce } }),
     },
   });
+  if (way === 'unsubscribed') {
+    await scores?.give(db, contactId, [{ kind: 'unsubscribed' }], line);
+  }
   return true;
 }
 

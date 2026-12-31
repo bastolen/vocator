@@ -16,6 +16,8 @@ import { isStoppedByTest } from './outgoing.ts';
 import { findUser, notAllowed } from './permissions.ts';
 import { sensitiveSegments } from './rule-access.ts';
 import type { PluginRules } from './rule-query.ts';
+import { goneScores, isFinished, toPoints } from './score-changes.ts';
+import { changeWithLine } from './score-points.ts';
 import { segmentToFill } from './segment-import.ts';
 import { chooseByHand } from './segments.ts';
 import type { Sending } from './sending.ts';
@@ -152,6 +154,23 @@ export function createFormActions({ db, mail, sending, publicUrl, rules, timeZon
           sure(contactId),
           way,
           { form: { ...form, entry: entry.id } },
+        );
+      },
+    },
+    score: {
+      ...{ needsContact: true, quick: true },
+      async run(db, { entry, contactId }, { changes }) {
+        if (
+          (await goneScores(db, changes)).length === new Set(changes.map((one) => one.score)).size
+        ) {
+          throw fail(404, 'These scores do not exist.', 'no-score');
+        }
+        await changeWithLine(
+          db,
+          sure(contactId),
+          toPoints(changes),
+          { kind: 'form.sent', about: ['form', 'entry'], id: entry.id },
+          await timeZone(),
         );
       },
     },
@@ -389,7 +408,12 @@ export function createFormActions({ db, mail, sending, publicUrl, rules, timeZon
         if (action.type === 'segment') {
           await segmentToFill(db, user, rules, action.segment);
         }
-        const permission = action.type === 'person' ? 'emails.send' : pluginOf(action)?.permission;
+        const permission =
+          action.type === 'person'
+            ? 'emails.send'
+            : action.type === 'score'
+              ? 'scores.view'
+              : pluginOf(action)?.permission;
         if (permission && !user.may(permission)) {
           throw notAllowed();
         }
@@ -416,6 +440,12 @@ export function createFormActions({ db, mail, sending, publicUrl, rules, timeZon
         .where('deletedAt', 'is', null)
         .executeTakeFirst();
       return found ? undefined : 'action-gone';
+    }
+    if (action.type === 'score') {
+      if (!isFinished(action.changes)) {
+        return 'action';
+      }
+      return (await goneScores(db, action.changes)).length ? 'action-gone' : undefined;
     }
     if (action.type === 'colleague') {
       if (!action.user) {
@@ -464,7 +494,7 @@ const canChange = [
   'not-published',
 ];
 /** Trying again gives the same. The timeline of the contact says more about the last two. */
-const final = ['no-address', 'too-many-replies', 'test-mode', 'not-sent', 'held'];
+const final = ['no-score', 'no-address', 'too-many-replies', 'test-mode', 'not-sent', 'held'];
 
 const heldByTest = () => fail(409, 'Test mode is on, so nothing was sent.', 'test-mode');
 

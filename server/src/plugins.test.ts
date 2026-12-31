@@ -474,6 +474,11 @@ test.each([
     { campaignStarts: [{ ...step, fields: [{ name: 'total', title: 'Total', type: 'money' }] }] },
     'no type "money" for the field "total" of the start "call"',
   ],
+  [
+    'a strange rule',
+    { scoreRules: [{ ...step, key: '../x' }] },
+    'cannot be the key of a rule of a score',
+  ],
   ['a part without a title', { parts: [{ ...part, title: '' }] }, 'The part "orders" has no title'],
   ['a part twice', { parts: [part, part] }, 'The part "orders" is there twice'],
   ['a strange part', { parts: [{ ...part, key: '../x' }] }, 'cannot be the key of a part'],

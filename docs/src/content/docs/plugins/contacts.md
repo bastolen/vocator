@@ -327,6 +327,8 @@ An [anonymous contact](../use/contacts.md#anonymous-contacts) has no scores, so 
 `contacts` first. For someone who is [left out of scores](../use/scores.md#leave-someone-out-of-scores) nothing happens, and the
 answer is `{}`.
 
+To let people choose the points and how often they count, add [a kind of rule](score-rules.md) instead.
+
 The example plugin `hello` gives a point for each greeting from the page of a contact.
 
 ## Add a way to compare

@@ -19,6 +19,7 @@ import {
   FieldsSettings,
   NoteSettings,
   OwnerSettings,
+  ScoreSettings,
   SegmentSettings,
   SubscriptionSettings,
   SystemSettings,
@@ -500,6 +501,7 @@ const changes: Record<string, StepWork<Unchecked>> = {
     findProblems: changeProblems.segment,
     uses: ({ segment }: SegmentSettings) => (segment ? [{ type: 'segment', id: segment }] : []),
   },
+  score: { settings: ScoreSettings, findProblems: changeProblems.score },
   subscription: { settings: SubscriptionSettings, findProblems: changeProblems.subscription },
   note: {
     settings: NoteSettings,

@@ -190,12 +190,13 @@ For another page, the whole website goes there.
 
 Under **When someone sends it**, on the tab **Form**, you choose what else happens. Choose **Add an action**:
 
-| Action                              | What it does                                                                                                                               |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Add or remove tags**              | Changes the tags of the contact                                                                                                            |
-| **Add to or remove from a segment** | Does the same as adding or removing someone by hand in a [segment](segments.md). What a colleague chose for that contact stays             |
-| **Email a colleague**               | Sends an email with a link to the entry. **Put the answers in the email** also adds the answers, except those for sensitive contact fields |
-| **Email the person who sent it**    | Sends an [email](emails.md) that you made to the address that someone filled in                                                            |
+| Action                              | What it does                                                                                                                                        |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Add or remove tags**              | Changes the tags of the contact                                                                                                                     |
+| **Add to or remove from a segment** | Does the same as adding or removing someone by hand in a [segment](segments.md). What a colleague chose for that contact stays                      |
+| **Change score**                    | Adds points to one or more [scores](scores.md#points-from-one-form), or takes them away. When a rule gives points for every form, these come on top |
+| **Email a colleague**               | Sends an email with a link to the entry. **Put the answers in the email** also adds the answers, except those for sensitive contact fields          |
+| **Email the person who sent it**    | Sends an [email](emails.md) that you made to the address that someone filled in                                                                     |
 
 [Plugins](../plugins/form-actions.md) can add more. A form can have several actions, and they run from top to bottom.
 You can change them on the tab **Details**, and in the editor with **Edit actions**. They belong to the draft, so they start to work after you publish. An entry keeps the actions that the form had when
@@ -205,7 +206,8 @@ The entry is always saved first, and visitors never wait for an email. When an a
 [What happened with an entry](form-entries.md#what-happened-with-an-entry).
 
 An [anonymous contact](contacts.md#anonymous-contacts) gets the tags, and a colleague gets the email. Vocator skips the
-actions for a segment and for an email to the person, because that contact is never in a segment and gets no emails.
+actions for a segment, for a score and for an email to the person, because that contact is never in a segment, has no scores and
+gets no emails.
 
 You can only choose a segment that you may change yourself, and a colleague who may see entries. To email the person, you
 need the permission **Send to one person** for emails.

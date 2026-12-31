@@ -69,7 +69,7 @@ export const tidyPage = (typed: string) =>
     .replace(/[^\u0021-\u007e]+/gu, (part) => encodeURIComponent(part.toWellFormed()));
 
 /** Without the last slash, because a page is the same with and without it. */
-const withoutSlash = (page: string) => page.replace(/(?!^)\/+$/, '');
+export const withoutSlash = (page: string) => page.replace(/(?!^)\/+$/, '');
 
 /** `/pricing` is on every website, and `example.com/pricing` only on that one. */
 export function ofPage(part?: Part) {

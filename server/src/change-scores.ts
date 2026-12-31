@@ -5,7 +5,8 @@ import type { Database, ScoreChange, User } from '@vocator/plugin-kit/server';
 import type { AppName } from './contact-events.ts';
 import { currentId, noContact } from './contacts.ts';
 import { fail } from './errors.ts';
-import { mostAtOnce, saveChange, type PointChange } from './score-points.ts';
+import { mostAtOnce } from './score-changes.ts';
+import { saveChange, type PointChange } from './score-points.ts';
 import { levelAt, mostPoints, readScores } from './scores.ts';
 
 /** Who changes scores from outside of Vocator. */

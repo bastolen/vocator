@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { allSteps, fitTogether } from './campaign-paths.ts';
 import { PlainParts, storable, Words } from './email-content.ts';
 import { Rules } from './rules.ts';
+import { ScoreChanges } from './score-changes.ts';
 import { eventKinds } from './tracking-place.ts';
 
 /**
@@ -227,6 +228,9 @@ export const SubscriptionSettings = z.object({
 });
 export type SubscriptionSettings = z.infer<typeof SubscriptionSettings>;
 
+export const ScoreSettings = z.object({ changes: ScoreChanges });
+export type ScoreSettings = z.infer<typeof ScoreSettings>;
+
 export const NoteSettings = z.object({ text: PlainParts });
 export type NoteSettings = z.infer<typeof NoteSettings>;
 
@@ -284,8 +288,8 @@ export const pathsOf = {
 const StepType = z.union([
   z.enum([
     ...(['email', 'wait', 'until', 'split', 'random', 'response', 'leave'] as const),
-    ...(['fields', 'tags', 'owner', 'segment', 'subscription', 'note', 'delete'] as const),
-    ...(['colleague', 'system', 'start'] as const),
+    ...(['fields', 'tags', 'owner', 'segment', 'score', 'subscription', 'note'] as const),
+    ...(['delete', 'colleague', 'system', 'start'] as const),
   ]),
   z.string().regex(/^[a-z][a-z0-9-]{0,99}:[a-z][\w-]{0,99}$/i),
 ]);
@@ -295,7 +299,7 @@ const ownSettings: Record<string, z.ZodType> = {
   ...{ response: ResponseSettings, until: UntilSettings },
   ...{ fields: FieldsSettings, tags: TagsSettings, owner: OwnerSettings },
   ...{ segment: SegmentSettings, subscription: SubscriptionSettings, note: NoteSettings },
-  delete: DeleteSettings,
+  ...{ score: ScoreSettings, delete: DeleteSettings },
   ...{ colleague: ColleagueSettings, system: SystemSettings, start: OtherSettings },
 };
 

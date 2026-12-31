@@ -15,6 +15,7 @@ import { createPluginQuestions, type PluginQuestions } from './form-questions.ts
 import type { Mail } from './mail.ts';
 import type { PageSite } from './page-site.ts';
 import { createPluginBlocks, type PluginBlocks } from './plugin-blocks.ts';
+import type { ScoreRules } from './point-rules.ts';
 import type { PluginRules } from './rule-query.ts';
 import type { Sending } from './sending.ts';
 import { sure } from './sure.ts';
@@ -94,6 +95,7 @@ export const apiTools = ({
   testMode,
   pageSite,
   categoryKinds = createCategoryKinds(),
+  scores,
 }: {
   publicUrl?: string;
   /** Where visitors find the landing pages. Without it, that is `publicUrl`. */
@@ -111,6 +113,8 @@ export const apiTools = ({
   plugins?: PluginBlocks;
   /** What plugins add to forms. */
   questions?: PluginQuestions;
+  /** The rules that give points. */
+  scores?: ScoreRules;
   /** For what people send with a form. */
   entries?: EntryWork;
   /** For starting campaigns, and for what comes next in them. */
@@ -141,7 +145,7 @@ export const apiTools = ({
     broadcasts,
     testMode,
   },
-  ...{ questions, entries, campaigns, categoryKinds },
+  ...{ questions, entries, campaigns, categoryKinds, scores },
   maker: { publicUrl, plugins },
   /** Where visitors find the landing pages. */
   pagesAddress: async () => (await pageSite?.current())?.address ?? publicUrl,

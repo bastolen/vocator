@@ -33,6 +33,7 @@ beforeEach(() => {
 afterEach(() => stop());
 
 const day = { for: 'period', amount: 1, unit: 'days' };
+const donor = '01939d3e-0000-7000-8000-000000000001';
 const choices: CampaignChoices = {
   emails: [
     { id: 'hello', name: 'Your brochure', published: true },
@@ -51,6 +52,7 @@ const choices: CampaignChoices = {
     },
   ],
   segments: [{ id: 'newsletter', name: 'Newsletter', people: 3, broken: false }],
+  scores: [{ id: donor, name: 'Donor' }],
   campaigns: [{ id: 'summer', name: 'Summer school' }],
   users: [
     { id: 'bo', name: 'Bo' },
@@ -1472,4 +1474,20 @@ test('without the permission for contacts, there are numbers and no names', asyn
   expect(page.getByRole('button', { name: 'People' }).query()).toBeNull();
   expect(page.getByRole('button', { name: 'Find a person' }).query()).toBeNull();
   expect(page.getByRole('link', { name: 'Ada Jansen' }).query()).toBeNull();
+});
+
+test('a step changes scores, and says by how much', async () => {
+  await open({ steps: [act('one', 'score', { changes: [] })] });
+  await userEvent.click(at('one'));
+  await page.getByRole('combobox', { name: 'Score' }).click();
+  await page.getByRole('option', { name: 'Donor' }).click();
+  await page.getByRole('combobox', { name: 'What to do' }).click();
+  await page.getByRole('option', { name: 'Take away' }).click();
+  await page.getByRole('spinbutton', { name: 'Points' }).fill('5');
+  await vi.waitFor(() =>
+    expect(sure(saved?.steps[0]).settings).toEqual({
+      changes: [{ score: donor, way: 'take', points: 5 }],
+    }),
+  );
+  expect(at('one').textContent).toContain('\u2066-5\u2069 ⁨Donor⁩');
 });

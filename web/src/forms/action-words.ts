@@ -18,6 +18,7 @@ const en = {
   kinds: {
     tags: 'Add or remove tags',
     segment: 'Add to or remove from a segment',
+    score: 'Change score',
     colleague: 'Email a colleague',
     person: 'Email the person who sent it',
   },
@@ -91,6 +92,7 @@ const en = {
     'no-contact': 'The entry has no contact.',
     anonymous: 'The contact is anonymous.',
     'no-segment': 'The segment was deleted.',
+    'no-score': 'The score was deleted.',
     'no-colleague': 'The colleague is gone, or may not see entries any more.',
     'no-mail': 'There is no mail server yet.',
     'no-email': 'The email was deleted.',
@@ -130,6 +132,7 @@ const nl: typeof en = {
   kinds: {
     tags: 'Tags toevoegen of verwijderen',
     segment: 'Segment toevoegen of verwijderen',
+    score: 'Score wijzigen',
     colleague: 'Een collega e-mailen',
     person: 'De persoon e-mailen die het verstuurde',
   },
@@ -201,6 +204,7 @@ const nl: typeof en = {
     'no-contact': 'De inzending heeft geen contact.',
     anonymous: 'Het contact is anoniem.',
     'no-segment': 'Het segment is verwijderd.',
+    'no-score': 'De score is verwijderd.',
     'no-colleague': 'De collega is er niet meer, of mag geen inzendingen meer zien.',
     'no-mail': 'Er is nog geen mailserver.',
     'no-email': 'De e-mail is verwijderd.',
