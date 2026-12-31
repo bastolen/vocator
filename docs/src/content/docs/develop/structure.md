@@ -50,6 +50,10 @@ sidebar:
 - **Opens and clicks.** `email-clicks.ts` has the links under `/r` and decides whether a person clicked. With only
   totals, the code for the open is in `email_open_codes`, with no way back to who got the email. `email-results.ts`
   counts everything for the screens.
+- **Links that were fixed.** Finished HTML never changes, so `email_link_fixes` has the new address for each email and
+  place, and a click looks there first. `email-links.ts` saves a fix, `link-places.ts` finds the places of a link, and
+  `link-fixes.ts` takes fixes along to new finished HTML. `pattern-links.ts` finds out which links are in a synced
+  pattern.
 - **Bounces.** `mail-reports.ts` takes the reports of mail services under `/webhooks/mail`, and `bounces.ts` decides what
   they change. The mail provider reads them, such as `ses.ts` with `sns.ts` for the signature of Amazon. Everything finds
   its email with `service_id`, which is the id in `mail_services` and the id that the service gave.
