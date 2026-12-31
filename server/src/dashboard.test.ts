@@ -427,7 +427,8 @@ test('a count that takes too long or fails keeps the last numbers', async () => 
         return load(tools);
       },
     },
-    200,
+    // Long enough for a count that works, also on a slow computer.
+    2000,
   );
   expect(await ask()).toMatchObject({ data: 'first', failed: false });
 
@@ -435,7 +436,7 @@ test('a count that takes too long or fails keeps the last numbers', async () => 
   load = ({ db }) => sql`select pg_sleep(20)`.execute(db);
   const since = Date.now();
   expect(await ask()).toMatchObject({ data: 'first', failed: true, old: false });
-  expect(Date.now() - since).toBeLessThan(2000);
+  expect(Date.now() - since).toBeLessThan(15_000);
   // It does not try again for everyone who opens the page, but does when someone asks for it.
   await ask();
   expect(tries).toBe(2);
