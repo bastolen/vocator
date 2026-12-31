@@ -740,7 +740,7 @@ interface DashboardSource<Data> {
 /** The numbers of a part of the dashboard. What it looks like is in `screen.tsx`. */
 export type DashboardPart<Data = unknown> = DashboardSource<Data>;
 
-/** The icons for something that needs attention, or that is planned for a contact. */
+/** The icons for what a plugin adds from `server.ts`, such as something that needs attention. */
 export type AttentionIcon =
   | 'command'
   | 'import'
@@ -753,6 +753,14 @@ export type AttentionIcon =
   | 'calendar'
   | 'connection'
   | 'campaign'
+  | 'segment'
+  | 'page'
+  | 'theme'
+  | 'field'
+  | 'role'
+  | 'plugin'
+  | 'folder'
+  | 'list'
   | 'warning';
 
 /** Something under "Needs attention" on the dashboard. */
@@ -865,6 +873,64 @@ export interface CategoryKind {
     /** As `request.user.reach`: selects the rows that a permission covers. */
     reach(permission: string, ownerColumn: string): Expression<SqlBool>;
   }): Promise<CategoryItem[]>;
+}
+
+/** Something that a search found. */
+export interface SearchResult {
+  /** What it is called, such as "Order 1042". What matches is marked. */
+  title: string;
+  titles?: Record<string, string>;
+  /** A second line, such as "Paid, 3 items". What matches in here is marked too. */
+  detail?: string;
+  details?: Record<string, string>;
+  /** The screen that it opens, such as `/plugins/webshop/orders/1042`. */
+  to: string;
+  /** What finds this one and nothing else, such as its number. It then comes first. */
+  exact?: string[];
+}
+
+/** What someone searches for in "Find anything". */
+export interface SearchTools {
+  /** You can only read with it. */
+  db: Kysely<Database>;
+  /** What someone typed, without spaces around it. Never write it to a log. */
+  typed: string;
+  /** The words in it, in small letters and without accents. */
+  words: string[];
+  /**
+   * Makes the condition for your query: every word has to be in one of these columns, in the same way as
+   * in the rest of Vocator.
+   */
+  matches(...columns: string[]): Expression<SqlBool>;
+  /** The same for what is not in the database. */
+  hasWords(...texts: (string | null | undefined)[]): boolean;
+  may(permission: string): boolean;
+  /** As `request.user.reach`: selects the rows that a permission covers. */
+  reach(permission: string, ownerColumn: string): Expression<SqlBool>;
+}
+
+/** A group of results in "Find anything", such as "Orders". */
+export interface SearchGroup {
+  title: string;
+  titles?: Record<string, string>;
+  icon: AttentionIcon;
+  /** Only people with this permission see it, such as `webshop.view`. When it is `owned`, use `reach`. */
+  permission?: string;
+  /** `false` when none of the results belongs to someone, also when the permission is `owned`. */
+  reach?: boolean;
+  /** The last line when there is more than fits, which opens the whole list. */
+  list?: {
+    /** Such as "All orders". `{typed}` becomes what someone typed. */
+    text: string;
+    texts?: Record<string, string>;
+    /** Such as `/plugins/webshop/orders`. It can have `{typed}` too, best after a `#`. */
+    to: string;
+  };
+  /**
+   * Runs while someone types, so keep it quick. Give at most 200 results: Vocator shows the best five.
+   * With an error, or after a second, the window says that this group is missing.
+   */
+  find(search: SearchTools): Promise<SearchResult[]> | SearchResult[];
 }
 
 /** A step of the setup, which administrators go through after installing Vocator. */
@@ -1332,6 +1398,11 @@ export interface PluginContext {
   forgetCategoryItem(db: Kysely<Database>, key: string, id: string): Promise<void>;
   /** Puts a copy in the same categories as the original. */
   copyCategories(db: Kysely<Database>, key: string, from: string, to: string): Promise<void>;
+  /**
+   * Adds a group of results to "Find anything", the search for all of Vocator. The key is only for the
+   * log. To start something new from there, use `quickActions` in the package.json.
+   */
+  addSearchGroup(key: string, group: SearchGroup): void;
   /**
    * Says whether a step of the setup is done, by its key under `setupSteps` in the package.json. It comes
    * after the steps of Vocator, before the server check, and can always be skipped.

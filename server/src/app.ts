@@ -130,6 +130,7 @@ import {
   type PluginFieldType,
   type PluginImportSource,
   type PluginMenu,
+  type PluginQuickAction,
   type PluginPart,
   type PluginQuestionInfo,
   type PluginSpamCheck,
@@ -140,6 +141,8 @@ import { createRedirects, isPage } from './redirects.ts';
 import { rolesRouter } from './roles.ts';
 import type { PluginRule, PluginRules } from './rule-query.ts';
 import { saveContact } from './save-contact.ts';
+import { coreGroups } from './search-groups.ts';
+import { createSearch, type Group } from './search.ts';
 import { createVault, encryptAgain } from './secrets.ts';
 import { securityRouter } from './security.ts';
 import { segmentsRouter } from './segments.ts';
@@ -208,6 +211,7 @@ interface PluginInfo {
   description: string;
   permissions: string[];
   menu: PluginMenu;
+  quickActions: PluginQuickAction[];
   blocks: PluginEditorBlock[];
   questions: PluginQuestionInfo[];
   campaignSteps: PluginBlockInfo[];
@@ -608,6 +612,9 @@ export async function createApp({
     },
   });
   api.use('/dashboard', dashboard.router);
+  // Plugins start later, and add their groups then.
+  const search = createSearch({ db, allow, groups: coreGroups(installed, country.current) });
+  api.use('/search', search.router);
   // Plugins start later, and add their requests then.
   const publicApi = createPublicApi({
     ...{ db, groups, publicUrl, pageSite, fieldTypes, ways, rules },
@@ -683,6 +690,7 @@ export async function createApp({
       spamChecks: ownSpamChecks,
       parts,
       setupSteps,
+      quickActions,
       fieldTypes: ownTypes,
       contactEvents,
       contactActions,
@@ -711,6 +719,7 @@ export async function createApp({
     const attention: Source<AttentionRow[]>[] = [];
     const plans = new Map<string, PlannedSource>();
     const ownKinds = new Map<string, CategoryKind>();
+    const searchGroups: Group[] = [];
     const setupParts = new Map<string, SetupStep>();
     const serverChecks = new Map<string, ServerCheck>();
     const holds: Parameters<typeof sending.holdBack>[0][] = [];
@@ -945,6 +954,13 @@ export async function createApp({
           },
           forgetCategoryItem: (db, key, item) => forgetItem(db, `${id}:${key}`, item),
           copyCategories: (db, key, from, to) => copyCategories(db, `${id}:${key}`, from, to),
+          addSearchGroup(key, group) {
+            if (group.permission) {
+              // Throws when it does not exist.
+              allow(group.permission);
+            }
+            searchGroups.push({ ...group, id: `${id}:${key}`, admin: false });
+          },
           addSetupStep(key, step) {
             if (!setupSteps.some((known) => known.key === key)) {
               throw new Error(`"${key}" is not under "setupSteps" in the package.json.`);
@@ -1114,6 +1130,7 @@ export async function createApp({
       for (const [source, read] of fillers) {
         maker.plugins.values.set(source, read);
       }
+      searchGroups.forEach(search.add);
       holds.forEach(sending.holdBack);
       emailChecks.push(...ownChecks);
       for (const [key, kind] of ownKinds) {
@@ -1180,6 +1197,7 @@ export async function createApp({
       description,
       permissions: permissions.map(({ key }) => key),
       menu,
+      quickActions,
       blocks,
       questions: ownQuestions,
       campaignSteps,
