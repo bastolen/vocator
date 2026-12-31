@@ -26,7 +26,7 @@ choices have the same names everywhere:
 
 - **View**: see what is there.
 - **Edit**: change it, and add something new.
-- **Delete**: delete it for good.
+- **Delete**: delete it, and for what goes in the [bin](bin.md) also restore it or delete it for good.
 
 Whoever may edit or delete can also view.
 

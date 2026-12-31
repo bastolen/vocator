@@ -26,4 +26,5 @@ await migrate({
 
 - Never change a migration that people already have. Add a new one instead.
 - Start the names of your tables with the id of your plugin.
+- People can restore what they deleted when you put it in the [bin](bin.md).
 - The tables stay when the plugin is removed.

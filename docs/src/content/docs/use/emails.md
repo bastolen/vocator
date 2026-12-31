@@ -50,8 +50,8 @@ it, save that as a new template and delete the old one.
 
 An email in MJML can be a template too. The new email then starts in MJML.
 
-The bin on a template deletes it. You can delete the ones you saved, and all of them when your role may
-manage themes. A template of a theme goes away with that theme.
+The bin on a template deletes it, and you can restore it from the [bin](bin.md) for 30 days. You can delete the ones you saved, and
+all of them when your role may manage themes. A template of a theme goes away with that theme.
 
 If someone deleted a picture or the theme of a template, the new email still opens. The block says that its
 picture was deleted, and the settings of the email say it about the theme. The email keeps the look of a
@@ -792,8 +792,8 @@ Some inboxes, such as Gmail, load the pictures themselves. Then nobody knows the
 ## Copy or delete
 
 The menu with the three dots has **Make a copy** and **Delete**. A copy starts with the draft and has no
-versions. You choose its [kind](#marketing-or-service) again. When you delete an email, all its versions go too. You cannot undo that. What contacts already got stays
-in their timeline. Links that you [fixed](#fix-a-link) open their old address again.
+versions. You choose its [kind](#marketing-or-service) again. A deleted email goes in the [bin](bin.md#emails-in-the-bin), and you can restore it for
+30 days with all its versions and results. What contacts already got stays in their timeline, and the links in it keep working.
 
 You cannot delete an email while a [segment](segments.md#emails) has a rule about it, or while a live campaign uses it. Vocator shows
 which segments.

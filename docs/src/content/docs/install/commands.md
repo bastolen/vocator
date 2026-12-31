@@ -35,6 +35,7 @@ several of them on one server do not get in each other's way.
 | [`vocator api:app:notify`](#warn-about-apps)                        | Emails people about apps that stop soon                                                   | On a schedule                                                      |
 | [`vocator bounce:read`](#read-the-mailbox-for-bounces)              | Reads which emails came back, with SMTP                                                   | On a schedule                                                      |
 | [`vocator domain:check`](#check-the-domain)                         | Checks SPF, DKIM and DMARC of your senders                                                | On a schedule                                                      |
+| [`vocator bin:clean-up`](#clean-up-the-bin)                         | Deletes for good what is in the bin for 30 days                                           | On a schedule                                                      |
 | [`vocator cleanup:run`](#clean-up)                                  | Deletes what is too old                                                                   | On a schedule                                                      |
 | [`vocator plugin:add`, `plugin:list` and `plugin:remove`](#plugins) | Installs, shows and removes plugins                                                       | When you want another plugin                                       |
 
@@ -66,13 +67,14 @@ With the usual 12 times per hour, they look like this:
 0 3 * * * cd '/path/to/vocator' && /usr/bin/docker compose exec -T app vocator cleanup:run > /dev/null
 30 3 * * * cd '/path/to/vocator' && /usr/bin/docker compose exec -T app vocator form:entry:clean-up > /dev/null
 45 3 * * * cd '/path/to/vocator' && /usr/bin/docker compose exec -T app vocator visit:clean-up > /dev/null
+0 4 * * * cd '/path/to/vocator' && /usr/bin/docker compose exec -T app vocator bin:clean-up > /dev/null
 30 7 * * * cd '/path/to/vocator' && /usr/bin/docker compose exec -T app vocator domain:check > /dev/null
 0 8 * * * cd '/path/to/vocator' && /usr/bin/docker compose exec -T app vocator api:app:notify > /dev/null
 ```
 
 They start one minute after each other, in the order that they need: first what changes contacts, then segments, then
-campaigns, and then emails. So an imported contact can get the first email of a campaign within one round. The last five run once a day,
-at 3:00, 3:30, 3:45, 7:30 and 8:00 in the time zone of the server.
+campaigns, and then emails. So an imported contact can get the first email of a campaign within one round. The last six run once a day,
+at 3:00, 3:30, 3:45, 4:00, 7:30 and 8:00 in the time zone of the server.
 
 ### Change the schedule
 
@@ -122,6 +124,7 @@ general settings for this page, and nobody can start a command there.
 | `api:app:notify`      | Nobody hears that an app for the API stops soon                                                                                       |
 | `bounce:read`         | Vocator keeps sending to addresses that do not work, when you use a mailbox for bounces                                               |
 | `domain:check`        | The dashboard does not warn you when the domain of a sender is not right any more. The page of a sender still looks when you open it  |
+| `bin:clean-up`        | What people deleted stays in the bin, also after 30 days                                                                              |
 | `cleanup:run`         | Old sign-ins, old entries of the activity log, old requests of apps and values of deleted fields stay in the database                 |
 
 :::caution
@@ -314,6 +317,15 @@ It deletes for good what is older than [the days that you chose](../use/website-
 - the devices of visits, and of clicks and opens in emails
 
 The contacts with a name or email address stay, and so do the views per page.
+
+## Clean up the bin
+
+```bash
+docker compose exec app vocator bin:clean-up
+```
+
+It deletes for good what is in the [bin](../use/bin.md) for more than 30 days, with everything that belongs to it. The
+[activity log](../use/activity.md) then says how many of each kind. For deleted contact fields, [`cleanup:run`](#clean-up) does this.
 
 ## Warn about apps
 
