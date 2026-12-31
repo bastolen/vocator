@@ -43,6 +43,9 @@ count as in Vocator: whoever unsubscribed gets no marketing emails, and someone 
 
 - Vocator shows a value as you send it. So send an amount or a date as people should read it.
 - A value is always plain text. HTML and merge tags in it do nothing.
+- A value can be the address of a link, such as a page with an invoice. Write the link in the email as
+  `{{data:invoice_link|https://example.com/invoices}}`. Vocator
+  [checks the address](../use/emails.md#a-website-for-each-contact), and uses the default one when it is not good.
 - A name that you leave out is empty, and people read the words for [when it is empty](../use/emails.md#when-it-is-empty).
 - A name that the email does not have is refused with `check-input`.
 - Vocator only keeps the data until the email went out. The email itself stays, so **View email** in the timeline

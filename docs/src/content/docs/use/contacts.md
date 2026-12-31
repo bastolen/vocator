@@ -258,7 +258,8 @@ When someone replaces an option of a [contact field](contact-fields.md), or dele
 contacts with that option or owner change at once. Their timelines say so, with the reason.
 
 Of a sensitive field, the timeline only says that it changed. That counts for everyone, also with the permission
-to see sensitive fields. When you make a field sensitive, or erase the values of a deleted field, Vocator erases
+to see sensitive fields. Only when a [link](emails.md#a-website-for-each-contact) goes to the address in such a field, people
+with that permission see it at a click. When you make a field sensitive, or erase the values of a deleted field, Vocator erases
 the earlier values in every timeline too.
 
 ### Write a note

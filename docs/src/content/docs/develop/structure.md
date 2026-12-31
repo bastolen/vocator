@@ -47,6 +47,8 @@ sidebar:
   broadcast can stop at any moment and go on. `email-pace.ts` spreads emails over time, with the pace in the database
   because several servers and commands share it. `email-limit.ts` counts the marketing emails of someone, once when a
   broadcast starts and again right before their email goes out.
+- **Links that start with a merge tag.** `addressOf` in `email-render.ts` makes the address for one person, and
+  `web-address.ts` checks what they have in the field. `sent-values.ts` says who may see which address opened.
 - **Opens and clicks.** `email-clicks.ts` has the links under `/r` and decides whether a person clicked. With only
   totals, the code for the open is in `email_open_codes`, with no way back to who got the email. `email-results.ts`
   counts everything for the screens.

@@ -111,6 +111,10 @@ Vocator stops in those ten seconds, it does not run for that click.
 When someone [fixed the link](#fix-a-link) before the click, `opened` is the address that it went to. `link` is always the
 one in the email.
 
+`opened` is also there when the link starts with a merge tag, for [another website for each
+contact](../use/emails.md#a-website-for-each-contact). It is then the address that this person went to, without UTM tags.
+For a sensitive field, it is left out.
+
 ## Fix a link
 
 ```ts title="src/server.ts"
