@@ -57,7 +57,12 @@ import { copyCategories, forgetItem } from './category-links.ts';
 import { commandsRouter } from './commands-routes.ts';
 import type { Terminal } from './config.ts';
 import { addEvent } from './contact-events.ts';
-import { addPluginField, contactFieldsRouter, type FieldTypes } from './contact-fields.ts';
+import {
+  addPluginField,
+  contactFieldsRouter,
+  fieldInBin,
+  type FieldTypes,
+} from './contact-fields.ts';
 import { contactsRouter, contactWasActive, currentId } from './contacts.ts';
 import { coreAttention, coreParts } from './dashboard-parts.ts';
 import { createDashboard, type Source } from './dashboard.ts';
@@ -576,7 +581,7 @@ export async function createApp({
   const categoryKinds = createCategoryKinds();
   api.use('/categories', categoriesRouter({ db, allow, kinds: categoryKinds }));
   const bin = createBin({ db, allow });
-  [emailInBin, templateInBin].forEach(bin.add);
+  [emailInBin, templateInBin, fieldInBin(checkNow)].forEach(bin.add);
   api.use('/bin', bin.router);
   api.use('/pictures', picturesRouter({ db, allow }));
   api.use('/themes', themesRouter({ db, allow, plugins: installed }));
