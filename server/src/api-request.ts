@@ -16,6 +16,7 @@ import { createPluginBlocks, type PluginBlocks } from './plugin-blocks.ts';
 import type { PluginRules } from './rule-query.ts';
 import type { Sending } from './sending.ts';
 import { sure } from './sure.ts';
+import type { TestMode } from './test-mode.ts';
 
 /** Only to let TypeScript find the types of a request in its schemas. */
 export const apiRequest = <Params, Query, Body, Answer>(
@@ -87,6 +88,7 @@ export const apiTools = ({
   mail,
   sending,
   broadcasts,
+  testMode,
   pageSite,
 }: {
   publicUrl?: string;
@@ -114,6 +116,7 @@ export const apiTools = ({
   mail?: Mail;
   sending?: Sending;
   broadcasts?: Broadcasts;
+  testMode?: Pick<TestMode, 'current'>;
 }) => ({
   ...{
     fieldTypes,
@@ -127,6 +130,7 @@ export const apiTools = ({
     mail,
     sending,
     broadcasts,
+    testMode,
   },
   ...{ questions, entries, campaigns },
   maker: { publicUrl, plugins },
