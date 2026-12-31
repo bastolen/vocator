@@ -742,7 +742,7 @@ function withTracking(
  * Fills in what someone only knows at a visit. The address of the landing pages can change. Without a person,
  * it has the words for an empty field.
  */
-function fillPage(
+export function fillPage(
   html: Pieces,
   site: string,
   page: { address: string; isHome: boolean },

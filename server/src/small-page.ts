@@ -10,6 +10,10 @@ const pages = {
       'This link does not work',
       'The email may be deleted, or the link is not complete.',
     ],
+    broken: [
+      'This page does not work right now',
+      'This is not because of you. Try again in a few minutes.',
+    ],
     example: ['This is an example', 'In a real email, this link opens that email in the browser.'],
   },
   nl: {
@@ -18,6 +22,10 @@ const pages = {
       'Deze link werkt niet',
       'Misschien is de e-mail verwijderd, of de link is niet compleet.',
     ],
+    broken: [
+      'Deze pagina werkt nu even niet',
+      'Dit ligt niet aan jou. Probeer het over een paar minuten opnieuw.',
+    ],
     example: [
       'Dit is een voorbeeld',
       'In een echte e-mail opent deze link die e-mail in de browser.',
@@ -25,7 +33,7 @@ const pages = {
   },
 };
 
-/** A page for who comes from an email when there is nothing to show. */
+/** A page without a theme, for when there is nothing to show. */
 export function drawPage(language: 'en' | 'nl', which: keyof (typeof pages)['en']) {
   const [title, text] = pages[language][which];
   return `<!doctype html>

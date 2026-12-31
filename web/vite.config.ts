@@ -51,9 +51,12 @@ const redirects: Plugin = {
           return response.end(await (await ask('GET')).text());
         }
         const policy = answer?.headers.get('content-security-policy');
-        // A landing page or an email, or the page for an address without one. The screens of Vocator
-        // have another policy, and those are here.
-        if ([200, 404].includes(answer?.status ?? 0) && policy?.startsWith("default-src 'none'")) {
+        // A landing page or an email, or the page for an address without one or for when something is
+        // broken. The screens of Vocator have another policy, and those are here.
+        if (
+          [200, 404, 500].includes(answer?.status ?? 0) &&
+          policy?.startsWith("default-src 'none'")
+        ) {
           const page = await ask('GET');
           response.writeHead(page.status, Object.fromEntries(page.headers));
           return response.end(await page.text());
