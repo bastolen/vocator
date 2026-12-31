@@ -31,6 +31,7 @@ const Filter = z.object({
       'notes',
       'changes',
       'segments',
+      'scores',
       'campaigns',
       'emails',
       'forms',
@@ -50,6 +51,7 @@ const choices = {
   notes: sql<SqlBool>`kind = 'note'`,
   changes: sql<SqlBool>`kind like 'contact.%'`,
   segments: sql<SqlBool>`kind like 'segment.%'`,
+  scores: sql<SqlBool>`(kind like 'score.%' or details ? 'points')`,
   campaigns: sql<SqlBool>`(kind like 'campaign.%' or details ? 'campaign')`,
   emails: sql<SqlBool>`kind like 'email.%'`,
   forms: sql<SqlBool>`kind = 'form.sent'`,
@@ -84,19 +86,25 @@ export function timelineRouter({ db, allow, rules }: Options) {
       throw noContact();
     }
     const visible = await visibleKinds(db, user, rules);
-    const rows = await db
+    const seesScores = user.may('scores.view');
+    const chosen = seesScores ? choices : { ...choices, scores: sql<SqlBool>`false` };
+    const found = await db
       .selectFrom('contactEvents')
       .leftJoin('users', 'users.id', 'contactEvents.userId')
       .select(['contactEvents.id', 'at', 'kind', 'details', 'note', 'changedAt', 'userId'])
       .select((row) => row.fn.coalesce('users.name', 'userName').as('userName'))
       .where('contactId', '=', id)
       .where(visible)
-      .$if(only !== undefined, (query) => query.where(choices[sure(only)]))
+      .$if(only !== undefined, (query) => query.where(chosen[sure(only)]))
       .orderBy('at', 'desc')
       .orderBy('contactEvents.id', 'desc')
       // One more than fits, to know whether there are older ones.
       .limit(limit + mostTogether + 1)
       .execute();
+    // Points can be on a line about anything.
+    const rows = seesScores
+      ? found
+      : found.map(({ details: { points: _, ...details }, ...row }) => ({ ...row, details }));
     const fields = await readFields(db);
     const closed = await findClosed(db, user, rules);
     /** That someone is in a sensitive segment gives away what is in the field. */
@@ -152,7 +160,7 @@ export function timelineRouter({ db, allow, rules }: Options) {
       // It was the import that did it. Who started that is on its own page.
       userName: (details as ContactChanges).import ? null : userName,
       details:
-        /^(contact|campaign)\./.test(event.kind) || event.kind === 'form.sent'
+        /^(contact|campaign|score)\./.test(event.kind) || event.kind === 'form.sent'
           ? withCampaign(
               withEmail(
                 withForm(
@@ -199,7 +207,7 @@ export function timelineRouter({ db, allow, rules }: Options) {
       .select((row) => row.fn.countAll<number>().as('all'))
       .select((row) =>
         (Object.keys(choices) as (keyof typeof choices)[]).map((choice) =>
-          row.fn.countAll<number>().filterWhere(choices[choice]).as(choice),
+          row.fn.countAll<number>().filterWhere(chosen[choice]).as(choice),
         ),
       )
       .where('contactId', '=', id)
@@ -454,12 +462,19 @@ export function withoutHidden(
 
 const noNote = () => fail(404, 'This note does not exist, or someone else wrote it.', 'no-note');
 
-/** Leaves out the segments that someone may not see, as on the page of a contact. */
+/** Leaves out the scores and segments that someone may not see, as on the page of a contact. */
 export async function visibleKinds(
   db: Kysely<Database>,
   user: Pick<User, 'may'>,
   rules: PluginRules,
 ) {
+  const segments = await visibleSegments(db, user, rules);
+  return user.may('scores.view')
+    ? segments
+    : sql<SqlBool>`(${segments} and kind not like 'score.%')`;
+}
+
+async function visibleSegments(db: Kysely<Database>, user: Pick<User, 'may'>, rules: PluginRules) {
   if (!user.may('segments.view')) {
     return sql<SqlBool>`kind not like 'segment.%'`;
   }

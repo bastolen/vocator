@@ -64,6 +64,7 @@ export type Only =
   | 'notes'
   | 'changes'
   | 'segments'
+  | 'scores'
   | 'campaigns'
   | 'emails'
   | 'forms'

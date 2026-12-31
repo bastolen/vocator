@@ -79,6 +79,9 @@ import { PatternsPage } from './patterns/patterns-page.tsx';
 import { PhoneMenu } from './phone-menu.tsx';
 import { PluginPartsProvider } from './plugin-parts.tsx';
 import { PluginScreen } from './plugin-screen.tsx';
+import { NewScore } from './scores/new-score.tsx';
+import { ScorePage } from './scores/score-page.tsx';
+import { ScoresPage } from './scores/scores-page.tsx';
 import { ScreenName } from './screen-name.tsx';
 import { Find, useFind } from './search/find.tsx';
 import { NewSegment } from './segments/new-segment.tsx';
@@ -302,6 +305,13 @@ function Workspace({
                             )}
                           </>
                         )}
+                        {user.may('scores.view') && (
+                          <>
+                            <Route path="/contacts/scores" element={<ScoresPage />} />
+                            <Route path="/contacts/scores/new" element={<NewScore asPage />} />
+                            <Route path="/contacts/scores/:id" element={<ScorePage />} />
+                          </>
+                        )}
                         {user.may('segments.view') && (
                           <>
                             <Route path="/segments" element={<SegmentsPage />} />
@@ -477,6 +487,7 @@ function Workspace({
                     {isOver && (
                       <Routes>
                         <Route path="/contacts/new" element={<NewContact />} />
+                        <Route path="/contacts/scores/new" element={<NewScore />} />
                         <Route path="/segments/new" element={<NewSegment />} />
                         <Route path="/campaigns/new" element={<NewCampaign />} />
                         <Route path="/emails/new" element={<NewEmailScreen />} />

@@ -144,6 +144,9 @@
   /* Lines next to the most important one, which has the color of a link. */
   --color-line-second: light-dark(#2a78c8, #4a90d9);
   --color-line-third: light-dark(#b87514, #b98432);
+  --color-line-fourth: light-dark(#00806a, #2aa088);
+  --color-line-fifth: light-dark(#8a5cf0, #b07cf0);
+  --color-line-sixth: light-dark(#d0453a, #e0605a);
 
   /* Corners. rounded-full is only for people. */
   /* Tags, status labels and checkboxes. */

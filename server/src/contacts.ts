@@ -334,6 +334,7 @@ export function contactsRouter(options: Options) {
       .select(['maker.name as createdBy', 'contacts.changedAt'])
       .select(['unsubscribedAt', 'unsubscribedReason', 'unsubscribedCause'])
       .select(['blockedAt', 'blockedReason', 'bouncedAt', 'bouncedReason'])
+      .$if(user.may('scores.view'), (query) => query.select('leftOutOfScoresAt'))
       // The email that they unsubscribed with, if it was one.
       .select((row) =>
         row

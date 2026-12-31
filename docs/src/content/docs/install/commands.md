@@ -372,6 +372,7 @@ It deletes for good:
 - what Vocator remembers about a change of many contacts, a day after it ended. The timelines keep what changed
 - the rows of old [imports](../use/import.md)
 - the [requests of apps](../use/apps.md#see-what-an-app-does) of more than 7 days ago, and their old keys
+- days in the graph of [scores](../use/scores.md) of more than two years ago. The points stay
 - numbers of the [dashboard](../use/dashboard.md) that nobody looked at for a day
 - tokens of [OAuth](../api/oauth.md) that ended
 - what Vocator needs to count the first [open](../use/emails.md#opens) of an email, 90 days after it went out

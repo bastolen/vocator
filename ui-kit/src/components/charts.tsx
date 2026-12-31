@@ -102,7 +102,7 @@ export interface LineProps {
   label: string;
   /** Every hour, day, week or month, from old to new, the way people read it. */
   periods: string[];
-  /** One to three lines on the same scale. The first is the one to look at. */
+  /** One to six lines on the same scale. The first is the one to look at. */
   lines: LineNumbers[];
   height?: number;
   /** Moments that explain a change, such as something that was sent. */
@@ -113,6 +113,15 @@ export interface LineProps {
   hideNames?: boolean;
   /** Also names a few periods between the first and the last one. */
   ticks?: boolean;
+  /** The number stays the same until it changes, so the line goes up and down in steps. */
+  steps?: boolean;
+  /** Names each line where it ends. In a narrow place, the names are above the chart. */
+  namesAtEnd?: boolean;
+  /**
+   * The periods that matter, when there are many in which nothing changed. The arrow keys and the
+   * table skip the others.
+   */
+  stops?: number[];
 }
 
 export interface LineMark {
@@ -122,20 +131,50 @@ export interface LineMark {
   detail: string;
 }
 
-/** A few round numbers from zero to this one. */
-function roundNumbers(most: number) {
-  const rough = Math.max(1, most / 4);
+/** A few round numbers from the least to the most, with zero always among them. */
+function roundNumbers(least: number, most: number) {
+  const rough = Math.max(1, (most - least) / 4);
   const ten = 10 ** Math.floor(Math.log10(rough));
   const step = ten * sure([1, 2, 5, 10].find((size) => size * ten >= rough));
-  const count = Math.max(1, Math.ceil(most / step));
-  return Array.from({ length: count + 1 }, (_, index) => index * step);
+  const first = Math.floor(least / step);
+  const count = Math.max(1, Math.ceil(most / step) - first);
+  return Array.from({ length: count + 1 }, (_, index) => (first + index) * step);
 }
 
+/** Where the names of lines go, in pixels, so none is on top of another one. */
+function spread(places: number[], height: number, room: number) {
+  const order = places
+    .map((_, index) => index)
+    .toSorted((a, b) => sure(places[a]) - sure(places[b]));
+  const spreadOut = [...places];
+  let least = 0;
+  for (const index of order) {
+    least = Math.max(least, sure(places[index]));
+    spreadOut[index] = least;
+    least += room;
+  }
+  // What came too low pushes the others up again.
+  let most = height;
+  for (const index of order.toReversed()) {
+    most = Math.min(most, sure(spreadOut[index]));
+    spreadOut[index] = most;
+    most -= room;
+  }
+  return spreadOut;
+}
+
+/** The least number of pixels between two names. */
+const nameRoom = 20;
+/** The most lines that `Line` can tell apart. */
+export const mostLines = 6;
 /** Each line has its own pattern too, for whoever cannot tell the colors apart. */
 const looks = [
   { line: 'stroke-link', dot: 'bg-link', width: 3 },
   { line: 'stroke-line-second', dot: 'bg-line-second', width: 2, dashes: '7 4' },
   { line: 'stroke-line-third', dot: 'bg-line-third', width: 2.5, dashes: '0.1 5' },
+  { line: 'stroke-line-fourth', dot: 'bg-line-fourth', width: 2, dashes: '2 5' },
+  { line: 'stroke-line-fifth', dot: 'bg-line-fifth', width: 2, dashes: '8 5 0.1 5' },
+  { line: 'stroke-line-sixth', dot: 'bg-line-sixth', width: 2, dashes: '10 4 0.1 4 0.1 4' },
 ];
 type Look = (typeof looks)[number];
 
@@ -167,7 +206,7 @@ export function LineSample({ line }: { line: number }) {
   return <Sample look={sure(looks[line])} />;
 }
 
-/** How a number changes, with up to two other numbers that explain why. */
+/** How a number changes, with other numbers that explain why or that go with it. */
 export function Line({
   label,
   periods,
@@ -177,6 +216,9 @@ export function Line({
   area,
   hideNames,
   ticks,
+  steps,
+  namesAtEnd,
+  stops,
 }: LineProps) {
   const text = useText();
   const { number } = useLanguage();
@@ -186,14 +228,28 @@ export function Line({
     return null;
   }
   const x = (index: number) => (last ? (100 * index) / last : 100);
-  const marks = roundNumbers(Math.max(...lines.flatMap(({ values }) => values)));
-  const high = sure(marks.at(-1));
-  const y = (value: number) => 100 - (100 * value) / high;
+  const all = lines.flatMap(({ values }) => values);
+  const marks = roundNumbers(Math.min(0, ...all), Math.max(0, ...all));
+  const [low, high] = [sure(marks[0]), sure(marks.at(-1))];
+  const y = (value: number) => 100 - (100 * (value - low)) / (high - low);
+  const longest = number(low).length > number(high).length ? low : high;
+  const useful = stops?.length ? stops : periods.map((_, at) => at);
   const shown = here ?? last;
   const marksAt = (period: number) =>
     moments.filter(({ at }) => at === period).map(({ title, detail }) => `${title}, ${detail}`);
   const pathOf = (values: number[]) =>
-    values.map((one, at) => `${at ? 'L' : 'M'}${x(at)} ${y(one)}`).join('');
+    values
+      .map((one, at) =>
+        at && steps ? `H${x(at)}V${y(one)}` : `${at ? 'L' : 'M'}${x(at)} ${y(one)}`,
+      )
+      .join('');
+  const names = namesAtEnd
+    ? spread(
+        lines.map(({ values }) => (height * y(values[last] ?? 0)) / 100),
+        height,
+        nameRoom,
+      )
+    : [];
 
   function point(event: PointerEvent<HTMLElement>) {
     const { left, right, width } = event.currentTarget.getBoundingClientRect();
@@ -212,13 +268,13 @@ export function Line({
     }
     let next;
     if (key === later || key === 'ArrowUp') {
-      next = Math.min(last, shown + 1);
+      next = useful.find((at) => at > shown) ?? shown;
     } else if (key === earlier || key === 'ArrowDown') {
-      next = Math.max(0, shown - 1);
+      next = useful.findLast((at) => at < shown) ?? shown;
     } else if (key === 'Home') {
-      next = 0;
+      [next] = useful;
     } else if (key === 'End') {
-      next = last;
+      next = useful.at(-1);
     } else {
       return;
     }
@@ -227,7 +283,7 @@ export function Line({
   }
 
   return (
-    <figure aria-label={label} className="m-0">
+    <figure aria-label={label} className={cx('m-0', namesAtEnd && '@container')}>
       <div
         role="slider"
         tabIndex={0}
@@ -243,10 +299,18 @@ export function Line({
         onKeyDown={onKeyDown}
         onFocus={() => setHere((here) => here ?? last)}
         onBlur={() => setHere(undefined)}
-        className="grid touch-pan-y grid-cols-[auto_minmax(0,1fr)] gap-x-2.5 rounded-control text-small text-text-muted"
+        className={cx(
+          'grid touch-pan-y grid-cols-[auto_minmax(0,1fr)] gap-x-2.5 rounded-control text-small text-text-muted',
+          namesAtEnd && '@min-[480px]:grid-cols-[auto_minmax(0,1fr)_auto]',
+        )}
       >
         {!hideNames && (
-          <div className="col-start-2 flex flex-wrap gap-x-5 pb-3">
+          <div
+            className={cx(
+              'col-start-2 flex flex-wrap gap-x-5 pb-3',
+              namesAtEnd && '@min-[480px]:hidden',
+            )}
+          >
             {lines.map(({ title }, index) => (
               <span key={title} className="flex items-center gap-2 text-text">
                 <Sample look={sure(looks[index])} />
@@ -258,14 +322,14 @@ export function Line({
         {moments.length > 0 && <LineMarks marks={moments} count={periods.length} place={x} />}
         <div className="relative col-start-1 text-end tabular-nums" style={{ height }}>
           {/* Makes room for the longest one. */}
-          <span className="invisible">{number(high)}</span>
+          <span className="invisible">{number(longest)}</span>
           {marks.map((mark) => (
             <span
               key={mark}
               className="absolute end-0 -translate-y-1/2"
               style={{ top: `${y(mark)}%` }}
             >
-              {number(mark)}
+              <bdi>{number(mark)}</bdi>
             </span>
           ))}
         </div>
@@ -279,7 +343,11 @@ export function Line({
           {marks.map((mark) => (
             <span
               key={mark}
-              className="absolute inset-x-0 border-t border-line"
+              className={cx(
+                'absolute inset-x-0 border-t',
+                // Zero is no longer at the bottom then.
+                mark === 0 && low < 0 ? 'border-control-border' : 'border-line',
+              )}
               style={{ top: `${y(mark)}%` }}
             />
           ))}
@@ -306,7 +374,7 @@ export function Line({
           >
             {area && last > 0 && (
               <path
-                d={`${pathOf(sure(lines[0]).values)}L100 100L0 100Z`}
+                d={`${pathOf(sure(lines[0]).values)}L100 ${y(0)}L0 ${y(0)}Z`}
                 className="fill-link/8 forced-colors:hidden"
               />
             )}
@@ -316,8 +384,9 @@ export function Line({
             ))}
           </svg>
           {lines.map(({ values }, index) => {
-            // The first line shows where it is now. The others only when there is no line yet.
-            if (here === undefined && index > 0 && last > 0) {
+            // The first line shows where it is now. The others when they have a name there, or when there
+            // is no line yet.
+            if (here === undefined && index > 0 && last > 0 && !namesAtEnd) {
               return null;
             }
             return (
@@ -346,12 +415,33 @@ export function Line({
                 <span key={title} className="flex items-center gap-2">
                   <Sample look={sure(looks[index])} />
                   <span className="grow pe-3">{title}</span>
-                  <b className="font-semibold tabular-nums">{number(values[here] ?? 0)}</b>
+                  <b className="font-semibold tabular-nums">
+                    <bdi>{number(values[here] ?? 0)}</bdi>
+                  </b>
                 </span>
               ))}
             </span>
           )}
         </div>
+        {namesAtEnd && (
+          <div
+            className="relative col-start-3 hidden max-w-32 @min-[480px]:block"
+            style={{ height }}
+          >
+            {lines.map(({ title }, index) => (
+              <span key={title}>
+                {/* Makes room for the longest one. */}
+                <span className="invisible block h-0 truncate">{title}</span>
+                <span
+                  className="absolute inset-x-0 -translate-y-1/2 truncate text-text"
+                  style={{ top: names[index] }}
+                >
+                  {title}
+                </span>
+              </span>
+            ))}
+          </div>
+        )}
         {ticks && last > 3 ? (
           <Ticks periods={periods} place={x} />
         ) : (
@@ -379,12 +469,11 @@ export function Line({
             </thead>
             <tbody>
               {/* The newest first. */}
-              {periods
-                .map((period, at) => (
-                  // eslint-disable-next-line react/no-array-index-key -- The same one can be there twice, and it has no state.
+              {useful
+                .map((at) => (
                   <tr key={at} className="border-t border-line">
                     <th scope="row" className="py-1 text-start font-normal">
-                      {period}
+                      {periods[at]}
                       {marksAt(at).map((mark) => (
                         <span key={mark} className="block text-text-muted">
                           {mark}
@@ -399,7 +488,7 @@ export function Line({
                           index === 0 && 'font-semibold',
                         )}
                       >
-                        {number(values[at] ?? 0)}
+                        <bdi>{number(values[at] ?? 0)}</bdi>
                       </td>
                     ))}
                   </tr>

@@ -20,6 +20,7 @@ const counts = {
   notes: 2,
   changes: 3,
   segments: 4,
+  scores: 2,
   campaigns: 1,
   emails: 2,
   forms: 1,
@@ -450,4 +451,32 @@ test('says how someone was recognized', async () => {
   await expect.element(page.getByText(/^Recognized on/).first()).toBeVisible();
   expect(plain()).toContain('Brochure');
   expect(plain()).toMatch(/Link in the email .*Welcome/);
+});
+
+test('a change of a score says what, who and why, and points can be on any line', async () => {
+  const score = { id: 'one', title: 'Donor' };
+  open([
+    event({
+      ...{ kind: 'score.level', userName: 'Lotte Vermeer' },
+      details: { score, level: ['Medium', 'High'], why: 'Gave at the market' },
+    }),
+    event({
+      ...{ kind: 'score.changed', userName: 'Lotte Vermeer' },
+      details: { score, points: [{ title: 'Donor', add: 15 }], why: 'Gave at the market' },
+    }),
+    event({ kind: 'score.level', details: { score, level: ['Low', 'Medium'], because: 'levels' } }),
+    event({ kind: 'score.left-out', userName: 'Lotte Vermeer' }),
+    event({
+      ...{ kind: 'note', userName: 'Lotte Vermeer', note: 'Called' },
+      details: { points: [{ title: 'Engagement', set: 40 }] },
+    }),
+  ]);
+  await expect.element(page.getByText('Left out of scores')).toBeVisible();
+  const all = plain();
+  expect(all).toContain('Donor went from Medium to High');
+  expect(all).toContain('Score Donor changed');
+  expect(all).toContain('+15 Donor');
+  expect(all).toContain('Gave at the market');
+  expect(all).toContain('The levels of the score changed');
+  expect(all).toContain('Engagement set to 40');
 });
