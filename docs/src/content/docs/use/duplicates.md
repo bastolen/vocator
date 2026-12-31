@@ -17,6 +17,9 @@ You only see a pair when your [role](roles.md) lets you see both contacts. When 
 [sensitive field](contact-fields.md#required-unique-searchable-and-sensitive), you only see that when you may see
 sensitive fields.
 
+A pair can also come from a form. When someone fills in the email address or external ID of another contact, that contact
+keeps it, and Vocator shows both here. See [which contact gets the answers](form-entries.md#which-contact-gets-the-answers).
+
 **They are different** takes a pair out of the list, and it does not come back. You need to be allowed to edit both.
 
 ## Merge two contacts
@@ -27,6 +30,9 @@ Vocator never merges contacts by itself. Someone looks at both and chooses what 
 2. Choose the value that stays for each field where the two are different. The values of the contact that changed last
    are chosen already. **Choose all** takes everything of one of the two.
 3. Choose **Merge contacts**, and confirm it.
+
+With an [anonymous contact](contacts.md#anonymous-contacts), open its page and choose **Merge with a contact** in the menu
+with the three dots. The other contact always stays then.
 
 Merging cannot be undone. Your [role](roles.md) has to let you edit and delete both contacts.
 

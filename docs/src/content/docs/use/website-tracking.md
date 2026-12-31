@@ -60,7 +60,7 @@ One person who opens a page three times counts three times. A day starts at midn
 
 After someone agrees, Vocator can remember their visits: which pages they opened, when, and on which website. Pages belong
 to the same visit until half an hour goes by without a new one. Someone whom Vocator does not know yet becomes an
-[anonymous visitor](contacts.md#anonymous-visitors) in your contacts.
+[anonymous contact](contacts.md#anonymous-contacts) in your contacts.
 
 The script works in one of three modes:
 
@@ -68,7 +68,7 @@ The script works in one of three modes:
 | -------- | --------------------------------------------------------------------------- |
 | `off`    | Nothing counts, and Vocator stores nothing                                  |
 | `count`  | The view counts for the page. Vocator does not store who it was             |
-| `follow` | The view counts, and the visit belongs to a contact or an anonymous visitor |
+| `follow` | The view counts, and the visit belongs to a contact or an anonymous contact |
 
 Under **When a page opens** you choose what the script does until it hears something else:
 
@@ -143,7 +143,7 @@ each page. Your landing pages then also know the same visitors and their answer.
 
 ## Recognize people
 
-Someone who agreed is an anonymous visitor at first. Vocator recognizes them, only after they agreed, when they:
+Someone who agreed is an anonymous contact at first. Vocator recognizes them, only after they agreed, when they:
 
 - **send a form with an email address or external ID.** The browser then belongs to that contact.
 - **sign in on your website**, when it [tells Vocator](#signed-in-customers) who they are.
@@ -151,12 +151,12 @@ Someone who agreed is an anonymous visitor at first. Vocator recognizes them, on
 - **click a link in an email** that [counts clicks](emails.md#clicks) and goes to one of your websites or landing pages. The
   link gets a code, `?vo=…`, that works once and for an hour. The script takes it out of the address right away.
 
-The visits from before then go to the contact too, and the anonymous visitor is gone. The timeline says how Vocator
+The visits from before then go to the contact too, and the anonymous contact is gone. The timeline says how Vocator
 recognized someone.
 
-A [form](forms.md) without an email address and external ID goes to who the browser belongs to. That can also be an
-anonymous visitor. The answers then stay with the entry: they change nothing about the contact, and never subscribe someone
-to emails again. This works for a form that is on your website with the script or on a landing page. A form in a frame, or
+A [form](forms.md) without a Vocator ID, email address and external ID goes to who the browser belongs to. For a normal
+contact, the answers stay with the entry: they change nothing about the contact, and never subscribe someone to emails again.
+An anonymous contact does get the answers. This works for a form that is on your website with the script or on a landing page. A form in a frame, or
 with your own HTML, only knows the visitor when Vocator has an address under the domain of your website.
 
 When two people share a browser, it belongs to who last sent a form with their own details. Earlier visits stay with the
@@ -252,13 +252,13 @@ Vocator looks for the contact in this order, and stops at the first one that it 
 
 | In the JSON  | What it is                                                                                                |
 | ------------ | --------------------------------------------------------------------------------------------------------- |
-| `id`         | The Vocator ID                                                                                            |
+| `id`         | The Vocator ID, also of an anonymous contact                                                              |
 | `externalId` | The external ID                                                                                           |
 | `fields`     | [Fields](contact-fields.md) that are unique, such as `{ "customer_number": "10442" }`. Others do not work |
 | `email`      | The email address                                                                                         |
 
 When two contacts share the value, it does not say who it is, and Vocator looks at the next one. Someone who is not in
-Vocator yet stays an anonymous visitor. Vocator does not add them, because they did not ask for your emails. When your
+Vocator yet stays an anonymous contact. Vocator does not add them, because they did not ask for your emails. When your
 website [adds the contact](../api/contacts.md) itself, the next page recognizes them.
 
 After **New key**, the old one stops working right away. Vocator only stores the key encrypted.
@@ -298,8 +298,9 @@ they came from, and their device. They work in segments, in the filter above the
 ## How long visits stay
 
 - Visits stay for two years. Change it under **Days that visits stay**.
-- An anonymous visitor goes 90 days after their last visit, with all their visits, unless they sent a form. Change it
-  under **Days that anonymous visitors stay**.
+- An anonymous contact goes 90 days after their last visit, with all their visits, unless they sent a form or have a note
+  or an owner. Change it
+  under **Days that anonymous contacts stay**.
 
 The command [`visit:clean-up`](../install/commands.md#clean-up-visits) deletes them, so put it on a schedule. The views per
 page stay, because nothing in them is about a person. The devices go together with the visits. When you delete a contact,
