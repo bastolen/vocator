@@ -19,13 +19,15 @@ export interface SegmentRow {
   hasRules: boolean;
   /** A rule is about a sensitive field that this person may not see. */
   closed: boolean;
+  /** A rule is about something that is gone. */
+  broken: boolean;
   rulesChangedAt: string;
   /** Empty until the command ran for the first time. */
   updatedAt: string | null;
 }
 
 /** What the page of one segment gets. */
-export interface Segment extends Omit<SegmentRow, 'hasRules'> {
+export interface Segment extends Omit<SegmentRow, 'hasRules' | 'broken'> {
   /** Nothing when it is closed. */
   rules: RuleGroup | null;
   /** How many contacts there are, in the segment or not. */

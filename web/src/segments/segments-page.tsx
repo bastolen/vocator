@@ -15,6 +15,7 @@ import {
   useWords,
 } from '@vocator/ui-kit';
 
+import { BinMenu } from '../bin/bin-menu.tsx';
 import { withCategories } from '../categories/column.tsx';
 import { useCategoryFilter } from '../categories/tools.tsx';
 import { matches } from '../emails/find.ts';
@@ -34,7 +35,8 @@ export function SegmentsPage() {
   const phone = usePhone();
   const when = useWhen();
   const openOver = useOpenOver();
-  const mayEdit = useUser().may('segments.edit');
+  const { may } = useUser();
+  const mayEdit = may('segments.edit');
   const segments = useApi<SegmentRow[]>('/segments');
   const { words: wanted, typed, type } = useListAddress();
   const categories = useCategoryFilter('segments');
@@ -44,7 +46,15 @@ export function SegmentsPage() {
     </Button>
   );
   return (
-    <Page title={own.segments} actions={segments.state !== 'empty' && make}>
+    <Page
+      title={own.segments}
+      actions={
+        <>
+          {may('segments.delete') && <BinMenu kind="segment" />}
+          {segments.state !== 'empty' && make}
+        </>
+      }
+    >
       <Content
         {...segments}
         {...(categories.loading && { state: 'loading' })}

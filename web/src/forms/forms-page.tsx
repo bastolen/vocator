@@ -17,6 +17,7 @@ import {
   useWords,
 } from '@vocator/ui-kit';
 
+import { BinMenu } from '../bin/bin-menu.tsx';
 import { withCategories } from '../categories/column.tsx';
 import { useCategoryFilter } from '../categories/tools.tsx';
 import { matches } from '../emails/find.ts';
@@ -101,7 +102,12 @@ export function FormsPage() {
     <Page
       title={own.forms}
       intro={phone ? undefined : text.intro}
-      actions={forms.state !== 'empty' && make}
+      actions={
+        <>
+          {may('forms.delete') && <BinMenu kind="form" />}
+          {forms.state !== 'empty' && make}
+        </>
+      }
     >
       <Content
         {...forms}

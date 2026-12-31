@@ -37,6 +37,8 @@ import {
 
 import type { SkipReason } from '../../../server/src/broadcast-people.ts';
 import { sentWords } from '../contacts/sent-words.ts';
+import { BrokenSegments } from '../segments/broken-segments.tsx';
+import { segmentWords } from '../segments/words.ts';
 import { sure } from '../sure.ts';
 import { useExplain, useTask } from '../use-task.ts';
 import { WaitsFor } from '../waits-for.tsx';
@@ -52,6 +54,8 @@ interface Segment {
   people: number;
   updatedAt: string | null;
   closed: boolean;
+  /** A rule is about something that is gone. */
+  broken: boolean;
 }
 
 /** Sends an email to everyone in segments, and shows what was sent before. */
@@ -211,6 +215,7 @@ function New({
                   change({ without, segments: who.segments.filter((id) => !without.includes(id)) })
                 }
               />
+              <BrokenSegments segments={all} chosen={[...who.segments, ...who.without]} />
               <Checkbox
                 label={text.again}
                 checked={who.again}
@@ -336,16 +341,20 @@ function Choice({
   const text = useWords(sendWords);
   const { number } = useLanguage();
   const { moment } = useWhen();
+  const { misses } = useWords(segmentWords);
   return (
     <ChoicesField
       {...props}
       options={segments
         .filter(({ closed }) => !closed)
-        .map(({ id, name, people, updatedAt }) => ({
+        .map(({ id, name, people, updatedAt, broken }) => ({
           ...{ value: id, label: name },
-          detail: updatedAt
-            ? text.inSegment(people, number(people), lower(moment(updatedAt)))
-            : text.neverUpdated,
+          detail: [
+            updatedAt
+              ? text.inSegment(people, number(people), lower(moment(updatedAt)))
+              : text.neverUpdated,
+            ...(broken ? [misses] : []),
+          ].join(', '),
         }))}
     />
   );

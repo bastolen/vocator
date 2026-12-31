@@ -62,9 +62,11 @@ const en = {
   renamed: (name: string) => `The pattern is called ${name} now`,
   save: 'Save',
   deletePattern: 'Delete pattern',
-  deleteNormal: 'Whatever has its blocks keeps them. This cannot be undone.',
-  deleteUnused: 'Nothing uses this pattern. This cannot be undone.',
-  deleteUsed: 'These keep the content as normal blocks. This cannot be undone.',
+  deleteNormal:
+    'Whatever has its blocks keeps them. You can restore the pattern from the bin for 30 days.',
+  deleteUnused: 'Nothing uses this pattern. You can restore it from the bin for 30 days.',
+  deleteUsed:
+    'These keep the content as normal blocks. You can restore the pattern from the bin for 30 days. Then they follow it again, except where someone changed them in the meantime.',
   inTemplate: (name: string) => `the template ${name}`,
   inPage: (name: string) => `the landing page ${name}`,
   inPattern: (name: string) => `the pattern ${name}`,
@@ -185,9 +187,12 @@ const nl: PatternWords = {
   renamed: (name) => `Het patroon heet nu ${name}`,
   save: 'Opslaan',
   deletePattern: 'Patroon verwijderen',
-  deleteNormal: 'Waar de blokken ervan staan, blijven ze staan. Je kunt dit niet ongedaan maken.',
-  deleteUnused: 'Niets gebruikt dit patroon. Je kunt dit niet ongedaan maken.',
-  deleteUsed: 'Deze houden de inhoud als gewone blokken. Je kunt dit niet ongedaan maken.',
+  deleteNormal:
+    'Waar de blokken ervan staan, blijven ze staan. Je kunt het patroon 30 dagen lang terugzetten uit de prullenbak.',
+  deleteUnused:
+    'Niets gebruikt dit patroon. Je kunt het 30 dagen lang terugzetten uit de prullenbak.',
+  deleteUsed:
+    'Deze houden de inhoud als gewone blokken. Je kunt het patroon 30 dagen lang terugzetten uit de prullenbak. Dan volgen ze het weer, behalve waar iemand ze intussen heeft gewijzigd.',
   inTemplate: (name) => `het sjabloon ${name}`,
   inPage: (name) => `de landingspagina ${name}`,
   inPattern: (name) => `het patroon ${name}`,

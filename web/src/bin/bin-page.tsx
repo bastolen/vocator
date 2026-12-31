@@ -6,9 +6,11 @@ import {
   Button,
   Content,
   DeleteDialog,
+  Dialog,
   Empty,
   List,
   ListItem,
+  Notice,
   Page,
   Pages,
   SearchField,
@@ -56,6 +58,8 @@ function Bin() {
   const query = new URLSearchParams({ search, page: String(page), ...(kind && { kind }) });
   const answer = useApi<BinAnswer>(`/bin?${query}`);
   const [erasing, setErasing] = useState<Item>();
+  /** One that comes back in another way than it was, so someone has to know that first. */
+  const [asked, setAsked] = useState<Item>();
   const count = useRef<HTMLParagraphElement>(null);
 
   const titleOf = (id: string) => {
@@ -76,21 +80,20 @@ function Bin() {
       answer.reload();
     }
   }
-  const restore = (item: Item) =>
-    quickly(async () => {
-      const { name } = await api<{ name: string }>(`${pathOf(item)}/restore`, { method: 'POST' });
-      toast({
-        title: text.restored(isolate(item.name)),
-        ...(name !== item.name && { detail: text.renamed(isolate(name)) }),
-      });
-      gone();
+  async function restore(item: Item, warned = false) {
+    const { name } = await api<{ name: string }>(`${pathOf(item)}/restore`, { json: { warned } });
+    toast({
+      title: text.restored(isolate(item.name)),
+      ...(name !== item.name && { detail: text.renamed(isolate(name)) }),
     });
+    gone();
+  }
   const buttons = (item: Item) => (
     <span className="flex flex-wrap gap-2 sm:justify-end">
       <Button
         kind="second"
         aria-label={`${text.restore}: ${item.name}`}
-        onClick={() => void restore(item)}
+        onClick={() => (item.warning ? setAsked(item) : void quickly(() => restore(item)))}
       >
         {text.restore}
       </Button>
@@ -197,6 +200,17 @@ function Bin() {
           </div>
         )}
       </Content>
+      {asked?.warning && (
+        <AskAddress
+          item={asked}
+          address={asked.warning.address}
+          onClose={() => setAsked(undefined)}
+          onRestore={async () => {
+            await restore(asked, true);
+            setAsked(undefined);
+          }}
+        />
+      )}
       {erasing && (
         <Erase
           item={erasing}
@@ -208,6 +222,41 @@ function Bin() {
         />
       )}
     </SettingsPage>
+  );
+}
+
+function AskAddress({
+  item,
+  address,
+  onClose,
+  onRestore,
+}: {
+  item: Item;
+  address: string;
+  onClose: () => void;
+  onRestore: () => Promise<void>;
+}) {
+  const text = useWords(binWords);
+  const own = useWords(words);
+  const { busy, run, problem } = useTask();
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      onSubmit={() => run(onRestore)}
+      title={text.addressQuestion(isolate(item.name))}
+      intro={text.addressTaken(isolate(`/${address}`))}
+      actions={
+        <>
+          <Button type="button" kind="second" onClick={onClose}>
+            {own.cancel}
+          </Button>
+          <Button busy={busy}>{text.restore}</Button>
+        </>
+      }
+    >
+      {problem && <Notice tone="bad" title={problem} />}
+    </Dialog>
   );
 }
 
