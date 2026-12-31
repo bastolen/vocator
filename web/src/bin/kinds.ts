@@ -8,7 +8,9 @@ export function useMaySeeBin() {
   const ofPlugins = usePluginBinKinds();
   // `emails.edit` is for the templates that someone made themselves.
   return (
-    ['emails.delete', 'emails.edit', 'themes.manage', 'fields.delete'].some(may) ||
-    ofPlugins.some(({ permission }) => may(permission))
+    [
+      ...['emails.delete', 'emails.edit', 'forms.delete', 'pages.delete', 'campaigns.delete'],
+      ...['segments.delete', 'patterns.delete', 'themes.manage', 'fields.delete'],
+    ].some(may) || ofPlugins.some(({ permission }) => may(permission))
   );
 }

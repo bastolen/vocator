@@ -660,7 +660,8 @@ async function findUses(db: Kysely<Database>, name: string) {
       sql` or `,
     );
   const { rows: forms } = await sql<Use>`
-    select id, name from forms where ${asks('draft')} or ${asks('published')}
+    select id, name from forms
+    where deleted_at is null and (${asks('draft')} or ${asks('published')})
     order by lower(name), id`.execute(db);
   return { emails, patterns, forms, segments, rules: rules.length };
 }

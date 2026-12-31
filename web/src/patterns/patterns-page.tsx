@@ -17,6 +17,7 @@ import {
   useWords,
 } from '@vocator/ui-kit';
 
+import { BinMenu } from '../bin/bin-menu.tsx';
 import { emailWords } from '../emails/words.ts';
 import { usePhone } from '../use-phone.ts';
 import { useWhen } from '../when.ts';
@@ -35,7 +36,8 @@ export function PatternsPage() {
   const phone = usePhone();
   const when = useWhen();
   const navigate = useNavigate();
-  const mayEdit = useUser().may('patterns.edit');
+  const { may } = useUser();
+  const mayEdit = may('patterns.edit');
   const patterns = useApi<PatternRow[]>('/patterns');
   const [making, setMaking] = useState(false);
   const make = (
@@ -58,7 +60,12 @@ export function PatternsPage() {
     <Page
       title={own.patterns}
       intro={phone ? undefined : text.intro}
-      actions={mayEdit && patterns.state !== 'empty' && make}
+      actions={
+        <>
+          {may('patterns.delete') && <BinMenu kind="pattern" />}
+          {mayEdit && patterns.state !== 'empty' && make}
+        </>
+      }
     >
       <Content
         {...patterns}

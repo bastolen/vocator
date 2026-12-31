@@ -426,6 +426,7 @@ export function importsRouter({ db, allow, sources, work, rules }: Options) {
       .selectFrom('segments')
       .select(['id', 'name'])
       .where('id', '=', id)
+      .where('deletedAt', 'is', null)
       .executeTakeFirst();
     return segment ?? null;
   }

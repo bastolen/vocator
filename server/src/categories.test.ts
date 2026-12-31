@@ -108,8 +108,9 @@ test('deleting a category keeps the items, and deleting an item takes it out', a
   expect((await ask(`/segments/${segment}`)).status).toBe(200);
   expect(await namesOf('segments', segment)).toEqual(['Other']);
   await ask(`/segments/${segment}`, { method: 'DELETE' });
-  expect(await db.selectFrom('categoryItems').selectAll().execute()).toEqual([]);
   expect((await ask(`/categories/${other}`)).json.groups).toEqual([]);
+  await ask(`/bin/segment/${segment}`, { method: 'DELETE' });
+  expect(await db.selectFrom('categoryItems').selectAll().execute()).toEqual([]);
 });
 
 test('a copy starts in the same categories', async () => {

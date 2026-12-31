@@ -29,6 +29,7 @@ export async function segmentToFill(
       .selectFrom('segments')
       .select(['id', 'name'])
       .where('id', '=', id)
+      .where('deletedAt', 'is', null)
       .$if(lock, (query) => query.forUpdate())
       .executeTakeFirst());
   if (!segment) {

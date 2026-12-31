@@ -11,7 +11,14 @@ export const segmentsIn = (rules: RuleGroup) =>
 
 /** The other segments with a rule about this one. */
 export const usersOf = async (db: Kysely<Database>, id: string) =>
-  (await db.selectFrom('segments').select(['id', 'name', 'rules']).orderBy('name').execute())
+  (
+    await db
+      .selectFrom('segments')
+      .select(['id', 'name', 'rules'])
+      .where('deletedAt', 'is', null)
+      .orderBy('name')
+      .execute()
+  )
     .filter(({ rules }) => segmentsIn(rules).includes(id))
     .map(({ id, name }) => ({ id, name }));
 
@@ -36,6 +43,7 @@ export const segmentsWithEmail = async (db: Kysely<Database>, id: string) =>
     await db
       .selectFrom('segments')
       .select(['id', 'name', 'rules'])
+      .where('deletedAt', 'is', null)
       .orderBy((row) => row.fn('lower', ['name']))
       .execute()
   )
@@ -47,6 +55,7 @@ export async function segmentsWithField(db: Kysely<Database>, name: string, opti
   const segments = await db
     .selectFrom('segments')
     .select(['id', 'name', 'rules'])
+    .where('deletedAt', 'is', null)
     .orderBy((row) => row.fn('lower', ['name']))
     .execute();
   return segments

@@ -30,7 +30,7 @@ const en = {
   usedOn: (pages: string) => `This form is on: ${pages}. Visitors do not see it there any more.`,
   usedElsewhere: 'This form is also on landing pages or in patterns that you may not see.',
   deleteText:
-    'The draft, the published version and all entries go away. The contacts stay. This cannot be undone.',
+    'You can restore it from the bin for 30 days, with all entries. Until then nobody can see or export them. The contacts stay.',
 
   // The draft and what is published
   version: 'Version',
@@ -403,7 +403,7 @@ const nl: typeof en = {
   usedElsewhere:
     'Dit formulier staat ook op landingspagina’s of in patronen die jij niet mag zien.',
   deleteText:
-    'Het concept, de gepubliceerde versie en alle inzendingen verdwijnen. De contacten blijven. Je kunt dit niet ongedaan maken.',
+    'Je kunt het 30 dagen lang terugzetten uit de prullenbak, met alle inzendingen. Tot die tijd kan niemand die bekijken of exporteren. De contacten blijven.',
 
   version: 'Versie',
   draft: 'Concept',

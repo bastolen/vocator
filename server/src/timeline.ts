@@ -421,6 +421,7 @@ async function entriesToOpen(db: Kysely<Database>, user: User, ids: string[]) {
     .select(['formEntries.id', 'answers', 'labels', 'consents', 'fields', 'notKept'])
     .select(['whyNotKept', 'published'])
     .where('formEntries.id', 'in', ids)
+    .where('forms.deletedAt', 'is', null)
     .execute();
   const open = await openFields(db, user);
   return new Map(entries.map((entry) => [entry.id, showAnswers(entry, open)]));

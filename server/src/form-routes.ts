@@ -71,6 +71,7 @@ export function publicFormsRouter(options: Options) {
       .selectFrom('forms')
       .select(['id', 'name', 'published', 'publishedLook', 'ownHtml'])
       .where('id', '=', id)
+      .where('deletedAt', 'is', null)
       .executeTakeFirst();
     if (!form?.published) {
       return;
@@ -286,6 +287,7 @@ export function formPreviewRouter({ db, allow, questions }: Tryout) {
       .selectFrom('forms')
       .select([`${version} as content`, 'publishedLook'])
       .where('id', '=', id)
+      .where('deletedAt', 'is', null)
       .executeTakeFirst();
     if (!form?.content) {
       return;

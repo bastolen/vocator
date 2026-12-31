@@ -42,6 +42,7 @@ export async function aboutRules(
     ? await db
         .selectFrom('segments')
         .select(['id', 'name'])
+        .where('deletedAt', 'is', null)
         .orderBy((row) => row.fn('lower', ['name']))
         .execute()
     : [];
@@ -64,16 +65,25 @@ export async function aboutRules(
  */
 export async function sensitiveSegments(db: Kysely<Database>, plugins: PluginRules) {
   const found = new Set<string>();
-  const sensitive = (await readSubjects(db, plugins)).filter((subject) => subject.sensitive);
-  if (!sensitive.length) {
-    return found;
-  }
+  const subjects = await readSubjects(db, plugins);
+  // A segment that someone restored can have a rule about a field that is gone, which was sensitive.
+  const harmless = await db
+    .selectFrom('contactFields')
+    .select('name')
+    .where('deletedAt', 'is not', null)
+    .where('sensitive', '=', false)
+    .execute();
+  const open = new Set(harmless.map(({ name }) => `contact:${name}`));
+  const known = new Map(subjects.map(({ on, sensitive }) => [on, sensitive]));
+  const isAboutSensitive = (on: string) =>
+    known.get(on) ?? (on.startsWith('contact:') && !open.has(on));
+  // Also the ones in the bin, because what they say about people still is in the timelines.
   const segments = await db.selectFrom('segments').select(['id', 'rules']).execute();
   for (let before = -1; before < found.size;) {
     before = found.size;
     for (const { id, rules } of segments) {
       const isSensitive =
-        allRules(rules).some(({ on }) => sensitive.some((subject) => subject.on === on)) ||
+        allRules(rules).some(({ on }) => isAboutSensitive(on)) ||
         segmentsIn(rules).some((other) => found.has(other));
       if (isSensitive) {
         found.add(id);
@@ -148,7 +158,11 @@ export async function checkUse(
     throw notAllowed();
   }
   const closed = await findClosed(db, user, plugins);
-  const segments = await db.selectFrom('segments').select('id').execute();
+  const segments = await db
+    .selectFrom('segments')
+    .select('id')
+    .where('deletedAt', 'is', null)
+    .execute();
   for (const id of segmentsIn(rules)) {
     if (closed.has(id)) {
       throw notAllowed();

@@ -143,9 +143,9 @@ views, and not people:
 [follows them](website-tracking.md#follow-visitors), and each of them counts once. It stays at zero while website tracking
 is off.
 
-A copy of a page starts at zero. When you delete a page, its views go away too.
+A copy of a page starts at zero. When you restore a page from the [bin](bin.md), its views are there again.
 
 ## Duplicate, rename or delete a page
 
 Open the menu with the three dots. A copy starts as a draft with an address of its own. When you delete a page, it goes
-offline right away, and you cannot undo that.
+offline right away. For 30 days you can restore it from the [bin](bin.md#landing-pages), with its address and its views.

@@ -84,7 +84,16 @@ export function ThemesPage() {
   );
   const hasOwn = found.data?.themes.some(({ id, plugin }) => id && !plugin);
   return (
-    <SettingsPage of="themes" intro={text.intro} actions={hasOwn && upload}>
+    <SettingsPage
+      of="themes"
+      intro={text.intro}
+      actions={
+        <>
+          <BinMenu kind="theme" />
+          {hasOwn && upload}
+        </>
+      }
+    >
       <Content {...found}>
         {({ themes, saved }) => (
           <div className="flex flex-col gap-10">

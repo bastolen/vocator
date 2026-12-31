@@ -17,6 +17,7 @@ import {
 } from '@vocator/ui-kit';
 
 import type { Shape } from '../../../server/src/campaign-paths.ts';
+import { BinMenu } from '../bin/bin-menu.tsx';
 import { useCategoryFilter } from '../categories/tools.tsx';
 import { matches } from '../emails/find.ts';
 import { emailWords } from '../emails/words.ts';
@@ -56,7 +57,8 @@ export function CampaignsPage() {
   const phone = usePhone();
   const when = useWhen();
   const openOver = useOpenOver();
-  const mayEdit = useUser().may('campaigns.edit');
+  const { may } = useUser();
+  const mayEdit = may('campaigns.edit');
   const campaigns = useApi<Row[]>('/campaigns');
   const { values, words: wanted, typed, type, change } = useListAddress();
   const categories = useCategoryFilter('campaigns');
@@ -77,7 +79,12 @@ export function CampaignsPage() {
     <Page
       title={own.campaigns}
       intro={phone ? undefined : text.intro}
-      actions={campaigns.state !== 'empty' && make}
+      actions={
+        <>
+          {may('campaigns.delete') && <BinMenu kind="campaign" />}
+          {campaigns.state !== 'empty' && make}
+        </>
+      }
     >
       <Content
         {...campaigns}

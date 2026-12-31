@@ -26,8 +26,8 @@ const en = {
   copyOf: (name: string) => `Copy of ${name}`,
   copied: (name: string) => `${name} is ready to change`,
   deletePage: 'Delete landing page',
-  deleteText: 'The draft and the published version go away. This cannot be undone.',
-  deleteLive: 'Links to this page, also in emails that you sent, stop working.',
+  deleteText: 'You can restore it from the bin for 30 days, with its address and views.',
+  deleteLive: 'Until then, links to this page do not work, also in emails that you sent.',
 
   // The address
   address: 'Address',
@@ -170,8 +170,10 @@ const nl: typeof en = {
   copyOf: (name) => `Kopie van ${name}`,
   copied: (name) => `Je kunt ${name} nu wijzigen`,
   deletePage: 'Landingspagina verwijderen',
-  deleteText: 'Het concept en de gepubliceerde versie verdwijnen. Je kunt dit niet ongedaan maken.',
-  deleteLive: 'Links naar deze pagina werken dan niet meer, ook in e-mails die je hebt verstuurd.',
+  deleteText:
+    'Je kunt de pagina 30 dagen lang terugzetten uit de prullenbak, met het adres en de weergaven.',
+  deleteLive:
+    'Tot die tijd werken links naar deze pagina niet, ook niet in e-mails die je hebt verstuurd.',
 
   address: 'Adres',
   addressHint:

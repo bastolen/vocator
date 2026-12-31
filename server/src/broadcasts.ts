@@ -154,6 +154,7 @@ export function createBroadcasts(options: Options) {
       .selectFrom('segments')
       .select(['id', 'name'])
       .where('id', 'in', ids)
+      .where('deletedAt', 'is', null)
       .execute();
     // How many people are in it would give away what is in a sensitive field.
     const closed = await findClosed(db, user, rules);

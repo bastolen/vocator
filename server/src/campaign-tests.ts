@@ -356,6 +356,7 @@ export function addTestRoutes(router: Router, options: Options) {
       .selectFrom('campaigns')
       .select(['name', 'draft', 'revision'])
       .where('id', '=', id)
+      .where('deletedAt', 'is', null)
       .executeTakeFirst();
     if (!campaign) {
       throw fail(404, 'This campaign does not exist.', 'no-campaign');
@@ -389,6 +390,7 @@ export function addTestRoutes(router: Router, options: Options) {
         .selectFrom('segments')
         .select(['id', 'name'])
         .where('id', '=', sure(start.segment))
+        .where('deletedAt', 'is', null)
         .executeTakeFirstOrThrow();
       // Whether and when someone joined a sensitive segment would say too much.
       const isClosed = (await findClosed(db, user, rules)).has(segment.id);
@@ -429,6 +431,7 @@ export function addTestRoutes(router: Router, options: Options) {
       ])
       .select(['forms.id as formId', 'name', 'published'])
       .where('formId', '=', start.form)
+      .where('forms.deletedAt', 'is', null)
       .where('contactId', '=', contactId)
       .orderBy('formEntries.createdAt', 'desc')
       .limit(1)

@@ -44,6 +44,7 @@ async function inOrder(db: Kysely<Database>, only?: string) {
   const segments = await db
     .selectFrom('segments')
     .select(['id', 'name', 'rules'])
+    .where('deletedAt', 'is', null)
     .orderBy((row) => row.fn('lower', ['name']))
     .execute();
   const order = new Map<string, { id: string; name: string }>();
@@ -82,6 +83,7 @@ const update = (db: Kysely<Database>, plugins: PluginRules, timeZone: string, id
       .selectFrom('segments')
       .select(['id', 'name', 'rules', 'people', 'updatedAt'])
       .where('id', '=', id)
+      .where('deletedAt', 'is', null)
       .forUpdate()
       .executeTakeFirst();
     if (!segment) {

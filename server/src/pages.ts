@@ -1,10 +1,12 @@
 import { Router, type Request, type RequestHandler } from 'express';
-import { sql, type Generated, type Kysely } from 'kysely';
+import { sql, type ColumnType, type Generated, type Kysely } from 'kysely';
 import { z } from 'zod';
 
 import type { Database, PluginContext } from '@vocator/plugin-kit/server';
 
 import { record, type Kind } from './activity.ts';
+import { putInBin, type BinKind } from './bin.ts';
+import { byPerson } from './by.ts';
 import { copyCategories } from './category-links.ts';
 import { Words, type KnownFields, type Person, type Problem } from './email-content.ts';
 import { escape, fillHtml, type Pieces } from './email-render.ts';
@@ -59,6 +61,8 @@ declare module '@vocator/plugin-kit/server' {
       publishedAt: Date | null;
       /** The HTML of what visitors get. */
       made: MadePage | null;
+      /** Since when it is in the bin. */
+      deletedAt: ColumnType<Date | null, never, Date | null>;
       createdBy: string | null;
       createdAt: Generated<Date>;
       changedBy: string | null;
@@ -119,6 +123,7 @@ export function pagesRouter({ db, allow, maker, pageSite, timeZone }: Options) {
       .select(recentViews(30, await timeZone()).as('views'))
       .select(sql<boolean>`published_revision is distinct from revision`.as('changed'))
       .select(sql<boolean>`published is not null`.as('published'))
+      .where('pages.deletedAt', 'is', null)
       .orderBy((row) => row.fn('lower', ['pages.name']))
       .orderBy('pages.id')
       .execute();
@@ -146,6 +151,7 @@ export function pagesRouter({ db, allow, maker, pageSite, timeZone }: Options) {
       .select(['published', 'publishedRevision', 'publishedAt'])
       .select(['changedAt', 'changedBy as changedById', 'users.name as changedBy'])
       .where('pages.id', '=', id)
+      .where('pages.deletedAt', 'is', null)
       .executeTakeFirst();
     if (!page) {
       throw noPage();
@@ -164,6 +170,7 @@ export function pagesRouter({ db, allow, maker, pageSite, timeZone }: Options) {
       .selectFrom('pages')
       .select(['address', 'isHome', 'draft', 'made'])
       .where('id', '=', id)
+      .where('deletedAt', 'is', null)
       .executeTakeFirst();
     if (!page || (version && !page.made)) {
       throw noPage();
@@ -186,7 +193,12 @@ export function pagesRouter({ db, allow, maker, pageSite, timeZone }: Options) {
   router.get('/:id/views', allow('pages.view'), async (request, response) => {
     const { id } = Id.parse(request.params);
     const { days } = Period.parse(request.query);
-    const page = await db.selectFrom('pages').select('id').where('id', '=', id).executeTakeFirst();
+    const page = await db
+      .selectFrom('pages')
+      .select('id')
+      .where('id', '=', id)
+      .where('deletedAt', 'is', null)
+      .executeTakeFirst();
     if (!page) {
       throw noPage();
     }
@@ -202,6 +214,7 @@ export function pagesRouter({ db, allow, maker, pageSite, timeZone }: Options) {
         .selectFrom('pages')
         .select('revision')
         .where('id', '=', id)
+        .where('deletedAt', 'is', null)
         .forUpdate()
         .executeTakeFirst();
       if (!page) {
@@ -228,6 +241,7 @@ export function pagesRouter({ db, allow, maker, pageSite, timeZone }: Options) {
         .selectFrom('pages')
         .select('name')
         .where('id', '=', id)
+        .where('deletedAt', 'is', null)
         .forUpdate()
         .executeTakeFirst();
       if (!old) {
@@ -255,6 +269,7 @@ export function pagesRouter({ db, allow, maker, pageSite, timeZone }: Options) {
         .selectFrom('pages')
         .select(['name', 'address', 'published'])
         .where('id', '=', id)
+        .where('deletedAt', 'is', null)
         .forUpdate()
         .executeTakeFirst();
       if (!old) {
@@ -274,6 +289,8 @@ export function pagesRouter({ db, allow, maker, pageSite, timeZone }: Options) {
         await transaction
           .insertInto('pageAddresses')
           .values({ address: old.address, pageId: id })
+          // It can have been the old address of one in the bin.
+          .onConflict((conflict) => conflict.column('address').doUpdateSet({ pageId: id }))
           .execute();
       }
       const details = { address: [old.address, address] };
@@ -293,6 +310,7 @@ export function pagesRouter({ db, allow, maker, pageSite, timeZone }: Options) {
         .selectFrom('pages')
         .select(['name', 'address', 'isHome'])
         .where('id', '=', id)
+        .where('deletedAt', 'is', null)
         .executeTakeFirst();
       if (!page) {
         throw noPage();
@@ -301,6 +319,7 @@ export function pagesRouter({ db, allow, maker, pageSite, timeZone }: Options) {
         return;
       }
       if (isHome) {
+        // One in the bin still knows that it was the home page, until another one is.
         await transaction
           .updateTable('pages')
           .set({ isHome: false })
@@ -324,6 +343,7 @@ export function pagesRouter({ db, allow, maker, pageSite, timeZone }: Options) {
         .selectFrom('pages')
         .select(['name', 'draft'])
         .where('id', '=', from)
+        .where('deletedAt', 'is', null)
         .executeTakeFirst();
       if (!page) {
         throw noPage();
@@ -348,6 +368,7 @@ export function pagesRouter({ db, allow, maker, pageSite, timeZone }: Options) {
         .selectFrom('pages')
         .select(['name', 'address', 'draft', 'revision', 'publishedRevision'])
         .where('id', '=', id)
+        .where('deletedAt', 'is', null)
         .forUpdate()
         .executeTakeFirst();
       if (!page) {
@@ -386,9 +407,10 @@ export function pagesRouter({ db, allow, maker, pageSite, timeZone }: Options) {
     await db.transaction().execute(async (transaction) => {
       const page = await transaction
         .updateTable('pages')
-        .set({ published: null, publishedRevision: null, publishedAt: null, made: null })
+        .set(offline)
         .set({ changedBy: request.user.id, changedAt: sql`now()` })
         .where('id', '=', id)
+        .where('deletedAt', 'is', null)
         .where('published', 'is not', null)
         .returning(['name', 'address'])
         .executeTakeFirst();
@@ -411,6 +433,7 @@ export function pagesRouter({ db, allow, maker, pageSite, timeZone }: Options) {
         .selectFrom('pages')
         .select(['name', 'published', 'revision', 'publishedRevision'])
         .where('id', '=', id)
+        .where('deletedAt', 'is', null)
         .forUpdate()
         .executeTakeFirst();
       if (!page?.published) {
@@ -439,14 +462,18 @@ export function pagesRouter({ db, allow, maker, pageSite, timeZone }: Options) {
     const { id } = Id.parse(request.params);
     await db.transaction().execute(async (transaction) => {
       const page = await transaction
-        .deleteFrom('pages')
+        .updateTable('pages')
+        .set({ deletedAt: sql`now()` })
         .where('id', '=', id)
-        .returning(['name', 'address'])
+        .where('deletedAt', 'is', null)
+        .returning(['name', 'address', 'createdBy'])
         .executeTakeFirst();
       if (!page) {
         return;
       }
-      const { name, address } = page;
+      const { name, address, createdBy } = page;
+      const item = { kind: 'page', id, name, ownerId: createdBy };
+      await putInBin(transaction, item, byPerson(request));
       await write(transaction, request, 'page.deleted', { id, name }, { address });
     });
     response.json({ id });
@@ -491,6 +518,7 @@ export function publicPages(
       .select(sql<boolean>`published -> 'untracked' is not null`.as('untracked'))
       .select(sql<boolean>`published -> 'untagged' is not null`.as('untagged'))
       .where((is) => (address ? is('address', '=', address) : is('isHome', '=', true)))
+      .where('deletedAt', 'is', null)
       .executeTakeFirst();
     if (page) {
       if (!page.made) {
@@ -546,6 +574,7 @@ export function publicPages(
       .innerJoin('pages', 'pages.id', 'pageId')
       .select('pages.address')
       .where('pageAddresses.address', '=', address)
+      .where('pages.deletedAt', 'is', null)
       .where('published', 'is not', null)
       .executeTakeFirst();
     if (!moved) {
@@ -580,6 +609,7 @@ export function forSearchEngines(db: Kysely<Database>, pageSite: PageSite) {
       .selectFrom('pages')
       .select(['address', 'isHome', 'publishedAt'])
       .where('published', 'is not', null)
+      .where('deletedAt', 'is', null)
       .where(sql<boolean>`published -> 'hidden' is null`)
       .orderBy('isHome', 'desc')
       .orderBy('address')
@@ -632,6 +662,7 @@ export function notFoundPage(db: Kysely<Database>, pageSite: PageSite): RequestH
       .selectFrom('pages')
       .select('id')
       .where('isHome', '=', true)
+      .where('deletedAt', 'is', null)
       .where('published', 'is not', null)
       .executeTakeFirst();
     const words = (text: string) => [{ type: 'text' as const, text }];
@@ -739,6 +770,24 @@ export async function makePage(db: Kysely<Database>, draft: PageContent, plugins
   return renderPage(content, { ...theme, css }, pictures, plugins && { plugins, leftOut });
 }
 
+/** The published pages that miss something now, which was there when someone published them. */
+export async function brokenPages(db: Kysely<Database>, plugins: PluginBlocks) {
+  const pages = await db
+    .selectFrom('pages')
+    .select(['id', 'name', 'published'])
+    .where('published', 'is not', null)
+    .where('deletedAt', 'is', null)
+    .orderBy((row) => row.fn('lower', ['name']))
+    .execute();
+  const broken: { id: string; name: string }[] = [];
+  for (const { id, name, published } of pages) {
+    if ((await problemsOf(db, sure(published), plugins)).length) {
+      broken.push({ id, name });
+    }
+  }
+  return broken;
+}
+
 const problemsOf = async (
   db: Kysely<Database>,
   content: PageContent,
@@ -790,14 +839,22 @@ export async function renewPages(
   const place = JSON.stringify([{ type: 'pattern', pattern }]);
   const pages = await transaction
     .selectFrom('pages')
-    .select(['id', 'published'])
+    .select(['id', 'published', 'deletedAt'])
     .where(sql<boolean>`published -> 'blocks' @> ${place}::jsonb`)
     .orderBy('id')
     .forUpdate()
     .execute();
   const known = await readPageKnown(transaction, plugins.sources);
-  for (const { id, published } of pages) {
+  for (const { id, published, deletedAt } of pages) {
     const full = await withPatterns(transaction, sure(published));
+    // One in the bin never stops someone. It then keeps what it had.
+    const fits = () =>
+      PageContent.safeParse(full).success &&
+      !isOnlyForEmails(full.blocks, plugins, known) &&
+      !findPagePluginProblems(full.blocks, plugins, 'drawing').length;
+    if (deletedAt && !fits()) {
+      continue;
+    }
     if (isOnlyForEmails(full.blocks, plugins, known)) {
       throw fail(
         409,
@@ -823,7 +880,7 @@ export async function renewPages(
       .where('id', '=', id)
       .execute();
   }
-  return pages.length;
+  return pages.filter(({ deletedAt }) => !deletedAt).length;
 }
 
 /** Checks an address that someone chose. It can have been the old one of another page. */
@@ -839,6 +896,7 @@ async function take(db: Kysely<Database>, address: string) {
     .selectFrom('pages')
     .select('id')
     .where('address', '=', address)
+    .where('deletedAt', 'is', null)
     .executeTakeFirst();
   if (other) {
     throw addressTaken();
@@ -847,12 +905,16 @@ async function take(db: Kysely<Database>, address: string) {
   return address;
 }
 
-/** An address that fits the name, with a number behind it when another page has or had it. */
-async function findFree(db: Kysely<Database>, name: string) {
-  const first = addressFrom(name);
+/** An address that fits the name. */
+const findFree = (db: Kysely<Database>, name: string) => freeAddress(db, addressFrom(name));
+
+/** The address itself, or with a number behind it when another page has or had it. */
+async function freeAddress(db: Kysely<Database>, first: string) {
   const { rows } = await sql<{ address: string }>`
-    select address from pages where starts_with(address, ${first})
-    union all select address from page_addresses where starts_with(address, ${first})
+    select address from pages where starts_with(address, ${first}) and deleted_at is null
+    union all
+    select page_addresses.address from page_addresses join pages on pages.id = page_id
+    where starts_with(page_addresses.address, ${first}) and deleted_at is null
   `.execute(db);
   const taken = new Set(rows.map(({ address }) => address));
   if (!taken.has(first)) {
@@ -864,6 +926,48 @@ async function findFree(db: Kysely<Database>, name: string) {
   }
   return `${first}-${number}`;
 }
+
+/** Whether another page has the address of this one now. */
+const takenAddress = async (db: Kysely<Database>, id: string) =>
+  db
+    .selectFrom('pages')
+    .innerJoin('pages as other', 'other.address', 'pages.address')
+    .select('pages.address')
+    .where('pages.id', '=', id)
+    .where('other.id', '!=', id)
+    .where('other.deletedAt', 'is', null)
+    .executeTakeFirst();
+
+/** Its addresses work again. When another page has its address now, it gets a number and is offline. */
+export const pageInBin: BinKind = {
+  ...{ id: 'page', permission: 'pages.delete' },
+  warn: takenAddress,
+  async restore(db, id) {
+    // Whoever chooses an address or a home page at the same moment waits.
+    await sql`lock table pages in share row exclusive mode`.execute(db);
+    const taken = await takenAddress(db, id);
+    const { address } = await db
+      .selectFrom('pages')
+      .select('address')
+      .where('id', '=', id)
+      .executeTakeFirstOrThrow();
+    await db
+      .updateTable('pages')
+      .set({ deletedAt: null })
+      .$if(Boolean(taken), (query) => query.set(offline))
+      .set({ address: taken ? await freeAddress(db, address) : address })
+      .where('id', '=', id)
+      .execute();
+    if (taken) {
+      await keepPagePictures(db, id);
+    } else {
+      await db.deleteFrom('pageAddresses').where('address', '=', address).execute();
+    }
+  },
+  erase: (db, id) => db.deleteFrom('pages').where('id', '=', id).execute(),
+};
+
+const offline = { published: null, publishedRevision: null, publishedAt: null, made: null };
 
 async function add(
   db: Kysely<Database>,

@@ -17,6 +17,7 @@ import {
   useWords,
 } from '@vocator/ui-kit';
 
+import { BinMenu } from '../bin/bin-menu.tsx';
 import { withCategories } from '../categories/column.tsx';
 import { useCategoryFilter } from '../categories/tools.tsx';
 import { matches } from '../emails/find.ts';
@@ -70,7 +71,8 @@ export function PagesPage() {
   const phone = usePhone();
   const when = useWhen();
   const openOver = useOpenOver();
-  const mayEdit = useUser().may('pages.edit');
+  const { may } = useUser();
+  const mayEdit = may('pages.edit');
   const pages = useApi<{ pages: PageRow[]; publicUrl: string }>('/pages');
   const isEmpty = pages.data?.pages.length === 0;
   const { values, words: wanted, typed, type, change } = useListAddress();
@@ -103,7 +105,16 @@ export function PagesPage() {
       .toSorted((one, other) => (order.down ? -1 : 1) * compare(one, other));
 
   return (
-    <Page title={own.pages} intro={phone ? undefined : text.intro} actions={!isEmpty && make}>
+    <Page
+      title={own.pages}
+      intro={phone ? undefined : text.intro}
+      actions={
+        <>
+          {may('pages.delete') && <BinMenu kind="page" />}
+          {!isEmpty && make}
+        </>
+      }
+    >
       <Content
         {...pages}
         {...(isEmpty && { state: 'empty' })}

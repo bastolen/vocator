@@ -50,7 +50,7 @@ const choices: CampaignChoices = {
       ],
     },
   ],
-  segments: [{ id: 'newsletter', name: 'Newsletter', people: 3 }],
+  segments: [{ id: 'newsletter', name: 'Newsletter', people: 3, broken: false }],
   campaigns: [{ id: 'summer', name: 'Summer school' }],
   users: [
     { id: 'bo', name: 'Bo' },

@@ -282,6 +282,7 @@ test('an anonymous contact stays after its last entry when a colleague did somet
     .where('formId', '=', other)
     .execute();
   await json(send(`/auth/api/forms/${id}`, { method: 'DELETE' }));
+  await json(send(`/auth/api/bin/form/${id}`, { method: 'DELETE' }));
   const left = await db
     .selectFrom('contacts')
     .select('firstName')

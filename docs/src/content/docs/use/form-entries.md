@@ -142,7 +142,8 @@ who exported their answers, and the [activity log](activity.md) says how many en
 ## How long entries stay
 
 Vocator keeps entries until you delete them. With **How long entries stay** above the list, you choose after how many days
-the entries of this form are deleted. That also counts for the entries that you have now.
+the entries of this form are deleted. That also counts for the entries that you have now,
+and for those of a form in the [bin](bin.md#forms).
 
 Suspected spam goes away after 30 days, or sooner when you chose fewer days.
 

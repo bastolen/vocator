@@ -274,7 +274,7 @@ test('a picture stays while a published form shows it', async () => {
   expect(html).toContain(`<img src="${picture.path}" alt=""`);
   const address = `/auth/api/pictures/${picture.id}`;
   expect((await answer(admin(`${address}/uses`))).forms).toEqual([
-    { id, name: 'With a picture', published: true },
+    { id, name: 'With a picture', published: true, inBin: false },
   ]);
   await expectRefused(admin(address, remove), 409, 'picture-in-version');
   await save(id, content(course));

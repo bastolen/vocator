@@ -81,7 +81,7 @@ const en = {
   deleteText:
     'Nobody can choose this theme or its templates any more. Published versions stay as they are.',
   deleteDefault: 'New emails, landing pages and forms get the look of Vocator again.',
-  deleteLast: 'You cannot undo this, so download the file first if you want to keep it.',
+  deleteLast: 'You can restore it from the bin for 30 days, with its templates and patterns.',
   noOwn: 'No theme of your own yet',
   noOwnText: 'Until you upload one, emails have the plain look of Vocator.',
   saved: 'Templates from your emails',
@@ -197,7 +197,7 @@ const nl: typeof en = {
   deleteDefault:
     'Nieuwe e-mails, landingspagina’s en formulieren krijgen weer de opmaak van Vocator.',
   deleteLast:
-    'Je kunt dit niet ongedaan maken. Download het bestand dus eerst als je het wilt bewaren.',
+    'Je kunt het 30 dagen lang terugzetten uit de prullenbak, met de templates en patronen.',
   noOwn: 'Nog geen eigen thema',
   noOwnText: 'Tot je er een uploadt, hebben e-mails de eenvoudige opmaak van Vocator.',
   saved: 'Templates van je e-mails',

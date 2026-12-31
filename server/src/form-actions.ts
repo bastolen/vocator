@@ -127,6 +127,7 @@ export function createFormActions({ db, mail, sending, publicUrl, rules, timeZon
             .selectFrom('segments')
             .select(['id', 'name'])
             .where('id', '=', id)
+            .where('deletedAt', 'is', null)
             .forUpdate()
             .executeTakeFirst());
         if (!segment) {
@@ -266,6 +267,7 @@ export function createFormActions({ db, mail, sending, publicUrl, rules, timeZon
       .select(['problem', 'spam'])
       .select(['forms.id as formId', 'forms.name'])
       .where('formEntries.id', '=', entryId)
+      .where('forms.deletedAt', 'is', null)
       .executeTakeFirst();
     if (!entry || entry.spam) {
       return true;
@@ -411,6 +413,7 @@ export function createFormActions({ db, mail, sending, publicUrl, rules, timeZon
         .selectFrom('segments')
         .select('id')
         .where('id', '=', action.segment)
+        .where('deletedAt', 'is', null)
         .executeTakeFirst();
       return found ? undefined : 'action-gone';
     }

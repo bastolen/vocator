@@ -180,6 +180,7 @@ async function findCampaigns({ db, typed, matches }: SearchTools) {
   const rows = await db
     .selectFrom('campaigns')
     .select(['id', 'name', 'liveVersion', 'stoppedAt', 'pausedAt', 'plannedVersion'])
+    .where('deletedAt', 'is', null)
     .where(matches('campaigns.name'))
     .limit(mostFound)
     .execute();
@@ -293,6 +294,7 @@ async function findForms({ db, typed, matches, may }: SearchTools) {
   const rows = await db
     .selectFrom('forms')
     .select(['id', 'name', sql<boolean>`published is not null`.as('isLive')])
+    .where('deletedAt', 'is', null)
     .where(matches('forms.name'))
     .limit(mostFound)
     .execute();
@@ -358,6 +360,7 @@ export const coreGroups = (
       const rows = await db
         .selectFrom('segments')
         .select(['id', 'name', 'people'])
+        .where('deletedAt', 'is', null)
         .where(matches('segments.name'))
         .limit(mostFound)
         .execute();
@@ -404,6 +407,7 @@ export const coreGroups = (
         .selectFrom('pages')
         .select(['id', 'name', 'address', 'isHome'])
         .select(sql<boolean>`published is not null`.as('isLive'))
+        .where('deletedAt', 'is', null)
         .where(matches('pages.name', 'pages.address'))
         .limit(mostFound)
         .execute();

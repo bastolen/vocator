@@ -71,6 +71,7 @@ export default {
       .selectFrom('forms')
       .select(['id', 'name', 'published', 'publishedAt'])
       .where('published', 'is not', null)
+      .where('deletedAt', 'is', null)
       .execute();
     if (!forms.length) {
       return 0;

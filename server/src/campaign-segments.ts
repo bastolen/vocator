@@ -31,7 +31,7 @@ export const startJoined = (
     insert into campaign_kept_starts (campaign_id, contact_id, context, once)
     select campaigns.id, member.contact_id, ${context}, ${once}
     from segment_members member
-    join segments on segments.id = member.segment_id
+    join segments on segments.id = member.segment_id and segments.deleted_at is null
     cross join campaigns
     -- The command can be a little later than the moment that someone planned.
     join campaign_versions version on version.id =
@@ -68,7 +68,7 @@ export async function endLeft(db: Kysely<Database>, segmentId: string) {
 
 /** Whoever is in the segment and would start: not again for the same joining, or not again at all. */
 const present = (campaignId: string, start: CampaignStart & { type: 'segment' }) => sql`
-  from segment_members member join segments on segments.id = member.segment_id
+  from segment_members member join segments on segments.id = member.segment_id and segments.deleted_at is null
   where member.segment_id = ${start.segment} and not exists (
     select from campaign_runs run where run.campaign_id = ${campaignId}
       and ${start.once ? sql`run.contact_id = member.contact_id` : sql`run.once = ${once}`}

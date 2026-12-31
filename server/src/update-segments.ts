@@ -77,7 +77,11 @@ export async function runUpdates(db: Kysely<Database>, wanted?: string, log = co
 }
 
 async function findSegment(db: Kysely<Database>, wanted: string) {
-  const segments = await db.selectFrom('segments').select(['id', 'name']).execute();
+  const segments = await db
+    .selectFrom('segments')
+    .select(['id', 'name'])
+    .where('deletedAt', 'is', null)
+    .execute();
   const same = (text: string) => text.toLowerCase() === wanted.trim().toLowerCase();
   const found = segments.find(({ id }) => same(id)) ?? segments.find(({ name }) => same(name));
   if (!found) {

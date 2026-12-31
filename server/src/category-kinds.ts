@@ -131,6 +131,7 @@ const loaders: Record<CoreKind, Load> = {
       .leftJoin('users', 'users.id', 'campaigns.changedBy')
       .select(['campaigns.id', 'campaigns.name', 'changedAt', 'users.name as changedBy'])
       .select(['liveVersion', 'stoppedAt', 'pausedAt', 'plannedVersion'])
+      .where('campaigns.deletedAt', 'is', null)
       .$if(Boolean(ids), (query) => query.where('campaigns.id', 'in', uuids(ids)))
       .execute();
     return rows.map(({ id, name, changedAt, changedBy, ...state }) => ({
@@ -142,6 +143,7 @@ const loaders: Record<CoreKind, Load> = {
     const rows = await db
       .selectFrom('segments')
       .select(['id', 'name', 'people'])
+      .where('deletedAt', 'is', null)
       .$if(Boolean(ids), (query) => query.where('id', 'in', uuids(ids)))
       .execute();
     return rows.map(({ id, name, people }) => ({
@@ -175,6 +177,7 @@ const loaders: Record<CoreKind, Load> = {
       .select(['forms.id', 'forms.name', 'changedAt', 'users.name as changedBy'])
       .select(sql<boolean>`published_revision is distinct from revision`.as('changed'))
       .select(sql<boolean>`published is not null`.as('published'))
+      .where('forms.deletedAt', 'is', null)
       .$if(Boolean(ids), (query) => query.where('forms.id', 'in', uuids(ids)))
       .execute();
     return rows.map(({ id, name, changedAt, changedBy, ...about }) => ({
@@ -188,6 +191,7 @@ const loaders: Record<CoreKind, Load> = {
       .select(['pages.id', 'pages.name', 'isHome', 'changedAt', 'users.name as changedBy'])
       .select(sql<boolean>`published_revision is distinct from revision`.as('changed'))
       .select(sql<boolean>`published is not null`.as('published'))
+      .where('pages.deletedAt', 'is', null)
       .$if(Boolean(ids), (query) => query.where('pages.id', 'in', uuids(ids)))
       .execute();
     return rows.map(({ id, name, changedAt, changedBy, ...about }) => ({
