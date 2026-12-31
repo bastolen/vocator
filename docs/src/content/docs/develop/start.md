@@ -87,6 +87,8 @@ also after you hide it. There you can:
 - add example emails that contacts got, when there is a published email. This sends nothing
 - add example contact fields in three groups, and fill them in for the example contacts
 
+**Sign in as** starts open and **Add example data** starts closed. Press a title to open or close it.
+
 The tools only add, and never change or delete what someone made. When you made users yourself in this database,
 they first ask whether you really want examples in it.
 
