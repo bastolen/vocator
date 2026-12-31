@@ -946,6 +946,14 @@ export interface SendEmailResult {
   problem?: string;
 }
 
+/** How many places of a link in an email got another address. */
+export interface FixedLink {
+  /** None when the link is not in the email, or when it had this address already. */
+  fixed: number;
+  /** Places in a synced pattern, which stay as they are. */
+  inPattern: number;
+}
+
 /** Gives the values of a source of merge tags for one contact, by the name of the field. */
 export type MergeValues = (
   db: Kysely<Database>,

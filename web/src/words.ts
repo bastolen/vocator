@@ -25,6 +25,7 @@ const en = {
   /** An app of the API that did something, at the start of a sentence. */
   theApp: (name: string) => `The app ${name}`,
   theCampaign: (name: string) => `The campaign ${name}`,
+  thePlugin: (name: string) => `The plugin ${name}`,
 
   // Allowing another app
   connectTitle: (app: string) => `Allow ${app}?`,
@@ -119,6 +120,11 @@ const en = {
     'email-in-broadcast': 'Stop the broadcast of this email before you delete it.',
     'email-in-segment':
       'A segment has a rule about this email. Change that segment before you delete the email.',
+    'link-changed': 'Someone else fixed this link in the meantime. Reload the page to see it.',
+    'link-in-pattern': 'This link is in a synced pattern, so it cannot be fixed yet.',
+    'link-tag': 'You can only use merge tags that are in the email that was sent.',
+    'link-field': 'A merge tag can only come after the domain, as in https://example.com/?name=',
+    'link-wrong': 'Give the full address of a website, such as https://example.com',
     'no-broadcast': 'This broadcast does not exist.',
     'moment-past': 'Choose a moment that is still to come.',
     'moment-far': 'Choose a moment within a year.',
@@ -987,6 +993,7 @@ const nl: typeof en = {
   moreFor: (name) => `Meer voor ${name}`,
   theApp: (name) => `De app ${name}`,
   theCampaign: (name) => `De campagne ${name}`,
+  thePlugin: (name) => `De plugin ${name}`,
 
   connectTitle: (app) => `${app} toestaan?`,
   connectText: 'Deze app wil in Vocator voor je werken.',
@@ -1079,6 +1086,14 @@ const nl: typeof en = {
     'email-in-broadcast': 'Stop de broadcast van deze e-mail voordat je hem verwijdert.',
     'email-in-segment':
       'Een segment heeft een regel over deze e-mail. Wijzig dat segment voordat je de e-mail verwijdert.',
+    'link-changed':
+      'Iemand anders heeft deze link intussen hersteld. Laad de pagina opnieuw om dat te zien.',
+    'link-in-pattern':
+      'Deze link staat in een gesynchroniseerd patroon, dus je kunt hem nog niet herstellen.',
+    'link-tag': 'Je kunt alleen merge tags gebruiken die in de verstuurde e-mail staan.',
+    'link-field':
+      'Een merge tag kan alleen na het domein komen, zoals in https://example.com/?naam=',
+    'link-wrong': 'Geef het volledige adres van een website, zoals https://example.com',
     'no-broadcast': 'Deze broadcast bestaat niet.',
     'moment-past': 'Kies een moment dat nog moet komen.',
     'moment-far': 'Kies een moment binnen een jaar.',

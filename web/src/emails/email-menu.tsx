@@ -89,9 +89,11 @@ function Delete({
 }) {
   const text = useWords(emailWords);
   const own = useWords(words);
-  const use = useApi<{ count: number; segments: { id: string; name: string }[] }>(
-    `/emails/${id}/segments`,
-  );
+  const use = useApi<{
+    count: number;
+    segments: { id: string; name: string }[];
+    hasFixes?: boolean;
+  }>(`/emails/${id}/segments`);
   const { busy, run, problem } = useTask();
   if (!use.data) {
     const close = <Button onClick={onClose}>{own.cancel}</Button>;
@@ -123,6 +125,7 @@ function Delete({
       deleteLabel={text.deleteEmail}
     >
       {problem ?? text.deleteText}
+      {use.data.hasFixes && <span className="mt-2 block">{text.deleteFixes}</span>}
       <CampaignUses type="email" id={id} />
     </DeleteDialog>
   );

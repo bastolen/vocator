@@ -200,10 +200,10 @@ test('an email in a rule of a segment stays', async () => {
   const id = await make(all({ match: 'any', rules: [received('never', 0, oneOf(used))] }));
   const { name } = await ok(admin(`${segments}/${id}`));
   const uses = (from: Send, of: string) => ok(from(`/auth/api/emails/${of}/segments`));
-  expect(await uses(admin, used)).toEqual({ count: 1, segments: [{ id, name }] });
-  expect(await uses(admin, free)).toEqual({ count: 0, segments: [] });
+  expect(await uses(admin, used)).toMatchObject({ count: 1, segments: [{ id, name }] });
+  expect(await uses(admin, free)).toMatchObject({ count: 0, segments: [] });
   const cleaner = await vocator.logInWithRole({ 'emails.view': 'all', 'emails.delete': 'all' });
-  expect(await uses(cleaner, used)).toEqual({ count: 1, segments: [] });
+  expect(await uses(cleaner, used)).toMatchObject({ count: 1, segments: [] });
 
   const remove = (of: string) => admin(`/auth/api/emails/${of}`, { method: 'DELETE' });
   expect(await refusal(remove(used))).toEqual([409, 'email-in-segment']);

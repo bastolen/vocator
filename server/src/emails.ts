@@ -430,9 +430,20 @@ export function emailsRouter(options: Options) {
 
   /** The segments with a rule about it, which have to change before someone can delete it. */
   router.get('/:id/segments', allow('emails.delete'), async ({ user, params }, response) => {
-    const segments = await segmentsWithEmail(db, Id.parse(params).id);
-    // Without their names for who may not see segments.
-    response.json({ count: segments.length, segments: user.may('segments.view') ? segments : [] });
+    const { id } = Id.parse(params);
+    const segments = await segmentsWithEmail(db, id);
+    const fix = await db
+      .selectFrom('emailLinkFixes')
+      .select('emailId')
+      .where('emailId', '=', id)
+      .limit(1)
+      .executeTakeFirst();
+    response.json({
+      // Without their names for who may not see segments.
+      ...{ count: segments.length, segments: user.may('segments.view') ? segments : [] },
+      /** Whether links in what was sent go back to their old address with it. */
+      hasFixes: Boolean(fix),
+    });
   });
 
   router.delete('/:id', allow('emails.delete'), async (request, response) => {
