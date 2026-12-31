@@ -7,7 +7,7 @@ sidebar:
 
 A campaign is a row of steps, with a path for each kind of person when you want. It starts with something a
 contact does, such as sending a form or joining a segment. You find campaigns in the
-menu, when your [role](roles.md) may see them.
+menu, when your [role](roles.md) may see them. Campaigns that belong together can go in a [category](categories.md).
 
 :::caution
 For the steps of a campaign, the command [`campaign:run`](../install/commands.md#do-the-steps-of-campaigns) has to run on

@@ -7,6 +7,7 @@ sidebar:
 
 A segment is a group of contacts, such as everyone in the Netherlands who is not a student. Rules decide who is in
 it, you add people yourself, or both. You find them under **Segments** in the menu.
+Segments that belong together can go in a [category](categories.md).
 
 Choose **New segment** and give it a name. After that, you add the rules on its page, on the tab **Rules**.
 

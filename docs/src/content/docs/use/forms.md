@@ -15,12 +15,12 @@ settings at the right. What you can do with forms depends on your [role](roles.m
 3. Add questions, and choose **Publish** when the form is ready.
 4. Choose **Place on a website** and copy the code. See [Place a form](#place-a-form-on-your-website).
 
-A new form starts with a question for the first name and one for the email address. The list of forms has a search and a
-filter for the status. They are in the address of the page, so you can share or bookmark what you see.
+A new form starts with a question for the first name and one for the email address. The list of forms has a search, a
+filter for the status and one for the [category](categories.md). They are in the address of the page, so you can share or bookmark what you see.
 
 A form has three tabs:
 
-- **Details**: the [results](#results), the description, the [actions](#actions), and the landing pages that have the form.
+- **Details**: the [results](#results), the description, the [actions](#actions), the [categories](categories.md), and the landing pages that have the form.
 - **Editor**: the questions, the texts and what happens after sending.
 - **Preview**: what visitors get.
 

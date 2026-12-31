@@ -51,6 +51,7 @@ Your function in `server.ts` gets:
 | `addDashboardPart('latest', { … })`    | Adds [a part to the dashboard](dashboard.md)                                                                                   |
 | `addAttention('unpaid', { … })`        | Adds [something to Needs attention](dashboard.md#add-to-needs-attention) on the dashboard                                      |
 | `addPlanned('deliveries', { … })`      | Adds [lines to what is planned for a contact](contacts.md#add-to-what-is-planned)                                              |
+| `addCategoryKind('products', { … })`   | Lets people put [your items in categories](categories.md)                                                                      |
 | `addSetupStep('connect', { … })`       | Adds [a step to the setup](setup.md)                                                                                           |
 | `addServerCheck('connection', …)`      | Adds [a line to the server check](setup.md#add-a-line-to-the-server-check) of the setup                                        |
 | `addApiRequest('orders', { … })`       | Adds [a request to the API](api.md)                                                                                            |
