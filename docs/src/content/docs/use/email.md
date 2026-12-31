@@ -213,8 +213,8 @@ Vocator in Docker, every mail server is on another computer.
 1. Open Amazon SES in the region that you want to use, and verify the domain or address of the sender
    there. Each region has its own list.
 2. Make a user in IAM that is only for Vocator, without access to the console, and give it this policy.
-   It can then send email from this one address, see whether your domain is right for the
-   [domain check](#domain-check), and nothing else:
+   It can then send email from this one address, [turn off tracking](#tracking) for each email, see whether
+   your domain is right for the [domain check](#domain-check), and nothing else:
 
    ```json
    {
@@ -225,6 +225,17 @@ Vocator in Docker, every mail server is on another computer.
          "Action": "ses:SendEmail",
          "Resource": "*",
          "Condition": { "StringEquals": { "ses:FromAddress": "vocator@example.com" } }
+       },
+       {
+         "Effect": "Allow",
+         "Action": "ses:ApplyTrackingConfigurationOverrides",
+         "Resource": "*",
+         "Condition": {
+           "StringEquals": {
+             "ses:OpenTrackingEnabled": "DISABLED",
+             "ses:ClickTrackingEnabled": "DISABLED"
+           }
+         }
        },
        {
          "Effect": "Allow",
@@ -354,7 +365,7 @@ With another service than SMTP:
 | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | It cannot be reached                     | What you filled in, such as the region, and whether your server may connect to `https://` addresses         |
 | It refuses the key                       | Both parts of the key, and whether it is still active. Also the clock of your server, which has to be right |
-| The key may not send from this sender    | The rights of the key. For Amazon SES, the policy with exactly this address                                 |
+| The key may not send from this sender    | The rights of the key. For Amazon SES, the whole policy, with exactly this address                          |
 | It does not send from this sender yet    | Whether the address or domain is verified there. For Amazon SES, in this region                             |
 | It does not send to your own address yet | Whether your account is still in the [sandbox](#amazon-ses)                                                 |
 | It takes no more emails for now          | The limits of your account                                                                                  |
