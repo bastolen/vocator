@@ -95,6 +95,15 @@ export const apiErrors = {
     detail:
       'It is not clear who is meant until someone merges them in Vocator. Or send the ID in Vocator.',
   },
+  'contact-anonymous': {
+    ...{ status: 409, title: 'An anonymous contact has no scores' },
+    detail:
+      'An anonymous contact has no scores. Give the contact an email address or an external ID first.',
+  },
+  'no-score': {
+    ...{ status: 400, title: 'There is no such score' },
+    detail: 'Use the name of a score in the API, as it is in the settings of the score.',
+  },
   'no-field': {
     ...{ status: 400, title: 'There is no such contact field' },
     detail: 'Use the name of a contact field, as it is in the settings of Vocator.',

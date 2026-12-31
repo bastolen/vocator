@@ -22,7 +22,7 @@ declare module '@vocator/plugin-kit/server' {
 }
 
 /** The most points that one change can add or take away. */
-const mostAtOnce = 1_000_000;
+export const mostAtOnce = 1_000_000;
 
 /** Points to add, which can be below zero, or what the score becomes. */
 export type PointChange = { scoreId: string } & ({ add: number } | { set: number });
@@ -153,6 +153,25 @@ export async function tellLevels(
       await addEvent(db, { contactId, kind: 'score.level', userId, details });
     }
   }
+}
+
+/** Changes points because of the scores themselves, so each of them is a line in the timeline. */
+export async function saveChange(
+  db: Kysely<Database>,
+  contactId: string,
+  changes: PointChange[],
+  cause: Pick<ContactChanges, 'why' | 'app' | 'plugin'> & { userId?: string },
+  timeZone: string,
+) {
+  const changed = await changePoints(db, contactId, changes, timeZone);
+  const { userId, ...details } = cause;
+  for (const one of changed) {
+    await addEvent(db, {
+      ...{ contactId, kind: 'score.changed', userId },
+      details: { ...details, score: one.score, ...pointsOf([one]) },
+    });
+  }
+  await tellLevels(db, contactId, changed, cause);
 }
 
 /** Two years, as long as the longest graph. */
@@ -347,14 +366,8 @@ export function contactScoresRouter({ db, allow, timeZone }: Options) {
         throw noScore();
       }
       const change = way === 'set' ? { set: points } : { add: way === 'add' ? points : -points };
-      const changed = await changePoints(transaction, contact.id, [{ scoreId, ...change }], zone);
-      if (!changed.length) {
-        return;
-      }
-      const details = { score: { id: scoreId, title: score.title }, ...pointsOf(changed), why };
-      const by = { contactId: contact.id, userId: user.id };
-      await addEvent(transaction, { ...by, kind: 'score.changed', details });
-      await tellLevels(transaction, contact.id, changed, { userId: user.id, why });
+      const cause = { userId: user.id, why };
+      await saveChange(transaction, contact.id, [{ scoreId, ...change }], cause, zone);
     });
     response.json({ id });
   });

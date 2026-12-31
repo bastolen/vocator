@@ -98,8 +98,11 @@ export function createSettings(db: Kysely<Database>, vault: Vault, env: Env) {
     return {
       env: fromEnv,
       saved,
-      /** The values that count, or nothing when there are none. */
-      read: async () => fromEnv ?? (await saved()).values,
+      /**
+       * The values that count, or nothing when there are none. Give it the transaction when there is one:
+       * many of those that each wait for one more connection would wait forever.
+       */
+      read: async (from?: Kysely<Database>) => fromEnv ?? (await saved(from)).values,
       /** With `version`, it refuses to overwrite a change that someone else made after that one. */
       async save(transaction: Kysely<Database>, texts: Texts<S>, version: number | null = null) {
         check(settings, texts);

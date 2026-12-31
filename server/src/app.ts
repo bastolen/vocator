@@ -645,6 +645,7 @@ export async function createApp({
     ...{ db, groups, publicUrl, pageSite, fieldTypes, ways, rules },
     ...{ country: country.current, checkFew: checkNow, plugins: maker.plugins, activityDays },
     ...{ auth, mail, sending, broadcasts, questions, entries, campaigns, testMode },
+    timeZone: zone,
     categoryKinds,
   });
   api.use('/connect', connectRouter({ db, auth, allow, groups, publicUrl }));

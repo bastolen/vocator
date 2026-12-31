@@ -218,7 +218,7 @@ export const corePermissions: PermissionGroup[] = [
     ...{ id: 'scores', title: 'Scores', titles: { nl: 'Scores' }, plugin: false },
     permissions: [
       {
-        ...{ key: 'scores.view', ...usual.view, owned: false },
+        ...{ key: 'scores.view', api: true, ...usual.view, owned: false },
         description:
           'See scores with their levels, and the scores of every contact that someone may see. Changing the score of a contact also needs Edit for contacts.',
         descriptions: {
