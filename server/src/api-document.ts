@@ -142,6 +142,7 @@ const titles: Record<string, string> = {
   ...{ 'sent-emails': 'Emails', broadcasts: 'Broadcasts' },
   ...{ emails: 'Emails', patterns: 'Emails', themes: 'Emails', imports: 'Imports' },
   pages: 'Landing pages',
+  files: 'Library',
   categories: 'Categories',
   ...{ users: 'Users', roles: 'Users', activity: 'Activity' },
 };
