@@ -21,6 +21,8 @@ export interface Database {
     twoFactorEnabled: Generated<boolean>;
     /** Light, dark or like the device. Empty until they choose. */
     mode: string | null;
+    /** Whether they want to see Dot in the setup and in empty lists. */
+    showDot: Generated<boolean>;
     createdAt: Generated<Date>;
   };
   roles: {

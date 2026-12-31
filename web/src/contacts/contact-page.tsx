@@ -98,6 +98,7 @@ function LoadedContact({ id, canEmail }: { id: string; canEmail: boolean }) {
     <Page title={isGone ? text.gone : own.contacts} back={lastAddress('/contacts')}>
       {isGone ? (
         <Empty
+          dot="look"
           icon={UsersIcon}
           title={text.gone}
           action={

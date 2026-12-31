@@ -204,7 +204,7 @@ export function LibraryPage() {
           {...found}
           {...(nothingYet && { state: 'empty' })}
           empty={
-            <Empty icon={ImagesIcon} title={text.none} action={upload}>
+            <Empty dot icon={ImagesIcon} title={text.none} action={upload}>
               {mayAdd ? text.noneText : text.noneMayNot}
             </Empty>
           }

@@ -90,7 +90,7 @@ export function CampaignsPage() {
         {...campaigns}
         {...(categories.loading && { state: 'loading' })}
         empty={
-          <Empty icon={FlowArrowIcon} title={text.none} action={make}>
+          <Empty dot icon={FlowArrowIcon} title={text.none} action={make}>
             {text.noneText}
           </Empty>
         }

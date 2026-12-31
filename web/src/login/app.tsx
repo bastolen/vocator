@@ -1,10 +1,12 @@
 import { Navigate, Route, Routes } from 'react-router';
 
 import { UserContext } from '@vocator/plugin-kit/screen';
+import { DotContext } from '@vocator/ui-kit';
 
 import { ConfirmPassword } from '../confirm-password.tsx';
 import { Leave, wantedPage, WithSession, type Session } from '../session.tsx';
 import { FirstAccount, SetupFlow } from '../setup/flow.tsx';
+import { isDotOn } from '../show-dot.ts';
 import { ChoosePassword } from './choose-password.tsx';
 import { ForgotPassword, Login } from './login.tsx';
 import { SetUpStep } from './set-up-step.tsx';
@@ -12,7 +14,13 @@ import { SetUpStep } from './set-up-step.tsx';
 /** The screens for people who are not logged in yet. */
 export function LoginApp() {
   return (
-    <WithSession>{(session, reload) => <Screens session={session} reload={reload} />}</WithSession>
+    <WithSession>
+      {(session, reload) => (
+        <DotContext value={isDotOn(session)}>
+          <Screens session={session} reload={reload} />
+        </DotContext>
+      )}
+    </WithSession>
   );
 }
 

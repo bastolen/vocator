@@ -1,3 +1,4 @@
+import { FileIcon } from '@phosphor-icons/react';
 import { useState } from 'react';
 
 import { api, CategoryField, useApi, useCategoryFilter, useUser } from '@vocator/plugin-kit/screen';
@@ -58,7 +59,7 @@ export function Things() {
       <Content
         {...things}
         {...(loading && { state: 'loading' })}
-        empty={<Empty title={text.noThings} />}
+        empty={<Empty dot icon={FileIcon} title={text.noThings} />}
       >
         {(things) => (
           <List>

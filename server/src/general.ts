@@ -11,6 +11,7 @@ import { FormWebsites, type openFormWebsites } from './form-websites.ts';
 import { countries } from './fuzzy.ts';
 import { notAllowed } from './permissions.ts';
 import { inEnv } from './settings.ts';
+import { ShowDot, type openShowDot } from './show-dot.ts';
 import { TimeZone, type openTimeZone } from './time-zone.ts';
 import type { openUnsubscribeLine } from './unsubscribe-line.ts';
 import { LineText } from './unsubscribe-text.ts';
@@ -27,6 +28,7 @@ const Change = z.object({
   formWebsites: changed(Websites),
   allowedHosts: changed(Hosts),
   unsubscribeLine: changed(LineText),
+  showDot: changed(ShowDot),
 });
 
 interface Options {
@@ -37,14 +39,15 @@ interface Options {
   formWebsites: ReturnType<typeof openFormWebsites>;
   allowedHosts: ReturnType<typeof openAllowedHosts>;
   unsubscribeLine: ReturnType<typeof openUnsubscribeLine>;
+  showDot: ReturnType<typeof openShowDot>;
   /** Looks for duplicates right away, when that is little work. */
   checkFew: () => Promise<void>;
 }
 
 /** The routes for the general settings, at `/auth/api/general`. */
 export function generalRouter(options: Options) {
-  const { db, allow, timeZone, country, formWebsites, allowedHosts, unsubscribeLine, checkFew } =
-    options;
+  const { db, allow, timeZone, country, formWebsites, allowedHosts } = options;
+  const { unsubscribeLine, showDot, checkFew } = options;
   const router = Router();
 
   /** One of them can be in .env, and the other one not. */
@@ -54,7 +57,8 @@ export function generalRouter(options: Options) {
       | typeof country
       | typeof formWebsites
       | typeof allowedHosts
-      | typeof unsubscribeLine,
+      | typeof unsubscribeLine
+      | typeof showDot,
   ) => ({
     value: String((await group.current()) ?? ''),
     version: (await group.saved()).version,
@@ -68,6 +72,7 @@ export function generalRouter(options: Options) {
       formWebsites: await read(formWebsites),
       allowedHosts: await read(allowedHosts),
       unsubscribeLine: await read(unsubscribeLine),
+      showDot: await read(showDot),
       countries,
     });
   });
@@ -75,7 +80,7 @@ export function generalRouter(options: Options) {
   router.put('/', allow('general.edit'), async (request, response) => {
     const change = Change.parse(request.body);
     const { timeZone: zone, country: land, formWebsites: websites, allowedHosts: hosts } = change;
-    const { unsubscribeLine: line } = change;
+    const { unsubscribeLine: line, showDot: dot } = change;
     if (zone && timeZone.env) {
       throw inEnv();
     }
@@ -95,12 +100,16 @@ export function generalRouter(options: Options) {
     if (line && unsubscribeLine.env) {
       throw inEnv();
     }
+    if (dot && showDot.env) {
+      throw inEnv();
+    }
     const before = {
       zone: await timeZone.current(),
       land: (await country.current()) ?? '',
       websites: (await formWebsites.current()).join(', '),
       hosts: (await allowedHosts.current()).join(', '),
       line: await unsubscribeLine.current(),
+      dot: String(await showDot.current()),
     };
     await db.transaction().execute(async (transaction) => {
       const write = async (kind: Kind, from: string, to: string) => {
@@ -108,7 +117,9 @@ export function generalRouter(options: Options) {
           return;
         }
         const entry = { kind, userId: request.user.id, address: request.ip };
-        await record(transaction, { ...entry, details: { from, to } });
+        // Of something that is on or off, the kind already says it.
+        const details = kind.startsWith('general.dot-') ? {} : { from, to };
+        await record(transaction, { ...entry, details });
       };
       if (zone) {
         await timeZone.save(transaction, { timeZone: zone.value }, zone.version);
@@ -129,6 +140,11 @@ export function generalRouter(options: Options) {
       if (line) {
         await unsubscribeLine.save(transaction, { text: line.value }, line.version);
         await write('general.unsubscribe-line', before.line, line.value);
+      }
+      if (dot) {
+        await showDot.save(transaction, { showDot: dot.value }, dot.version);
+        const kind = dot.value === 'true' ? 'general.dot-on' : 'general.dot-off';
+        await write(kind, before.dot, dot.value);
       }
     });
     if (land) {

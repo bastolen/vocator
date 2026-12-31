@@ -71,6 +71,7 @@ interface Visitor {
   /** An administrator who first has to set up a second step. `user` is empty then. */
   settingUp?: User;
   mode?: string | null;
+  showDot?: boolean;
   sessionId?: string;
 }
 
@@ -511,7 +512,7 @@ export function createAuth({ db, publicUrl, secret, mail, cookiePrefix = 'vocato
         .selectFrom('users')
         .innerJoin('roles', 'roles.id', 'users.roleId')
         .select(['users.id', 'users.name', 'users.email', 'users.roleId'])
-        .select(['users.lastSeenAt', 'users.mode', 'users.twoFactorEnabled'])
+        .select(['users.lastSeenAt', 'users.mode', 'users.showDot', 'users.twoFactorEnabled'])
         .select(['roles.name as role', 'roles.admin', 'roles.permissions'])
         .where('users.id', '=', session.user.id)
         .where('users.active', '=', true)
@@ -519,9 +520,9 @@ export function createAuth({ db, publicUrl, secret, mail, cookiePrefix = 'vocato
     if (!row) {
       return { user: null };
     }
-    const { lastSeenAt, mode, twoFactorEnabled, ...user } = row;
+    const { lastSeenAt, mode, showDot, twoFactorEnabled, ...user } = row;
     const step = sure(session).session.secondStep;
-    const about = { mode, sessionId: sure(session).session.id };
+    const about = { mode, showDot, sessionId: sure(session).session.id };
     if (row.admin ? !step || step === 'email' : twoFactorEnabled && !step) {
       const missing = row.admin && (step || !twoFactorEnabled);
       if (!missing || isStrong(await findSteps(db, row.id))) {
@@ -750,6 +751,13 @@ export function createAuth({ db, publicUrl, secret, mail, cookiePrefix = 'vocato
     response.json({ mode });
   };
 
+  /** Remembers whether this person wants to see Dot. */
+  const changeShowDot: RequestHandler = async (request, response) => {
+    const { showDot } = z.object({ showDot: z.boolean() }).parse(request.body);
+    await db.updateTable('users').set({ showDot }).where('id', '=', request.user.id).execute();
+    response.json({ showDot });
+  };
+
   return {
     handler,
     oauth,
@@ -770,6 +778,7 @@ export function createAuth({ db, publicUrl, secret, mail, cookiePrefix = 'vocato
     usePasswordLink,
     changeAccount,
     changeMode,
+    changeShowDot,
     tellAboutEmail,
     notify,
     api: auth.api,

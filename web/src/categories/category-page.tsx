@@ -72,6 +72,7 @@ function LoadedCategory({ id }: { id: string }) {
     <Page title={isGone ? text.gone : own.categories} back={lastAddress(list)}>
       {isGone ? (
         <Empty
+          dot="look"
           icon={FolderSimpleIcon}
           title={text.gone}
           action={<Button onClick={() => navigate(lastAddress(list))}>{text.toCategories}</Button>}

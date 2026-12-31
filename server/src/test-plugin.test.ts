@@ -198,6 +198,10 @@ test.each([
   expect(names.filter((name) => !without.includes(sure(name)) && !isUsed(sure(name)))).toEqual([]);
 });
 
+test('it shows Dot in an empty list', () => {
+  expect(code).toMatch(/<Empty dot\b/);
+});
+
 test('its screens and scripts are there, with what they add', async () => {
   const [{ screen, style }] = await read('/plugins');
   const script = await (await admin(screen)).text();

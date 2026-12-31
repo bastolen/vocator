@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 
 import { api, useApi, useUser } from '@vocator/plugin-kit/screen';
-import { MergeTextField, RowsField, useWords, type TextPart } from '@vocator/ui-kit';
+import { MergeTextField, RowsField, Switch, useWords, type TextPart } from '@vocator/ui-kit';
 import { tagOf } from '@vocator/ui-kit/merge-tags';
 
 import { mostWebsites, readWebsite } from '../../../server/src/form-place.ts';
@@ -28,6 +28,8 @@ export interface General {
   formWebsites: Setting;
   allowedHosts: Setting;
   unsubscribeLine: Setting;
+  /** `true` or `false`. */
+  showDot: Setting;
   /** The codes of the countries with phone numbers. */
   countries: string[];
 }
@@ -71,6 +73,23 @@ export function useCountryDraft(data: General): SettingDraft {
     ...draft,
     save: () => save(),
     fields: <CountryField countries={data.countries} value={value} onChange={change} />,
+  };
+}
+
+export function useDotDraft(data: General): SettingDraft {
+  const text = useWords(words);
+  const { value, change, save, ...draft } = useDraft('showDot', data);
+  return {
+    ...draft,
+    save: () => save(),
+    fields: (
+      <Switch
+        label={text.showDot}
+        hint={text.showDotEveryoneHint}
+        on={value === 'true'}
+        onChange={(on) => change(String(on))}
+      />
+    ),
   };
 }
 
@@ -257,6 +276,22 @@ export function CountryRow(props: RowProps) {
       setting={country}
       env="DEFAULT_COUNTRY"
       useDraft={useCountryDraft}
+    />
+  );
+}
+
+export function DotRow(props: RowProps) {
+  const text = useWords(words);
+  const { showDot } = props.data;
+  return (
+    <Row
+      {...props}
+      name={text.dot}
+      note={text.dotNote}
+      value={showDot.value === 'true' ? text.dotOn : text.dotOff}
+      setting={showDot}
+      env="SHOW_DOT"
+      useDraft={useDotDraft}
     />
   );
 }

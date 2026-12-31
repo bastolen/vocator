@@ -14,6 +14,7 @@ import { NetworkPage } from './network-page.tsx';
 
 const button = (name: string) => page.getByRole('button', { name, exact: true });
 const dialog = page.getByRole('dialog');
+const reload = vi.fn();
 
 async function open(
   screen: ReactNode,
@@ -39,6 +40,7 @@ async function open(
       formWebsites: { ...setting, value: 'example.com,school.test' },
       allowedHosts: { ...setting, value: 'erp.internal,*.example.com' },
       unsubscribeLine: { ...setting, value: 'Bye? {{email:unsubscribe_link|Stop}}' },
+      showDot: { ...setting, value: 'true' },
       countries: ['NL'],
       ...change,
     });
@@ -64,7 +66,7 @@ async function open(
 
 test('shows each setting with its value, and changes one in a dialog', async () => {
   const timeZone = { value: 'Asia/Tokyo', version: 0, inEnv: true };
-  const sent = await open(<GeneralPage />, { change: { timeZone } });
+  const sent = await open(<GeneralPage reload={reload} />, { change: { timeZone } });
   // What is in .env has no button.
   await expect.element(page.getByText('Asia/Tokyo')).toBeVisible();
   await expect.element(page.getByText('TIME_ZONE')).toBeVisible();
@@ -91,6 +93,28 @@ test('shows each setting with its value, and changes one in a dialog', async () 
   await vi.waitFor(() =>
     expect(sent).toHaveBeenCalledWith({ country: { value: 'NL', version: 0 } }),
   );
+});
+
+test('turns Dot off for everyone', async () => {
+  const sent = await open(<GeneralPage reload={reload} />);
+  await expect
+    .element(page.getByText('On, and people can turn it off for themselves'))
+    .toBeVisible();
+  await button('Edit Dot').click();
+  await dialog.getByRole('switch', { name: 'Show Dot' }).click();
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await vi.waitFor(() =>
+    expect(sent).toHaveBeenCalledWith({ showDot: { value: 'false', version: 0 } }),
+  );
+  await vi.waitFor(() => expect(reload).toHaveBeenCalled());
+});
+
+test('Dot in .env is read-only', async () => {
+  const showDot = { value: 'false', version: 0, inEnv: true };
+  await open(<GeneralPage reload={reload} />, { change: { showDot } });
+  await expect.element(page.getByText('Off for everyone')).toBeVisible();
+  await expect.element(page.getByText('SHOW_DOT')).toBeVisible();
+  expect(button('Edit Dot').elements()).toHaveLength(0);
 });
 
 test('chooses the websites that may show forms', async () => {
@@ -175,13 +199,13 @@ test('an administrator adds and removes allowed hosts, one in each row', async (
 });
 
 test('only an administrator gets the button that opens the setup again', async () => {
-  await open(<GeneralPage />);
+  await open(<GeneralPage reload={reload} />);
   await expect.element(button('Edit Time zone')).toBeVisible();
   expect(page.getByRole('button', { name: 'Open the setup' }).elements()).toHaveLength(0);
 });
 
 test('an administrator can open the setup again', async () => {
-  await open(<GeneralPage />, { user: { admin: true } });
+  await open(<GeneralPage reload={reload} />, { user: { admin: true } });
   await expect.element(page.getByRole('heading', { name: 'Setup guide' })).toBeVisible();
   await expect.element(page.getByRole('button', { name: 'Open the setup' })).toBeVisible();
 });

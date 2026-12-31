@@ -167,6 +167,7 @@ import { sentEmailsRouter, viewRouter } from './sent-emails.ts';
 import { serverRouter } from './server-status.ts';
 import { createSettings, type Env } from './settings.ts';
 import { createSetup } from './setup.ts';
+import { openShowDot } from './show-dot.ts';
 import { sure } from './sure.ts';
 import { noticeTestMode } from './test-mode-end.ts';
 import { testModeRouter } from './test-mode-routes.ts';
@@ -279,6 +280,7 @@ export async function createApp({
   const country = openCountry(settings);
   const mailSettings = openMailSettings(settings, db);
   const timeZone = openTimeZone(settings);
+  const showDot = openShowDot(settings);
   const formWebsites = openFormWebsites(settings);
   const allowedHosts = openAllowedHosts(settings);
   const pageSite = openPageSite(settings, { publicUrl, secret });
@@ -432,7 +434,8 @@ export async function createApp({
 
   // The first thing a browser asks: who am I?
   app.get('/auth/api/session', async (request, response) => {
-    const { user, settingUp = null, mode = null } = await auth.findUser(request, response);
+    const found = await auth.findUser(request, response);
+    const { user, settingUp = null, mode = null } = found;
     const needsSetup = !user && !settingUp && !(await auth.hasUsers());
     response.json({
       user,
@@ -445,6 +448,8 @@ export async function createApp({
       setupReopened: Boolean(user?.admin) && setup.isReopened(request),
       canEmail: await mail.canSend(),
       testMode: Boolean(user) && (await testMode.current()).isOn,
+      showDot: found.showDot ?? true,
+      dotForEveryone: await showDot.current(),
       terminal: user && { start: terminal.start, restart: terminal.restart },
     });
   });
@@ -487,6 +492,7 @@ export async function createApp({
   });
   api.put('/account', allow('signed-in'), auth.changeAccount);
   api.put('/account/mode', allow('signed-in'), auth.changeMode);
+  api.put('/account/dot', allow('signed-in'), auth.changeShowDot);
   api.use('/account/email-request', ownEmailRequestRouter({ db, auth, allow, mail, publicUrl }));
   api.use('/users/email-requests', emailRequestsRouter({ db, auth, allow }));
   api.use('/users', usersRouter({ db, auth, allow, mail, groups }));
@@ -693,7 +699,7 @@ export async function createApp({
   api.use(
     '/general',
     generalRouter({
-      ...{ db, allow, timeZone, country, formWebsites, allowedHosts, unsubscribeLine },
+      ...{ db, allow, timeZone, country, formWebsites, allowedHosts, unsubscribeLine, showDot },
       checkFew: checkNow,
     }),
   );

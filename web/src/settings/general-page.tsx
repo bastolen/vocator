@@ -5,10 +5,10 @@ import { Button, Card, Content, IconTile, Notice, SettingRows, useWords } from '
 
 import { useTask } from '../use-task.ts';
 import { words } from '../words.ts';
-import { CountryRow, TimeZoneRow, useGeneral } from './general-settings.tsx';
+import { CountryRow, DotRow, TimeZoneRow, useGeneral } from './general-settings.tsx';
 import { SettingsPage } from './settings-pages.tsx';
 
-export function GeneralPage() {
+export function GeneralPage({ reload }: { reload: () => void }) {
   const general = useGeneral();
   const { admin } = useUser();
   return (
@@ -19,6 +19,14 @@ export function GeneralPage() {
           <SettingRows>
             <TimeZoneRow data={data} reload={general.reload} />
             <CountryRow data={data} reload={general.reload} />
+            <DotRow
+              data={data}
+              reload={() => {
+                general.reload();
+                // Every screen has to know it too.
+                reload();
+              }}
+            />
           </SettingRows>
         )}
       </Content>

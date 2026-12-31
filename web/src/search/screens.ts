@@ -27,13 +27,13 @@ function useNames(): Record<string, (string | false)[]> {
   return {
     '/settings/account': [
       ...[text.name, text.email, text.password, text.connectedApps],
-      ...[text.display],
+      ...[text.display, text.showDot],
     ],
     '/settings/account/security': [
       ...[text.secondStep, text.app, text.emailCodes, text.backupCodes],
       ...[text.passkeys, text.devices],
     ],
-    '/settings/general': [text.timeZone, text.defaultCountry],
+    '/settings/general': [text.timeZone, text.defaultCountry, text.dot],
     '/settings/server': [text.scheduledCommands, text.database, text.inEnvTitle],
     '/settings/server/commands': [text.onSchedule, text.byHand],
     '/settings/server/network': [

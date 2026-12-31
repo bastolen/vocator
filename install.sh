@@ -575,6 +575,11 @@ END
 # administrator chooses one in Vocator.
 #TIME_ZONE=Europe/Amsterdam
 
+# Whether Dot, a small character, is in the setup and in empty lists: true or false. With false that is off
+# for everyone. Without it, an administrator chooses in Vocator, and until then Dot is there. The error pages
+# always show Dot.
+#SHOW_DOT=false
+
 # The websites that may show your forms, with a comma between them. example.com also allows
 # www.example.com. Without it, an administrator chooses them in Vocator, and until then that is every
 # website.

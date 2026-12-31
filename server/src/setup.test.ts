@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { sql, type Kysely } from 'kysely';
-import { afterAll, beforeEach, expect, test } from 'vitest';
+import { afterAll, beforeEach, expect, onTestFinished, test } from 'vitest';
 
 import { setup } from './migrations/0082-setup.ts';
 import { setupSkipped } from './migrations/0085-setup-skipped.ts';
@@ -406,4 +406,12 @@ test('admin:create takes its answers as options, and never waits for one in a sc
   // Someone who already has an account keeps their name.
   expect(await run('--link', '--email', 'ada@example.com')).toContain('/auth/choose-password#');
   expect(await users()).toEqual([{ name: 'Ada Vos', email: 'ada@example.com', admin: true }]);
+});
+
+test('.env can turn Dot off before there is an account', async () => {
+  const dot = { needsSetup: true, showDot: true };
+  expect(await session(vocator.browser())).toMatchObject({ ...dot, dotForEveryone: true });
+  const other = await startVocator({ db, webDir, env: { SHOW_DOT: 'false' } });
+  onTestFinished(other.stop);
+  expect(await session(other.browser())).toMatchObject({ ...dot, dotForEveryone: false });
 });

@@ -114,6 +114,8 @@ export const kinds = [
   'general.form-websites',
   'general.allowed-hosts',
   'general.unsubscribe-line',
+  'general.dot-on',
+  'general.dot-off',
   'tracking.on',
   'tracking.off',
   'tracking.websites',

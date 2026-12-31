@@ -120,7 +120,7 @@ export function PagesPage() {
         {...(isEmpty && { state: 'empty' })}
         {...(categories.loading && { state: 'loading' })}
         empty={
-          <Empty icon={BrowserIcon} title={text.none} action={make}>
+          <Empty dot icon={BrowserIcon} title={text.none} action={make}>
             {text.noneText}
           </Empty>
         }

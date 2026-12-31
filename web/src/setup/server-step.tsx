@@ -70,7 +70,7 @@ export function ServerStep({ onDone }: { onDone: () => void }) {
     toast({ title: text.checkedAgain });
   };
   return (
-    <SetupLayout title={text.setupStep.server} intro={text.serverCheckText}>
+    <SetupLayout dot="done" title={text.setupStep.server} intro={text.serverCheckText}>
       <div className={setupForm}>
         <Content {...loaded} kind="form">
           {(first) => (

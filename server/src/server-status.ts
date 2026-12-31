@@ -21,6 +21,7 @@ const readable: Record<string, string | null> = {
   ACTIVITY_DAYS: 'activity',
   TIME_ZONE: 'general',
   DEFAULT_COUNTRY: 'general',
+  SHOW_DOT: 'general',
   MAIL_FROM: 'email',
   SES_REGION: 'email',
   MAIL_DKIM_RECORD: 'email',

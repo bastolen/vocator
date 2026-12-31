@@ -70,7 +70,7 @@ export function PatternsPage() {
       <Content
         {...patterns}
         empty={
-          <Empty icon={SquaresFourIcon} title={text.none} action={mayEdit && make}>
+          <Empty dot icon={SquaresFourIcon} title={text.none} action={mayEdit && make}>
             {text.noneText}
           </Empty>
         }

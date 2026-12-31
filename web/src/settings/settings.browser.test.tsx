@@ -31,6 +31,7 @@ const answers: Record<string, unknown> = {
   '/general': {
     ...{ timeZone: { ...general, value: 'UTC' }, country: general, formWebsites: general },
     ...{ allowedHosts: general, unsubscribeLine: general, countries: [] },
+    showDot: { ...general, value: 'true' },
   },
 };
 

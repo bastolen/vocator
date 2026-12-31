@@ -345,6 +345,7 @@ export function ContactsPage() {
               total === 0 ? (
                 nothingYet ? (
                   <Empty
+                    dot
                     icon={UsersIcon}
                     title={text.none}
                     action={
