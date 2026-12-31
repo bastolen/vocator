@@ -5,8 +5,8 @@ sidebar:
   order: 3
 ---
 
-With an import you add many people at the same time, or update the contacts that you have. Choose **Import** above the list
-of [contacts](contacts.md). You need a [role](roles.md) that lets you edit contacts.
+With an import you add many people at the same time, or update the contacts that you have. Open the menu with the three
+dots above the list of [contacts](contacts.md), and choose **Import**. You need a [role](roles.md) that lets you edit contacts.
 
 ## Choose a file
 

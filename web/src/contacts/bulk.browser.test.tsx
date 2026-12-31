@@ -215,6 +215,7 @@ test('without the permission to run campaigns, nobody can add contacts to one', 
   await open({ may: [...everything, 'campaigns.view'] });
   await page.getByRole('checkbox', { name: /Anna/ }).click();
   // Deleting is then the only one, so it needs no menu.
-  await expect.element(page.getByRole('button', { name: 'Delete' })).toBeVisible();
-  expect(page.getByRole('button', { name: 'More' }).elements()).toEqual([]);
+  const bar = page.getByRole('region', { name: '1 contact selected' });
+  await expect.element(bar.getByRole('button', { name: 'Delete' })).toBeVisible();
+  expect(bar.getByRole('button', { name: 'More' }).elements()).toEqual([]);
 });

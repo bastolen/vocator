@@ -14,8 +14,8 @@ const about = { owners: [], tags: [], fields: [], maySeeSensitive: true, columns
 let stop = () => {};
 afterEach(() => stop());
 
-async function open(start = '/contacts') {
-  await page.viewport(1280, 800);
+async function open({ start = '/contacts', width = 1280, language = 'en' } = {}) {
+  await page.viewport(width, 800);
   vi.spyOn(window, 'fetch').mockImplementation(async (url, options) => {
     if (String(url).endsWith('/bulk') && !options?.body) {
       return Response.json([]);
@@ -32,7 +32,7 @@ async function open(start = '/contacts') {
   const place = document.body.appendChild(document.createElement('div'));
   const root = createRoot(place);
   root.render(
-    <LanguageProvider>
+    <LanguageProvider language={language}>
       <MemoryRouter initialEntries={[start]}>
         <UserContext value={user}>
           <ContactsPage />
@@ -47,7 +47,7 @@ async function open(start = '/contacts') {
   };
 }
 
-test('the number next to the title counts the people in the list', async () => {
+test('the number under the title counts the people in the list', async () => {
   await open();
   const see = (words: string) =>
     expect.element(page.getByText(words, { exact: true })).toBeVisible();
@@ -61,4 +61,24 @@ test('the number next to the title counts the people in the list', async () => {
   await page.getByRole('searchbox').fill('');
   await visitors.click();
   await see('50,135 people');
+});
+
+test.each([
+  ['en', 320],
+  ['nl', 320],
+  ['nl', 360],
+  ['nl', 390],
+  ['nl', 420],
+])('the buttons stay next to the title on a phone (%s, %i pixels)', async (language, width) => {
+  await open({ language, width });
+  const [more, add] = language === 'nl' ? ['Meer', 'Nieuw contact'] : ['More', 'New contact'];
+  const title = page.getByRole('heading', { level: 1 });
+  await expect.element(title).toBeVisible();
+  for (const name of [more, add]) {
+    const button = page.getByRole('button', { name, exact: true });
+    await expect.element(button).toBeVisible();
+    const { top, right } = button.element().getBoundingClientRect();
+    expect(top).toBeLessThan(title.element().getBoundingClientRect().bottom);
+    expect(right).toBeLessThanOrEqual(width);
+  }
 });
