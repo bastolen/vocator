@@ -1,0 +1,299 @@
+import { sql } from 'kysely';
+import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest';
+
+import type { Block, Content } from './email-content.ts';
+import type { LinkToFix } from './email-links.ts';
+import type { EmailResults } from './email-results.ts';
+import type { SendMail } from './mail.ts';
+import { sure } from './sure.ts';
+import { createTestDatabase, startVocator, type Send } from './testing.ts';
+
+const { db, drop } = await createTestDatabase();
+const mails: Parameters<SendMail>[0][] = [];
+let vocator: Awaited<ReturnType<typeof startVocator>>;
+let admin: Send;
+let viewer: Send;
+const patience = 150;
+
+beforeAll(async () => {
+  vocator = await startVocator({
+    ...{ db, clickPatience: patience },
+    sendMail: async (mail) => void mails.push(mail),
+  });
+  admin = await vocator.logInAsAdmin();
+  viewer = await vocator.logInWithRole({ 'emails.view': 'all' });
+});
+
+afterAll(async () => {
+  vocator.stop();
+  await drop();
+});
+
+beforeEach(() => {
+  mails.length = 0;
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+});
+
+const wrong = 'https://example.com/wrong';
+const right = 'https://example.com/right';
+const words = (text: string) => [{ type: 'text' as const, text }];
+const button = (text: string, link = wrong): Block => ({
+  ...{ id: text.replace(/\W/g, ''), type: 'button', link },
+  text: words(text),
+});
+const newRevision = () => crypto.randomUUID().replaceAll('-', '');
+
+/** Saves and publishes. Gives the id. */
+async function publish(blocks: Block[], more: Partial<Content> = {}, old?: string) {
+  const id: string =
+    old ?? (await (await admin('/auth/api/emails', { json: { name: 'News' } })).json()).id;
+  const path = `/auth/api/emails/${id}`;
+  const { revision } = await (await admin(path)).json();
+  const to = newRevision();
+  const content = {
+    ...{ format: 3, subject: words('Hello'), preview: [], utm: { source: 'news' }, blocks },
+    ...more,
+  };
+  const json = { name: 'News', content, from: [revision], to };
+  const saved = await admin(path, { method: 'PUT', json });
+  expect(saved.status, await saved.text()).toBe(200);
+  const done = await admin(`${path}/publish`, { json: { revision: to, note: '' } });
+  expect(done.status, await done.text()).toBe(201);
+  return id;
+}
+
+let people = 0;
+/** Sends the email to someone new, and gives their links that go through Vocator. */
+async function sendTo(email: string, firstName = 'Ada') {
+  const { id: contact } = await db
+    .insertInto('contacts')
+    .values({ firstName, email: `person${++people}@example.com`, activeAt: null })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  const answer = await admin(`/auth/api/contacts/${contact}/emails`, {
+    json: { email, once: newRevision() },
+  });
+  expect(await answer.json()).toMatchObject({ status: 'sent' });
+  const past = sql<Date>`now() - interval '1 hour'`;
+  await db.updateTable('sentEmails').set({ startedAt: past }).execute();
+  const { html } = sure(mails.at(-1));
+  const all = [...html.matchAll(/href="([^"]+)"/g)].map(([, link]) =>
+    sure(link).replaceAll('&#61;', '='),
+  );
+  return { contact, links: all.filter((link) => link.includes('/r/')) };
+}
+
+/** Where the link brings someone, as a person in their own browser. */
+async function goTo(link: string | undefined) {
+  const { headers } = await fetch(sure(link), {
+    redirect: 'manual',
+    headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh) Safari/605' },
+  });
+  return headers.get('Location');
+}
+const settled = () => new Promise((resolve) => setTimeout(resolve, patience + 150));
+
+const resultsOf = async (id: string) =>
+  ((await (await admin(`/auth/api/emails/${id}/results`)).json()) as EmailResults).links;
+const look = async (id: string, link: string, now = link) =>
+  (await (
+    await admin(`/auth/api/emails/${id}/links/fix?${new URLSearchParams({ link, now })}`)
+  ).json()) as LinkToFix;
+async function fix(
+  id: string,
+  address: string,
+  { link = wrong, now = link, places }: { link?: string; now?: string; places?: string[] } = {},
+) {
+  places ??= (await look(id, link, now)).places.map(({ key }) => key);
+  const answer = await admin(`/auth/api/emails/${id}/links/fix`, {
+    json: { link, now, address, places },
+  });
+  return answer.ok ? 'fixed' : (await answer.json()).code;
+}
+
+test('a fixed link opens the new address, also from what was sent before, and back again', async () => {
+  const email = await publish([button('Order'), button('Other', 'https://example.com/other')]);
+  const one = await sendTo(email);
+  expect(await goTo(one.links[0])).toBe(`${wrong}?utm_source=news`);
+  await settled();
+  expect(await look(email, wrong)).toMatchObject({
+    ...{ people: 1, followed: 1, notFollowed: 0 },
+    places: [{ key: '1 Order', kind: 'button', label: 'Order', inPattern: false }],
+  });
+  expect(await fix(email, right)).toBe('fixed');
+  const two = await sendTo(email);
+  expect(await goTo(two.links[0])).toBe(`${right}?utm_source=news`);
+  expect(await goTo(two.links[1])).toBe('https://example.com/other?utm_source=news');
+  // Someone who clicked both counts once in the total.
+  await db
+    .updateTable('emailClicks')
+    .set({ at: sql`now() - interval '1 minute'` })
+    .execute();
+  expect(await goTo(one.links[0])).toBe(`${right}?utm_source=news`);
+  await settled();
+  const [first] = await resultsOf(email);
+  expect(first).toEqual({
+    ...{ link: wrong, now: right, people: 2, clicks: 3, counted: true },
+    addresses: [
+      { address: right, people: 2, clicks: 2 },
+      { address: wrong, people: 1, clicks: 1 },
+    ],
+  });
+
+  expect(await fix(email, wrong, { now: right })).toBe('fixed');
+  expect(await goTo((await sendTo(email)).links[0])).toBe(`${wrong}?utm_source=news`);
+  const { rows } = await sql<{ details: object }>`
+    select details from activity where kind = 'email.link-fixed' and subject_id = ${email}
+    order by id`.execute(db);
+  expect(rows.map(({ details }) => details)).toEqual([
+    { link: [wrong, right] },
+    { link: [right, wrong] },
+  ]);
+});
+
+test('the timeline shows the fix only at a click after it', async () => {
+  const email = await publish([button('Order')]);
+  const { contact, links } = await sendTo(email);
+  const clicks = async () => {
+    const answer = await admin(`/auth/api/contacts/${contact}/events?only=emails`);
+    const { events } = await answer.json();
+    return events
+      .filter(({ kind }: { kind: string }) => kind === 'email.clicked')
+      .map(({ details }: { details: { click: { id: string } } }) => {
+        const { id: _, ...click } = details.click;
+        return click;
+      });
+  };
+  await goTo(links[0]);
+  await settled();
+  await fix(email, right);
+  expect(await clicks()).toEqual([{ link: wrong }]);
+  await db
+    .updateTable('emailClicks')
+    .set({ at: sql`now() - interval '1 minute'` })
+    .execute();
+  await goTo(links[0]);
+  await settled();
+  expect(await clicks()).toEqual([{ link: right }, { link: wrong }]);
+});
+
+test('only the chosen places change, and the results then have two rows', async () => {
+  const email = await publish([button('Order'), button('Shop'), button('Order')]);
+  const { links } = await sendTo(email);
+  const { places } = await look(email, wrong);
+  expect(places.map(({ key }) => key)).toEqual(['1 Order', '1 Shop', '2 Order']);
+  expect(await resultsOf(email)).toHaveLength(1);
+  await goTo(links[1]);
+  await settled();
+  expect(await fix(email, right, { places: ['1 Shop'] })).toBe('fixed');
+  // The earlier click went along with its place.
+  expect(await resultsOf(email)).toMatchObject([
+    { link: wrong, now: right, people: 1, clicks: 1 },
+    { link: wrong, now: wrong, people: 0, clicks: 0, addresses: [] },
+  ]);
+  expect(await Promise.all(links.map(goTo))).toEqual([
+    `${wrong}?utm_source=news`,
+    `${right}?utm_source=news`,
+    `${wrong}?utm_source=news`,
+  ]);
+  await settled();
+});
+
+test('a new version keeps the fix where the same place still has the old address', async () => {
+  const email = await publish([button('Order'), button('Shop')]);
+  await sendTo(email);
+  await fix(email, right, { places: ['1 Shop'] });
+  await publish(
+    [button('New', 'https://example.com/new'), button('Shop'), button('Order')],
+    {},
+    email,
+  );
+  const { links } = await sendTo(email);
+  expect(await Promise.all(links.map(goTo))).toEqual(
+    ['https://example.com/new', right, wrong].map((link) => `${link}?utm_source=news`),
+  );
+  // Someone put the right address in the email.
+  await publish([button('Shop', 'https://example.com/shop')], {}, email);
+  const last = await sendTo(email);
+  expect(await goTo(last.links[0])).toBe('https://example.com/shop?utm_source=news');
+});
+
+test('the same HTML in another email stays as it is', async () => {
+  const [one, other] = [await publish([button('Order')]), await publish([button('Order')])];
+  await fix(one, right);
+  expect(await goTo((await sendTo(other)).links[0])).toBe(`${wrong}?utm_source=news`);
+  expect(await goTo((await sendTo(one)).links[0])).toBe(`${right}?utm_source=news`);
+});
+
+test('the new address can have the merge tags of the email, and no others', async () => {
+  const name = { type: 'field' as const, field: 'contact:first_name', fallback: 'you' };
+  const email = await publish([button('Order')], { subject: [name] });
+  const { links } = await sendTo(email, 'Ada & co');
+  expect((await look(email, wrong)).fields).toEqual(['contact:first_name']);
+  const address = 'https://example.com/for/{{contact:first_name|all}}';
+  expect(await fix(email, address)).toBe('fixed');
+  expect(await goTo(links[0])).toBe('https://example.com/for/Ada%20%26%20co?utm_source=news');
+  // Also when a later version has no such merge tag itself.
+  await publish([button('Order')], {}, email);
+  const later = await sendTo(email, 'Bo');
+  expect(await goTo(later.links[0])).toBe('https://example.com/for/Bo?utm_source=news');
+  const row = { now: address };
+  expect(await fix(email, `${right}?{{contact:email}}`, row)).toBe('link-tag');
+  expect(await fix(email, 'https://{{contact:first_name}}/', row)).toBe('link-field');
+  for (const bad of ['javascript:alert(1)', 'mailto:ada@example.com', '/shop', 'https://']) {
+    expect(await fix(email, bad, row), bad).toBe('link-wrong');
+  }
+});
+
+test('a link in a synced pattern cannot be fixed yet', async () => {
+  const made = await admin('/auth/api/patterns', {
+    json: {
+      name: 'Footer',
+      synced: true,
+      content: { format: 3, blocks: [button('Order'), button('Foot')] },
+    },
+  });
+  const pattern = await made.json();
+  expect(made.status, JSON.stringify(pattern)).toBe(201);
+  const footer: Block = { id: 'footer', type: 'pattern', pattern: pattern.id };
+  const email = await publish([button('Order'), footer, button('End')]);
+  await sendTo(email);
+  const { places } = await look(email, wrong);
+  expect(places.map(({ key, inPattern }) => [key, inPattern])).toEqual([
+    ['1 Order', false],
+    ['2 Order', true],
+    ['1 Foot', true],
+    ['1 End', false],
+  ]);
+  expect(await fix(email, right)).toBe('link-in-pattern');
+  expect(await fix(email, right, { places: ['1 Order', '1 End'] })).toBe('fixed');
+});
+
+test('an email without Follow clicks says that its links cannot be fixed', async () => {
+  const email = await publish([button('Order')], { clicks: false });
+  expect((await sendTo(email)).links).toEqual([]);
+  expect(await look(email, wrong)).toMatchObject({ followed: 0, notFollowed: 1 });
+  expect(await resultsOf(email)).toMatchObject([{ link: wrong, counted: false }]);
+});
+
+test('only who may edit emails can do it, and not over the fix of someone else', async () => {
+  const email = await publish([button('Order')]);
+  const path = `/auth/api/emails/${email}/links/fix`;
+  const json = { link: wrong, now: wrong, address: right, places: ['1 Order'] };
+  expect((await viewer(path, { json })).status).toBe(403);
+  expect((await viewer(`${path}?link=${wrong}&now=${wrong}`)).status).toBe(403);
+  expect((await admin(path, { json })).status).toBe(200);
+  expect((await admin(path, { json })).status).toBe(409);
+});
+
+test('without the email, its links open their old address again', async () => {
+  const email = await publish([button('Order')]);
+  const { links } = await sendTo(email);
+  const use = async () => (await admin(`/auth/api/emails/${email}/segments`)).json();
+  expect(await use()).toMatchObject({ hasFixes: false });
+  await fix(email, right);
+  expect(await use()).toMatchObject({ hasFixes: true });
+  expect((await admin(`/auth/api/emails/${email}`, { method: 'DELETE' })).status).toBe(200);
+  expect(await goTo(links[0])).toBe(`${wrong}?utm_source=news`);
+  await settled();
+});

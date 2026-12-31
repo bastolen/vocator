@@ -299,7 +299,14 @@ test('the tags of existing emails and patterns get their source once', async () 
     const { rows: versions } = await sql<{ id: string }>`
       insert into email_versions (email_id, number, content, maker_name)
       values (${sure(rows[0]).id}, 1, ${was}, 'Ada') returning id`.execute(old);
-    await keepHtml(old, sure(versions[0]).id, pieces('firstName') as never);
+    const { html, plain } = pieces('firstName');
+    await sql`
+      with made as (
+        insert into email_html (hash, html, plain)
+        values ('old', ${JSON.stringify(html)}, ${JSON.stringify(plain)}) returning id
+      )
+      insert into email_version_html (version_id, html_id)
+      select ${sure(versions[0]).id}, id from made`.execute(old);
     await sql`insert into email_templates (name, content) values ('T', ${was})`.execute(old);
     await sql`
       insert into patterns (name, synced, draft, revision, published)

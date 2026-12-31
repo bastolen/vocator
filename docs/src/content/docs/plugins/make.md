@@ -58,6 +58,7 @@ Your function in `server.ts` gets:
 | `sendEmail({ … })`                     | Sends [an email to a contact](email.md#send-an-email-to-a-contact)                                                             |
 | `holdBackEmails(…)`                    | Can [stop an email](email.md#hold-an-email-back) right before it goes out                                                      |
 | `addEmailWarning('sale', …)`           | Adds [a warning](email.md#warn-before-an-email-is-published) before someone publishes an email                                 |
+| `fixEmailLink({ … })`                  | Gives [a link](email.md#fix-a-link) in sent emails another address                                                             |
 | `whenEmailSent(…)`                     | Runs [after an email](email.md#do-something-after-an-email) went out. There are also `whenEmailClicked` and `whenEmailBounced` |
 | `whenContactVisits(…)`                 | Runs after [a visit to your website](visits.md)                                                                                |
 | `addVisit({ … })`                      | Adds [a visit](visits.md#add-a-visit) to a contact                                                                             |

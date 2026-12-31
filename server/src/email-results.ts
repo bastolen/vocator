@@ -5,7 +5,9 @@ import { z } from 'zod';
 import type { BounceReason, Database, PluginContext } from '@vocator/plugin-kit/server';
 
 import { titleOf } from './contacts.ts';
+import { linkName, linksIn } from './email-render.ts';
 import { noEmail } from './emails.ts';
+import type { Finished } from './finished-html.ts';
 import type { SentStatus } from './sending.ts';
 import { sure } from './sure.ts';
 
@@ -68,10 +70,17 @@ export interface EmailPoint {
 }
 
 export interface EmailLink {
-  /** With the merge tags still in it. */
+  /** As it is in the email, with the merge tags still in it. */
   link: string;
+  /** The address that it opens now. It is the same until someone fixes the link. */
+  now: string;
+  /** Someone who opened more than one address counts once. */
   people: number;
   clicks: number;
+  /** Whether clicks count in at least one of the emails with this link. */
+  counted: boolean;
+  /** Each address that it had, after someone fixed it. The one of now comes first. */
+  addresses: { address: string; people: number; clicks: number }[];
 }
 
 export interface EmailResults {
@@ -257,12 +266,78 @@ async function draw(
   return { unit, points };
 }
 
-/** The links that people clicked, with the most clicked one first. */
-async function listLinks(db: Kysely<Database>, which: Which) {
-  const { rows } = await sql<EmailLink>`
-    select link, count(distinct sent_id)::int as people, count(*)::int as clicks
-    from email_clicks join sent_emails on sent_emails.id = sent_id
-    where ${isOf(which)} and not automatic
-    group by link order by people desc, clicks desc, link limit 100`.execute(db);
-  return rows;
+/** Every link in what went out, with the most clicked one first. The same address is there once. */
+async function listLinks(db: Kysely<Database>, which: Which): Promise<EmailLink[]> {
+  const { rows: made } = await sql<Finished & { id: string; followed: boolean }>`
+    select email_html.id, html, plain, bool_or(follows_clicks) as followed
+    from sent_emails join email_html on email_html.id = html_id
+    where ${isOf(which)} and ${went} group by email_html.id order by email_html.id desc`.execute(
+    db,
+  );
+  const fixes = await db
+    .selectFrom('emailLinkFixes')
+    .select(['htmlId', 'number', 'address'])
+    .where('emailId', '=', which.email)
+    .execute();
+  const { rows: clicked } = await sql<Clicked>`
+    select link, now, opened, count(distinct sent_id)::int as people, count(*)::int as clicks
+    from (
+      select sent_id, email_clicks.link, coalesce(fix.address, email_clicks.link) as now,
+        coalesce(opened, email_clicks.link) as opened
+      from email_clicks join sent_emails on sent_emails.id = sent_id
+      left join email_link_fixes fix on fix.email_id = sent_emails.email_id
+        and fix.html_id = sent_emails.html_id and fix.number = email_clicks.number
+      where ${isOf(which)} and not automatic
+    ) clicks
+    group by grouping sets ((link, now), (link, now, opened))
+    order by people desc, clicks desc`.execute(db);
+
+  const links = new Map<string, EmailLink>();
+  const add = (link: string, now: string, counted: boolean) => {
+    const key = JSON.stringify([link, now]);
+    const known = links.get(key) ?? {
+      ...{ link, now, people: 0, clicks: 0, counted: false, addresses: [] },
+    };
+    const next = { ...known, counted: known.counted || counted };
+    links.set(key, next);
+    return next;
+  };
+  for (const { id, followed, ...html } of made) {
+    const fixed = new Map(
+      fixes.filter(({ htmlId }) => htmlId === id).map(({ number, address }) => [number, address]),
+    );
+    for (const found of linksIn(html)) {
+      const link = linkName(found);
+      add(link, fixed.get(found.number) ?? link, followed);
+    }
+  }
+  for (const { link, now, opened, people, clicks } of clicked) {
+    const row = add(link, now, true);
+    if (opened === null) {
+      Object.assign(row, { people, clicks });
+    } else {
+      row.addresses.push({ address: opened, people, clicks });
+    }
+  }
+  return [...links.values()]
+    .map((link) => ({ ...link, addresses: withBoth(link) }))
+    .toSorted((one, other) => other.people - one.people || other.clicks - one.clicks);
+}
+interface Clicked {
+  link: string;
+  now: string;
+  /** Empty in the row with the total. */
+  opened: string | null;
+  people: number;
+  clicks: number;
+}
+
+/** The address of now first, and always the one in the email, also when nobody opened them. */
+function withBoth({ link, now, addresses }: EmailLink) {
+  const zero = { people: 0, clicks: 0 };
+  const find = (address: string) =>
+    addresses.find((one) => one.address === address) ?? { address, ...zero };
+  const others = addresses.filter(({ address }) => address !== now && address !== link);
+  const all = [find(now), ...others, ...(link === now ? [] : [find(link)])];
+  return all.length > 1 ? all : [];
 }

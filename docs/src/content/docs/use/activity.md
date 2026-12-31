@@ -31,6 +31,7 @@ The newest entries are at the top, and you can filter on a person, a kind of ent
   change to a draft
 - Emails that were made, copied, published, put back, tested, sent to a contact or deleted, but not every change to a
   draft, and not who got them
+- [Links that were fixed](emails.md#fix-a-link) in sent emails, with the old and the new address
 - Patterns that were made, renamed, published or deleted
 - Form entries that someone deleted, exported or marked as not spam, and changes to how long they stay
 - Forms that were made, copied, renamed, published or deleted, or got another description, drafts that someone

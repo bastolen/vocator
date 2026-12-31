@@ -6,6 +6,7 @@ import { page } from 'vitest/browser';
 import { UserContext, type CurrentUser } from '@vocator/plugin-kit/screen';
 import { LanguageProvider } from '@vocator/ui-kit';
 
+import type { LinkToFix } from '../../../server/src/email-links.ts';
 import type { EmailResults } from '../../../server/src/email-results.ts';
 import '../style.css';
 import type { Email } from './draft.ts';
@@ -19,13 +20,27 @@ const numbers: EmailResults['numbers'] = {
   ...{ opensOfPeople: false, opened: 304, unsubscribed: 4, automatic: 12 },
   ...{ arrived: 690, bounced: 12, spam: 1 },
 };
+const school = 'https://school.example/{{contact:first_name}}';
 const days = ['2027-01-12', '2027-01-13', '2027-01-14', '2027-01-15', '2027-01-16'];
 const results: EmailResults = {
   ...{ numbers, unit: 'day', timeZone: 'UTC' },
   points: days.map((day, index) => ({
     ...{ at: `${day}T00:00:00.000Z`, opened: 90 - index * 20, clicked: 5 - index },
   })),
-  links: [{ link: 'https://school.example/{{contact:first_name}}', people: 80, clicks: 95 }],
+  links: [
+    {
+      ...{ link: school, now: school, counted: true },
+      ...{ people: 80, clicks: 95, addresses: [] },
+    },
+    {
+      ...{ link: 'https://school.example/old', now: 'https://school.example/new', counted: true },
+      ...{ people: 14, clicks: 17 },
+      addresses: [
+        { address: 'https://school.example/new', people: 4, clicks: 5 },
+        { address: 'https://school.example/old', people: 11, clicks: 12 },
+      ],
+    },
+  ],
 };
 const broadcast = (id: string, name: string, day: string, sent: number) => ({
   ...{ id, without: [], count: { sent }, startedAt: `${day}T10:00:00.000Z` },
@@ -41,7 +56,13 @@ const person = {
   clickedAt: '2027-01-12T11:30:00.000Z',
 };
 
+const linkToFix: LinkToFix = {
+  ...{ fields: ['contact:first_name'], people: 80, followed: 708, notFollowed: 0 },
+  places: [{ key: '1 Order now', kind: 'button', label: 'Order now', inPattern: false }],
+};
+
 interface Options {
+  toFix?: Partial<LinkToFix>;
   numbers?: Partial<EmailResults['numbers']>;
   may?: (permission: string) => boolean;
   brief?: boolean;
@@ -55,11 +76,23 @@ function open({
   brief,
   search = '',
   wasSent = true,
+  toFix,
 }: Options = {}) {
   const asked: string[] = [];
-  vi.spyOn(window, 'fetch').mockImplementation(async (input) => {
+  const sent: unknown[] = [];
+  vi.spyOn(window, 'fetch').mockImplementation(async (input, init) => {
     const path = String(input).replace('/auth/api', '');
     asked.push(path);
+    if (path.includes('/links/fix')) {
+      if (init?.method === 'POST') {
+        sent.push(JSON.parse(String(init.body)));
+        return Response.json({ id: 'e1' });
+      }
+      return Response.json({ ...linkToFix, ...toFix });
+    }
+    if (path === '/pages') {
+      return Response.json({ pages: [], publicUrl: '' });
+    }
     if (path.startsWith('/broadcasts')) {
       return Response.json(broadcasts);
     }
@@ -91,7 +124,7 @@ function open({
     place.remove();
     vi.restoreAllMocks();
   };
-  return { asked, address: () => address };
+  return { asked, sent, address: () => address };
 }
 
 const chosen = (name: RegExp, option: string | RegExp) => async () => {
@@ -170,4 +203,83 @@ test('before anything was sent, there is nothing to see yet', async () => {
   const { asked } = open({ wasSent: false });
   await expect.element(page.getByText('Nothing was sent yet')).toBeVisible();
   expect(asked).toEqual([]);
+});
+
+const fixButton = (link: string) =>
+  page.getByRole('button', { name: `Fix link \u2068${link}\u2069` });
+const newAddress = () => page.getByRole('textbox', { name: 'New address' });
+
+test('a link that was fixed shows both addresses, with the numbers of each and the total', async () => {
+  open();
+  const row = page.getByRole('row', { name: /school\.example\/new/ });
+  await expect.element(row.getByText('New: 4 people, 5 clicks')).toBeVisible();
+  await expect.element(row.getByText('Old: 11 people, 12 clicks')).toBeVisible();
+  await expect.element(row.getByRole('cell', { name: '14', exact: true })).toBeVisible();
+});
+
+test('a link gets a new address, and asks nothing else when it is there once', async () => {
+  const { asked, sent } = open();
+  await fixButton(school).click();
+  await expect.element(page.getByText('80 people clicked this address.')).toBeVisible();
+  expect(page.getByRole('checkbox').query()).toBeNull();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect.element(page.getByText('Fill in the new address.').first()).toBeVisible();
+  expect(sent).toEqual([]);
+  await newAddress().fill('school.example/right');
+  const loads = () => asked.filter((path) => path.includes('/results?')).length;
+  const before = loads();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect
+    .poll(() => sent)
+    .toEqual([
+      {
+        ...{ link: school, now: school, address: 'https://school.example/right' },
+        places: ['1 Order now'],
+      },
+    ]);
+  await expect.poll(loads).toBeGreaterThan(before);
+  await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
+});
+
+test('with more places, someone unticks the ones that are right', async () => {
+  const { sent } = open({
+    toFix: {
+      places: [
+        { key: '1 Order now', kind: 'button', label: 'Order now', inPattern: false },
+        { key: '1 Shop', kind: 'picture', label: 'Shop', inPattern: false },
+        { key: '1 Home', kind: 'text', label: 'Home', inPattern: true },
+      ],
+    },
+  });
+  await fixButton(school).click();
+  const home = page.getByRole('checkbox', { name: /Text .*Home/ });
+  await expect.element(home).toBeDisabled();
+  await expect.element(home).not.toBeChecked();
+  await page.getByRole('checkbox', { name: /Picture .*Shop/ }).click();
+  await newAddress().fill('https://school.example/right');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect.poll(() => sent).toMatchObject([{ places: ['1 Order now'] }]);
+});
+
+test('the way back starts with the old address', async () => {
+  open();
+  await fixButton('https://school.example/new').click();
+  await expect.element(newAddress()).toHaveTextContent('https://school.example/old');
+});
+
+test('a link that cannot be fixed says why', async () => {
+  open({ toFix: { followed: 0, notFollowed: 12 } });
+  await fixButton(school).click();
+  await expect.element(page.getByText(/sent with Follow clicks off/)).toBeVisible();
+  expect(newAddress().query()).toBeNull();
+  stop();
+  open({ toFix: { places: [{ key: '1 a', kind: 'text', label: 'a', inPattern: true }] } });
+  await fixButton(school).click();
+  await expect.element(page.getByText(/It is in a synced pattern/)).toBeVisible();
+});
+
+test('only who may edit emails can fix a link', async () => {
+  open({ may: (permission) => permission !== 'emails.edit' });
+  await expect.element(page.getByRole('rowheader', { name: school })).toBeVisible();
+  expect(fixButton(school).query()).toBeNull();
 });

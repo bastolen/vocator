@@ -29,7 +29,7 @@ const en = {
   nothingText: 'You will see here what people did with this email.',
 
   links: 'Links',
-  noLinks: 'Nobody clicked a link yet.',
+  noLinks: 'There are no links to websites in this email.',
   link: 'Link',
   people: 'People',
   clicks: 'Clicks',
@@ -72,7 +72,7 @@ const nl: typeof en = {
   nothingText: 'Je ziet hier wat mensen met deze e-mail deden.',
 
   links: 'Links',
-  noLinks: 'Nog niemand heeft op een link geklikt.',
+  noLinks: 'Er staan geen links naar websites in deze e-mail.',
   link: 'Link',
   people: 'Mensen',
   clicks: 'Klikken',

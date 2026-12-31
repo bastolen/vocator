@@ -108,6 +108,27 @@ It runs about ten seconds after a person clicked a link, when it is clear that i
 [checks links](../use/emails.md#clicks). `link` still has the merge tags in it, so it is the same for everyone. When
 Vocator stops in those ten seconds, it does not run for that click.
 
+When someone [fixed the link](#fix-a-link) before the click, `opened` is the address that it went to. `link` is always the
+one in the email.
+
+## Fix a link
+
+```ts title="src/server.ts"
+const { fixed, inPattern } = await fixEmailLink({
+  emailId,
+  link: 'https://example.com/old',
+  address: 'https://example.com/new',
+  userId: request.user.id,
+});
+```
+
+It does the same as [**Fix link**](../use/emails.md#fix-a-link) in the results, for every place with that address in what
+was sent. `link` is the address that it opens now. `fixed` says how many places changed, and `inPattern` how many stayed
+the same because they are in a synced pattern. To undo it, call it with the two addresses the other way around.
+
+The activity log says who did it: the colleague of `userId`, or your plugin without one. Call it after your transaction.
+It throws an error for an address that is wrong, or with a merge tag that is not in the email.
+
 ## Do something after a bounce
 
 ```ts title="src/server.ts"

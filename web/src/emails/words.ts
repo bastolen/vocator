@@ -40,6 +40,7 @@ const en = {
   templateSaved: (name: string) => `${name} is saved as a template`,
   deleteEmail: 'Delete email',
   deleteText: 'The draft and every version go away. This cannot be undone.',
+  deleteFixes: 'Links that you fixed in sent emails open their old address again.',
 
   // The draft and its versions
   parts: 'Parts of this email',
@@ -538,6 +539,7 @@ const nl: typeof en = {
   templateSaved: (name) => `${name} is opgeslagen als template`,
   deleteEmail: 'E-mail verwijderen',
   deleteText: 'Het concept en alle versies verdwijnen. Je kunt dit niet ongedaan maken.',
+  deleteFixes: 'Links die je in verstuurde e-mails hebt hersteld, openen weer hun oude adres.',
 
   parts: 'Onderdelen van deze e-mail',
   details: 'Gegevens',

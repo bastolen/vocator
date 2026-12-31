@@ -902,6 +902,8 @@ export interface ClickedEmail {
   broadcastId?: string;
   /** The address with the merge tags still in it, so it is the same for everyone. */
   link: string;
+  /** The address that it opened, when someone fixed the link before this click. */
+  opened?: string;
   at: Date;
 }
 
@@ -988,6 +990,14 @@ export interface SendEmailResult {
    */
   status: 'waiting' | 'sending' | 'sent' | 'failed' | 'held' | 'unclear';
   problem?: string;
+}
+
+/** How many places of a link in an email got another address. */
+export interface FixedLink {
+  /** None when the link is not in the email, or when it had this address already. */
+  fixed: number;
+  /** Places in a synced pattern, which stay as they are. */
+  inPattern: number;
 }
 
 /** Gives the values of a source of merge tags for one contact, by the name of the field. */
@@ -1285,6 +1295,20 @@ export interface PluginContext {
     key: string,
     check: (email: EmailToCheck) => EmailWarning | undefined | Promise<EmailWarning | undefined>,
   ): void;
+  /**
+   * Gives a link another address in what was already sent of an email, everywhere it is in there. It works
+   * right away, for every link that goes through Vocator to count clicks. Do the same with the old address
+   * to take it back. It throws an error for an address that is wrong. Call it after your transaction.
+   */
+  fixEmailLink(link: {
+    emailId: string;
+    /** The address that it opens now, with the merge tags in it, such as `link` of `ClickedEmail`. */
+    link: string;
+    /** It can only have merge tags that are in the email already. */
+    address: string;
+    /** The colleague who did it: `request.user.id`. Without it, it was the plugin. */
+    userId?: string;
+  }): Promise<FixedLink>;
   /** Runs after an email to a contact went out. An error in it changes nothing for the email. */
   whenEmailSent(run: (email: SentEmail) => Promise<unknown>): void;
   /**

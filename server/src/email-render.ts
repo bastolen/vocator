@@ -857,6 +857,25 @@ export const fillHtml = (
 export const asTag: FillField = ({ field, fallback }) =>
   `{{${nowCalled(field)}${fallback && `|${fallback}`}}}`;
 
+/** An address that someone wrote, with its merge tags as places. */
+export function piecesOf(address: string): Pieces {
+  // Every third one is what comes before a tag. The others are its field and its fallback.
+  const parts = address.split(fieldInText);
+  return parts.flatMap((part, index): Pieces => {
+    if (index % 3 === 0) {
+      return part ? [part] : [];
+    }
+    const fallback = (parts[index + 1] ?? '').trim();
+    return index % 3 === 1 ? [{ field: part, fallback }] : [];
+  });
+}
+
+/**
+ * The name of a link: its address with the merge tags. It is the same for everyone who got the email,
+ * so it never has the value of a field in it.
+ */
+export const linkName = ({ address }: Pick<WebLink, 'address'>) => fill(address, asTag);
+
 /** All links to websites in it, each number once. */
 export const linksIn = ({ html, plain }: { html: Pieces; plain: Pieces }): WebLink[] =>
   [...html, ...plain].filter((piece) => typeof piece === 'object' && 'address' in piece);
@@ -891,7 +910,7 @@ const names: Record<string, string> = {
   nbsp: ' ',
 };
 /** The opposite of `escape`. */
-const decode = (text: string) =>
+export const decode = (text: string) =>
   text.replace(/&(?:#(\d{1,7})|#x([\da-f]{1,6})|(\w{2,6}));/gi, (all, number, hex, name) => {
     if (name) {
       return names[name] ?? all;

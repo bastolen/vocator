@@ -678,8 +678,10 @@ You need the permission **View** for emails. The list of people only has the con
 
 ### Clicks
 
-A link to a website goes through your Vocator, which counts the click and sends the person on. With a merge tag in the
-address, the results show the tag and not what was filled in.
+A link to a website goes through your Vocator, which counts the click and sends the person on. **Links** has every
+link in what was sent, also the ones that nobody clicked. A link that is in the email twice is one row. With a merge tag
+in the address, the results show the tag and not what was filled in. The same link with another
+[default](#when-it-is-empty) is a row of its own.
 
 These do not count:
 
@@ -691,6 +693,31 @@ These do not count:
 
 Untick **Follow clicks** under **Advanced** in the [details](#details-of-an-email) to have links go straight to the
 website.
+
+### Fix a link
+
+Did you send an email with a wrong link? Choose **Fix link** in its row under **Links**, and fill in the right address. It
+works right away for everyone who clicks the link, also in emails that arrived weeks ago and in the rest of a broadcast
+that is still being sent. A later version of the email keeps the fix where the same place still has the old address.
+
+- **More than one place.** When the address is in the email more than once, choose where to fix it, such as a button or a
+  picture. All places are ticked at the start. When you leave some out, the list gets two rows.
+- **The new address** is a web page, or one of your own landing pages. It can have the merge tags that are in the email
+  already. Vocator adds the [UTM tags](#utm-tags) as before.
+- **The numbers.** The row then shows how many people clicked the new and the old address, and the total. Someone who
+  clicked both counts once in the total.
+- **Undo a fix** with the same button. The old address is filled in already.
+
+A fix counts for this email only, and not for copies of it. The draft keeps the old address, so change it there too. In
+the timeline of a contact, a click shows the address that it opened: the new one after the fix, and the old one before
+it. Every fix is in the [activity log](activity.md).
+
+You need the permission **Edit** for emails. You cannot fix:
+
+- links in emails that were sent with **Follow clicks** off, because they go straight to the website
+- links in a synced [pattern](patterns.md)
+- email addresses and phone numbers
+- the links to unsubscribe and to view the email in the browser
 
 ### Opens
 
@@ -715,7 +742,7 @@ Some inboxes, such as Gmail, load the pictures themselves. Then nobody knows the
 
 The menu with the three dots has **Make a copy** and **Delete**. A copy starts with the draft and has no
 versions. You choose its [kind](#marketing-or-service) again. When you delete an email, all its versions go too. You cannot undo that. What contacts already got stays
-in their timeline.
+in their timeline. Links that you [fixed](#fix-a-link) open their old address again.
 
 You cannot delete an email while a [segment](segments.md#emails) has a rule about it, or while a live campaign uses it. Vocator shows
 which segments.

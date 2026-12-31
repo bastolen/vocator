@@ -66,6 +66,7 @@ import { checkFew, checkSomeContacts, type PluginWays, type Way } from './duplic
 import { createEmailClicks } from './email-clicks.ts';
 import { openFollowing } from './email-following.ts';
 import { openLimit } from './email-limit.ts';
+import { emailLinksRouter, fixLink } from './email-links.ts';
 import { createPacer, openPace } from './email-pace.ts';
 import { emailRequestsRouter, ownEmailRequestRouter } from './email-requests.ts';
 import { emailResultsRouter } from './email-results.ts';
@@ -490,6 +491,7 @@ export async function createApp({
     }),
   );
   api.use('/emails', emailResultsRouter({ db, allow, timeZone: zone }));
+  api.use('/emails', emailLinksRouter({ db, allow, maker }));
   const pacer = createPacer(db, pace.current);
   const sending = createSending({
     ...{ db, maker, pageSite, mail, timeZone: zone, currentLine, pacer, bounces },
@@ -740,6 +742,19 @@ export async function createApp({
               once: own,
             });
             return { id: sent.id, status, ...(sent.problem && { problem: sent.problem }) };
+          },
+          async fixEmailLink({ emailId, link, address, userId }) {
+            const user =
+              userId &&
+              (await db
+                .selectFrom('users')
+                .select('name')
+                .where('id', '=', userId)
+                .executeTakeFirst());
+            return fixLink(db, maker, {
+              ...{ id: emailId, which: { now: link }, address: address.trim() },
+              by: { userId, name: user ? user.name : title, plugin: title },
+            });
           },
           holdBackEmails(check) {
             holds.push(async (db, email) => {

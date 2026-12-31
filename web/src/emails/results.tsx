@@ -1,5 +1,5 @@
 import { ArrowRightIcon, ChartLineIcon } from '@phosphor-icons/react';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
 
 import { useApi, useUser } from '@vocator/plugin-kit/screen';
@@ -27,10 +27,13 @@ import type {
   EmailPerson,
   EmailResults,
 } from '../../../server/src/email-results.ts';
+import { isolate } from '../activity-sentence.ts';
 import { sentWords } from '../contacts/sent-words.ts';
 import { sure } from '../sure.ts';
 import { useSteady } from '../use-steady.ts';
 import type { Email } from './draft.ts';
+import { fixLinkWords } from './fix-link-words.ts';
+import { FixLink } from './fix-link.tsx';
 import { resultWords } from './results-words.ts';
 import { useTitle } from './send.tsx';
 import type { Broadcast } from './use-broadcasts.ts';
@@ -90,10 +93,10 @@ export function Results({ email }: { email: Email }) {
   }
   return (
     <Numbers email={email}>
-      {({ links, numbers }) => (
+      {({ links, numbers }, reload) => (
         <>
           <Section title={text.links}>
-            <Links links={links} />
+            <Links email={email} links={links} onFixed={reload} />
           </Section>
           {may('contacts.view') && <People email={email} numbers={numbers} />}
         </>
@@ -110,7 +113,7 @@ function Numbers({
   email: Email;
   /** Leads to the other results, which are not here. */
   brief?: boolean;
-  children?: (results: EmailResults) => ReactNode;
+  children?: (results: EmailResults, reload: () => void) => ReactNode;
 }) {
   const text = useWords(resultWords);
   const titleOf = useTitle();
@@ -180,7 +183,7 @@ function Numbers({
           )}
         </Content>
       </Section>
-      {answer.data && children?.(answer.data)}
+      {answer.data && children?.(answer.data, answer.reload)}
     </Stack>
   );
 }
@@ -309,36 +312,98 @@ function Graph({ results, broadcasts }: { results: EmailResults; broadcasts: Bro
   );
 }
 
-function Links({ links }: { links: EmailLink[] }) {
+function Links({
+  email,
+  links,
+  onFixed,
+}: {
+  email: Email;
+  links: EmailLink[];
+  onFixed: () => void;
+}) {
   const text = useWords(resultWords);
+  const fixing = useWords(fixLinkWords);
   const { number } = useLanguage();
+  const { may } = useUser();
+  const [chosen, setChosen] = useState<EmailLink>();
   if (!links.length) {
     return <p className="text-text-muted">{text.noLinks}</p>;
   }
+  const count = ({ counted }: EmailLink, value: number) =>
+    counted ? number(value) : <span className="text-text-muted">{text.notCounted}</span>;
+  const columns: Column<EmailLink>[] = [
+    {
+      ...{ id: 'link', title: text.link, width: '58%' },
+      cell: (link) => <LinkCell link={link} />,
+    },
+    {
+      ...{ id: 'people', title: text.people, align: 'right' },
+      cell: (link) => count(link, link.people),
+    },
+    {
+      ...{ id: 'clicks', title: text.clicks, align: 'right', hideOnPhone: true },
+      cell: (link) => count(link, link.clicks),
+    },
+    ...(may('emails.edit')
+      ? [
+          {
+            ...{ id: 'fix', title: fixing.fix, hideTitle: true, align: 'right' as const },
+            cell: (link: EmailLink) => (
+              <Button
+                kind="second"
+                size="small"
+                aria-label={fixing.fixThis(isolate(link.now))}
+                onClick={() => setChosen(link)}
+              >
+                {fixing.fix}
+              </Button>
+            ),
+          },
+        ]
+      : []),
+  ];
   return (
-    <Table
-      label={text.links}
-      rows={links}
-      rowId={({ link }) => link}
-      columns={[
-        {
-          ...{ id: 'link', title: text.link, width: '64%' },
-          cell: ({ link }) => (
-            <bdi dir="ltr" className="wrap-anywhere">
-              {link}
-            </bdi>
-          ),
-        },
-        {
-          ...{ id: 'people', title: text.people, align: 'right' },
-          cell: ({ people }) => number(people),
-        },
-        {
-          ...{ id: 'clicks', title: text.clicks, align: 'right', hideOnPhone: true },
-          cell: ({ clicks }) => number(clicks),
-        },
-      ]}
-    />
+    <>
+      <Table
+        label={text.links}
+        rows={links}
+        rowId={({ link, now }) => JSON.stringify([link, now])}
+        columns={columns}
+      />
+      {chosen && (
+        <FixLink
+          emailId={email.id}
+          link={chosen}
+          onClose={() => setChosen(undefined)}
+          onFixed={onFixed}
+        />
+      )}
+    </>
+  );
+}
+
+/** The address of a link. After a fix, also the old one, with the numbers of each. */
+function LinkCell({ link: { now, addresses } }: { link: EmailLink }) {
+  const text = useWords(fixLinkWords);
+  const { number } = useLanguage();
+  const address = (link: string) => (
+    <bdi dir="ltr" className="wrap-anywhere">
+      {link}
+    </bdi>
+  );
+  return (
+    <>
+      {address(now)}
+      {addresses.map(({ address: one, people, clicks }) => (
+        <div key={one} className="text-small text-text-muted">
+          {one !== now && <p>{address(one)}</p>}
+          <p>
+            {one === now ? text.newLink : text.oldLink}:{' '}
+            {text.numbers(people, number(people), clicks, number(clicks))}
+          </p>
+        </div>
+      ))}
+    </>
   );
 }
 

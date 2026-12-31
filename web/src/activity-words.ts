@@ -83,6 +83,9 @@ const en = {
     oldKeyStays: 'The old key works for 24 more hours',
     access: 'Connects with',
     returnAddresses: 'Return addresses',
+    link: 'Address',
+    places: 'Places in the email',
+    plugin: 'Plugin',
   } as Record<string, string>,
   /** What someone used besides their password. */
   steps: { app: 'authenticator app', email: 'code by email', backup: 'backup code' } as Record<
@@ -271,6 +274,10 @@ const en = {
     'email.sent': {
       label: 'Email sent to a contact',
       sentence: (who, what) => `${who} sent the email ${what} to a contact`,
+    },
+    'email.link-fixed': {
+      label: 'Link in a sent email fixed',
+      sentence: (who, what) => `${who} fixed a link in the sent email ${what}`,
     },
     'email.deleted': {
       label: 'Email deleted',
@@ -940,6 +947,9 @@ const nl: typeof en = {
     oldKeyStays: 'De oude sleutel werkt nog 24 uur',
     access: 'Koppelt met',
     returnAddresses: 'Adressen om naar terug te gaan',
+    link: 'Adres',
+    places: 'Plekken in de e-mail',
+    plugin: 'Plugin',
   },
   steps: { app: 'authenticator-app', email: 'code per e-mail', backup: 'back-upcode' },
   groups: {
@@ -1144,6 +1154,10 @@ const nl: typeof en = {
     'email.sent': {
       label: 'E-mail verstuurd naar een contact',
       sentence: (who, what) => `${who} heeft de e-mail ${what} naar een contact verstuurd`,
+    },
+    'email.link-fixed': {
+      label: 'Link in een verstuurde e-mail hersteld',
+      sentence: (who, what) => `${who} heeft een link in de verstuurde e-mail ${what} hersteld`,
     },
     'email.deleted': {
       label: 'E-mail verwijderd',

@@ -12,10 +12,10 @@ import type { Devices } from './devices.ts';
 import { usualPatience, type OpensWay } from './email-following.ts';
 import {
   addressOf,
-  asTag,
   escape,
-  fill,
+  linkName,
   linksIn,
+  piecesOf,
   type Pieces,
   type WebLink,
 } from './email-render.ts';
@@ -38,6 +38,8 @@ declare module '@vocator/plugin-kit/server' {
       at: Generated<Date>;
       automatic: Generated<boolean>;
       deviceId: string | null;
+      /** The address that it opened, when someone fixed the link before. */
+      opened: string | null;
     };
     /** How many people opened an email for the first time, for every hour. */
     emailOpens: { emailId: string; broadcastId: string | null; hour: Date; opens: number };
@@ -107,6 +109,14 @@ interface Options {
   patience?: number;
 }
 
+interface Clicked {
+  id: string;
+  number: number;
+  link: string;
+  /** The address that a colleague gave the link. */
+  fixed?: string;
+}
+
 type Told = (click: ClickedEmail) => Promise<unknown>;
 
 /**
@@ -166,32 +176,43 @@ export function createEmailClicks({
     await quietly(() => clicked(found, request));
   });
 
-  /** The link in what this person got. Only an address that is in the email comes out. */
+  /**
+   * The link in what this person got. Only an address that is in the email comes out, or the one that a
+   * colleague put in its place.
+   */
   async function find(code: string, number: number) {
     const row = await db
       .selectFrom('sentEmails')
       .innerJoin('emailHtml', 'emailHtml.id', 'htmlId')
+      .leftJoin('emailLinkFixes as fix', (join) =>
+        join
+          .onRef('fix.emailId', '=', 'sentEmails.emailId')
+          .onRef('fix.htmlId', '=', 'emailHtml.id')
+          .on('fix.number', '=', number),
+      )
       .select(['sentEmails.id', 'followsClicks', 'filled', 'html', 'plain', 'pageCode'])
-      .select('contactId')
+      .select(['contactId', 'fix.address as fixed'])
       .where('code', '=', code)
       .executeTakeFirst();
     const link = row && linksIn(row).find((link) => link.number === number);
     if (!link) {
       return;
     }
-    const written = addressOf(link, row.filled);
+    const { fixed } = row;
+    const now = fixed === null ? link : { ...link, address: piecesOf(fixed) };
+    const written = addressOf(now, row.filled);
     if (!URL.canParse(written)) {
       return;
     }
     const address = await toPersonalPage(db, pageSite, written, row.pageCode);
     const { id, followsClicks, contactId } = row;
-    return { id, followsClicks, contactId, number, address, link: nameOf(link) };
+    return {
+      ...{ id, followsClicks, contactId, number, address, link: linkName(link) },
+      ...(fixed !== null && { fixed }),
+    };
   }
 
-  async function clicked(
-    { id: sentId, number, link }: { id: string; number: number; link: string },
-    request: Request,
-  ) {
+  async function clicked({ id: sentId, number, link, fixed }: Clicked, request: Request) {
     const isProgram = !isPerson(request);
     const click = await db.transaction().execute(async (transaction) => {
       // Clicks on the same email wait for each other, so they always see the ones before.
@@ -235,11 +256,14 @@ export function createEmailClicks({
         : await devices.save(transaction, sent.contactId, request);
       const { id } = await transaction
         .insertInto('emailClicks')
-        .values({ sentId, number, link, automatic, deviceId: device, at: sql`clock_timestamp()` })
+        .values({
+          ...{ sentId, number, link, automatic, deviceId: device, opened: fixed },
+          at: sql`clock_timestamp()`,
+        })
         .returning('id')
         .executeTakeFirstOrThrow();
       if (!automatic) {
-        await tellTimeline(transaction, sentId, { click: { id, link }, device });
+        await tellTimeline(transaction, sentId, { click: { id, link: fixed ?? link }, device });
         return id;
       }
       // The ones just before it were the same program.
@@ -276,13 +300,14 @@ export function createEmailClicks({
       .selectFrom('emailClicks')
       .innerJoin('sentEmails', 'sentEmails.id', 'sentId')
       .select(['sentId', 'contactId', 'emailId', 'name', 'version', 'broadcastId', 'at', 'link'])
+      .select('opened')
       .where('emailClicks.id', '=', clickId)
       .where('automatic', '=', false)
       .executeTakeFirst();
     if (!click) {
       return;
     }
-    const { sentId, contactId, emailId, name, version, broadcastId, at, link } = click;
+    const { sentId, contactId, emailId, name, version, broadcastId, at, link, opened } = click;
     if (isCode(openCode)) {
       await openedInTotals(openCode);
     } else {
@@ -292,6 +317,7 @@ export function createEmailClicks({
     const told: ClickedEmail = {
       ...{ id: sentId, contactId, emailId, name, version, link, at },
       ...(broadcastId && { broadcastId }),
+      ...(opened !== null && { opened }),
     };
     for (const tell of listeners) {
       await tell(told).catch((error) => console.error('Something after a click failed.', error));
@@ -348,11 +374,8 @@ export function createEmailClicks({
   };
 }
 
-/** The same for everyone who got it, so it never has the value of a field in it. */
-const nameOf = ({ address }: WebLink) => fill(address, asTag);
-
 /** Every address in an email once, as clicks on it are stored. */
-export const linkNames = (made: Finished) => [...new Set(linksIn(made).map(nameOf))];
+export const linkNames = (made: Finished) => [...new Set(linksIn(made).map(linkName))];
 
 const countOpen = (
   db: Kysely<Database>,
