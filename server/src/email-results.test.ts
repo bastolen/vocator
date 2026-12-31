@@ -129,7 +129,7 @@ async function resultsOf(id: string, query = '', from = admin) {
 }
 /** A link that nobody fixed, in the results. */
 const row = (index: number, times = 0) => ({
-  ...{ link: links[index], now: links[index], people: times, clicks: times },
+  ...{ now: links[index], people: times, clicks: times },
   ...{ counted: true, addresses: [] },
 });
 const timeline = async (contactId: string) =>
@@ -388,7 +388,7 @@ test('the value of a sensitive field is nowhere in the results or the timeline',
   await open(sure(followed[2]));
   await settled();
   const { links: clicked } = await resultsOf(email);
-  expect(sure(clicked[0]).link).toBe(links[2]);
+  expect(sure(clicked[0]).now).toBe(links[2]);
   expect(JSON.stringify(await timeline(contact))).not.toMatch(/a.{1,3}secret/);
 });
 

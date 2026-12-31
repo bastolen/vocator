@@ -425,7 +425,7 @@ export function patternsRouter({ db, allow, maker }: Options) {
         .where('id', '=', id)
         .execute();
       await keepPatternPictures(transaction, id, content);
-      const emails = synced ? await renew(transaction, id, maker) : 0;
+      const emails = synced ? await renewEmails(transaction, id, maker) : 0;
       const pages = synced ? await renewPages(transaction, id, maker.plugins) : 0;
       const details = { ...(emails && { emails }), ...(pages && { pages }) };
       await write(transaction, request, 'pattern.published', { id, name: pattern.name }, details);
@@ -518,7 +518,7 @@ export function patternsRouter({ db, allow, maker }: Options) {
 }
 
 /** Makes the published emails with this pattern again. Gives how many have other HTML now. */
-async function renew(transaction: Kysely<Database>, id: string, maker: Maker) {
+export async function renewEmails(transaction: Kysely<Database>, id: string, maker: Maker) {
   const place = JSON.stringify([{ type: 'pattern', pattern: id }]);
   const { rows: drafts } = await sql<{ content: Content }>`
     select draft as content from emails
@@ -569,11 +569,11 @@ interface Use {
   number: number | null;
   pattern: string;
 }
-const isEmail = ({ kind }: Use) => kind === 'draft' || kind === 'version';
-const isPage = ({ kind }: Use) => kind === 'page' || kind === 'live-page';
+export const isEmail = ({ kind }: Use) => kind === 'draft' || kind === 'version';
+export const isPage = ({ kind }: Use) => kind === 'page' || kind === 'live-page';
 
 /** The synced patterns that something uses, or only one of them. Code does not follow a pattern. */
-async function findUses(db: Kysely<Database>, id?: string) {
+export async function findUses(db: Kysely<Database>, id?: string) {
   const inside = (content: string) =>
     sql`jsonb_path_query(${sql.raw(content)}, '$.blocks[*] ? (@.type == "pattern").pattern') place`;
   const { rows } = await sql<Use>`

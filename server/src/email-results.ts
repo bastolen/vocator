@@ -70,9 +70,7 @@ export interface EmailPoint {
 }
 
 export interface EmailLink {
-  /** As it is in the email, with the merge tags still in it. */
-  link: string;
-  /** The address that it opens now. It is the same until someone fixes the link. */
+  /** The address that it opens now, with the merge tags still in it. */
   now: string;
   /** Someone who opened more than one address counts once. */
   people: number;
@@ -280,26 +278,25 @@ async function listLinks(db: Kysely<Database>, which: Which): Promise<EmailLink[
     .where('emailId', '=', which.email)
     .execute();
   const { rows: clicked } = await sql<Clicked>`
-    select link, now, opened, count(distinct sent_id)::int as people, count(*)::int as clicks
+    select now, opened, count(distinct sent_id)::int as people, count(*)::int as clicks
     from (
-      select sent_id, email_clicks.link, coalesce(fix.address, email_clicks.link) as now,
+      select sent_id, coalesce(fix.address, email_clicks.link) as now,
         coalesce(opened, email_clicks.link) as opened
       from email_clicks join sent_emails on sent_emails.id = sent_id
       left join email_link_fixes fix on fix.email_id = sent_emails.email_id
         and fix.html_id = sent_emails.html_id and fix.number = email_clicks.number
       where ${isOf(which)} and not automatic
     ) clicks
-    group by grouping sets ((link, now), (link, now, opened))
+    group by grouping sets ((now), (now, opened))
     order by people desc, clicks desc`.execute(db);
 
-  const links = new Map<string, EmailLink>();
-  const add = (link: string, now: string, counted: boolean) => {
-    const key = JSON.stringify([link, now]);
-    const known = links.get(key) ?? {
-      ...{ link, now, people: 0, clicks: 0, counted: false, addresses: [] },
+  const links = new Map<string, EmailLink & { written: Set<string> }>();
+  const add = (now: string, counted: boolean) => {
+    const known = links.get(now) ?? {
+      ...{ now, people: 0, clicks: 0, counted: false, addresses: [], written: new Set() },
     };
     const next = { ...known, counted: known.counted || counted };
-    links.set(key, next);
+    links.set(now, next);
     return next;
   };
   for (const { id, followed, ...html } of made) {
@@ -308,11 +305,11 @@ async function listLinks(db: Kysely<Database>, which: Which): Promise<EmailLink[
     );
     for (const found of linksIn(html)) {
       const link = linkName(found);
-      add(link, fixed.get(found.number) ?? link, followed);
+      add(fixed.get(found.number) ?? link, followed).written.add(link);
     }
   }
-  for (const { link, now, opened, people, clicks } of clicked) {
-    const row = add(link, now, true);
+  for (const { now, opened, people, clicks } of clicked) {
+    const row = add(now, true);
     if (opened === null) {
       Object.assign(row, { people, clicks });
     } else {
@@ -320,11 +317,10 @@ async function listLinks(db: Kysely<Database>, which: Which): Promise<EmailLink[
     }
   }
   return [...links.values()]
-    .map((link) => ({ ...link, addresses: withBoth(link) }))
+    .map(({ written, ...link }) => ({ ...link, addresses: withOld(link, written) }))
     .toSorted((one, other) => other.people - one.people || other.clicks - one.clicks);
 }
 interface Clicked {
-  link: string;
   now: string;
   /** Empty in the row with the total. */
   opened: string | null;
@@ -332,12 +328,21 @@ interface Clicked {
   clicks: number;
 }
 
-/** The address of now first, and always the one in the email, also when nobody opened them. */
-function withBoth({ link, now, addresses }: EmailLink) {
+/**
+ * The address of now first, and then the old ones. After a fix, the old one is there too when nobody
+ * opened it, but not any more after the way back. The last one of `written` was the first in the email.
+ */
+function withOld({ now, addresses }: Pick<EmailLink, 'now' | 'addresses'>, written: Set<string>) {
   const zero = { people: 0, clicks: 0 };
   const find = (address: string) =>
     addresses.find((one) => one.address === address) ?? { address, ...zero };
-  const others = addresses.filter(({ address }) => address !== now && address !== link);
-  const all = [find(now), ...others, ...(link === now ? [] : [find(link)])];
+  const others = addresses.filter(({ address }) => address !== now);
+  const unopened =
+    [...written].at(-1) === now
+      ? []
+      : [...written].filter(
+          (link) => link !== now && !others.some(({ address }) => address === link),
+        );
+  const all = [find(now), ...others, ...unopened.map(find)];
   return all.length > 1 ? all : [];
 }

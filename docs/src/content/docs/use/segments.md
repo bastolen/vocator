@@ -49,7 +49,7 @@ sent them. Such a rule says:
 - **Which emails**: any email, any marketing email, any service email, or one or more emails that you choose.
 - **Which link**, only for **Clicked in an email**: any link, a link from a list, or a link with a text in its address,
   such as `/courses/ceramics`. The list has the links in the newest version of the emails that you chose. Capitals make
-  no difference in the text.
+  no difference in the text. A link that someone [fixed](emails.md#fix-a-link) counts with its old and its new address.
 - **How many**: at least, at most or exactly a number of emails, or never.
 - **When** it was: at any time, or in a period such as **in the last** 90 days.
 

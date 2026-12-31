@@ -52,8 +52,9 @@ sidebar:
   counts everything for the screens.
 - **Links that were fixed.** Finished HTML never changes, so `email_link_fixes` has the new address for each email and
   place, and a click looks there first. `email-links.ts` saves a fix, `link-places.ts` finds the places of a link, and
-  `link-fixes.ts` takes fixes along to new finished HTML. `pattern-links.ts` finds out which links are in a synced
-  pattern.
+  `link-fixes.ts` takes fixes along to new finished HTML. `link-content.ts` changes the address in the live version and
+  the draft. `pattern-links.ts` finds out which links are in a synced pattern, and `pattern-fixes.ts` changes them
+  everywhere.
 - **Bounces.** `mail-reports.ts` takes the reports of mail services under `/webhooks/mail`, and `bounces.ts` decides what
   they change. The mail provider reads them, such as `ses.ts` with `sns.ts` for the signature of Amazon. Everything finds
   its email with `service_id`, which is the id in `mail_services` and the id that the service gave.

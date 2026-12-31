@@ -254,7 +254,7 @@ async function open({
     }
     if (String(path).includes('/campaigns/followed/')) {
       const links = ['https://school.example', 'https://school.example/pottery'];
-      return Response.json({ links, clicks: true, opens: 'person' });
+      return Response.json({ links, former: {}, clicks: true, opens: 'person' });
     }
     if (String(path).endsWith('/event')) {
       if (request?.body) {

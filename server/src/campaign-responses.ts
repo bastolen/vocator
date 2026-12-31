@@ -7,11 +7,14 @@ import type { CampaignStep, Did, EmailSettings } from './campaign-content.ts';
 import { linkNames } from './email-clicks.ts';
 import { followingOf, type OpensWay } from './email-following.ts';
 import { findHtml } from './finished-html.ts';
+import { formerLinks } from './link-fixes.ts';
 
 /** What a campaign can know about an email that is published. */
 export interface FollowedEmail {
   /** Each address once, as in the email. */
   links: string[];
+  /** Addresses that a link had before someone fixed it, with the one of now. They count together. */
+  former: Record<string, string>;
   /** Whether clicks count. */
   clicks: boolean;
   /** Only `person` says who opened it. */
@@ -34,7 +37,8 @@ export async function readFollowed(
     return;
   }
   const links = linkNames(await findHtml(db, newest.id));
-  return { links, ...followingOf(newest.content, settings) };
+  const former = await formerLinks(db, emailId);
+  return { links, former, ...followingOf(newest.content, settings) };
 }
 
 const isolate = (name: string) => `\u2068${name}\u2069`;
@@ -89,7 +93,7 @@ export async function responseProblems(
     }
     if (!link) {
       problems.push(say('Choose a link.', 'Kies een link.'));
-    } else if (!about.links.includes(link)) {
+    } else if (!about.links.includes(link) && !about.links.includes(about.former[link] ?? '')) {
       problems.push(
         say(
           `The link ${isolate(link)} is not in the email any more. Choose another one.`,

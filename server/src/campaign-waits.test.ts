@@ -442,7 +442,7 @@ test('says what is missing or does not work', async () => {
     ['until: The plugin \u2068Shop\u2069 is not there.'],
   );
   expect(await answer(admin(`${path}/followed/${person}`))).toEqual({
-    ...{ links: [site, `${site}/all`], clicks: true, opens: 'person' },
+    ...{ links: [site, `${site}/all`], former: {}, clicks: true, opens: 'person' },
   });
 });
 

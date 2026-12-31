@@ -708,16 +708,33 @@ that is still being sent. A later version of the email keeps the fix where the s
   clicked both counts once in the total.
 - **Undo a fix** with the same button. The old address is filled in already.
 
-A fix counts for this email only, and not for copies of it. The draft keeps the old address, so change it there too. In
-the timeline of a contact, a click shows the address that it opened: the new one after the fix, and the old one before
-it. Every fix is in the [activity log](activity.md).
+New emails get the new address too. Vocator publishes the live email again with only that link changed, as a new
+[version](#publish-a-version) with the note **Link fixed**. A draft without other changes stays the same as the live email. When
+the draft has other changes, Vocator asks whether to change the link there too. The other changes stay unpublished.
+
+[Segments](segments.md) and [campaigns](campaigns.md) that look at this link count clicks on the old and the new address.
+
+A fix counts for this email only, and not for copies of it. In the timeline of a contact, a click shows the address that
+it opened: the new one after the fix, and the old one before it. Every fix is in the [activity log](activity.md).
 
 You need the permission **Edit** for emails. You cannot fix:
 
-- links in emails that were sent with **Follow clicks** off, because they go straight to the website
-- links in a synced [pattern](patterns.md)
+- links in emails that were sent with **Follow clicks** off, because they go straight to the website. New emails can still
+  get the new address
 - email addresses and phone numbers
 - the links to unsubscribe and to view the email in the browser
+
+#### In a synced pattern
+
+A link in a synced [pattern](patterns.md) changes everywhere that the pattern is. Vocator first shows which other emails and
+landing pages change with it. When you agree:
+
+- the pattern gets the new address and is published, with nothing else changed
+- all emails and landing pages with the pattern follow, and the emails keep their version number
+- the link also works in what was sent of those emails already
+
+When the draft of the pattern has other changes, Vocator asks whether to change the link there too. With **Cancel**, nothing
+changes. You also need the permission **Edit** for patterns, and for landing pages when a published one changes.
 
 ### Opens
 

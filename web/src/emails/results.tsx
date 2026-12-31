@@ -17,6 +17,7 @@ import {
   Stack,
   Table,
   TextLink,
+  toast,
   useLanguage,
   useWords,
 } from '@vocator/ui-kit';
@@ -80,8 +81,16 @@ export function ResultsSummary({ email }: { email: Email }) {
   return <Numbers email={email} brief />;
 }
 
+interface ResultsProps {
+  email: Email;
+  /** Saves what someone just wrote in the draft. Says whether that worked. */
+  save?: () => Promise<boolean>;
+  /** After a new version, and maybe another draft. */
+  onEmailChange?: () => void;
+}
+
 /** Everything that people did with an email. */
-export function Results({ email }: { email: Email }) {
+export function Results({ email, ...draft }: ResultsProps) {
   const text = useWords(resultWords);
   const { may } = useUser();
   if (!email.wasSent) {
@@ -96,7 +105,7 @@ export function Results({ email }: { email: Email }) {
       {({ links, numbers }, reload) => (
         <>
           <Section title={text.links}>
-            <Links email={email} links={links} onFixed={reload} />
+            <Links {...draft} email={email} links={links} onFixed={reload} />
           </Section>
           {may('contacts.view') && <People email={email} numbers={numbers} />}
         </>
@@ -316,7 +325,9 @@ function Links({
   email,
   links,
   onFixed,
-}: {
+  save,
+  onEmailChange,
+}: Omit<ResultsProps, 'email'> & {
   email: Email;
   links: EmailLink[];
   onFixed: () => void;
@@ -326,6 +337,13 @@ function Links({
   const { number } = useLanguage();
   const { may } = useUser();
   const [chosen, setChosen] = useState<EmailLink>();
+  /** What someone just wrote in the draft counts too, and could not be saved any more after the fix. */
+  async function fix(link: EmailLink) {
+    if (save && !(await save())) {
+      return void toast({ kind: 'failed', title: fixing.notSaved });
+    }
+    setChosen(link);
+  }
   if (!links.length) {
     return <p className="text-text-muted">{text.noLinks}</p>;
   }
@@ -353,7 +371,7 @@ function Links({
                 kind="second"
                 size="small"
                 aria-label={fixing.fixThis(isolate(link.now))}
-                onClick={() => setChosen(link)}
+                onClick={() => void fix(link)}
               >
                 {fixing.fix}
               </Button>
@@ -364,18 +382,16 @@ function Links({
   ];
   return (
     <>
-      <Table
-        label={text.links}
-        rows={links}
-        rowId={({ link, now }) => JSON.stringify([link, now])}
-        columns={columns}
-      />
+      <Table label={text.links} rows={links} rowId={({ now }) => now} columns={columns} />
       {chosen && (
         <FixLink
           emailId={email.id}
           link={chosen}
           onClose={() => setChosen(undefined)}
-          onFixed={onFixed}
+          onFixed={() => {
+            onFixed();
+            onEmailChange?.();
+          }}
         />
       )}
     </>

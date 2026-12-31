@@ -123,7 +123,8 @@ const { fixed, inPattern } = await fixEmailLink({
 ```
 
 It does the same as [**Fix link**](../use/emails.md#fix-a-link) in the results, for every place with that address in what
-was sent. `link` is the address that it opens now. `fixed` says how many places changed, and `inPattern` how many stayed
+was sent, and in the live email. A draft with other changes only gets the new address with `draft: true`. `link` is the
+address that it opens now. `fixed` says how many places changed, and `inPattern` how many stayed
 the same because they are in a synced pattern. To undo it, call it with the two addresses the other way around.
 
 The activity log says who did it: the colleague of `userId`, or your plugin without one. Call it after your transaction.

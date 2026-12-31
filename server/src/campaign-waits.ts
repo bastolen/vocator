@@ -15,6 +15,7 @@ import {
 import { allSteps } from './campaign-paths.ts';
 import type { StepResult } from './campaign-runs.ts';
 import { momentOf } from './campaign-time.ts';
+import { anyAddress } from './link-fixes.ts';
 import {
   campaignSubjects,
   readSubjects,
@@ -62,7 +63,9 @@ function didIt({ did, link }: Did): Condition {
     case 'clicked':
       return clicked();
     case 'link':
-      return clicked(sql`and link = ${link ?? ''}`);
+      return clicked(
+        sql`and ${anyAddress({ click: 'email_clicks', sent: 'sent' }, (address) => sql`${address} = ${link ?? ''}`)}`,
+      );
     case 'opened':
       // Not every mail program shows the picture, but whoever clicks has it open.
       return sql`(opened_at is not null or ${clicked()})`;

@@ -116,12 +116,14 @@ function LinkField({
     return <Notice title={text.noLinks} />;
   }
   const links = data?.links ?? [];
+  // Someone fixed the link after they chose it here.
+  const now = link && (links.includes(link) ? link : data?.former[link]);
   return (
     <ChoiceField
       label={text.link}
       placeholder={text.chooseLink}
       options={links.map((link) => ({ value: link, label: link }))}
-      value={link && links.includes(link) ? link : ''}
+      value={now && links.includes(now) ? now : ''}
       onChange={onChange}
     />
   );
