@@ -17,6 +17,8 @@ import {
   useWords,
 } from '@vocator/ui-kit';
 
+import { withCategories } from '../categories/column.tsx';
+import { useCategoryFilter } from '../categories/tools.tsx';
 import { matches } from '../emails/find.ts';
 import { emailWords } from '../emails/words.ts';
 import { useListAddress } from '../list-address.ts';
@@ -72,6 +74,7 @@ export function PagesPage() {
   const pages = useApi<{ pages: PageRow[]; publicUrl: string }>('/pages');
   const isEmpty = pages.data?.pages.length === 0;
   const { values, words: wanted, typed, type, change } = useListAddress();
+  const categories = useCategoryFilter('pages');
   const status = statuses.find((status) => status === values.get('status'));
   const given = values.get('sort') ?? '';
   const order = orders[isOrder(given) ? given : 'name'];
@@ -93,7 +96,9 @@ export function PagesPage() {
     rows
       .filter(
         (page) =>
-          (!status || statusOf(page) === status) && matches(wanted, page.name, page.address),
+          (!status || statusOf(page) === status) &&
+          categories.matches(page.id) &&
+          matches(wanted, page.name, page.address),
       )
       .toSorted((one, other) => (order.down ? -1 : 1) * compare(one, other));
 
@@ -102,6 +107,7 @@ export function PagesPage() {
       <Content
         {...pages}
         {...(isEmpty && { state: 'empty' })}
+        {...(categories.loading && { state: 'loading' })}
         empty={
           <Empty icon={BrowserIcon} title={text.none} action={make}>
             {text.noneText}
@@ -132,6 +138,7 @@ export function PagesPage() {
                     onChange={(status) => change({ status: status === 'all' ? undefined : status })}
                   />
                 </div>
+                {categories.field}
                 <p role="status" className="text-small text-text-muted">
                   {text.found(rows.length, number(rows.length))}
                 </p>
@@ -155,6 +162,7 @@ export function PagesPage() {
                             {text.viewsOf(page.views, number(page.views))}
                           </span>
                           <span className="block">{lastChange(page)}</span>
+                          {categories.tags(page.id)}
                         </>
                       }
                     />
@@ -176,40 +184,48 @@ export function PagesPage() {
                     );
                     change({ sort: next === 'name' ? undefined : next });
                   }}
-                  columns={[
-                    {
-                      ...{ id: 'name', title: text.name, width: '28%', sortable: true },
-                      cell: ({ id, name }) => (
-                        <TextLink alone to={`/pages/${id}`} className="text-[15px] text-text">
-                          <bdi>{name}</bdi>
-                        </TextLink>
-                      ),
-                    },
-                    {
-                      ...{ id: 'address', title: text.address, width: '19%' },
-                      cell: ({ address, published }) => (
-                        <PageLink url={published && `${publicUrl}/${address}`} address={address} />
-                      ),
-                    },
-                    {
-                      ...{ id: 'status', title: text.status, width: '18%' },
-                      cell: (page) => <PageStatus {...page} />,
-                    },
-                    {
-                      ...{ id: 'views', title: text.views30, width: '13%', sortable: true },
-                      cell: ({ views }) => number(views),
-                    },
-                    {
-                      ...{ id: 'changed', title: text.lastChanged, width: '16%', sortable: true },
-                      cell: (page) => <span className="text-text-muted">{lastChange(page)}</span>,
-                    },
-                    {
-                      ...{ id: 'more', title: own.actions, hideTitle: true, width: '6%' },
-                      cell: (page) => (
-                        <PageMenu page={page} onChanged={pages.reload} onDeleted={pages.reload} />
-                      ),
-                    },
-                  ]}
+                  columns={withCategories<PageRow>(
+                    [
+                      {
+                        ...{ id: 'name', title: text.name, width: '28%', sortable: true },
+                        cell: ({ id, name }) => (
+                          <TextLink alone to={`/pages/${id}`} className="text-[15px] text-text">
+                            <bdi>{name}</bdi>
+                          </TextLink>
+                        ),
+                      },
+                      {
+                        ...{ id: 'address', title: text.address, width: '19%' },
+                        cell: ({ address, published }) => (
+                          <PageLink
+                            url={published && `${publicUrl}/${address}`}
+                            address={address}
+                          />
+                        ),
+                      },
+                      {
+                        ...{ id: 'status', title: text.status, width: '18%' },
+                        cell: (page) => <PageStatus {...page} />,
+                      },
+                      {
+                        ...{ id: 'views', title: text.views30, width: '13%', sortable: true },
+                        cell: ({ views }) => number(views),
+                      },
+                      {
+                        ...{ id: 'changed', title: text.lastChanged, width: '16%', sortable: true },
+                        cell: (page) => <span className="text-text-muted">{lastChange(page)}</span>,
+                      },
+                      {
+                        ...{ id: 'more', title: own.actions, hideTitle: true, width: '6%' },
+                        cell: (page) => (
+                          <PageMenu page={page} onChanged={pages.reload} onDeleted={pages.reload} />
+                        ),
+                      },
+                    ],
+                    categories,
+                    own.categories,
+                    'changed',
+                  )}
                 />
               )}
             </div>

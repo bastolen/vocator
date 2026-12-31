@@ -3,6 +3,7 @@ import {
   CopyIcon,
   EnvelopeSimpleIcon,
   FlowArrowIcon,
+  FolderSimpleIcon,
   FunnelSimpleIcon,
   GaugeIcon,
   ListChecksIcon,
@@ -109,6 +110,9 @@ export function useMenu(plugins: Plugin[]): MenuCategory[] {
           ? [{ to: '/patterns', title: text.patterns, icon: SquaresFourIcon }]
           : []),
         ...(may('forms.view') ? [{ to: '/forms', title: text.forms, icon: ListChecksIcon }] : []),
+        ...(may('categories.view')
+          ? [{ to: '/categories', title: text.categories, icon: FolderSimpleIcon }]
+          : []),
         ...addedTo('content'),
       ],
     },

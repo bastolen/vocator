@@ -1,6 +1,7 @@
 import { useMergeFields } from '@vocator/plugin-kit/screen';
 import { Field, MergeTextField, Section, Stack, useWords, type TextPart } from '@vocator/ui-kit';
 
+import { OwnCategories } from '../categories/own-categories.tsx';
 import { useWide } from '../use-phone.ts';
 import { Advanced } from './advanced.tsx';
 import type { Content, Draft, Email } from './draft.ts';
@@ -76,6 +77,7 @@ export function Details({
             </div>
           </Stack>
         </Section>
+        <OwnCategories kind="emails" id={email.id} />
         <hr className="border-line" />
         <UtmTags
           name={name}

@@ -7,6 +7,7 @@ import { RouterProvider } from 'react-router/dom';
 import { LanguageProvider, Toasts } from '@vocator/ui-kit';
 
 import { App } from './app.tsx';
+import { CategoryToolsProvider } from './categories/tools.tsx';
 import { LoginApp } from './login/app.tsx';
 import { isWorkspace } from './session.tsx';
 import './style.css';
@@ -24,7 +25,13 @@ const router = createBrowserRouter(
       path: '*',
       element: (
         <>
-          {loggedIn ? <App /> : <LoginApp />}
+          {loggedIn ? (
+            <CategoryToolsProvider>
+              <App />
+            </CategoryToolsProvider>
+          ) : (
+            <LoginApp />
+          )}
           <Toasts />
         </>
       ),

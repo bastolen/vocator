@@ -24,6 +24,7 @@ import {
 } from '@vocator/ui-kit';
 
 import { areSame, type RuleGroup } from '../../../server/src/rules.ts';
+import { OwnCategories } from '../categories/own-categories.tsx';
 import { useNameOf } from '../contacts/use-contacts.ts';
 import { useKeepTyped } from '../form-screen.tsx';
 import { lastAddress } from '../list-address.ts';
@@ -188,7 +189,10 @@ function OneSegment({ segment, reload }: { segment: Segment; reload: () => void 
             tabs={shown.map((id) => ({ id, title: text[id] }))}
           >
             {tab === 'overview' ? (
-              <SegmentOverview {...{ segment, mayEdit }} onRules={() => goTo('rules')} />
+              <Stack gap="large">
+                <SegmentOverview {...{ segment, mayEdit }} onRules={() => goTo('rules')} />
+                <OwnCategories kind="segments" id={segment.id} />
+              </Stack>
             ) : tab === 'rules' ? (
               editor
             ) : (

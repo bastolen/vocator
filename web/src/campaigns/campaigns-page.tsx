@@ -17,6 +17,7 @@ import {
 } from '@vocator/ui-kit';
 
 import type { Shape } from '../../../server/src/campaign-paths.ts';
+import { useCategoryFilter } from '../categories/tools.tsx';
 import { matches } from '../emails/find.ts';
 import { emailWords } from '../emails/words.ts';
 import { useListAddress } from '../list-address.ts';
@@ -58,6 +59,7 @@ export function CampaignsPage() {
   const mayEdit = useUser().may('campaigns.edit');
   const campaigns = useApi<Row[]>('/campaigns');
   const { values, words: wanted, typed, type, change } = useListAddress();
+  const categories = useCategoryFilter('campaigns');
   const order: Order = orders.find((order) => order === values.get('sort')) ?? 'changed';
 
   const make = mayEdit && (
@@ -79,6 +81,7 @@ export function CampaignsPage() {
     >
       <Content
         {...campaigns}
+        {...(categories.loading && { state: 'loading' })}
         empty={
           <Empty icon={FlowArrowIcon} title={text.none} action={make}>
             {text.noneText}
@@ -87,7 +90,7 @@ export function CampaignsPage() {
       >
         {(all) => {
           const rows = all
-            .filter(({ name }) => matches(wanted, name))
+            .filter(({ id, name }) => categories.matches(id) && matches(wanted, name))
             .toSorted((one, other) => (isTurned ? -1 : 1) * compare(one, other));
           return (
             <div className="flex flex-col gap-5">
@@ -108,6 +111,7 @@ export function CampaignsPage() {
                     onChange={(sort) => change({ sort: sort === 'changed' ? undefined : sort })}
                   />
                 </div>
+                {categories.field}
                 <p role="status" className="text-small text-text-muted">
                   {text.found(rows.length, number(rows.length))}
                 </p>
@@ -142,6 +146,7 @@ export function CampaignsPage() {
                               `\u2068${changedBy ?? someone}\u2069`,
                             )}
                           </p>
+                          {categories.tags(id) && <div className="mt-2">{categories.tags(id)}</div>}
                           <div className="mt-auto flex items-center justify-between pt-4">
                             <span className="flex flex-wrap items-center gap-x-3 text-small">
                               <CampaignStatus status={status} />
@@ -151,6 +156,7 @@ export function CampaignsPage() {
                               <CampaignMenu
                                 campaign={campaign}
                                 onRenamed={campaigns.reload}
+                                onCategories={categories.reload}
                                 onDeleted={campaigns.reload}
                               />
                             </span>

@@ -17,6 +17,8 @@ import {
   useWords,
 } from '@vocator/ui-kit';
 
+import { withCategories } from '../categories/column.tsx';
+import { useCategoryFilter } from '../categories/tools.tsx';
 import { matches } from '../emails/find.ts';
 import { emailWords } from '../emails/words.ts';
 import { useListAddress } from '../list-address.ts';
@@ -69,6 +71,7 @@ export function FormsPage() {
   const entry = useWords(entryWords);
   const forms = useApi<FormRow[]>('/forms');
   const { values, words: wanted, typed, type, change } = useListAddress();
+  const categories = useCategoryFilter('forms');
   const status = statuses.find((status) => status === values.get('status'));
   const given = values.get('sort') ?? '';
   const order = orders[isOrder(given) ? given : 'name'];
@@ -86,7 +89,12 @@ export function FormsPage() {
       : one.changedAt.localeCompare(other.changedAt);
   const find = (rows: FormRow[]) =>
     rows
-      .filter((form) => (!status || statusOf(form) === status) && matches(wanted, form.name))
+      .filter(
+        (form) =>
+          (!status || statusOf(form) === status) &&
+          categories.matches(form.id) &&
+          matches(wanted, form.name),
+      )
       .toSorted((one, other) => (order.down ? -1 : 1) * compare(one, other));
 
   return (
@@ -97,6 +105,7 @@ export function FormsPage() {
     >
       <Content
         {...forms}
+        {...(categories.loading && { state: 'loading' })}
         empty={
           <Empty icon={ListChecksIcon} title={text.none} action={make}>
             {text.noneText}
@@ -127,6 +136,7 @@ export function FormsPage() {
                     onChange={(status) => change({ status: status === 'all' ? undefined : status })}
                   />
                 </div>
+                {categories.field}
                 <p role="status" className="text-small text-text-muted">
                   {text.found(rows.length, number(rows.length))}
                 </p>
@@ -146,6 +156,7 @@ export function FormsPage() {
                         <>
                           <FormStatus {...form} />
                           <span className="block">{lastChange(form)}</span>
+                          {categories.tags(form.id)}
                         </>
                       }
                     />
@@ -167,56 +178,64 @@ export function FormsPage() {
                     );
                     change({ sort: next === 'name' ? undefined : next });
                   }}
-                  columns={[
-                    {
-                      ...{
-                        id: 'name',
-                        title: text.name,
-                        width: may('entries.view') ? '32%' : '41%',
-                        sortable: true,
+                  columns={withCategories<FormRow>(
+                    [
+                      {
+                        ...{
+                          id: 'name',
+                          title: text.name,
+                          width: may('entries.view') ? '32%' : '41%',
+                          sortable: true,
+                        },
+                        cell: ({ id, name }) => (
+                          <TextLink alone to={`/forms/${id}`} className="text-[15px] text-text">
+                            <bdi>{name}</bdi>
+                          </TextLink>
+                        ),
                       },
-                      cell: ({ id, name }) => (
-                        <TextLink alone to={`/forms/${id}`} className="text-[15px] text-text">
-                          <bdi>{name}</bdi>
-                        </TextLink>
-                      ),
-                    },
-                    {
-                      ...{ id: 'status', title: text.status, width: '24%' },
-                      cell: (form) => <FormStatus {...form} />,
-                    },
-                    ...(may('entries.view')
-                      ? [
-                          {
-                            ...{ id: 'entries', title: entry.entries, width: '13%' },
-                            cell: ({ id, name, entries = 0 }: FormRow) => (
-                              <TextLink
-                                alone
-                                to={`/forms/${id}/entries`}
-                                aria-label={entry.entriesOf(`\u2068${name}\u2069`, number(entries))}
-                              >
-                                {number(entries)}
-                              </TextLink>
-                            ),
-                          },
-                        ]
-                      : []),
-                    {
-                      ...{
-                        id: 'changed',
-                        title: text.lastChanged,
-                        width: may('entries.view') ? '24%' : '28%',
-                        sortable: true,
+                      {
+                        ...{ id: 'status', title: text.status, width: '24%' },
+                        cell: (form) => <FormStatus {...form} />,
                       },
-                      cell: (form) => <span className="text-text-muted">{lastChange(form)}</span>,
-                    },
-                    {
-                      ...{ id: 'more', title: own.actions, hideTitle: true, width: '7%' },
-                      cell: (form) => (
-                        <FormMenu form={form} onRenamed={forms.reload} onDeleted={forms.reload} />
-                      ),
-                    },
-                  ]}
+                      ...(may('entries.view')
+                        ? [
+                            {
+                              ...{ id: 'entries', title: entry.entries, width: '13%' },
+                              cell: ({ id, name, entries = 0 }: FormRow) => (
+                                <TextLink
+                                  alone
+                                  to={`/forms/${id}/entries`}
+                                  aria-label={entry.entriesOf(
+                                    `\u2068${name}\u2069`,
+                                    number(entries),
+                                  )}
+                                >
+                                  {number(entries)}
+                                </TextLink>
+                              ),
+                            },
+                          ]
+                        : []),
+                      {
+                        ...{
+                          id: 'changed',
+                          title: text.lastChanged,
+                          width: may('entries.view') ? '24%' : '28%',
+                          sortable: true,
+                        },
+                        cell: (form) => <span className="text-text-muted">{lastChange(form)}</span>,
+                      },
+                      {
+                        ...{ id: 'more', title: own.actions, hideTitle: true, width: '7%' },
+                        cell: (form) => (
+                          <FormMenu form={form} onRenamed={forms.reload} onDeleted={forms.reload} />
+                        ),
+                      },
+                    ],
+                    categories,
+                    own.categories,
+                    'changed',
+                  )}
                 />
               )}
             </div>

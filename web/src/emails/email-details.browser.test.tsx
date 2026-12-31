@@ -9,6 +9,7 @@ import { LanguageProvider } from '@vocator/ui-kit';
 import type { Content } from '../../../server/src/email-content.ts';
 import '../style.css';
 import type { Json } from '../../../server/src/testing-json.ts';
+import { noCategories } from '../categories/testing.ts';
 import { sure } from '../sure.ts';
 import { EmailPage } from './email-page.tsx';
 import { NewEmail } from './new-email.tsx';
@@ -60,6 +61,9 @@ function open(screen: 'page' | 'new', change: Partial<typeof email> = {}) {
   const id = `email-${++visits}`;
   const sent: { method: string; url: string; body: Json }[] = [];
   vi.spyOn(window, 'fetch').mockImplementation(async (input, init) => {
+    if (String(input).includes('/categories/')) {
+      return Response.json(noCategories);
+    }
     const url = String(input);
     const method = init?.method ?? 'GET';
     if (url.includes('/entries/search')) {
