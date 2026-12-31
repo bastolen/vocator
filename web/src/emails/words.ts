@@ -445,6 +445,10 @@ const en = {
       : `${fields} have no default text. Whoever has nothing filled in there gets an empty space.`,
   tooLargeForGmail: (size: string, isMarketing: boolean) =>
     `This email is ${size} KB. Gmail cuts off the end above about 102 KB, so people may not see ${isMarketing ? 'the unsubscribe link' : 'all of it'}.`,
+  openLink: (field: string, forms: string, count: number) =>
+    count === 1
+      ? `${field} says where a link goes, and anyone can fill it in with the form ${forms}. So someone can make the link open a website of their choice.`
+      : `${field} says where a link goes, and anyone can fill it in with the forms ${forms}. So someone can make the link open a website of their choice.`,
   goToPlace: (place: string) => `Go to ${place}`,
   whatIsNew: 'What is new',
   whatIsNewHint: 'If you want to, for whoever looks at the versions later.',
@@ -929,6 +933,10 @@ const nl: typeof en = {
       : `${fields} hebben geen standaardtekst. Wie daar niets heeft ingevuld, krijgt een lege plek.`,
   tooLargeForGmail: (size, isMarketing) =>
     `Deze e-mail is ${size} KB. Gmail kapt het einde af boven ongeveer 102 KB, dus misschien zien mensen ${isMarketing ? 'de link om uit te schrijven niet' : 'niet alles'}.`,
+  openLink: (field, forms, count) =>
+    count === 1
+      ? `${field} bepaalt waar een link heen gaat, en iedereen kan dat invullen met het formulier ${forms}. Iemand kan de link dus een zelfgekozen website laten openen.`
+      : `${field} bepaalt waar een link heen gaat, en iedereen kan dat invullen met de formulieren ${forms}. Iemand kan de link dus een zelfgekozen website laten openen.`,
   goToPlace: (place) => `Ga naar ${place}`,
   whatIsNew: 'Wat er nieuw is',
   whatIsNewHint: 'Als je wilt, voor wie later naar de versies kijkt.',

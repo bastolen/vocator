@@ -35,7 +35,7 @@ import {
   toMjml,
   type Pieces,
 } from './email-render.ts';
-import { askPlugins, findWarnings, type EmailCheck } from './email-warnings.ts';
+import { askPlugins, findWarnings, readOpenForms, type EmailCheck } from './email-warnings.ts';
 import { hideAnswers, readEntryValues } from './entry-values.ts';
 import { fail } from './errors.ts';
 import { dropHtml, findHtml, finish, keepHtml, listHtml, lockHtml } from './finished-html.ts';
@@ -312,6 +312,7 @@ export function emailsRouter(options: Options) {
     line: await currentLine(),
     following: await following(),
     sample: await readSample(db, sources, maker.publicUrl),
+    forms: await readOpenForms(db),
   });
   type Surroundings = Awaited<ReturnType<typeof findSurroundings>>;
 
