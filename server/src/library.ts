@@ -21,6 +21,7 @@ import {
   sitesOf,
   trashedAddress,
 } from './media-files.ts';
+import { switchHidden } from './media-switch.ts';
 import { findMediaUses } from './media-uses.ts';
 import { binPermission } from './media.ts';
 import { checkPdf, isPdf } from './pdf-file.ts';
@@ -33,6 +34,11 @@ import { sure } from './sure.ts';
 const Id = z.object({ id: z.uuid() });
 const Name = Words(200).pipe(z.string().trim().min(1));
 const Change = z.object({ name: Name, alt: Words(500).pipe(z.string().trim()) });
+const Hide = z.object({
+  hidden: z.boolean(),
+  /** What a new version of an email says about itself, in the language of who does it. */
+  note: Words(500).default(''),
+});
 const Search = z.object({
   search: Words(200).default(''),
   kind: z.enum(['picture', 'pdf']).optional(),
@@ -186,6 +192,17 @@ export function libraryRouter({ db, allow, maker }: Options) {
       });
     });
     response.json({ id });
+  });
+
+  /** Its address changes, and Vocator puts the new one in what people work on and what is published. */
+  router.put('/:id/hidden', editor, async (request, response) => {
+    const { id } = Id.parse(request.params);
+    const { hidden, note } = Hide.parse(request.body);
+    const by = { ...byPerson(request), user: request.user, name: request.user.name };
+    if (!(await switchHidden(db, id, hidden, { maker, by, note: note.trim() }))) {
+      throw noFile();
+    }
+    response.json(withPath(await find(id)));
   });
 
   /**
