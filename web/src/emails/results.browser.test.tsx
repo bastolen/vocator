@@ -29,11 +29,11 @@ const results: EmailResults = {
   })),
   links: [
     {
-      ...{ link: school, now: school, counted: true },
+      ...{ now: school, counted: true },
       ...{ people: 80, clicks: 95, addresses: [] },
     },
     {
-      ...{ link: 'https://school.example/old', now: 'https://school.example/new', counted: true },
+      ...{ now: 'https://school.example/new', counted: true },
       ...{ people: 14, clicks: 17 },
       addresses: [
         { address: 'https://school.example/new', people: 4, clicks: 5 },
@@ -58,7 +58,10 @@ const person = {
 
 const linkToFix: LinkToFix = {
   ...{ fields: ['contact:first_name'], people: 80, followed: 708, notFollowed: 0 },
-  places: [{ key: '1 Order now', kind: 'button', label: 'Order now', inPattern: false }],
+  ...{ live: ['1 Order now'], draft: [], patterns: [] },
+  places: [
+    { key: '1 Order now', kind: 'button', label: 'Order now', patterns: [], wasFixed: false },
+  ],
 };
 
 interface Options {
@@ -233,8 +236,8 @@ test('a link gets a new address, and asks nothing else when it is there once', a
     .poll(() => sent)
     .toEqual([
       {
-        ...{ link: school, now: school, address: 'https://school.example/right' },
-        places: ['1 Order now'],
+        ...{ now: school, address: 'https://school.example/right', note: 'Link fixed' },
+        ...{ places: ['1 Order now'] },
       },
     ]);
   await expect.poll(loads).toBeGreaterThan(before);
@@ -243,11 +246,18 @@ test('a link gets a new address, and asks nothing else when it is there once', a
 
 test('with more places, someone unticks the ones that are right', async () => {
   const { sent } = open({
+    may: (permission) => permission !== 'patterns.edit',
     toFix: {
       places: [
-        { key: '1 Order now', kind: 'button', label: 'Order now', inPattern: false },
-        { key: '1 Shop', kind: 'picture', label: 'Shop', inPattern: false },
-        { key: '1 Home', kind: 'text', label: 'Home', inPattern: true },
+        {
+          key: '1 Order now',
+          kind: 'button',
+          label: 'Order now',
+          patterns: [],
+          wasFixed: false,
+        },
+        { key: '1 Shop', kind: 'picture', label: 'Shop', patterns: [], wasFixed: false },
+        { key: '1 Home', kind: 'text', label: 'Home', patterns: ['p1'], wasFixed: false },
       ],
     },
   });
@@ -262,22 +272,52 @@ test('with more places, someone unticks the ones that are right', async () => {
 });
 
 test('the way back starts with the old address', async () => {
-  open();
+  open({ toFix: { old: 'https://school.example/old' } });
   await fixButton('https://school.example/new').click();
   await expect.element(newAddress()).toHaveTextContent('https://school.example/old');
 });
 
-test('a link that cannot be fixed says why', async () => {
+test('the way back leaves out the places that were right before', async () => {
+  const { sent } = open({
+    toFix: {
+      old: 'https://school.example/old',
+      places: [
+        { key: '1 a', kind: 'text', label: 'a', patterns: [], wasFixed: true },
+        { key: '1 b', kind: 'text', label: 'b', patterns: [], wasFixed: false },
+      ],
+    },
+  });
+  await fixButton('https://school.example/new').click();
+  await expect.element(page.getByRole('checkbox', { name: /b/ })).not.toBeChecked();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect
+    .poll(() => sent)
+    .toMatchObject([{ address: 'https://school.example/old', places: ['1 a'] }]);
+});
+
+test('without Follow clicks, only new emails get the new address', async () => {
   open({ toFix: { followed: 0, notFollowed: 12 } });
+  await fixButton(school).click();
+  await expect.element(page.getByText('Only new emails get the new address')).toBeVisible();
+  await expect.element(newAddress()).toBeVisible();
+});
+
+test('a link that cannot be fixed says why', async () => {
+  open({ toFix: { followed: 0, notFollowed: 12, live: [] } });
   await fixButton(school).click();
   await expect.element(page.getByText(/sent with Follow clicks off/)).toBeVisible();
   expect(newAddress().query()).toBeNull();
   stop();
-  open({ toFix: { places: [{ key: '1 a', kind: 'text', label: 'a', inPattern: true }] } });
+  open({ toFix: inFooter, may: (permission) => permission !== 'patterns.edit' });
   await fixButton(school).click();
-  await expect.element(page.getByText(/It is in a synced pattern/)).toBeVisible();
+  await expect.element(page.getByText(/It is in the synced pattern .*Footer/)).toBeVisible();
+  expect(newAddress().query()).toBeNull();
 });
 
+const inFooter: Partial<LinkToFix> = {
+  patterns: [{ id: 'p1', name: 'Footer' }],
+  places: [{ key: '1 a', kind: 'text', label: 'a', patterns: ['p1'], wasFixed: false }],
+};
 test('only who may edit emails can fix a link', async () => {
   open({ may: (permission) => permission !== 'emails.edit' });
   await expect.element(page.getByRole('rowheader', { name: school })).toBeVisible();

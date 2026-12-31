@@ -5,29 +5,54 @@ import { z } from 'zod';
 import type { Database, FixedLink, PluginContext } from '@vocator/plugin-kit/server';
 
 import { record } from './activity.ts';
-import { linkProblem, Words, type Content } from './email-content.ts';
-import { fieldsIn, linkName, piecesOf } from './email-render.ts';
-import { noEmail } from './emails.ts';
+import { openCovers } from './email-blocks/old-cover.ts';
+import { Words, type Content } from './email-content.ts';
+import { linkName, piecesOf } from './email-render.ts';
+import { ownLook } from './email-style.ts';
+import { newRevision, noEmail } from './emails.ts';
 import { fail } from './errors.ts';
-import { lockHtml } from './finished-html.ts';
-import { placesIn, type LinkPlace } from './link-places.ts';
-import { linksInPatterns } from './pattern-links.ts';
+import { finish, keepHtml, lockHtml } from './finished-html.ts';
+import { changeLinks } from './link-content.ts';
+import { matchPlaces, placesIn, type LinkPlace } from './link-places.ts';
+import { withSources } from './old-fields.ts';
+import { readContent } from './pattern-blocks.ts';
+import type { InPattern } from './pattern-links.ts';
+import { keepPictures } from './pictures.ts';
 import type { Maker } from './plugin-blocks.ts';
+import { checkAddress, findLink, saveFixes, tagsFor, type By, type Place } from './sent-links.ts';
 import { sure } from './sure.ts';
+import { themeOf } from './themes.ts';
 
 const Id = z.object({ id: z.uuid() });
 const Address = Words(2000).pipe(z.string().trim().min(1));
-/** The address in the email, and the one that it opens now. They are the same until someone fixes it. */
-const Which = z.object({ link: Address, now: Address });
+/** The address that a link opens now, which is another one than in the email after a fix. */
+const Which = z.object({ now: Address });
 const Fix = Which.extend({
   address: Address,
   /** The keys of the places. */
   places: z.array(z.string().max(300)).min(1).max(1000),
+  /** Also in the draft when that has other changes. Without other changes, it always gets it. */
+  draft: z.boolean().default(false),
+  /** What the new version says about itself, in the language of who does it. */
+  note: Words(500).default(''),
 });
 
 /** What the window to fix a link shows. */
 export interface LinkToFix {
-  places: (Pick<LinkPlace, 'key' | 'kind' | 'label'> & { inPattern: boolean })[];
+  places: (Pick<LinkPlace, 'key' | 'kind' | 'label'> & {
+    /** The synced patterns that it is in, maybe in one version only. */
+    patterns: string[];
+    /** Whether someone fixed it before. */
+    wasFixed: boolean;
+  })[];
+  /** The synced patterns with this link. */
+  patterns: { id: string; name: string }[];
+  /** The address before the last fix. */
+  old?: string;
+  /** The places in the live version. */
+  live: string[];
+  /** The places in a draft with other changes, where someone chooses whether it changes there too. */
+  draft: string[];
   /** The merge tags that the new address can have. */
   fields: string[];
   /** How many people opened the address that it has now. */
@@ -35,12 +60,6 @@ export interface LinkToFix {
   /** In how many emails that went out the link goes through Vocator, and in how many it does not. */
   followed: number;
   notFollowed: number;
-}
-
-interface Place extends LinkPlace {
-  htmlId: string;
-  /** Where it goes now. */
-  now: string;
 }
 
 interface Options {
@@ -56,7 +75,7 @@ export function emailLinksRouter({ db, allow, maker }: Options) {
   router.get('/:id/links/fix', allow('emails.edit'), async ({ params, query }, response) => {
     const { id } = Id.parse(params);
     const which = Which.parse(query);
-    const { html, places, inPattern } = await findLink(db, id, which, maker);
+    const { html, places, inPattern } = await findLink(db, id, which.now, maker);
     const own = Map.groupBy(places, ({ key }) => key);
     const counts = await countEmails(db, id, [...new Set(places.map(({ htmlId }) => htmlId))]);
     const { people } = await db
@@ -65,24 +84,36 @@ export function emailLinksRouter({ db, allow, maker }: Options) {
       .select(sql<number>`count(distinct sent_id)::int`.as('people'))
       .where('emailId', '=', id)
       .where('automatic', '=', false)
-      .where('link', '=', which.link)
       .where(sql<boolean>`coalesce(opened, link) = ${which.now}`)
       .executeTakeFirstOrThrow();
+    const [live] = html;
+    const inLive = places.filter(({ htmlId }) => htmlId === live?.id);
+    const before = places.find(({ link, now }) => link !== now);
     response.json({
       ...{ ...counts, people, fields: tagsFor(html, places) },
+      ...(before && { old: before.link }),
+      live: inLive.map(({ key }) => key),
+      draft: await findInDraft(
+        db,
+        id,
+        inLive.filter((place) => !inPattern.has(place)),
+        maker,
+      ),
+      patterns: await namesOf(db, [...inPattern.values()]),
       places: [...own].map(([key, all]) => ({
         ...{ key, kind: sure(all[0]).kind, label: sure(all[0]).label },
-        inPattern: all.some((place) => inPattern.has(place)),
+        patterns: [...new Set(all.flatMap((place) => inPattern.get(place)?.id ?? []))],
+        wasFixed: all.some(({ link, now }) => link !== now),
       })),
     } satisfies LinkToFix);
   });
 
   router.post('/:id/links/fix', allow('emails.edit'), async (request, response) => {
     const { id } = Id.parse(request.params);
-    const { address, places, ...which } = Fix.parse(request.body);
+    const fix = Fix.parse(request.body);
     const { user, ip } = request;
     const by = { userId: user.id, name: user.name, ip };
-    const { fixed } = await fixLink(db, maker, { id, which, address, places, by });
+    const { fixed } = await fixLink(db, maker, { ...fix, id, by });
     if (!fixed) {
       throw fail(409, 'This link is another one by now.', 'link-changed');
     }
@@ -92,84 +123,13 @@ export function emailLinksRouter({ db, allow, maker }: Options) {
   return router;
 }
 
-/** Everything that contacts got or can get of this email, with what someone fixed in it. */
-async function findPlaces(db: Kysely<Database>, id: string) {
-  const { rows: html } = await sql<Html>`
-    select email_html.id, html, plain, contents from email_html join (
-      select html_id, jsonb_agg(content order by number desc) as contents
-      from email_version_html join email_versions on email_versions.id = version_id
-      where email_id = ${id} group by html_id
-    ) versions on html_id = email_html.id
-    order by email_html.id desc`.execute(db);
-  const fixes = await db
-    .selectFrom('emailLinkFixes')
-    .select(['htmlId', 'number', 'address'])
-    .where('emailId', '=', id)
+const namesOf = (db: Kysely<Database>, patterns: InPattern[]) =>
+  db
+    .selectFrom('patterns')
+    .select(['id', 'name'])
+    .where((is) => is('id', '=', is.fn.any(is.val(patterns.map(({ id }) => id)))))
+    .orderBy('name')
     .execute();
-  const fixed = new Map(
-    fixes.map(({ htmlId, number, address }) => [`${htmlId} ${number}`, address]),
-  );
-  const places = html.flatMap((made) =>
-    placesIn(made).map((place): Place => {
-      const now = fixed.get(`${made.id} ${place.number}`) ?? place.link;
-      return { ...place, htmlId: made.id, now };
-    }),
-  );
-  return { html, places };
-}
-interface Html {
-  id: string;
-  html: Parameters<typeof placesIn>[0]['html'];
-  plain: Parameters<typeof placesIn>[0]['plain'];
-  /** Of the versions with this HTML, with the newest one first. */
-  contents: Content[];
-}
-
-/** The places of one link, and which of them are in a synced pattern. */
-async function findLink(
-  db: Kysely<Database>,
-  id: string,
-  /** Without `link`, it is every link that goes to `now`. */
-  { link, now }: { link?: string; now: string },
-  maker: Maker,
-) {
-  const { html, places: all } = await findPlaces(db, id);
-  const places = all.filter(
-    (place) => place.now === now && (link === undefined || place.link === link),
-  );
-  const inPattern = new Set<Place>();
-  for (const { id: htmlId, contents } of html) {
-    const own = places.filter((place) => place.htmlId === htmlId);
-    if (!own.length) {
-      continue;
-    }
-    const here = all.filter((place) => place.htmlId === htmlId);
-    const numbers = await linksInPatterns(db, sure(contents[0]), here, maker);
-    own.filter(({ number }) => numbers.has(number)).forEach((place) => inPattern.add(place));
-  }
-  return { html, places, inPattern };
-}
-
-/**
- * The merge tags that every version with this link has. Only their values are kept with what someone
- * got. The links that Vocator makes for one person are never a part of another address.
- */
-function tagsFor(html: Html[], places: Place[]) {
-  const used = new Set(places.map(({ htmlId }) => htmlId));
-  const inEach = html
-    .filter(({ id }) => used.has(id))
-    .flatMap(({ html, plain, contents }) =>
-      contents.map(({ subject = [] }) => {
-        const inSubject = subject.map((part) => (part.type === 'text' ? part.text : part));
-        return new Set([html, plain, inSubject].flatMap(fieldsIn));
-      }),
-    );
-  const [first = new Set<string>(), ...others] = inEach;
-  // What is in the address already was filled in too, also after a later version.
-  const inAddress = places.flatMap(({ now }) => fieldsIn(piecesOf(now)));
-  const all = [...first].filter((field) => others.every((fields) => fields.has(field)));
-  return [...new Set([...all, ...inAddress])].filter((field) => !/^email:\w+_link$/.test(field));
-}
 
 async function countEmails(db: Kysely<Database>, id: string, htmlIds: string[]) {
   const { rows } = await sql<Pick<LinkToFix, 'followed' | 'notFollowed'>>`
@@ -180,23 +140,42 @@ async function countEmails(db: Kysely<Database>, id: string, htmlIds: string[]) 
   return sure(rows[0]);
 }
 
+/** The keys of the places in a draft with other changes, which are the same as in the live version. */
+async function findInDraft(db: Kysely<Database>, id: string, live: LinkPlace[], maker: Maker) {
+  const email = await db
+    .selectFrom('emails')
+    .select(['draft', 'revision', 'publishedRevision'])
+    .where('id', '=', id)
+    .executeTakeFirstOrThrow();
+  if (!live.length || email.revision === email.publishedRevision) {
+    return [];
+  }
+  const draft = await readContent(db, email.draft);
+  const places = placesIn(await finish(db, draft, await themeOf(db, draft), maker));
+  const pairs = matchPlaces(live, places);
+  return live.filter(({ number }) => pairs.has(number)).map(({ key }) => key);
+}
+
 interface NewFix {
   id: string;
-  which: { link?: string; now: string };
+  now: string;
   address: string;
   /** The keys of the places. Without it, these are all of them. */
   places?: string[];
-  by: { userId?: string; name: string; plugin?: string; ip?: string };
+  /** Also in a draft with other changes. */
+  draft?: boolean;
+  note?: string;
+  by: By;
 }
 
 /**
- * Gives a link another address in everything that was sent of an email. The way back is the same, to
- * the address that is in the email.
+ * Gives a link another address in everything that was sent of an email, in the live version and in the
+ * draft. The way back is the same, to the old address.
  */
 export const fixLink = (
   db: Kysely<Database>,
   maker: Maker,
-  { id, which, address: written, places: keys, by }: NewFix,
+  { id, now, address: written, places: keys, draft = false, note = '', by }: NewFix,
 ): Promise<FixedLink> =>
   db.transaction().execute(async (transaction) => {
     await lockHtml(transaction, 'one');
@@ -204,50 +183,42 @@ export const fixLink = (
     // Publishing waits for this, so a new version always gets the fixes.
     const email = await transaction
       .selectFrom('emails')
-      .select('name')
+      .select(['name', 'draft', 'revision', 'publishedRevision'])
       .where('id', '=', id)
       .forUpdate()
       .executeTakeFirst();
     if (!email) {
       throw noEmail();
     }
-    const { html, places, inPattern } = await findLink(transaction, id, which, maker);
+    const { html, places, inPattern } = await findLink(transaction, id, now, maker);
     const chosen = places.filter(({ key }) => !keys || keys.includes(key));
-    const patterns = new Set([...inPattern].map(({ key }) => key));
-    if (keys && chosen.some(({ key }) => patterns.has(key))) {
+    const left = chosen.filter((place) => inPattern.has(place));
+    if (keys && left.length) {
       throw fail(409, 'This link is in a synced pattern.', 'link-in-pattern');
     }
-    const wrong = chosen.filter((place) => !patterns.has(place.key) && place.now !== address);
-    const inPatterns = new Set(chosen.filter(({ key }) => patterns.has(key)).map(({ key }) => key));
-    const result = { inPattern: inPatterns.size };
+    const leftKeys = new Set(left.map(({ key }) => key));
+    const wrong = chosen.filter(({ key, now }) => !leftKeys.has(key) && now !== address);
+    const own = wrong.filter((place) => !inPattern.has(place));
+    const result = { inPattern: leftKeys.size };
     if (!wrong.length) {
       return { ...result, fixed: 0 };
     }
     // The address in the email itself is always allowed.
     checkAddress(address, wrong, tagsFor(html, places));
-    for (const { htmlId, number, link } of wrong) {
-      if (link === address) {
-        await transaction
-          .deleteFrom('emailLinkFixes')
-          .where((is) => is.and({ emailId: id, htmlId, number }))
-          .execute();
-        continue;
-      }
-      const fix = { address, userId: by.userId ?? null, name: by.name, at: sql<Date>`now()` };
-      await transaction
-        .insertInto('emailLinkFixes')
-        .values({ ...fix, emailId: id, htmlId, number, link })
-        .onConflict((row) => row.columns(['emailId', 'htmlId', 'number']).doUpdateSet(fix))
-        .execute();
-    }
-    const fixed = new Set(wrong.map(({ key, link }) => JSON.stringify([key, link]))).size;
+    await saveFixes(transaction, own, { id, address, by });
+    const inLive = own.filter(({ htmlId }) => htmlId === html[0]?.id);
+    const change = { address, by, note, maker };
+    const version = await publishFix(transaction, id, inLive, change);
+    await fixDraft(transaction, { id, ...email }, inLive, { ...change, draft, version });
+    const fixed = new Set(wrong.map(({ key }) => key)).size;
     await record(transaction, {
       kind: 'email.link-fixed',
       userId: by.userId,
       subject: { id, name: email.name },
       details: {
-        link: [which.now, address],
+        link: [now, address],
         ...(fixed > 1 && { places: fixed }),
+        ...(version && { version: version.number }),
         ...(by.plugin && { plugin: by.plugin }),
       },
       address: by.ip,
@@ -255,19 +226,95 @@ export const fixLink = (
     return { ...result, fixed };
   });
 
-function checkAddress(address: string, wrong: Place[], fields: string[]) {
-  if (wrong.every(({ link }) => link === address)) {
+type Change = Pick<NewFix, 'address' | 'by' | 'note'> & { maker: Maker };
+
+/**
+ * Publishes the live version again with only this link changed. A place where that is not possible, such
+ * as in a block of a plugin that is gone, keeps the old address, and a click still opens the new one.
+ */
+async function publishFix(
+  transaction: Kysely<Database>,
+  id: string,
+  inLive: Place[],
+  { address, by, note = '', maker }: Change,
+) {
+  if (!inLive.length) {
     return;
   }
-  const problem = linkProblem(address, { ids: new Set(fields), complete: true });
-  if (problem === 'tag' && !linkProblem(address)) {
-    throw fail(400, 'This merge tag is not in the email that was sent.', 'link-tag');
+  const live = await transaction
+    .selectFrom('emailVersions')
+    .select(['content', 'theme', 'number'])
+    .where('emailId', '=', id)
+    .orderBy('number', 'desc')
+    .limit(1)
+    .executeTakeFirstOrThrow();
+  const { content, made, changed } = await changeLinks(transaction, withSources(live.content), {
+    ...{ address, maker, theme: live.theme ?? { theme: ownLook, css: '' } },
+    find: (places) => new Set(matchPlaces(inLive, places).values()),
+  });
+  if (!changed.size || made.leftOut.length) {
+    return;
   }
-  if (problem === 'link-field') {
-    throw fail(400, 'A merge tag can only come after the domain.', 'link-field');
+  const version = await transaction
+    .insertInto('emailVersions')
+    .values({
+      ...{ emailId: id, number: live.number + 1, content, theme: live.theme, note: note.trim() },
+      ...{ makerId: by.userId, makerName: by.name },
+    })
+    .returning(['id', 'number'])
+    .executeTakeFirstOrThrow();
+  const same = placesIn(made).filter(({ number }) => !changed.has(number));
+  await keepHtml(transaction, version.id, made, new Set(same.map(({ number }) => number)));
+  await keepPictures(transaction, version.id, made);
+  return { number: version.number, content };
+}
+
+/**
+ * A draft without other changes stays the same as the live version. Another one only gets the address
+ * when someone wants that. Otherwise its next version opens the new address too, see `carryFixes`.
+ */
+async function fixDraft(
+  transaction: Kysely<Database>,
+  email: { id: string; draft: Content; revision: string; publishedRevision: string | null },
+  inLive: Place[],
+  {
+    address,
+    by,
+    maker,
+    draft,
+    version,
+  }: Change & { draft: boolean; version?: { content: Content } },
+) {
+  const save = async (content: Content, isPublished: boolean) => {
+    const revision = newRevision();
+    await transaction
+      .updateTable('emails')
+      .set({ draft: content, revision, ...(isPublished && { publishedRevision: revision }) })
+      .set({ changedAt: sql`now()`, ...(by.userId && { changedBy: by.userId }) })
+      .where('id', '=', email.id)
+      .execute();
+  };
+  const isSame = email.revision === email.publishedRevision;
+  let isFixed = false;
+  if (isSame && version) {
+    await save(openCovers(version.content), true);
+    isFixed = true;
+  } else if (!isSame && draft && inLive.length) {
+    const content = await readContent(transaction, email.draft);
+    const { content: next, changed } = await changeLinks(transaction, content, {
+      ...{ address, maker, theme: await themeOf(transaction, content) },
+      find: (places) => new Set(matchPlaces(inLive, places).values()),
+    });
+    if (changed.size) {
+      await save(next, false);
+      isFixed = true;
+    }
   }
-  // A link to an email address does not go through Vocator, so it is never the way out of one that does.
-  if (problem || !/^https?:/i.test(address)) {
-    throw fail(400, 'This is not the address of a website.', 'link-wrong');
-  }
+  await transaction
+    .updateTable('emailLinkFixes')
+    .set({ inDraft: !isFixed })
+    .where('emailId', '=', email.id)
+    .where('address', '=', address)
+    .where('at', '=', sql<Date>`now()`)
+    .execute();
 }

@@ -68,6 +68,8 @@ export async function keepHtml(
   transaction: Kysely<Database>,
   versionId: string,
   { html, plain }: Finished,
+  /** The places that are the same as in the version before, when only links changed. */
+  same?: Set<number>,
 ) {
   const made = sql`(select ${JSON.stringify(html)}::jsonb as html, ${JSON.stringify(plain)}::jsonb as plain) made`;
   const hash = sql`sha256(convert_to(jsonb_build_array(made.html, made.plain)::text, 'UTF8'))`;
@@ -82,7 +84,7 @@ export async function keepHtml(
     ) returning html_id`.execute(transaction);
   const [added] = rows;
   if (added) {
-    await carryFixes(transaction, versionId, added.htmlId);
+    await carryFixes(transaction, { versionId, htmlId: added.htmlId, same });
   }
   return Boolean(added);
 }

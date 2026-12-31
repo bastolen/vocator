@@ -41,7 +41,7 @@ export function FixLink(props: Props) {
   const { emailId, link, onClose } = props;
   const text = useWords(fixLinkWords);
   const own = useWords(words);
-  const query = new URLSearchParams({ link: link.link, now: link.now });
+  const query = new URLSearchParams({ now: link.now });
   const answer = useApi<LinkToFix>(`/emails/${emailId}/links/fix?${query}`);
   if (answer.data) {
     return <FixForm {...props} found={answer.data} />;
@@ -73,17 +73,28 @@ function FixForm({ emailId, link, found, onClose, onFixed }: Props & { found: Li
   const own = useWords(words);
   const { number } = useLanguage();
   const fields = useFields(found.fields);
-  const isFixed = link.now !== link.link;
-  const [address, setAddress] = useState(isFixed ? link.link : '');
-  const [off, setOff] = useState<string[]>([]);
+  const [address, setAddress] = useState(found.old ?? '');
+  // The way back is only for the places that someone fixed.
+  const [off, setOff] = useState(() =>
+    found.old ? found.places.filter(({ wasFixed }) => !wasFixed).map(({ key }) => key) : [],
+  );
   const [wrong, setWrong] = useState<'empty' | 'same' | 'noPlaces'>();
   const { busy, run, error, problem, clear } = useTask();
 
-  const open = found.places.filter(({ inPattern }) => !inPattern);
-  const reason = !found.followed
-    ? { title: text.notFollowed, children: text.notFollowedText }
-    : !open.length
-      ? { title: text.allInPattern, children: text.allInPatternText }
+  const { locale } = useLanguage();
+  const namesOf = (ids: string[]) =>
+    new Intl.ListFormat(locale).format(
+      found.patterns.filter(({ id }) => ids.includes(id)).map(({ name }) => isolate(name)),
+    );
+  const open = found.places.filter(({ patterns }) => !patterns.length);
+  // The live version can always change, also when clicks do not go through Vocator.
+  const reason = !open.length
+    ? {
+        title: text.allInPattern,
+        children: text.allInPatternText(namesOf(found.patterns.map(({ id }) => id))),
+      }
+    : !found.followed && !open.some(({ key }) => found.live.includes(key))
+      ? { title: text.notFollowed, children: text.notFollowedText }
       : undefined;
   const chosen = open.filter(({ key }) => !off.includes(key));
   const isOfAddress = ofAddress.includes((error as ApiError | undefined)?.code ?? '');
@@ -102,9 +113,14 @@ function FixForm({ emailId, link, found, onClose, onFixed }: Props & { found: Li
     if (mistake) {
       return;
     }
+    await fix();
+  }
+
+  const places = chosen.map(({ key }) => key);
+  async function fix() {
     const json = {
-      ...{ link: link.link, now: link.now, address: typed },
-      places: chosen.map(({ key }) => key),
+      ...{ now: link.now, address: complete(address), note: text.note },
+      ...{ places },
     };
     if (await run(() => api(`/emails/${emailId}/links/fix`, { json }))) {
       toast({ title: text.fixed });
@@ -152,7 +168,7 @@ function FixForm({ emailId, link, found, onClose, onFixed }: Props & { found: Li
             <MergeFieldsContext value={fields}>
               <LinkField
                 label={text.address}
-                hint={isFixed && address === link.link ? text.wasBefore : undefined}
+                hint={found.old && address === found.old ? text.wasBefore : undefined}
                 error={
                   wrong === 'empty' || wrong === 'same'
                     ? text[wrong]
@@ -168,14 +184,20 @@ function FixForm({ emailId, link, found, onClose, onFixed }: Props & { found: Li
             {found.places.length > 1 && (
               <Places
                 places={found.places}
+                namesOf={namesOf}
                 off={off}
                 onChange={setOff}
                 error={wrong === 'noPlaces' ? text.noPlaces : undefined}
               />
             )}
-            {found.notFollowed > 0 && (
-              <Notice title={text.someNotFollowed(found.notFollowed, number(found.notFollowed))} />
-            )}
+            {found.notFollowed > 0 &&
+              (found.followed ? (
+                <Notice
+                  title={text.someNotFollowed(found.notFollowed, number(found.notFollowed))}
+                />
+              ) : (
+                <Notice title={text.onlyNew}>{text.onlyNewText}</Notice>
+              ))}
           </>
         )}
       </Stack>
@@ -186,11 +208,13 @@ function FixForm({ emailId, link, found, onClose, onFixed }: Props & { found: Li
 /** Every place with this address, to leave out the ones that are right. */
 function Places({
   places,
+  namesOf,
   off,
   onChange,
   error,
 }: {
   places: LinkToFix['places'];
+  namesOf: (patterns: string[]) => string;
   off: string[];
   onChange: (off: string[]) => void;
   error?: string;
@@ -210,25 +234,32 @@ function Places({
       <legend className="font-semibold">{text.places}</legend>
       <p className="text-small text-text-muted">{text.placesHint}</p>
       <div className="mt-1 flex flex-col">
-        {places.map(({ key, inPattern }, index) => (
-          <Checkbox
-            key={key}
-            label={nameOf(index)}
-            hint={inPattern ? text.inPattern : undefined}
-            disabled={inPattern}
-            checked={!inPattern && !off.includes(key)}
-            onChange={({ target }) =>
-              onChange(target.checked ? off.filter((one) => one !== key) : [...off, key])
-            }
-          />
-        ))}
+        {places.map(({ key, patterns }, index) => {
+          const isShut = patterns.length > 0;
+          return (
+            <Checkbox
+              key={key}
+              label={nameOf(index)}
+              hint={isShut ? text.notInPattern(namesOf(patterns)) : undefined}
+              disabled={isShut}
+              checked={!isShut && !off.includes(key)}
+              onChange={({ target }) =>
+                onChange(target.checked ? off.filter((one) => one !== key) : [...off, key])
+              }
+            />
+          );
+        })}
       </div>
-      {error && (
-        <p role="alert" className="text-small font-semibold text-danger">
-          {error}
-        </p>
-      )}
+      {error && <Mistake>{error}</Mistake>}
     </fieldset>
+  );
+}
+
+function Mistake({ children }: { children: string }) {
+  return (
+    <p role="alert" className="text-small font-semibold text-danger">
+      {children}
+    </p>
   );
 }
 

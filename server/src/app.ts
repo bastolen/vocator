@@ -752,7 +752,7 @@ export async function createApp({
                 .where('id', '=', userId)
                 .executeTakeFirst());
             return fixLink(db, maker, {
-              ...{ id: emailId, which: { now: link }, address: address.trim() },
+              ...{ id: emailId, now: link, address: address.trim(), note: 'Link fixed' },
               by: { userId, name: user ? user.name : title, plugin: title },
             });
           },

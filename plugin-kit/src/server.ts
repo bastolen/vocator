@@ -1297,8 +1297,9 @@ export interface PluginContext {
   ): void;
   /**
    * Gives a link another address in what was already sent of an email, everywhere it is in there. It works
-   * right away, for every link that goes through Vocator to count clicks. Do the same with the old address
-   * to take it back. It throws an error for an address that is wrong. Call it after your transaction.
+   * right away, for every link that goes through Vocator to count clicks. The live version gets the new
+   * address too. Do the same with the old address to take it back. It throws an error for an address that
+   * is wrong. Call it after your transaction.
    */
   fixEmailLink(link: {
     emailId: string;

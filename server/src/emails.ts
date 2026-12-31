@@ -41,6 +41,7 @@ import { fail } from './errors.ts';
 import { dropHtml, findHtml, finish, keepHtml, listHtml, lockHtml } from './finished-html.ts';
 import { previewHeaders } from './headers.ts';
 import { isInBroadcast } from './in-broadcast.ts';
+import { fixesInDraft } from './link-fixes.ts';
 import type { Mail } from './mail.ts';
 import { exampleCode, linksFor, readKnown, readSample } from './merge-sources.ts';
 import { hidden, hideSensitive, readPerson, visibleContact } from './merge-values.ts';
@@ -409,6 +410,7 @@ export function emailsRouter(options: Options) {
       }
       const next = newRevision();
       const isNewest = old.number === (await newestNumber(transaction, id));
+      await fixesInDraft(transaction, version);
       await transaction
         .updateTable('emails')
         .set({ draft: openCovers(withSources(old.content)), revision: next })
@@ -705,7 +707,7 @@ async function checkSize(db: Kysely<Database>, content: Content) {
   throw fail(400, 'This email is too long with its patterns.', 'too-large');
 }
 
-const newRevision = () => crypto.randomUUID().replaceAll('-', '');
+export const newRevision = () => crypto.randomUUID().replaceAll('-', '');
 
 async function insert(
   db: Kysely<Database>,

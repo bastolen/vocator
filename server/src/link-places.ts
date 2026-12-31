@@ -10,7 +10,10 @@ export interface LinkPlace {
   kind: 'button' | 'picture' | 'text' | 'plain';
   /** What people click: the words, or the alt text of a picture. */
   label: string;
-  /** The same in other HTML of the email. An icon with its name next to it is one place. */
+  /**
+   * The same in other HTML of the email, also with another address. An icon with its name next to it is
+   * one place.
+   */
   key: string;
 }
 
@@ -42,9 +45,8 @@ export function placesIn({ html, plain }: { html: Pieces; plain: Pieces }): Link
       kind === 'text' &&
       before.link === link &&
       before.label === label;
-    const same = JSON.stringify([link, label]);
-    const nth = (counts.get(same) ?? 0) + (isName ? 0 : 1);
-    counts.set(same, nth);
+    const nth = (counts.get(label) ?? 0) + (isName ? 0 : 1);
+    counts.set(label, nth);
     places.push({ number, link, kind, label, key: `${nth} ${label}` });
   }
   return places;

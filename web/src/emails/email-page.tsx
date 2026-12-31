@@ -273,15 +273,20 @@ function EditEmail({ email, reload, canEmail }: Props) {
     setOpen(undefined);
   }
 
+  /** Shows the draft and the versions as they are now on the server. */
+  async function takeOver() {
+    draft.reset(await api<Email>(`/emails/${id}`));
+    setWanted(undefined);
+    reload();
+  }
+
   async function putBack(version: Version) {
     if (!(await draft.flush())) {
       return;
     }
     const json = { revision: draft.get().revision, version: version.id };
     await api(`/emails/${id}/put-back`, { json });
-    draft.reset(await api<Email>(`/emails/${id}`));
-    setWanted(undefined);
-    reload();
+    await takeOver();
     toast({ title: text.putBackDone(number(version.number)) });
   }
 
@@ -359,7 +364,9 @@ function EditEmail({ email, reload, canEmail }: Props) {
         ]}
       >
         {tab === 'send' && <Send email={email} canEmail={canEmail} />}
-        {tab === 'results' && <Results email={email} />}
+        {tab === 'results' && (
+          <Results email={email} save={draft.flush} onEmailChange={() => void takeOver()} />
+        )}
         <MergeFieldsContext value={fields}>
           {tab === 'details' && <Details {...{ email, draft, content, errorOf }} {...state} />}
           {tab === 'editor' && (
