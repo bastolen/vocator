@@ -97,6 +97,24 @@ test('sends an email without tracking, and with a signature of exactly what it s
   expect(JSON.stringify([url, headers, body])).not.toContain(values.secret);
 });
 
+test('an email to a contact leaves opens to Amazon, with the code of the open', async () => {
+  const { got } = await startProvider();
+  await service.send(values, { ...mail, id: 'one', mayTrackOpens: true, openCode: 'code' });
+  const { ConfigurationOverrides, EmailTags } = sure(got[0]).body;
+  expect(ConfigurationOverrides).toEqual({ Tracking: { ClickTrackingEnabled: 'DISABLED' } });
+  expect(EmailTags).toEqual([{ Name: 'vocator-open', Value: 'code' }]);
+});
+
+test('with the older policy, an email to a contact still goes out, without tracking', async () => {
+  const { got } = await startProvider(({ body }) =>
+    body.ConfigurationOverrides.Tracking.OpenTrackingEnabled
+      ? { body: { MessageId: 'one' } }
+      : refusal(403, 'AccessDeniedException'),
+  );
+  expect(await service.send(values, { ...mail, mayTrackOpens: true })).toEqual({ id: 'one' });
+  expect(got).toHaveLength(2);
+});
+
 test('answers go to another address than the sender', async () => {
   const { got } = await startProvider();
   await service.send(values, { ...mail, replyTo: 'info@bücher.example' });

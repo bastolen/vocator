@@ -148,6 +148,7 @@ test('the results say what people did, with each part of what was sent', async (
   await expect.element(page.getByText('2 broadcasts')).toBeVisible();
   await expect.element(page.getByText(/^Programs that check links/)).toBeVisible();
   await expect.element(page.getByText('690', { exact: true })).toBeVisible();
+  await expect.element(page.getByText('97.5% of sent')).toBeVisible();
   await expect
     .element(
       page
@@ -185,6 +186,12 @@ test('who opened it only shows when that is known', async () => {
   stop();
   open({ numbers: { opensOfPeople: true } });
   await expect.element(page.getByRole('columnheader', { name: 'Opened' })).toBeVisible();
+});
+
+test('who got the email can be chosen, when the mail service tells that', async () => {
+  const { address } = open();
+  await chosen(/^Show/, 'Arrived')();
+  await expect.poll(address).toContain('only=arrived');
 });
 
 test('what does not count says so, and not zero', async () => {

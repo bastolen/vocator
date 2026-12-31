@@ -209,7 +209,21 @@ export type MailReport = {
   id: string;
   /** When it was. Without it, it is now. */
   at?: Date;
-} & ({ kind: 'arrived' | 'spam' | 'unsubscribed' } | ({ kind: 'bounced' } & Bounce));
+} & (
+  | { kind: 'arrived' | 'spam' | 'unsubscribed' }
+  | ({ kind: 'bounced' } & Bounce)
+  | {
+      /** Only counts when Vocator did not see it itself, so report every open. */
+      kind: 'opened';
+      /** The `openCode` of the email. With only totals, an open without it does not count. */
+      code?: string;
+      /**
+       * What the program that opened it calls itself. Vocator leaves out the same programs as in its
+       * own numbers, and does not save it. Leave it out when the provider does not tell it.
+       */
+      userAgent?: string;
+    }
+);
 
 /** A request that came in at the address for reports. Everyone can send one, so check it. */
 export interface ReportRequest {
@@ -228,7 +242,8 @@ export interface MailReports<Key extends string = string> {
   turnOn?(settings: Record<Key, string>, address: string): Promise<unknown>;
   /**
    * Reads what the provider sent. The address has a secret in it, so it is hard to guess. Check a
-   * signature too when there is one, and throw an error when it is not right.
+   * signature too when there is one, and throw an error when it is not right. With the `problem`
+   * `offline` on the error, Vocator asks the provider to send it again later.
    */
   read(settings: Record<Key, string>, request: ReportRequest): Promise<MailReport[]>;
 }
@@ -292,6 +307,16 @@ export interface OutgoingMail {
   attachments: { filename: string; contentType: string; base64: string; cid: string }[];
   /** More headers, such as `List-Unsubscribe`. Inboxes need them to show a button to unsubscribe. */
   headers?: Record<string, string>;
+  /**
+   * Whether the provider may count opens, as its own settings say. It is only there for an email to a
+   * contact. Without it, turn that off for this email. Counting clicks is always off.
+   */
+  mayTrackOpens?: true;
+  /**
+   * With only totals, this comes back in the report of an open. Never keep it together with who gets the
+   * email, also not in a log.
+   */
+  openCode?: string;
 }
 
 /**
@@ -320,7 +345,8 @@ export interface MailProvider<Key extends string = string> {
    * `problem` if you know why: `Object.assign(new Error('No such key'), { problem: 'key' })`. After
    * `offline` and `limit`, Vocator tries again later. When the provider may have taken the email, such as
    * when no answer came, add `maybeSent: true`. Vocator then never sends it twice.
-   * Turn off the tracking of clicks, because these emails have links to sign in with.
+   * Turn off the tracking of clicks, because these emails have links to sign in with. `mayTrackOpens`
+   * says whether to turn off that of opens too.
    *
    * Give back an `id` when the provider has `reports`, so Vocator knows which email they are about. When
    * the address turns out to be wrong right away, add a `bounce` to the error.

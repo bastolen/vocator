@@ -34,7 +34,13 @@ export const words = {
     noMail: 'No emails yet',
     delete: 'Delete',
     inBin: 'It is in the bin, under Settings.',
-    report: { arrived: 'Arrived', bounced: 'Bounced', spam: 'Spam', unsubscribed: 'Unsubscribed' },
+    report: {
+      arrived: 'Arrived',
+      opened: 'Opened',
+      bounced: 'Bounced',
+      spam: 'Spam',
+      unsubscribed: 'Unsubscribed',
+    },
     reportOf: (what: string, subject: string) => `${what}: ${subject}`,
     noReports: 'First turn on the reports in the settings for email. That needs https.',
     reported: 'Vocator got the report.',
@@ -124,6 +130,7 @@ export const words = {
     inBin: 'Het staat in de prullenbak, onder Instellingen.',
     report: {
       arrived: 'Aangekomen',
+      opened: 'Geopend',
       bounced: 'Teruggekomen',
       spam: 'Spam',
       unsubscribed: 'Afgemeld',

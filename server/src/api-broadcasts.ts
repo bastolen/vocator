@@ -5,8 +5,10 @@ import type { ApiApp, ApiRequest, Database } from '@vocator/plugin-kit/server';
 
 import { refuse } from './api-errors.ts';
 import { apiRequest, Page, pageOf, readCursor, type ApiTools } from './api-request.ts';
+import { exampleTotals, Totals } from './api-totals.ts';
 import type { Broadcast, Broadcasts } from './broadcasts.ts';
 import { byApp, type By } from './by.ts';
+import { countTotals } from './email-results.ts';
 import { sure } from './sure.ts';
 
 const Time = z.iso.datetime();
@@ -133,11 +135,19 @@ export const broadcastRequests = (tools: ApiTools): Record<string, ApiRequest> =
     'broadcasts.read': apiRequest({
       ...{ method: 'GET', path: '/broadcasts/{id}', permission: 'emails.view' },
       title: 'Get a broadcast',
-      description: 'Gives one broadcast, with how far it is.',
+      description:
+        'Gives one broadcast, with how far it is and what people did with the email. Those are the numbers under **Results**.',
       params: Id,
-      answer: Shown,
-      example: { answer: started },
-      run: ({ app, db, params }) => readOne(db, app, params.id),
+      answer: Shown.extend({
+        totals: Totals.nullable().describe('Empty when someone deleted the email.'),
+      }),
+      example: { answer: { ...started, totals: exampleTotals } },
+      async run({ app, db, params: { id } }) {
+        const broadcast = await readOne(db, app, id);
+        const { emailId: email } = broadcast;
+        const totals = email ? await countTotals(db, { email, broadcast: id }) : null;
+        return { ...broadcast, totals };
+      },
     }),
 
     'broadcasts.add': apiRequest({

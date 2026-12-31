@@ -51,6 +51,9 @@ type Message = Email & {
   /** Where it comes back to when it cannot arrive. */
   returnTo?: string;
   headers?: Record<string, string>;
+  /** For an email to a contact, the settings at the mail service say whether it counts opens. */
+  mayTrackOpens?: true;
+  openCode?: string;
 };
 export type SendMail = (mail: Message) => Promise<unknown>;
 

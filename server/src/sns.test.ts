@@ -128,5 +128,28 @@ test('knows what is no bounce and no spam', async () => {
   expect(await complaint({ complaintSubType: 'OnAccountSuppressionList' })).toMatchObject([
     { kind: 'bounced', reason: 'suppressed' },
   ]);
-  expect(await about({ eventType: 'Open' })).toEqual([]);
+  expect(await about({ eventType: 'Click' })).toEqual([]);
+});
+
+test('reads who opened an email, but not when Amazon thinks that it was a program', async () => {
+  const open = {
+    timestamp: '2027-01-02T03:04:05.000Z',
+    userAgent: 'Safari',
+    ipAddress: '192.0.2.1',
+  };
+  const report = (more = {}, tags = {}) =>
+    about({ eventType: 'Open', open: { ...open, ...more }, mail: { messageId: 'one', tags } });
+  const at = new Date(open.timestamp);
+  const opened = { id: 'one', kind: 'opened', at, userAgent: 'Safari' };
+  expect(await report()).toEqual([{ ...opened, code: undefined }]);
+  expect(await report({ isBotEvent: 'Unlikely' }, { 'vocator-open': ['code'] })).toEqual([
+    { ...opened, code: 'code' },
+  ]);
+  expect(await report({ isBotEvent: 'Likely' })).toEqual([]);
+});
+
+test('asks for another try when the certificate of Amazon cannot be read now', async () => {
+  vi.stubGlobal('fetch', () => Promise.reject(new TypeError('fetch failed')));
+  const SigningCertURL = `${host}/SimpleNotificationService-other.pem`;
+  await expect(read(signed({ SigningCertURL }))).rejects.toMatchObject({ problem: 'offline' });
 });

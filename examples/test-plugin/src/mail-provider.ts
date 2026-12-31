@@ -7,7 +7,9 @@ import type { Database, MailProvider, MailReport } from '@vocator/plugin-kit/ser
 
 const Report = z.object({
   id: z.string(),
-  kind: z.enum(['arrived', 'spam', 'unsubscribed', 'bounced']),
+  kind: z.enum(['arrived', 'opened', 'spam', 'unsubscribed', 'bounced']),
+  /** With only totals, Vocator gave this along with the email. */
+  code: z.string().optional(),
 });
 
 /** Signs a report as this made-up provider does. */
@@ -40,7 +42,7 @@ export const mailProvider = (db: Kysely<Database>): MailProvider<'box' | 'key'> 
       secret: true,
     },
   },
-  async send({ key }, { to, subject }) {
+  async send({ key }, { to, subject, mayTrackOpens, openCode }) {
     if (key === 'wrong') {
       throw fail('The key is not right.', { problem: 'key' });
     }
@@ -51,7 +53,7 @@ export const mailProvider = (db: Kysely<Database>): MailProvider<'box' | 'key'> 
     }
     return db
       .insertInto('testPluginEmails')
-      .values({ recipient: to, subject })
+      .values({ recipient: to, subject, countsOpens: Boolean(mayTrackOpens), openCode })
       .returning('id')
       .executeTakeFirstOrThrow();
   },
@@ -64,7 +66,7 @@ export const mailProvider = (db: Kysely<Database>): MailProvider<'box' | 'key'> 
         .execute();
     },
     async read(_settings, { headers, body }): Promise<MailReport[]> {
-      const { id, kind } = Report.parse(JSON.parse(body));
+      const { id, kind, code } = Report.parse(JSON.parse(body));
       const given = Buffer.from(String(headers['x-test-plugin-signature'] ?? ''));
       const right = Buffer.from(sign(body, id));
       if (given.length !== right.length || !timingSafeEqual(given, right)) {
@@ -73,7 +75,7 @@ export const mailProvider = (db: Kysely<Database>): MailProvider<'box' | 'key'> 
       if (kind === 'bounced') {
         return [{ id, kind, reason: 'full', permanent: false, answer: 'The box is full.' }];
       }
-      return [{ id, kind }];
+      return [kind === 'opened' ? { id, kind, code } : { id, kind }];
     },
   },
   /** SPF is always right, and DKIM needs a record, to see both on the page about email. */

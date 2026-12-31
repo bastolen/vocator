@@ -52,11 +52,13 @@ export const mailjet: MailProvider<'key' | 'secret'> = {
             ContentID: cid,
           })),
           ...(more && { Headers: more }),
-          // It is in every report about this email.
+          // Both are in every report about this email.
           ...(mail.id && { CustomID: mail.id }),
+          ...(mail.openCode && { EventPayload: mail.openCode }),
           // Otherwise links to sign in with go through a server that counts clicks.
           TrackClicks: 'disabled',
-          TrackOpens: 'disabled',
+          // Without this, the choice in the account at Mailjet counts.
+          ...(!mail.mayTrackOpens && { TrackOpens: 'disabled' }),
         },
       ],
     });
@@ -80,7 +82,8 @@ export const mailjet: MailProvider<'key' | 'secret'> = {
 
   reports: {
     /**
-     * Asks Mailjet to send its reports to this address, unless something else gets them already.
+     * Asks Mailjet to send its reports to this address, unless something else gets them already. Opens
+     * are an extra: when those go somewhere else or are refused, the others still come.
      */
     async turnOn({ key, secret }, address) {
       const headers = headersFor(key, secret);
@@ -102,8 +105,12 @@ export const mailjet: MailProvider<'key' | 'secret'> = {
         if (taken) {
           throw problem('taken', 'Mailjet: another address gets the reports.');
         }
-        for (const EventType of events) {
+        for (const EventType of [...events, 'open']) {
+          const isExtra = EventType === 'open';
           const old = own.find((one) => one.EventType === EventType);
+          if (isExtra && old?.Url && !isOurs(old.Url, address)) {
+            continue;
+          }
           const wanted = { EventType, Url: address, Version: 2, Status: 'alive', IsBackup: false };
           const { status } = await call(
             old ? 'PUT' : 'POST',
@@ -112,7 +119,7 @@ export const mailjet: MailProvider<'key' | 'secret'> = {
             JSON.stringify(wanted),
           );
           // 304 says that it was like this already.
-          if (![200, 201, 304].includes(status)) {
+          if (![200, 201, 304].includes(status) && !isExtra) {
             throw problem(reasonOf(status, undefined), `Mailjet: ${status}`);
           }
         }
@@ -190,7 +197,7 @@ const headersFor = (key: string, secret: string) => ({
   'content-type': 'application/json',
 });
 
-/** The kinds of reports that Vocator listens to. */
+/** The kinds of reports that Vocator needs. */
 const events = ['sent', 'bounce', 'blocked', 'spam', 'unsub'];
 
 const Callbacks = z.object({
@@ -211,7 +218,10 @@ const isOurs = (url: string, address: string) =>
 const Event = z.object({
   event: z.string(),
   time: z.number().optional(),
-  CustomID: z.string().min(1),
+  CustomID: z.string().nullish(),
+  // Only for opens, so something strange in them never loses another report.
+  Payload: z.string().nullish().catch(undefined),
+  agent: z.string().nullish().catch(undefined),
   hard_bounce: z.boolean().optional(),
   error_related_to: z.string().optional(),
   error: z.string().optional(),
@@ -231,8 +241,18 @@ const errors: Record<string, [BounceReason, isAddress?: true]> = {
 
 /** What one event of Mailjet says about an email. Nothing for what does not matter here. */
 function reportOf(event: z.infer<typeof Event>): MailReport[] {
-  const { CustomID: id, time, error = '', comment } = event;
+  const { time, error = '', comment } = event;
+  const id = event.CustomID ?? '';
   const at = time ? new Date(time * 1000) : undefined;
+  if (event.event === 'open') {
+    const code = event.Payload || undefined;
+    return id || code
+      ? [{ id, at, kind: 'opened', code, userAgent: event.agent ?? undefined }]
+      : [];
+  }
+  if (!id) {
+    return [];
+  }
   if (event.event === 'sent') {
     return [{ id, at, kind: 'arrived' }];
   }

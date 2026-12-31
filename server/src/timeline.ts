@@ -150,6 +150,12 @@ export function timelineRouter({ db, allow, rules }: Options) {
       user,
       rows.flatMap(({ details }) => (details as ContactChanges).device ?? []),
     );
+    const arrivals = await readArrivals(
+      db,
+      rows.flatMap(({ kind, details }) =>
+        kind === 'email.sent' ? ((details as ContactChanges).email?.sent ?? []) : [],
+      ),
+    );
     const openedBy = await readOpened(
       db,
       rows.flatMap(({ details }) => clickIn(details as ContactChanges) ?? []),
@@ -184,6 +190,11 @@ export function timelineRouter({ db, allow, rules }: Options) {
       run: runs.get((details as ContactChanges).campaign?.run ?? ''),
       visit: visits.get((details as ContactChanges).visit ?? ''),
       device: devices.get((details as ContactChanges).device ?? ''),
+      /** When the mail service said that it arrived. */
+      arrivedAt:
+        event.kind === 'email.sent'
+          ? arrivals.get((details as ContactChanges).email?.sent ?? '')
+          : undefined,
       /** The address that a click opened, when a merge tag in the link says to which website. */
       opened: openedBy(clickIn(details as ContactChanges) ?? { sent: '', link: '' }),
       /** What someone filled in, for who may see entries. */
@@ -305,6 +316,20 @@ export function timelineRouter({ db, allow, rules }: Options) {
 
 const clickIn = ({ click, email }: ContactChanges) =>
   click && email?.sent ? { sent: email.sent, link: click.link } : undefined;
+
+/** When emails arrived. One that came back later has a line of its own that says so. */
+async function readArrivals(db: Kysely<Database>, ids: string[]) {
+  if (!ids.length) {
+    return new Map<string, Date>();
+  }
+  const rows = await db
+    .selectFrom('sentEmails')
+    .select(['id', 'arrivedAt'])
+    .where('id', 'in', ids)
+    .where('bouncedAt', 'is', null)
+    .execute();
+  return new Map(rows.flatMap(({ id, arrivedAt }) => (arrivedAt ? [[id, arrivedAt]] : [])));
+}
 
 /** Only administrators see IP addresses, and nobody sees the hash. */
 async function readDevices(db: Kysely<Database>, user: User, ids: string[]) {

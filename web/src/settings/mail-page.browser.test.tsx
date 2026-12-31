@@ -17,7 +17,7 @@ let stop = () => {};
 afterEach(() => stop());
 
 const address = 'https://vocator.example/webhooks/mail/example/secret';
-const reports = { canTurnOn: false, address, turnedOnAt: null, heardAt: null };
+const reports = { canTurnOn: false, address, turnedOnAt: null, heardAt: null, isSilent: false };
 const kinds = [
   {
     ...{ id: 'example', title: 'Example', description: 'With a key' },
@@ -135,6 +135,9 @@ test('turns the reports on with one button, and says why that does not work', as
     .element(page.getByText(/already sends its reports to another address/))
     .toBeVisible();
   expect(asked.map(([, path]) => path)).toEqual(['/services/example/reports']);
+  // The address is there too, for who sets it up by hand.
+  await expect.element(page.getByText(address)).toBeVisible();
+  await expect.element(button('Copy')).toBeVisible();
   stop();
   openService({ reports: { ...reports, canTurnOn: true } });
   await turnOn().click();
@@ -145,9 +148,22 @@ test('says it when the service cannot reach Vocator, or never tells anything', a
   openService({ reports: { ...reports, canTurnOn: true, address: 'http://localhost:4000/web' } });
   await expect.element(page.getByText(/cannot reach this Vocator/)).toBeVisible();
   expect(turnOn().elements()).toHaveLength(0);
+  await expect.element(page.getByText('http://localhost:4000/web')).toBeVisible();
   stop();
   openService({});
   await expect.element(page.getByText(/^With this service, Vocator only knows/)).toBeVisible();
+});
+
+test('warns when nothing came in about many emails, with what can be wrong', async () => {
+  const turnedOnAt = '2027-01-12T10:00:00.000Z';
+  openService({ reports: { ...reports, canTurnOn: true, turnedOnAt, isSilent: true } });
+  await expect.element(page.getByText('This service tells Vocator nothing')).toBeVisible();
+  expect(page.getByRole('listitem').elements().length).toBeGreaterThanOrEqual(3);
+  await expect
+    .element(link('Find out what is wrong'))
+    .toHaveAttribute('href', expect.stringContaining('/use/connect-mail-service/'));
+  await expect.element(page.getByText(/before Vocator could hear about opens/)).toBeVisible();
+  await expect.element(button('Turn on again')).toBeVisible();
 });
 
 test('the first time, one form sets up a mail service and its sender', async () => {

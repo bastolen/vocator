@@ -556,7 +556,7 @@ export function createSending(options: Options) {
         ...{ id, to: address, subject: fillSubject(subject, person), attachments: [] },
         html: fillHtml(page, person, linkTo),
         text: fill(plain, person, undefined, linkTo),
-        ...{ sender: newest.content.sender, kind },
+        ...{ sender: newest.content.sender, kind, mayTrackOpens: true as const, openCode },
         ...(replyTo.trim() && { replyTo: replyTo.trim() }),
         ...(kind === 'marketing' && {
           headers: inboxButton(unsubscribeAddress(publicUrl, code)),

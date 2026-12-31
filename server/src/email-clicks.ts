@@ -4,7 +4,7 @@ import { setTimeout as wait } from 'node:timers/promises';
 import { Router, type Request, type Response } from 'express';
 import { sql, type Generated, type Kysely } from 'kysely';
 
-import type { ClickedEmail, Database } from '@vocator/plugin-kit/server';
+import type { ClickedEmail, Database, MailReport } from '@vocator/plugin-kit/server';
 
 import { addEvent, type ContactChanges } from './contact-events.ts';
 import { contactWasActive } from './contacts.ts';
@@ -22,7 +22,7 @@ import {
 import type { Finished } from './finished-html.ts';
 import { pixelHeaders, redirectHeaders } from './headers.ts';
 import type { PageSite } from './page-site.ts';
-import { isPerson } from './page-views.ts';
+import { isBrowserName, isPerson } from './page-views.ts';
 import { isCode, toPersonalPage } from './personal-pages.ts';
 import { readOpened } from './sent-values.ts';
 import { drawPage, languageOf } from './small-page.ts';
@@ -332,9 +332,9 @@ export function createEmailClicks({
 
   /** The two kinds of codes look the same, and only one of them exists. */
   const opened = async (code: string, request: Request) =>
-    (await openedInTotals(code)) || (await openedByPerson({ code }, request));
+    (await openedInTotals(code)) || (await openedByPerson({ code }, { request }));
 
-  const openedInTotals = (code: string) =>
+  const openedInTotals = (code: string, at?: Date) =>
     db.transaction().execute(async (transaction) => {
       const open = await transaction
         .deleteFrom('emailOpenCodes')
@@ -342,20 +342,23 @@ export function createEmailClicks({
         .returning(['emailId', 'broadcastId'])
         .executeTakeFirst();
       if (open) {
-        await countOpen(transaction, open);
+        await countOpen(transaction, open, at);
       }
       return Boolean(open);
     });
 
   /**
-   * Only the first time counts. Without the request it was a click, which says so in the timeline
-   * itself.
+   * Only the first time counts. Without `seen` it was a click, which says so in the timeline itself.
    */
-  const openedByPerson = (which: { id: string } | { code: string }, request?: Request) =>
+  const openedByPerson = (
+    which: { id: string } | { code: string } | { serviceId: string },
+    seen?: { request: Request } | { at?: Date; reportedBy: ContactChanges['reportedBy'] },
+  ) =>
     db.transaction().execute(async (transaction) => {
+      const at = seen && 'at' in seen ? seen.at : undefined;
       const open = await transaction
         .updateTable('sentEmails')
-        .set({ openedAt: sql`now()` })
+        .set({ openedAt: past(at) })
         .where((is) => is.and(which))
         .where('opens', '=', 'person')
         .where('openedAt', 'is', null)
@@ -365,16 +368,39 @@ export function createEmailClicks({
         return;
       }
       if (open.emailId) {
-        await countOpen(transaction, { ...open, emailId: open.emailId });
+        await countOpen(transaction, { ...open, emailId: open.emailId }, at);
       }
-      if (request) {
-        const device = await devices.save(transaction, open.contactId, request);
-        await tellTimeline(transaction, open.id, { device }, 'email.opened');
+      if (!seen) {
+        return;
       }
+      const how =
+        'request' in seen
+          ? { device: await devices.save(transaction, open.contactId, seen.request) }
+          : { reportedBy: seen.reportedBy };
+      await tellTimeline(transaction, open.id, how, { kind: 'email.opened', at });
     });
+
+  /**
+   * An open that the mail service saw, for when the picture of Vocator was not loaded. With a code it
+   * only counts in the totals, and then nothing may say who it was. So `serviceId` is not used.
+   */
+  async function reported(
+    { code, at, userAgent }: Omit<Extract<MailReport, { kind: 'opened' }>, 'id' | 'kind'>,
+    serviceId: string,
+    reportedBy: ContactChanges['reportedBy'],
+  ) {
+    if (userAgent !== undefined && !isBrowserName(userAgent)) {
+      return;
+    }
+    if (code !== undefined) {
+      return void (isCode(code) && (await openedInTotals(code, at)));
+    }
+    await openedByPerson({ serviceId }, { at, reportedBy });
+  }
 
   return {
     router,
+    reported,
     /** Runs after a person clicked a link. */
     whenClicked: (tell: Told) => void listeners.push(tell),
   };
@@ -386,10 +412,11 @@ export const linkNames = (made: Finished) => [...new Set(linksIn(made).map(linkN
 const countOpen = (
   db: Kysely<Database>,
   { emailId, broadcastId }: { emailId: string; broadcastId: string | null },
+  at?: Date,
 ) =>
   db
     .insertInto('emailOpens')
-    .values({ emailId, broadcastId, hour: sql`date_trunc('hour', now())`, opens: 1 })
+    .values({ emailId, broadcastId, hour: sql`date_trunc('hour', ${past(at)})`, opens: 1 })
     .onConflict((row) =>
       row
         .columns(['emailId', 'broadcastId', 'hour'])
@@ -400,8 +427,8 @@ const countOpen = (
 async function tellTimeline(
   db: Kysely<Database>,
   sentId: string,
-  more: Pick<ContactChanges, 'click' | 'automatic' | 'device'>,
-  kind: 'email.clicked' | 'email.opened' = 'email.clicked',
+  more: Pick<ContactChanges, 'click' | 'automatic' | 'device' | 'reportedBy'>,
+  { kind = 'email.clicked', at }: { kind?: 'email.clicked' | 'email.opened'; at?: Date } = {},
 ) {
   const { contactId, emailId, name, version, broadcastId } = await db
     .selectFrom('sentEmails')
@@ -417,8 +444,11 @@ async function tellTimeline(
     ...(broadcastId && { broadcast: { id: broadcastId } }),
     ...more,
   };
-  await addEvent(db, { contactId, kind, details });
+  await addEvent(db, { contactId, kind, at, details });
 }
+
+/** A clock that is wrong cannot put something in the future. */
+const past = (at?: Date) => sql<Date>`least(${at ?? null}::timestamptz, now())`;
 
 const eventsOf = (db: Kysely<Database>, sentId: string) =>
   db

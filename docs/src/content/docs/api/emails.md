@@ -67,7 +67,7 @@ went. An app only sees the emails that it sent itself.
 
 The other fields say when it arrived, bounced, was opened or clicked, and whether this person unsubscribed or marked it as spam.
 Opens are only there when the email [follows them per person](../use/emails.md#opens). For what arrived and bounced, you
-need a mail service that [tells Vocator](../use/email.md#bounces-and-spam-reports).
+need a mail service that [tells Vocator](../use/connect-mail-service.md).
 
 ### In test mode
 
@@ -97,11 +97,36 @@ run on a schedule on the server.
 A broadcast of an app works as [one of a person](../use/emails.md#send-it-to-segments). It leaves out the same people, the frequency limit counts, and you
 see it on the page of the email.
 
-`GET /broadcasts/{id}` says how far it is. `POST` to `/broadcasts/{id}/pause`, `/continue` or `/stop` changes it.
+`GET /broadcasts/{id}` says how far it is, with the [totals](#totals). `POST` to `/broadcasts/{id}/pause`, `/continue` or `/stop` changes it.
 
 Vocator [pauses it by itself](../use/emails.md#the-automatic-pause) when too many emails come back or are marked as spam. An
 app cannot continue it then and gets `broadcast-reports`, because someone has to look at it first. Vocator sends an
 email about it to whoever made the app, or to the user that the app acts for.
+
+## Totals
+
+`GET /emails/{id}` and `GET /broadcasts/{id}` have `totals`, with the same numbers as the tab
+[**Results**](../use/emails.md#results). For an email, that is everything that went out, and for a broadcast only that one:
+
+```json
+"totals": {
+  "sent": 80,
+  "arrived": 78,
+  "bounced": 1,
+  "spam": 0,
+  "unsubscribed": 1,
+  "opened": 41,
+  "clicked": null
+}
+```
+
+A number that Vocator does not count is `null`, and not 0:
+
+- `opened` and `clicked`, when the email does not follow them
+- `arrived`, when no [mail service told it](../use/connect-mail-service.md)
+
+`spam` is 0 when nobody told about it, also with a mail service that never tells. For a broadcast, `totals` is `null` after
+someone deleted the email. You need the permission **View** for emails.
 
 ## Unsubscribe someone
 

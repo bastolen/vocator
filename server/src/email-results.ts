@@ -16,7 +16,7 @@ const Which = z.object({ broadcast: z.uuid().optional() });
 const Period = Which.extend({ days: z.enum(['7', '30', 'all']).default('30') });
 const Filter = Which.extend({
   only: z
-    .enum(['clicked', 'opened', 'unsubscribed', 'bounced', 'spam', 'failed', 'test'])
+    .enum(['arrived', 'clicked', 'opened', 'unsubscribed', 'bounced', 'spam', 'failed', 'test'])
     .optional(),
   /** A longer list is always the whole list, so nobody is in it twice after a change. */
   limit: z.coerce.number().int().min(1).max(10_000).default(25),
@@ -34,7 +34,13 @@ const wasClicked = sql<SqlBool>`exists (
   select from email_clicks where sent_id = sent_emails.id and not automatic
 )`;
 
+/** An inbox can take an email and send it back later, and then it did not arrive after all. */
+const hasArrived = sql<SqlBool>`(
+  sent_emails.arrived_at is not null and sent_emails.bounced_at is null
+)`;
+
 const choices = {
+  arrived: hasArrived,
   clicked: wasClicked,
   opened: sql<SqlBool>`opened_at is not null`,
   unsubscribed: sql<SqlBool>`sent_emails.unsubscribed_at is not null`,
@@ -213,7 +219,8 @@ async function count(db: Kysely<Database>, which: Which): Promise<EmailNumbers> 
       (count(*) filter (where ${went} and opens is not null))::int as follows_opens,
       coalesce(bool_or(opens = 'person'), false) as opens_of_people,
       (count(*) filter (where unsubscribed_at is not null))::int as unsubscribed,
-      nullif(count(arrived_at), 0)::int as arrived,
+      case when count(arrived_at) > 0
+        then (count(*) filter (where ${hasArrived}))::int end as arrived,
       count(bounced_at)::int as bounced,
       count(spam_at)::int as spam,
       (count(*) filter (where clicks.people > 0))::int as clicked,
@@ -232,6 +239,17 @@ async function count(db: Kysely<Database>, which: Which): Promise<EmailNumbers> 
     .where(isOpenOf(which))
     .executeTakeFirstOrThrow();
   return { ...sure(rows[0]), opened };
+}
+
+/** The numbers of the results for another system. What Vocator does not count is empty, and not 0. */
+export async function countTotals(db: Kysely<Database>, which: Which) {
+  const { followsOpens, followsClicks, ...numbers } = await count(db, which);
+  const { sent, arrived, opened, clicked, bounced, spam, unsubscribed } = numbers;
+  return {
+    ...{ sent, arrived, bounced, spam, unsubscribed },
+    opened: followsOpens ? opened : null,
+    clicked: followsClicks ? clicked : null,
+  };
 }
 
 /** Every hour of the first two days, then every day, and every week for a long time. */

@@ -205,41 +205,107 @@ the rest: it [stops sending](../use/contacts.md#addresses-that-do-not-work) to a
 pauses broadcasts.
 
 ```ts title="src/server.ts"
+import { createHmac, timingSafeEqual } from 'node:crypto';
+
+import type { Bounce, MailReport } from '@vocator/plugin-kit/server';
+
+/** What Example Mail calls it, and whether the address itself is wrong. */
+const reasons: Record<string, Pick<Bounce, 'reason' | 'permanent'>> = {
+  unknown_user: { reason: 'no-mailbox', permanent: true },
+  unknown_domain: { reason: 'no-domain', permanent: true },
+  mailbox_full: { reason: 'full', permanent: false },
+  spam_content: { reason: 'content', permanent: false },
+};
+
+function isSigned(body: string, given: unknown, key: string) {
+  const right = createHmac('sha256', key).update(body).digest();
+  const other = Buffer.from(String(given ?? ''), 'hex');
+  return right.length === other.length && timingSafeEqual(right, other);
+}
+
+/** One event of Example Mail. Nothing for a kind that Vocator does not use. */
+function toReports(event: ExampleEvent): MailReport[] {
+  const { messageId: id } = event;
+  const at = new Date(event.time);
+  switch (event.type) {
+    case 'delivered':
+      return [{ id, at, kind: 'arrived' }];
+    case 'open':
+      return [{ id, at, kind: 'opened', code: event.metadata?.code, userAgent: event.userAgent }];
+    case 'complaint':
+      return [{ id, at, kind: 'spam' }];
+    case 'unsubscribe':
+      return [{ id, at, kind: 'unsubscribed' }];
+    case 'bounce': {
+      const why = reasons[event.code] ?? { reason: 'unknown', permanent: false };
+      return [{ id, at, kind: 'bounced', ...why, answer: event.text }];
+    }
+    default:
+      return [];
+  }
+}
+
 addMailProvider({
   // …
-  async send({ key }, mail) {
-    // …
+  async send({ key }, { mayTrackOpens, openCode, ...mail }) {
+    const answer = await askExampleMail(key, {
+      ...mail,
+      trackClicks: false,
+      // Without this, the choice in the account at Example Mail counts.
+      ...(!mayTrackOpens && { trackOpens: false }),
+      ...(openCode && { metadata: { code: openCode } }),
+    });
     return { id: answer.messageId };
   },
   reports: {
     steps: ['Open Webhooks at Example Mail and add the address below.'],
     async read({ key }, { headers, body }) {
-      if (!isSigned(headers, body, key)) throw new Error('The signature is not right');
-      return JSON.parse(body).map((event) => ({
-        id: event.messageId,
-        kind: 'bounced',
-        reason: 'no-mailbox',
-        permanent: true,
-        answer: event.text,
-      }));
+      if (!isSigned(body, headers['x-example-signature'], key)) {
+        throw new Error('The signature is not right');
+      }
+      const events: ExampleEvent[] = [JSON.parse(body)].flat();
+      return events.flatMap(toReports);
     },
   },
 });
 ```
 
-| Part        | What it is for                                                                                                     |
-| ----------- | ------------------------------------------------------------------------------------------------------------------ |
-| `id`        | What `send` gives back. Every report has the same one. `mail.id` is the one of Vocator, if your service takes it   |
-| `steps`     | What someone has to do at the service. Vocator shows the address below it                                          |
-| `turnOn`    | Tells the service the address by itself. People then get a button in place of the steps                            |
-| `read`      | Turns what came in into reports. Everyone can send something, so check it, and throw an error when it is not right |
-| `kind`      | `arrived`, `bounced`, `spam`, or `unsubscribed` when someone did that at the service                               |
-| `reason`    | Why it bounced: `no-mailbox`, `no-domain`, `full`, `suppressed`, `content`, `too-large`, `refused` or `unknown`    |
-| `permanent` | Whether nothing will ever arrive there. Vocator then stops sending to the address at once                          |
-| `answer`    | The words of the other server, for the timeline                                                                    |
+| Part        | What it is for                                                                                                                                            |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`        | What `send` gives back. Every report has the same one. `mail.id` is the one of Vocator, if your service takes it. It is only there for emails to contacts |
+| `steps`     | What someone has to do at the service. Vocator shows the address below it                                                                                 |
+| `turnOn`    | Tells the service the address by itself. People then get a button in place of the steps                                                                   |
+| `read`      | Turns what came in into reports. Everyone can send something, so check it, and throw an error when it is not right                                        |
+| `kind`      | `arrived`, `opened`, `bounced`, `spam`, or `unsubscribed` when someone did that at the service                                                            |
+| `at`        | When it was. Without it, that is now                                                                                                                      |
+| `reason`    | Why it bounced: `no-mailbox`, `no-domain`, `full`, `suppressed`, `content`, `too-large`, `refused` or `unknown`                                           |
+| `permanent` | Whether nothing will ever arrive there. Vocator then stops sending to the address at once                                                                 |
+| `answer`    | The words of the other server, for the timeline                                                                                                           |
 
-The same report may come in more than once. When `send` already hears that the address is wrong, add `bounce` to the
-error, with the same `reason`, `permanent` and `answer`.
+Give as many reports as came in at once. Vocator saves each on its own, so one that goes wrong does not stop the others. The
+same report may come in more than once.
+
+| Vocator answers | When                                                                                                                      |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| 200             | It took the reports. Also when they are about emails that it does not know                                                |
+| 400             | `read` threw an error                                                                                                     |
+| 503             | It could save none of the reports, or the error of `read` has the `problem` `offline`. The service should send them again |
+
+When `send` already hears that the address is wrong, add `bounce` to the error, with the same `reason`, `permanent` and
+`answer`.
+
+#### Opens
+
+Vocator counts [opens](../use/emails.md#opens) itself. When your service can count them too, tell about every open, and Vocator
+only uses the ones that it did not see:
+
+- Without `mayTrackOpens`, turn off the tracking of opens for that email. It can have a link to sign in. With it, use what
+  someone chose at your service, and never turn tracking on yourself.
+- With `openCode`, people chose **Only totals**. Send the code along with the email, and give it back as `code` in the report.
+  An open without it does not count then. Never keep the code together with who got the email, also not in a log.
+- `userAgent` is what the program that opened the email calls itself. Vocator then leaves out the same programs as in its own
+  numbers, and does not save it. Leave it out when your service does not tell it. Do not report opens that your service
+  knows to be of a program.
 
 ### Check the domain
 

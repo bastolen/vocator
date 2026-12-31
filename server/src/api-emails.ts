@@ -12,7 +12,9 @@ import {
   withItsCategories,
 } from './api-category-filter.ts';
 import { apiRequest, Page, pageOf, readCursor, type ApiTools } from './api-request.ts';
+import { exampleTotals, Totals } from './api-totals.ts';
 import { fill, fillHtml, fillSubject } from './email-render.ts';
+import { countTotals } from './email-results.ts';
 import { Theme } from './email-style.ts';
 import { findEmail, noEmail } from './emails.ts';
 import { finish } from './finished-html.ts';
@@ -138,18 +140,20 @@ export const emailRequests = (tools: ApiTools): Record<string, ApiRequest> => ({
     ...{ method: 'GET', path: '/emails/{id}', permission: 'emails.view' },
     title: 'Get an email',
     description:
-      'Gives one email with its published versions, the newest first, and the extra data that you can send with it.',
+      'Gives one email with its published versions, the newest first, the extra data that you can send with it, and what people did with it. Those are the numbers under **Results**.',
     params: EmailId,
     answer: Email.extend({
       versions: z.array(Version),
       data: z
         .array(Data)
         .describe('The names for `data` when you send the last version to someone.'),
+      totals: Totals.describe('What people did with all emails that went out.'),
     }),
     example: {
       answer: {
         ...{ ...example.email, versions: [example.version] },
         data: [{ name: 'order_number', example: '1042' }],
+        totals: exampleTotals,
       },
     },
     async run({ app, db, params: { id } }) {
@@ -166,6 +170,7 @@ export const emailRequests = (tools: ApiTools): Record<string, ApiRequest> => ({
       return {
         ...(await withItsCategories(db, app, 'emails', withTime(email))),
         data: await readData(db, id),
+        totals: await countTotals(db, { email: id }),
         versions: versions.map(({ createdAt, ...version }) => ({
           ...version,
           publishedAt: createdAt.toISOString(),

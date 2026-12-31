@@ -2,6 +2,8 @@ import { createPublicKey, createVerify, type KeyObject } from 'node:crypto';
 
 import { z } from 'zod';
 
+import { problem } from './mail-providers.ts';
+
 /** How Amazon passes on its reports: a signed message of its Simple Notification Service. */
 const Message = z.object({
   Type: z.enum(['Notification', 'SubscriptionConfirmation', 'UnsubscribeConfirmation']),
@@ -90,5 +92,7 @@ function get(address: string, region: string) {
   if (!isRight) {
     throw new Error('it has an address that is not of Amazon.');
   }
-  return fetch(url, { redirect: 'error', signal: AbortSignal.timeout(10_000) });
+  return fetch(url, { redirect: 'error', signal: AbortSignal.timeout(10_000) }).catch(() => {
+    throw problem('offline', 'Amazon cannot be reached.');
+  });
 }

@@ -124,7 +124,15 @@ const eventsOf = (contactId: string) =>
 
 test('an app sends an email with extra data, and sees what happened', async () => {
   const [email, eva] = [await makeEmail(), await person()];
-  expect((await shop('GET', `/emails/${email}`)).json.data).toEqual(order.data);
+  const { json: before } = await shop('GET', `/emails/${email}`);
+  expect(before.data).toEqual(order.data);
+  expect(before.totals).toMatchObject({
+    sent: 0,
+    arrived: null,
+    opened: null,
+    clicked: null,
+    bounced: 0,
+  });
   const { status, json } = await send(email, eva, { order_number: 1042, total: '€ 49.95 <b>' });
   expect(status, JSON.stringify(json)).toBe(201);
   expect(json).toMatchObject({ contactId: eva, emailId: email, status: 'waiting', sentAt: null });
@@ -292,6 +300,22 @@ test('an app starts a broadcast, which leaves out who unsubscribed', async () =>
   expect(await eventsOf(eva)).toMatchObject([{ details: { app: { name: 'Planner' } } }]);
   const activity = await db.selectFrom('activity').select(['kind', 'details']).execute();
   expect(activity).toContainEqual({ kind: 'broadcast.sent', details: { app: 'Planner' } });
+  // The email arrived twice, and one of them opened it. Clicks do not count in this email.
+  await db.updateTable('sentEmails').set({ arrivedAt: new Date(), followsClicks: false }).execute();
+  await sql`insert into email_opens (email_id, broadcast_id, hour, opens)
+    values (${email}, ${json.id}, date_trunc('hour', now()), 1)`.execute(db);
+  const totals = {
+    ...{ sent: 2, arrived: 2, opened: 1, clicked: null, bounced: 0, spam: 0, unsubscribed: 0 },
+  };
+  const totalsOf = async (path: string) => (await planner('GET', path)).json.totals;
+  expect(await totalsOf(`/broadcasts/${json.id}`)).toEqual(totals);
+  expect(await totalsOf(`/emails/${email}`)).toEqual(totals);
+  // In the bin, the email is as good as gone, until someone restores it.
+  const inBin = (deletedAt: Date | null) =>
+    db.updateTable('emails').set({ deletedAt }).where('id', '=', email).execute();
+  await inBin(new Date());
+  expect(await totalsOf(`/broadcasts/${json.id}`)).toBeNull();
+  await inBin(null);
   // The screen shows it too.
   const shown = await (await admin(`/auth/api/broadcasts?email=${email}`)).json();
   expect(shown).toMatchObject([{ id: json.id, userName: 'Planner' }]);

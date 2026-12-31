@@ -1,5 +1,5 @@
 import { sql } from 'kysely';
-import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, expect, onTestFinished, test, vi } from 'vitest';
 
 import { countAudience } from './broadcast-people.ts';
 import type { SendMail } from './mail.ts';
@@ -13,7 +13,12 @@ let admin: Send;
 let viewer: Send;
 let address: string;
 /** What Vocator itself sent, with the service that these tests put in place of Mailjet. */
-const mails: { To: { Email: string }[]; Subject: string; CustomID?: string }[] = [];
+const mails: {
+  To: { Email: string }[];
+  Subject: string;
+  CustomID?: string;
+  EventPayload?: string;
+}[] = [];
 const real = globalThis.fetch;
 
 beforeAll(async () => {
@@ -94,10 +99,13 @@ const tell = async (CustomID: string, event: object) =>
   expect((await report({ ...event, CustomID })).status).toBe(200);
 
 const read = async (id: string) => (await admin(`/auth/api/contacts/${id}`)).json();
-const kinds = async (id: string) =>
-  (await (await admin(`/auth/api/contacts/${id}/events`)).json()).events.map(
-    ({ kind }: { kind: string }) => kind,
-  );
+const eventsOf = async (id: string) =>
+  (await (await admin(`/auth/api/contacts/${id}/events`)).json()).events as {
+    kind: string;
+    arrivedAt?: string;
+    details: { reportedBy?: { title: string } };
+  }[];
+const kinds = async (id: string) => (await eventsOf(id)).map(({ kind }) => kind);
 
 test('only takes reports at its own address, which not everyone sees', async () => {
   expect(address).toMatch(/^\/webhooks\/mail\/env\/[\w-]{32}$/);
@@ -224,11 +232,14 @@ test('someone who unsubscribes at the mail service gets no more marketing emails
   expect(unsubscribedAt).toEqual(expect.any(Date));
 });
 
-test('an email has its own number at the service, and can say that it arrived', async () => {
-  const ada = await person();
+/** Publishes an email, sends it to someone, and gives what went to the service. */
+async function mailTo(contact: { id: string }, opens?: 'person' | 'totals' | 'off') {
   const content = {
     ...{ format: 3, preview: [], replyTo: '', subject: [{ type: 'text', text: 'Hello' }] },
-    blocks: [{ id: 'a', type: 'text', lines: [{ text: [{ type: 'text', text: 'Hello' }] }] }],
+    ...{
+      blocks: [{ id: 'a', type: 'text', lines: [{ text: [{ type: 'text', text: 'Hello' }] }] }],
+    },
+    ...(opens && { opens }),
   };
   const emails = '/auth/api/emails';
   const { id } = await (await admin(emails, { json: { name: 'Hi', kind: 'service' } })).json();
@@ -238,15 +249,154 @@ test('an email has its own number at the service, and can say that it arrived', 
   await admin(`${emails}/${id}`, { method: 'PUT', json });
   await admin(`${emails}/${id}/publish`, { json: { revision: to, note: '' } });
   const once = crypto.randomUUID().replaceAll('-', '');
-  await admin(`/auth/api/contacts/${ada.id}/emails`, { json: { email: id, once } });
-  const [mail] = mails;
+  await admin(`/auth/api/contacts/${contact.id}/emails`, { json: { email: id, once } });
+  const path = `${emails}/${id}/results`;
+  return {
+    ...{ mail: sure(mails.at(-1)), path },
+    numbers: async () => (await (await admin(path)).json()).numbers,
+  };
+}
+
+test('an email has its own number at the service, and can say that it arrived', async () => {
+  const ada = await person();
+  const { mail, path, numbers } = await mailTo(ada);
   expect(mail).toMatchObject({ To: [{ Email: ada.email }], CustomID: expect.any(String) });
-  await tell(sure(sure(mail).CustomID), { event: 'sent', time: Math.floor(Date.now() / 1000) - 5 });
-  const { numbers } = await (await admin(`${emails}/${id}/results`)).json();
-  expect(numbers).toMatchObject({ sent: 1, arrived: 1, bounced: 0, spam: 0 });
-  await tell(sure(sure(mail).CustomID), wrong);
-  const { people } = await (await admin(`${emails}/${id}/results/people?only=bounced`)).json();
+  const at = Math.floor(Date.now() / 1000) - 5;
+  await tell(sure(mail.CustomID), { event: 'sent', time: at });
+  expect(await numbers()).toMatchObject({ sent: 1, arrived: 1, bounced: 0, spam: 0 });
+  const arrived = async () =>
+    (await (await admin(`${path}/people?only=arrived`)).json()).people.length;
+  expect(await arrived()).toBe(1);
+  const sentLine = async () =>
+    (await eventsOf(ada.id)).find(({ kind }) => kind === 'email.sent')?.arrivedAt;
+  expect(await sentLine()).toBe(new Date(at * 1000).toISOString());
+  await tell(sure(mail.CustomID), wrong);
+  const { people } = await (await admin(`${path}/people?only=bounced`)).json();
   expect(people).toMatchObject([{ contactId: ada.id, bounceReason: 'no-mailbox', status: 'sent' }]);
+  // It came back after all, so it did not arrive.
+  expect(await numbers()).toMatchObject({ arrived: 0, bounced: 1 });
+  expect(await arrived()).toBe(0);
+  expect(await sentLine()).toBeUndefined();
+});
+
+const agent = 'Mozilla/5.0 (Macintosh) Safari/605';
+
+test('per person, an open from the service counts when Vocator did not see one', async () => {
+  const ada = await person();
+  const { mail, numbers } = await mailTo(ada, 'person');
+  expect(mail).not.toHaveProperty('TrackOpens');
+  expect(mail).not.toHaveProperty('EventPayload');
+  const id = sure(mail.CustomID);
+  // A program, and nothing at all, are not people.
+  await tell(id, { event: 'open', agent: 'curl/8.0' });
+  await tell(id, { event: 'open', agent: '' });
+  expect(await numbers()).toMatchObject({ opened: 0 });
+  const time = Math.floor(Date.now() / 1000) - 5;
+  await tell(id, { event: 'open', agent, time, ip: '192.0.2.1', geo: 'NL' });
+  await tell(id, { event: 'open', agent, time: time + 2 });
+  expect(await numbers()).toMatchObject({ opened: 1 });
+  const events = (await eventsOf(ada.id)).filter(({ kind }) => kind === 'email.opened');
+  expect(events).toHaveLength(1);
+  expect(events[0]?.details.reportedBy).toMatchObject({ title: 'Mailjet' });
+  expect(events[0]).not.toHaveProperty('device');
+  const saved = await db.selectFrom('contactEvents').selectAll().execute();
+  expect(JSON.stringify(saved)).not.toMatch(/192\.0\.2\.1|Safari/);
+});
+
+test('with only totals, an open from the service uses the code and says nothing about them', async () => {
+  const ada = await person();
+  const { mail, numbers } = await mailTo(ada, 'totals');
+  const [id, code] = [sure(mail.CustomID), sure(mail.EventPayload)];
+  await tell(id, { event: 'open', agent });
+  expect(await numbers()).toMatchObject({ opened: 0 });
+  const open = { event: 'open', agent, Payload: code };
+  expect((await report([open, { ...open, CustomID: id }])).status).toBe(200);
+  expect(await numbers()).toMatchObject({ opened: 1 });
+  expect(await kinds(ada.id)).not.toContain('email.opened');
+  const rows = await db.selectFrom('sentEmails').selectAll().execute();
+  expect(rows.map(({ openedAt }) => openedAt)).toEqual([null]);
+  expect(JSON.stringify(rows)).not.toContain(code);
+});
+
+test('when opens are off, nothing counts them', async () => {
+  const ada = await person();
+  const { mail, numbers } = await mailTo(ada, 'off');
+  expect(mail).not.toHaveProperty('EventPayload');
+  await tell(sure(mail.CustomID), { event: 'open', agent });
+  expect(await numbers()).toMatchObject({ opened: 0, followsOpens: 0 });
+  expect(await kinds(ada.id)).not.toContain('email.opened');
+});
+
+test('an open that Vocator cannot place holds up nothing', async () => {
+  const ada = await person();
+  const { mail, numbers } = await mailTo(ada, 'totals');
+  const id = sure(mail.CustomID);
+  const open = { event: 'open', agent };
+  const all = [
+    ...[open, { ...open, CustomID: id }, { ...open, CustomID: id, Payload: '' }],
+    ...[
+      { ...open, Payload: 'unknown' },
+      { ...open, CustomID: 'unknown' },
+    ],
+  ];
+  for (const one of all) {
+    expect((await report(one)).status).toBe(200);
+  }
+  expect((await report([...all, { event: 'sent', CustomID: id }])).status).toBe(200);
+  expect(await numbers()).toMatchObject({ opened: 0, arrived: 1 });
+});
+
+test('one wrong report in a group does not lose the others', async () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  onTestFinished(() => log.mockRestore());
+  const [ada, bob] = [await person(), await person()];
+  const [one, two] = [await got(ada), await got(bob)];
+  const refuse = async (id: string) =>
+    sql`
+      create or replace function refuse_report() returns trigger language plpgsql as $$
+      begin
+        if new.service_id = ${sql.lit(`env:${id}`)} then
+          raise exception 'no, not ada@example.com';
+        end if;
+        return new;
+      end $$`.execute(db);
+  await refuse(one);
+  await sql`create trigger refuse_report before update on sent_emails
+    for each row execute function refuse_report()`.execute(db);
+  onTestFinished(async () => {
+    await sql`drop trigger refuse_report on sent_emails`.execute(db);
+  });
+  const both = [one, two].map((CustomID) => ({ event: 'sent', CustomID }));
+  expect((await report(both)).status).toBe(200);
+  const arrived = async () =>
+    (
+      await db
+        .selectFrom('sentEmails')
+        .select('serviceId')
+        .where('arrivedAt', 'is not', null)
+        .execute()
+    ).map(({ serviceId }) => serviceId);
+  expect(await arrived()).toEqual([`env:${two}`]);
+  // Nothing of this one could be saved, so the service has to send it again.
+  expect((await report(both.slice(0, 1))).status).toBe(503);
+  expect(log.mock.calls.flat().join()).not.toContain('@');
+});
+
+test('the page warns after a day when many emails went out and nothing came in', async () => {
+  const ada = await person();
+  const old = new Date(Date.now() - 2 * 24 * 60 * 60_000);
+  await db.deleteFrom('mailReports').execute();
+  for (let n = 0; n < 19; n++) {
+    await got(ada, { endedAt: old });
+  }
+  await got(ada);
+  expect(await reportsOf(admin)).toMatchObject({ isSilent: false, heardAt: null });
+  await got(ada, { endedAt: old });
+  expect(await reportsOf(admin)).toMatchObject({ isSilent: true });
+  // Someone just turned them on, so it gets a day.
+  const turnedOnAt = new Date();
+  await db.insertInto('mailReports').values({ service: 'env', turnedOnAt }).execute();
+  expect(await reportsOf(admin)).toMatchObject({ isSilent: false });
 });
 
 /** A broadcast that goes out now, of which so many emails are gone. */

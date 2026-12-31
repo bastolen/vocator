@@ -439,6 +439,22 @@ test('shows the device of an opened email', async () => {
   expect(plain()).not.toContain('IP address');
 });
 
+test('says when an email arrived, and which service told about an open', async () => {
+  const email = { id: 'e', name: 'News', version: 1, sent: 's' };
+  const at = '2027-01-12T10:30:00.000Z';
+  open([
+    event({
+      ...{ kind: 'email.opened', at },
+      details: { email, reportedBy: { title: 'Mailjet' } },
+    }),
+    event({ kind: 'email.sent', at, arrivedAt: '2027-01-12T10:32:00.000Z', details: { email } }),
+    event({ kind: 'email.sent', at, arrivedAt: '2027-01-14T10:32:00.000Z', details: { email } }),
+  ]);
+  await expect.element(page.getByText(/^Arrived at \d+:32/)).toBeVisible();
+  await expect.element(page.getByText(/^Arrived on January 14, 2027/)).toBeVisible();
+  expect(plain()).toContain('Reported by Mailjet');
+});
+
 test('says how someone was recognized', async () => {
   const website = 'example.com';
   open([

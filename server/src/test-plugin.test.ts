@@ -449,6 +449,13 @@ test('it keeps emails, and hears what happens to them', async () => {
   expect((await send(report.signature)).status).toBe(200);
   await expect.poll(() => hooks(id)).toContainEqual(['whenEmailBounced', 'full']);
 
+  // Only totals: the code of the open comes back, and the contact stays out of it.
+  const opened = await own(`/emails/${kept.id}/report`, { kind: 'opened' });
+  expect(JSON.parse(opened.body)).toMatchObject({ kind: 'opened', code: expect.any(String) });
+  const headers = { 'X-Test-Plugin-Signature': opened.signature };
+  await fetch(opened.address, { method: 'POST', body: opened.body, headers });
+  expect((await read(`/emails/${emailId}/results`)).numbers).toMatchObject({ opened: 1 });
+
   const wrong = await makeContact({ email: 'bounce@example.com' });
   expect(await own(`/contacts/${wrong}/emails`, { emailId })).toMatchObject({ status: 'failed' });
   expect(await read(`/contacts/${wrong}`)).toMatchObject({ bouncedReason: 'no-mailbox' });

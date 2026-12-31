@@ -57,6 +57,8 @@ export interface Service {
     address: string | null;
     turnedOnAt: string | null;
     heardAt: string | null;
+    /** Many emails went out, and it told nothing about them. */
+    isSilent: boolean;
   };
   /** Where its emails come back, when it does not tell it itself. */
   mailbox?: Mailbox;

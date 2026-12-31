@@ -96,6 +96,8 @@ export interface ContactChanges {
   visit?: string;
   /** With what someone visited a website, or opened or clicked in an email. */
   device?: string;
+  /** The mail service that told that they opened an email, when Vocator did not see it itself. */
+  reportedBy?: { title: string; titles?: Record<string, string> };
   /** Why it did not go out, such as `recipient`. */
   problem?: string;
   /** Why something of a plugin held the email back. */

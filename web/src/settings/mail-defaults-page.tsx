@@ -323,15 +323,18 @@ function FollowingDialog({
           run(() => api('/mail/following', { method: 'PUT', json: { opens, clicks, versions } })),
         fields:
           which === 'opens' ? (
-            <Radios
-              label={text.opens}
-              options={(['person', 'totals', 'off'] as const).map((value) => {
-                const [label, detail] = text.opensWays[value];
-                return { value, label, detail };
-              })}
-              value={opens}
-              onChange={setOpens}
-            />
+            <>
+              <Radios
+                label={text.opens}
+                options={(['person', 'totals', 'off'] as const).map((value) => {
+                  const [label, detail] = text.opensWays[value];
+                  return { value, label, detail };
+                })}
+                value={opens}
+                onChange={setOpens}
+              />
+              <p className="text-small text-text-muted">{text.opensAtService}</p>
+            </>
           ) : (
             <Checkbox
               label={text.clicksInNew}

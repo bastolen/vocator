@@ -188,7 +188,8 @@ On the tab **Defaults** you choose what Vocator counts in emails to contacts. [R
 
 - **Opens:** **Per person** says in the [timeline](contacts.md#timeline-and-notes) of a contact when they opened an
   email. **Only totals** says how many people did, but not who. That is how Vocator starts. With **Off**, emails have
-  nothing in them that counts opens.
+  nothing in them that counts opens. This is about what Vocator keeps: a mail service that
+  [follows opens too](connect-mail-service.md#who-sees-who-opened) still sees who opened an email.
 - **Clicks in new emails:** whether a new email starts with following clicks. A change does not touch the emails
   that are there already.
 
@@ -231,7 +232,7 @@ Vocator in Docker, every mail server is on another computer.
          "Action": "ses:ApplyTrackingConfigurationOverrides",
          "Resource": "*",
          "Condition": {
-           "StringEquals": {
+           "StringEqualsIfExists": {
              "ses:OpenTrackingEnabled": "DISABLED",
              "ses:ClickTrackingEnabled": "DISABLED"
            }
@@ -245,6 +246,10 @@ Vocator in Docker, every mail server is on another computer.
      ]
    }
    ```
+
+   Did you set this up before Vocator could hear about opens? Then the second part has `StringEquals`, which only lets
+   Vocator turn off opens and clicks together. Change it to `StringEqualsIfExists`. Until then, emails still go out, but Vocator
+   needs two tries for each email to a contact, and Amazon [follows no opens](connect-mail-service.md#opens-at-amazon).
 
 3. Make an access key for this user, and fill in the region, access key ID and secret access key in
    Vocator.
@@ -273,14 +278,12 @@ matters: inboxes and mail services block senders who go on.
 | Service                                             | Refused right away | Comes back later, or marked as spam                                                           |
 | --------------------------------------------------- | ------------------ | --------------------------------------------------------------------------------------------- |
 | SMTP                                                | Yes                | Comes back later: yes, with [a mailbox](#with-smtp-a-mailbox-for-bounces). Marked as spam: no |
-| Amazon SES                                          | Yes                | Yes, after the steps below                                                                    |
-| Mailjet                                             | Yes                | Yes, with one button                                                                          |
+| Amazon SES                                          | Yes                | Yes, after [some steps](connect-mail-service.md#amazon-ses)                                   |
+| Mailjet                                             | Yes                | Yes, with [one button](connect-mail-service.md#mailjet)                                       |
 | A [plugin](../plugins/email.md#tell-what-came-back) | Yes                | When the plugin supports it                                                                   |
 
-Amazon SES, Mailjet and plugins have their own address for reports, which you find when you open it. The service has to reach Vocator from
-the internet, at an address with `https://`. Reports come in under `/webhooks`.
-When your own web server or firewall limits who can reach Vocator, leave that part open. The
-[list of IP addresses](../install/ip-addresses.md) in Vocator itself does not stop them.
+[Connect your mail service](connect-mail-service.md) says how to set this up for Amazon SES, Mailjet and plugins. The service then
+also tells which emails arrived.
 
 ### With SMTP: a mailbox for bounces
 
@@ -306,39 +309,14 @@ messages of mail servers, and never changes or deletes anything. Empty the mailb
 A mail server never tells who marked an email as spam. Bounces that do not follow the standard for these messages
 (RFC 3464) are left out.
 
-### With Mailjet
-
-Choose **Turn on reports**. Vocator tells Mailjet where the reports go, with the key that is saved. When Mailjet already
-sends them to something else, Vocator changes nothing and says so.
-
-Do this before you send marketing emails. Mailjet can replace the address behind the unsubscribe button of an inbox with
-its own, and Vocator only hears that someone used it through these reports.
-
-Were the reports turned on before version 0.1.0? Choose **Turn on again** once, because older versions did not ask for the
-reports about unsubscribing.
-
-### With Amazon SES
-
-Amazon sends its reports through its Simple Notification Service (SNS):
-
-1. In Amazon SNS, make a **standard** topic in the same region as your SES.
-2. Add a subscription to that topic, with the protocol **HTTPS** and the address that Vocator shows. Leave **raw message
-   delivery** off. Vocator checks that it comes from Amazon and confirms it by itself.
-3. In Amazon SES, open the identity that you send from. Under **Notifications**, choose this topic for bounces,
-   complaints and deliveries.
-
-The page of the mail service then says when the last report came in.
-
-:::caution
-The address for reports has a secret in it. Only give it to your mail service. Only people who may change the email
-settings see it.
-:::
-
 ## Tracking
 
-With Amazon SES and Mailjet, Vocator turns off their tracking of clicks and opens. So the links to sign in do not go
-through a server that counts them. In emails to contacts, [Vocator itself](#opens-and-clicks) can count them, and other
-companies do not get to know it.
+Vocator turns off the tracking of clicks at Amazon SES and Mailjet for every email. So the links to sign in do not go
+through a server that counts them.
+
+It does the same with opens, except for emails to contacts. There, the settings at your mail service count.
+[Vocator itself](#opens-and-clicks) counts opens, and the service can tell about
+[those that it missed](connect-mail-service.md#who-sees-who-opened). The service then sees who opened an email.
 
 ## Passwords and keys
 

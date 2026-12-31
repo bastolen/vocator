@@ -15,10 +15,11 @@ const robots =
   /(?<!\bcu)bot(\b|_)|crawl|spider|slurp|preview|facebookexternalhit|whatsapp|curl|wget|python|headless|monitor|lighthouse|axios|node/i;
 
 /** Whether it is probably the browser of a person, and not a program that says what it is. */
-export function isBrowser(request: Pick<Request, 'get'>) {
-  const browser = request.get('User-Agent') ?? '';
-  return browser !== '' && !robots.test(browser);
-}
+export const isBrowser = (request: Pick<Request, 'get'>) =>
+  isBrowserName(request.get('User-Agent') ?? '');
+
+/** The same for a name that something else passes on. */
+export const isBrowserName = (userAgent: string) => userAgent !== '' && !robots.test(userAgent);
 
 /**
  * Whether a person probably looks. Search engines, chat apps that show a link, and browsers that
