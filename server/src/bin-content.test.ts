@@ -179,6 +179,8 @@ interface Case {
   kind: string;
   path: string;
   make: () => Promise<string>;
+  /** What someone types to find it, for what has a page of its own. */
+  name?: string;
   /** Where it is listed. */
   in: string[];
   /** What a request about it gives, from Vocator and from the API. */
@@ -187,19 +189,20 @@ interface Case {
 }
 const cases: Case[] = [
   {
-    ...{ kind: 'form', path: '/forms', make: () => makeForm() },
+    ...{ kind: 'form', name: 'Contact', path: '/forms', make: () => makeForm() },
     in: ['/forms', '/campaigns/choices', 'api /forms'],
     requests: ['', '/results', '/uses', '/preview'],
     api: ['', '/entries'],
   },
   {
-    ...{ kind: 'page', path: '/pages', make: () => makePage() },
+    ...{ kind: 'page', name: 'Course', path: '/pages', make: () => makePage() },
     in: ['/pages', 'api /pages'],
     requests: ['', '/preview', '/views'],
     api: [''],
   },
   {
     kind: 'campaign',
+    name: 'Welcome',
     path: '/campaigns',
     make: async () => {
       const id = await goLive({ type: 'segment', segment: await makeSegment('People') });
@@ -211,7 +214,7 @@ const cases: Case[] = [
     api: ['', '/results'],
   },
   {
-    ...{ kind: 'segment', path: '/segments', make: () => makeSegment('People') },
+    ...{ kind: 'segment', name: 'People', path: '/segments', make: () => makeSegment('People') },
     in: [
       ...['/forms/action-choices', '/campaigns/choices', '/campaigns/about', '/segments'],
       ...['/segments/about', 'api /segments'],
@@ -246,13 +249,21 @@ test.each(cases)('a deleted $kind is nowhere, until someone restores it', async 
     }
     return found;
   };
+  const isFound = async () =>
+    JSON.stringify(await post('/search', { typed: one.name })).includes(id);
   const all = (status: number, found: Record<string, number>) =>
     expect(found).toEqual(Object.fromEntries(Object.keys(found).map((key) => [key, status])));
   expect(await whereIs(id)).toEqual(one.in);
   all(200, await statuses());
+  if (one.name) {
+    expect(await isFound()).toBe(true);
+  }
 
   await remove(`${path}/${id}`);
   expect(await whereIs(id)).toEqual([]);
+  if (one.name) {
+    expect(await isFound()).toBe(false);
+  }
   all(404, await statuses());
   const { items } = await read(`/bin?kind=${kind}`);
   expect(items).toMatchObject([{ id, kind, userName: 'Admin', daysLeft: 30 }]);
