@@ -219,8 +219,9 @@ test('nobody learns the value of a sensitive field from what is planned', async 
 test('only for who may see the contact and campaigns', async () => {
   const { contact } = await start('Course', [wait('wait', 1), tag('tag')]);
   const url = `/auth/api/contacts/${contact}/planned`;
+  // Plugins can have something planned too, so this person gets an empty list and no error.
   const seller = await vocator.logInWithRole({ 'contacts.view': 'all' });
-  expect((await seller(url)).status).toBe(403);
+  expect(await planned(contact, seller)).toEqual([]);
   const own = await vocator.logInWithRole({ 'contacts.view': 'own', 'campaigns.view': 'all' });
   expect((await own(url)).status).toBe(404);
   const reader = await makeTestApp({ db, publicUrl: vocator.publicUrl }, 'Reader', [
