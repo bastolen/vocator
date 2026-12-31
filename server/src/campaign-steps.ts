@@ -46,6 +46,7 @@ import { systemProblems, tagsOfSystem } from './campaign-system.ts';
 import type { StepRun } from './campaign-work.ts';
 import { isGoodCondition } from './form-conditions.ts';
 import { questionsIn } from './form-content.ts';
+import { isStoppedByTest } from './outgoing.ts';
 import { findUser } from './permissions.ts';
 import { reasonOf } from './plugin-blocks.ts';
 import { allRules, comparedWith, type RuleGroup, type Subject } from './rules.ts';
@@ -126,7 +127,7 @@ export function createCampaignSteps(runs: Record<string, StepRun> = {}): Campaig
   }
 
   return {
-    async run({ type, settings }, tools) {
+    async run({ type, settings, paths }, tools) {
       const work = known.get(type);
       // It can be back tomorrow, such as after an update that went wrong.
       if (!work) {
@@ -138,8 +139,16 @@ export function createCampaignSteps(runs: Record<string, StepRun> = {}): Campaig
         return (await own(parsed, tools)) ?? {};
       }
       const { db, key, campaign, contactId, values } = tools;
-      const result = await work.run?.(parsed, { db, key, campaign, contactId, values });
-      return result?.path === undefined ? {} : { path: result.path };
+      try {
+        const result = await work.run?.(parsed, { db, key, campaign, contactId, values });
+        return result?.path === undefined ? {} : { path: result.path };
+      } catch (error) {
+        if (!isStoppedByTest(error)) {
+          throw error;
+        }
+        // Nobody chose a path, so it is the last one, which is for everyone else.
+        return { path: paths?.at(-1)?.id, details: { told: 'test-mode' } };
+      }
     },
     async test({ type, settings }, run) {
       const work = known.get(type);
