@@ -25,6 +25,7 @@ export default defineConfig({
       social: [{ icon: 'github', label: 'GitHub', href: repository }],
       editLink: { baseUrl: `${repository}/edit/main/docs/` },
       customCss: ['./src/style.css'],
+      components: { SocialIcons: './src/components/HeaderLinks.astro' },
       // A new page in one of these folders appears by itself, in the order of its front matter.
       sidebar: [
         { label: 'Welcome', link: '/' },

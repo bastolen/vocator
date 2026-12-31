@@ -89,6 +89,16 @@ header.header dialog {
   height: 26px;
 }
 
+/* In the bar at the top, and in the menu on a phone. */
+.website-link {
+  color: var(--sl-color-text);
+  text-decoration: none;
+}
+
+.website-link:hover {
+  text-decoration: underline;
+}
+
 /* A long name in a table breaks on a phone, so the table never has to scroll sideways. */
 .sl-markdown-content td code {
   overflow-wrap: anywhere;
@@ -97,6 +107,15 @@ header.header dialog {
 /* The first page: a smaller logo than Starlight has. */
 .hero > img {
   width: 9rem;
+}
+
+.hero .dot-figure {
+  width: min(60%, 16rem);
+  margin-inline: auto;
+
+  --dot-collar: light-dark(#4a0d2b, #a93a6c);
+  --dot-limb: light-dark(#8e1b4f, #f8cfc6);
+  --dot-shade: light-dark(#f1e9ed, #33202a);
 }
 
 .hero .tagline {
