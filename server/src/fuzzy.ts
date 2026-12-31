@@ -1,35 +1,20 @@
 import parsePhoneNumber, {
   getCountries,
+  getCountryCallingCode,
   isSupportedCountry,
+  Metadata,
   type CountryCode,
 } from 'libphonenumber-js/max';
 
 import type { FuzzyKind } from './match-kinds.ts';
-import { sure } from './sure.ts';
+import { phoneDigits, plainText } from './search-text.ts';
 
-/** Letters that Unicode does not see as another letter with an accent. */
-const letters: Record<string, string> = {
-  ...{ ß: 'ss', æ: 'ae', œ: 'oe', ø: 'o', ł: 'l', đ: 'd', ð: 'd', þ: 'th', ħ: 'h', ı: 'i' },
-  // The end of a Greek word has its own s.
-  ς: 'σ',
-};
-const others = new RegExp(`[${Object.keys(letters).join('')}]`, 'g');
-/**
- * The accents of Latin, Greek and Cyrillic, and the vowel marks that Hebrew and Arabic can leave out.
- * In other writing, such as Hindi and Japanese, a mark makes another sound, so it has to stay.
- */
-const accents = /[\u0300-\u036f\u0591-\u05bd\u05bf-\u05c7\u064b-\u0655\u0670]/g;
 /** Spaces, hyphens, dots, apostrophes and the like. A + stays, so C++ is not C. */
 const punctuation = /[\p{P}\p{Z}\p{Sk}\p{Cc}\p{Cf}\u02b9-\u02bf]/gu;
 
 /** Without capitals, accents, spaces and punctuation, so "José-María" and "jose maria" are the same. */
 export function simpleText(text: string) {
-  const plain = text
-    .normalize('NFKD')
-    .replace(accents, '')
-    .toLowerCase()
-    .replace(others, (letter) => sure(letters[letter]))
-    .normalize('NFC');
+  const plain = plainText(text);
   // What is only punctuation, such as "?", would be the same as every other one.
   return plain.replace(punctuation, '') || plain.trim();
 }
@@ -52,6 +37,37 @@ export function internationalPhone(phone: string, country?: string) {
     }
   }
   return `=${phone}`;
+}
+
+/**
+ * The ways to write the digits of a part of a phone number that someone searches for: 06 12 is also in
+ * +31 6 12 when the Netherlands is the default country, and the other way round.
+ */
+export function phoneWays(typed: string, country?: string) {
+  const digits = phoneDigits(typed);
+  if (!digits) {
+    return [];
+  }
+  if (!isCountry(country)) {
+    return [digits];
+  }
+  const code = getCountryCallingCode(country);
+  const metadata = new Metadata();
+  metadata.selectNumberingPlan(country);
+  const { numberingPlan } = metadata as unknown as {
+    numberingPlan?: { nationalPrefix(): string | undefined };
+  };
+  const prefix = numberingPlan?.nationalPrefix() ?? '';
+  const start = typed.trim();
+  if (start.startsWith('+') || start.startsWith('00')) {
+    // People write +31 (0)6, but nobody dials that 0.
+    const all = start.replace('(0)', '').replace(/\D/g, '').replace(/^00/, '');
+    const national = all.startsWith(code) ? `${prefix}${all.slice(code.length)}` : '';
+    return [digits, all, national].filter((way) => way.length > 2);
+  }
+  return prefix && digits.startsWith(prefix)
+    ? [digits, `${code}${digits.slice(prefix.length)}`]
+    : [digits];
 }
 
 /** The codes of the countries with phone numbers. */

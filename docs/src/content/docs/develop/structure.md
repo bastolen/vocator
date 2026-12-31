@@ -103,6 +103,10 @@ sidebar:
 - **OAuth.** `oauth.ts` lets Better Auth make the codes and tokens. It reads the apps from the view `oauth_clients`, and
   Vocator checks the secrets itself. The other addresses that Better Auth has for this stay closed. Whether a token
   still works, and for whom, is in `letIn` of `public-api.ts`, with every request.
+- **Find anything.** `search.ts` asks every group at the same time, with a limit of a second for each, and `search-groups.ts` has
+  the groups of Vocator. A new kind of item with a name needs a group there. `search-text.ts` decides what matches and what
+  comes first, also in the browser. `web/src/search` has the rest: screens, settings and what someone can start. A new
+  setting needs its name in `screens.ts`. What people search for never goes in a log.
 - **Duplicates.** `duplicates.ts` compares contacts, with `fuzzy.ts` for what does not matter, such as accents,
   and `duplicates-routes.ts` has the routes. `merge-contacts.ts` makes one contact of two. A new table with something
   about a contact also needs a place there, or merging loses it. Details from another system come in through

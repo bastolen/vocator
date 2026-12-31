@@ -10,3 +10,14 @@ export async function within<Result>(milliseconds: number, work: Result | Promis
     clearTimeout(timer);
   }
 }
+
+/** A promise that fails after a while, to race with. Stop it when the work is done. */
+export function rejectAfter(milliseconds: number) {
+  const { promise, reject } = Promise.withResolvers<never>();
+  promise.catch(() => {});
+  const timer = setTimeout(
+    () => reject(new Error(`It took longer than ${milliseconds / 1000} seconds.`)),
+    milliseconds,
+  );
+  return { promise, stop: () => clearTimeout(timer) };
+}

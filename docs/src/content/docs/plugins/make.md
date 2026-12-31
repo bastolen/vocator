@@ -54,6 +54,7 @@ Your function in `server.ts` gets:
 | `addPlanned('deliveries', { … })`      | Adds [lines to what is planned for a contact](contacts.md#add-to-what-is-planned)                                              |
 | `addCategoryKind('products', { … })`   | Lets people put [your items in categories](categories.md)                                                                      |
 | `addBinKind('course', { … })`          | Lets people [restore](bin.md) what they deleted in your plugin                                                                 |
+| `addSearchGroup('orders', { … })`      | Adds [results to Find anything](search.md)                                                                                     |
 | `addSetupStep('connect', { … })`       | Adds [a step to the setup](setup.md)                                                                                           |
 | `addServerCheck('connection', …)`      | Adds [a line to the server check](setup.md#add-a-line-to-the-server-check) of the setup                                        |
 | `addApiRequest('orders', { … })`       | Adds [a request to the API](api.md)                                                                                            |
