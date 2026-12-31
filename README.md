@@ -9,11 +9,12 @@
 **Marketing automation you can call your own.** Open source, on your own server.
 
 - **Contacts** with your own fields, a timeline, import and export, and rules that find duplicates
-- **Segments** that keep themselves up to date
+- **Segments** that keep themselves up to date, and **scores** that show how involved someone is
 - **Emails** in an editor with blocks, themes and patterns, to one person or to whole segments
 - **Campaigns** that send emails, wait, split and change contacts by themselves
 - **Forms and landing pages**, at your own address or on your website
 - **Website tracking** that you host yourself
+- **Search, categories and a bin**, to find, group and restore what you make
 - **Users** with roles, passkeys and a two-step login
 - **An API** with OAuth, and **plugins** that add screens, blocks, steps and more
 
