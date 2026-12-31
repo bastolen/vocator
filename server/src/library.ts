@@ -9,7 +9,8 @@ import { Words } from './email-content.ts';
 import { fail } from './errors.ts';
 import { addFile } from './files.ts';
 import { guard } from './guards.ts';
-import { addMediaFile, fileColumns, mediaPath, placeFor } from './media-files.ts';
+import { addMediaFile, fileColumns, mediaPath, placeFor, sitesOf } from './media-files.ts';
+import { findMediaUses } from './media-uses.ts';
 import { checkPdf, isPdf } from './pdf-file.ts';
 import { notAllowed } from './permissions.ts';
 import { kindOf, remakeInTurn } from './picture-file.ts';
@@ -137,6 +138,13 @@ export function libraryRouter({ db, maker }: Options) {
     response.json(withPath(file));
   });
 
+  /** Everything that has it, also emails that people got. */
+  router.get('/:id/uses', viewer, async (request, response) => {
+    const file = await find(Id.parse(request.params).id);
+    const sites = await sitesOf(maker);
+    response.json(await findMediaUses(db, file, { user: request.user, sites }));
+  });
+
   router.put('/:id', editor, async (request, response) => {
     const { id } = Id.parse(request.params);
     const after = Change.parse(request.body);
@@ -166,6 +174,19 @@ export function libraryRouter({ db, maker }: Options) {
     });
     response.json({ id });
   });
+
+  async function find(id: string) {
+    const file = await db
+      .selectFrom('mediaFiles')
+      .select(fileColumns)
+      .where('id', '=', id)
+      .where('deletedAt', 'is', null)
+      .executeTakeFirst();
+    if (!file) {
+      throw noFile();
+    }
+    return file;
+  }
 
   return router;
 }
