@@ -92,6 +92,9 @@ you choose **Publish**.
   published emails and landing pages change. You also need permission to edit emails for this, and to edit landing
   pages when one of those changes.
 
+To change only a wrong link, also in emails that were sent already, use [**Fix link**](emails.md#in-a-synced-pattern) in
+the results of an email.
+
 After you publish a synced pattern:
 
 - Every published email with this pattern has the new one. Only the pattern changes. The email keeps its version
