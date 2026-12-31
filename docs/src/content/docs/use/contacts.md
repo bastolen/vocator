@@ -120,6 +120,7 @@ the item has the same. With nothing planned, **Planned** is not there.
 - When someone is in the same campaign twice, it is in the list twice.
 - A broadcast is there when this person is in one of its segments now, and can get the email. Who gets it is only decided when it
   starts, so until then it says **Gets this if nothing changes**.
+- [Plugins](../plugins/add.md) can add lines of their own.
 
 Sometimes it is not just a time:
 
