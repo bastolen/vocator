@@ -960,8 +960,26 @@ main:focus {
   flex-direction: column;
 }
 
-.lost section {
+.lost main {
+  display: flex;
+  flex-wrap: wrap-reverse;
+  gap: 24px 64px;
+  align-items: center;
+  justify-content: space-between;
   padding-block: 72px 120px;
+}
+
+.lost section {
+  flex: 1 1 480px;
+}
+
+.dot-figure {
+  width: clamp(180px, 30cqw, 340px);
+  height: auto;
+
+  --dot-collar: #fbefec;
+  --dot-limb: #f8cfc6;
+  --dot-shade: #390820;
 }
 
 .lost .btns {

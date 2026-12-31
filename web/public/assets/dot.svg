@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 200">
+  <g id="dot" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <ellipse cx="108" cy="186" rx="70" ry="7" fill="var(--dot-shade, #f1e9ed)" />
+    <path d="M88 142V181H78M126 142V181H136" stroke="var(--dot-limb, #8e1b4f)" stroke-width="7" />
+    <circle cx="107" cy="92" r="62" fill="#ff6f59" />
+    <path d="M62 134L86 122L107 146L128 122L152 134Q134 154 107 154Q80 154 62 134Z" fill="var(--dot-collar, #4a0d2b)" />
+    <circle cx="98" cy="87" r="5.5" fill="#2a0718" />
+    <circle cx="130" cy="87" r="5.5" fill="#2a0718" />
+    <circle cx="100" cy="85" r="1.7" fill="#fff" />
+    <circle cx="132" cy="85" r="1.7" fill="#fff" />
+    <path d="M106 106H121" stroke="#2a0718" stroke-width="4.5" />
+    <path d="M50 106Q34 118 40 134M164 98Q186 84 160 62L140 64" stroke="var(--dot-limb, #8e1b4f)" stroke-width="7" />
+  </g>
+</svg>

@@ -109,6 +109,15 @@ header.header dialog {
   width: 9rem;
 }
 
+.hero .dot-figure {
+  width: min(60%, 16rem);
+  margin-inline: auto;
+
+  --dot-collar: light-dark(#4a0d2b, #a93a6c);
+  --dot-limb: light-dark(#8e1b4f, #f8cfc6);
+  --dot-shade: light-dark(#f1e9ed, #33202a);
+}
+
 .hero .tagline {
   text-wrap: balance;
 }
