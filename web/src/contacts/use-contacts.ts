@@ -25,6 +25,8 @@ export interface OneContact extends Contact {
   /** Since when they get no email at all. */
   blockedAt: string | null;
   blockedReason: string | null;
+  /** Since when they have no scores. Only for who may see scores. */
+  leftOutOfScoresAt?: string | null;
   mayEdit: boolean;
   mayDelete: boolean;
 }

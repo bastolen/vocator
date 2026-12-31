@@ -21,6 +21,7 @@ import { findDuplicates, lockDuplicates, type PluginWays } from './duplicates.ts
 import { fail } from './errors.ts';
 import { notAllowed } from './permissions.ts';
 import type { PluginRules } from './rule-query.ts';
+import { mergeScores, pointsOf, tellLevels } from './score-points.ts';
 import { lockSegmentsOf, mergeSegments } from './segment-merge.ts';
 import { sure } from './sure.ts';
 
@@ -200,6 +201,8 @@ export function mergeRouter({ db, allow, ways, movers, rules }: Options) {
         }
 
         happened.addedTags = await moveOwn(transaction, ids);
+        const scores = await mergeScores(transaction, ids);
+        Object.assign(happened, pointsOf(scores));
         await mergeSegments(transaction, { ...ids, userId: user.id }, rules);
         for (const move of movers.values()) {
           await move(transaction, ids);
@@ -249,6 +252,7 @@ export function mergeRouter({ db, allow, ways, movers, rules }: Options) {
         await addEvent(transaction, {
           ...{ contactId: stays.id, kind: 'contact.merged', userId: user.id, details: happened },
         });
+        await tellLevels(transaction, stays.id, scores, { userId: user.id, because: 'merged' });
         await startAddress(transaction, stays.id);
         await findDuplicates(transaction, [stays.id], ways);
         // Without who it was, because this log stays when someone deletes the contact.

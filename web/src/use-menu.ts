@@ -5,6 +5,7 @@ import {
   FlowArrowIcon,
   FolderSimpleIcon,
   FunnelSimpleIcon,
+  ChartLineUpIcon,
   GaugeIcon,
   ListChecksIcon,
   PuzzlePieceIcon,
@@ -79,13 +80,18 @@ export function useMenu(plugins: Plugin[]): MenuCategory[] {
     { title: text.dashboard, items: [{ to: '/', title: text.dashboard, icon: GaugeIcon }] },
     {
       title: text.contacts,
-      items: may('contacts.view')
-        ? [
-            { to: '/contacts', title: text.contacts, icon: UsersIcon },
-            { to: '/contacts/duplicates', title: duplicates.possible, icon: CopyIcon },
-            ...addedTo('contacts'),
-          ]
-        : addedTo('contacts'),
+      items: [
+        ...(may('contacts.view')
+          ? [
+              { to: '/contacts', title: text.contacts, icon: UsersIcon },
+              { to: '/contacts/duplicates', title: duplicates.possible, icon: CopyIcon },
+            ]
+          : []),
+        ...(may('scores.view')
+          ? [{ to: '/contacts/scores', title: text.scores, icon: ChartLineUpIcon }]
+          : []),
+        ...addedTo('contacts'),
+      ],
     },
     {
       title: text.segments,

@@ -1,8 +1,10 @@
 import {
   ArrowsMergeIcon,
+  ChartLineUpIcon,
   DotsThreeIcon,
   FlowArrowIcon,
   PaperPlaneTiltIcon,
+  ProhibitIcon,
   TrashIcon,
   UsersIcon,
 } from '@phosphor-icons/react';
@@ -45,6 +47,8 @@ import type { ContactField } from '../fields/use-fields.ts';
 import { fieldWords } from '../fields/words.ts';
 import { lastAddress } from '../list-address.ts';
 import { PartFrame, usePluginParts } from '../plugin-parts.tsx';
+import { ContactScores, LeaveOutOfScores, saveLeftOut } from '../scores/contact-scores.tsx';
+import { scoreWords } from '../scores/words.ts';
 import { ContactSegments } from '../segments/contact-segments.tsx';
 import { sure } from '../sure.ts';
 import { useWide } from '../use-phone.ts';
@@ -143,6 +147,7 @@ function Person({
   const { may } = useUser();
   const name = useNameOf()(contact);
   const campaign = useWords(campaignWords);
+  const scores = useWords(scoreWords);
   const about = useAboutContacts();
   const cards = usePluginParts('contact.card');
   const tabs = usePluginParts('contact.tab');
@@ -169,6 +174,14 @@ function Person({
   const isAnonymous = !contact.email && !contact.externalId;
   const mayStart = !isAnonymous && may('campaigns.view') && may('campaigns.run');
   const mayMerge = isAnonymous && contact.mayEdit && contact.mayDelete;
+  const hasScores = may('scores.view') && !isAnonymous;
+  const mayLeaveOut = hasScores && contact.mayEdit;
+  const letIn = () =>
+    quickly(async () => {
+      await saveLeftOut(contact, false);
+      toast({ title: scores.letInTitle });
+      reload();
+    });
   const items = [
     ...(mayMerge
       ? [
@@ -190,7 +203,17 @@ function Person({
       ...{ label: title, icon: code?.icon as Icon | undefined, disabled: !code },
       onSelect: () => setOpen(id),
     })),
-    ...((mayStart || mayMerge || actions.length) && contact.mayDelete
+    ...(mayLeaveOut
+      ? [
+          contact.leftOutOfScoresAt
+            ? { label: scores.letIn, icon: ChartLineUpIcon, onSelect: letIn }
+            : {
+                ...{ label: scores.leaveOut, icon: ProhibitIcon },
+                onSelect: () => setOpen('scores'),
+              },
+        ]
+      : []),
+    ...((mayStart || mayMerge || mayLeaveOut || actions.length) && contact.mayDelete
       ? (['divider'] as const)
       : []),
     ...(contact.mayDelete
@@ -210,11 +233,27 @@ function Person({
   const forPlugin = { contact: forPlugins(contact, about.data?.fields), reload };
   const action = actions.find(({ id }) => id === open);
   const timeline = <ContactTimeline key="timeline" contact={contact} fields={about.data?.fields} />;
+  const scoresPart = hasScores && (
+    <ContactScores
+      // Starts again when someone is left out of scores, or no longer.
+      key={`scores ${contact.leftOutOfScoresAt}`}
+      contact={contact}
+      name={isolated}
+      onChanged={reload}
+    />
+  );
   const overview = (
     <div className="grid gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,1.6fr)_minmax(300px,1fr)]">
-      {/* In one column the details come first, because the timeline can be long. The keyboard and a
-          screen reader follow the same order. */}
-      {isWide && timeline}
+      {/* In one column the timeline comes last, because it can be long. The keyboard and a screen
+          reader follow the same order. */}
+      {isWide ? (
+        <Stack gap="large">
+          {scoresPart}
+          {timeline}
+        </Stack>
+      ) : (
+        scoresPart
+      )}
       <Stack key="details" gap="large">
         <FieldTabs contact={contact} about={about.data} />
         <Planned {...{ contact, forPlugin }} name={isolated} onChanged={reload} />
@@ -338,6 +377,17 @@ function Person({
         />
       )}
       {open === 'merge' && <MergeWith contact={contact} name={isolated} onClose={close} />}
+      {open === 'scores' && (
+        <LeaveOutOfScores
+          contact={contact}
+          name={isolated}
+          onClose={close}
+          onDone={() => {
+            close();
+            reload();
+          }}
+        />
+      )}
       {open === 'visits' && (
         <DeleteVisits
           contact={contact}

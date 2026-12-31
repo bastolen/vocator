@@ -4,6 +4,7 @@ import {
   ArrowsOutLineVerticalIcon,
   ArrowsSplitIcon,
   CaretDownIcon,
+  ChartLineUpIcon,
   CookieIcon,
   CursorClickIcon,
   DotsThreeIcon,
@@ -69,6 +70,7 @@ import { ShownValue } from '../fields/field-value.tsx';
 import type { ContactField } from '../fields/use-fields.ts';
 import { ShownAnswer, useTitleOf } from '../forms/shown-answer.tsx';
 import { useContactEventTypes } from '../plugin-parts.tsx';
+import { useShownTitle } from '../scores/use-scores.ts';
 import { sure } from '../sure.ts';
 import { useWhen } from '../when.ts';
 import { words } from '../words.ts';
@@ -128,6 +130,7 @@ export function ContactTimeline({
   const choices: Only[] = [
     ...(['', 'people', 'notes', 'changes'] as const),
     ...(may('segments.view') ? ['segments' as const] : []),
+    ...(may('scores.view') ? ['scores' as const] : []),
     ...(may('campaigns.view') ? ['campaigns' as const] : []),
     ...(may('emails.view') ? ['emails' as const] : []),
     ...(may('forms.view') ? ['forms' as const] : []),
@@ -328,6 +331,7 @@ function useItem(
   const titleOf = useTitleOf();
   const sent = useWords(sentWords);
   const ofCampaign = useWords(campaignWords);
+  const nameOf = useShownTitle();
   const moment = (at: string) => date(at, { dateStyle: 'long', timeStyle: 'short' });
   const listOf = (names: string[]) =>
     new Intl.ListFormat(locale, { type: 'unit' }).format(names.map(isolate));
@@ -423,6 +427,22 @@ function useItem(
           </Tags>
         ),
       };
+    }
+    if (kind === 'score.changed' || kind === 'score.level') {
+      const score = isolate(nameOf(details.score?.title ?? ''));
+      const [from, to] = (details.level ?? ['', '']).map((level) => isolate(nameOf(level)));
+      return {
+        title:
+          kind === 'score.level'
+            ? text.level(score, sure(from), sure(to))
+            : text.scoreChanged(score),
+        icon: ChartLineUpIcon,
+      };
+    }
+    if (kind === 'score.left-out' || kind === 'score.let-in') {
+      return kind === 'score.let-in'
+        ? { title: text.letIn, icon: ChartLineUpIcon }
+        : { title: text.leftOut, icon: ProhibitIcon };
     }
     if (kind === 'contact.added') {
       return { title: text.added, icon: UserPlusIcon, ...changed(event) };
@@ -721,9 +741,21 @@ function useItem(
     };
   }
 
+  /** The points that it gave, on a line about anything. */
+  const pointsOf = (events: ContactEvent[]) =>
+    events
+      .flatMap(({ details }) => details.points ?? [])
+      .map((points) => {
+        const score = isolate(nameOf(points.title));
+        return 'set' in points
+          ? text.pointsSet(score, number(points.set))
+          : text.points(number(points.add, { signDisplay: 'always' }), score);
+      });
+
   return (events: ContactEvent[]): TimelineEvent => {
     const event = sure(events[0]);
-    const { title, ...rest } = shape(events);
+    const { title, detail, ...rest } = shape(events);
+    const points = pointsOf(events);
     const items = [
       ...(event.mayEdit
         ? [{ label: text.editNote, icon: PencilSimpleIcon, onSelect: () => onOpen('edit', event) }]
@@ -739,6 +771,19 @@ function useItem(
     ];
     return {
       ...rest,
+      detail: points.length
+        ? stack(
+            detail,
+            <Tags>
+              {points.map((words, index) => (
+                // eslint-disable-next-line react/no-array-index-key -- The same one can be there twice, and it has no state.
+                <Tag key={index} wrap>
+                  {words}
+                </Tag>
+              ))}
+            </Tags>,
+          )
+        : detail,
       id: event.id,
       title: <bdi>{title}</bdi>,
       why: reasonOf(event),
@@ -785,7 +830,7 @@ function useReason(fields: ContactField[]) {
   }
 
   return ({ kind, userName, details, visit }: ContactEvent): TimelineReason => {
-    const { broadcast, bulk, reason, match, cause, why, bounce } = details;
+    const { broadcast, bulk, reason, match, cause, because, why, bounce } = details;
     const isPlugin = kind.includes(':');
     const plugin =
       details.plugin ?? (isPlugin ? plugins.find(({ id }) => id === kind)?.pluginName : undefined);
@@ -794,7 +839,8 @@ function useReason(fields: ContactField[]) {
     const more = [
       why && <bdi>{why}</bdi>,
       details.byBrowser && text.byBrowser,
-      cause === 'merge' && text.byMerging,
+      (cause === 'merge' || because === 'merged') && text.byMerging,
+      because === 'levels' && text.byLevels,
       cause === 'spam' && text.asSpam,
       cause === 'bounce' && (bounce ? sent.bounceReasons[bounce.reason] : text.noArrival),
       bulk && text.bulk(number(bulk)),

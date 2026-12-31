@@ -140,6 +140,8 @@ import { createRedirects, isPage } from './redirects.ts';
 import { rolesRouter } from './roles.ts';
 import type { PluginRule, PluginRules } from './rule-query.ts';
 import { saveContact } from './save-contact.ts';
+import { contactScoresRouter } from './score-points.ts';
+import { scoresRouter } from './scores.ts';
 import { createVault, encryptAgain } from './secrets.ts';
 import { securityRouter } from './security.ts';
 import { segmentsRouter } from './segments.ts';
@@ -483,6 +485,8 @@ export async function createApp({
   );
   api.use('/contacts', timelineRouter({ db, allow, rules }));
   api.use('/contacts', mergeRouter({ db, allow, ways, movers, rules }));
+  api.use('/contacts', contactScoresRouter({ db, allow, timeZone: zone }));
+  api.use('/scores', scoresRouter({ db, allow }));
   const importSources: ImportSources = new Map();
   const imports = createImportWork(db, { fieldTypes, ways, rules, mail, publicUrl });
   api.use('/imports', importsRouter({ db, allow, sources: importSources, work: imports, rules }));

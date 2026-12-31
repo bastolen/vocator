@@ -63,6 +63,8 @@ export interface Database {
     /** Since when they get no email at all. */
     blockedAt: Date | null;
     blockedReason: string | null;
+    /** Since when they have no scores, because they do not want that. */
+    leftOutOfScoresAt: Date | null;
     /** Vocator added it with the email address of another one, because it was not clear who was meant. */
     sharesEmail: Generated<boolean>;
     /** The external ID that it may have together with another contact, because an import said so. */

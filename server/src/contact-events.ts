@@ -33,6 +33,9 @@ export interface AppName {
   name: string;
 }
 
+/** Points that someone got or lost, or what their score became. */
+export type ShownPoints = { title: string } & ({ add: number } | { set: number });
+
 /** What is in `contact.changed`, and in `contact.merged`. Only what is different is in it. */
 export interface ContactChanges {
   /** The main fields, such as `email`. */
@@ -97,6 +100,17 @@ export interface ContactChanges {
   problem?: string;
   /** Why something of a plugin held the email back. */
   held?: { text: string; texts?: Record<string, string> };
+  /** The score that got more or fewer points, or another level. */
+  score?: { id: string; title: string };
+  /**
+   * What it did with scores. It is only text to show, on a line about anything. Vocator never counts
+   * with it.
+   */
+  points?: ShownPoints[];
+  /** The names of the level before and after. */
+  level?: [string, string];
+  /** Why the level is another one, when it was not only about the points of this contact. */
+  because?: 'levels' | 'merged';
   /** What caused it, in the words of a plugin or of who did it. */
   why?: string;
   /** Who was merged into this contact. */
@@ -122,6 +136,7 @@ interface NewEvent {
     | `email.${'sent' | 'waiting' | 'failed' | 'held' | 'unclear' | 'opened' | 'clicked'}`
     | `email.${'bounced' | 'spam'}`
     | `visitor.${'agreed' | 'withdrew' | 'visited' | 'forgotten' | 'recognized'}`
+    | `score.${'changed' | 'level' | 'left-out' | 'let-in'}`
     | 'note'
     | `${string}:${string}`;
   /** The colleague who did it. */
