@@ -120,9 +120,9 @@ interface Options {
   fieldTypes: FieldTypes;
   ways: PluginWays;
   rules: PluginRules;
-  timeZone: () => Promise<string>;
+  timeZone: (from?: Kysely<Database>) => Promise<string>;
   /** The default country. */
-  country: () => Promise<string | undefined>;
+  country: (from?: Kysely<Database>) => Promise<string | undefined>;
   following: EmailFollowing['current'];
   scores: ScoreRules;
 }
@@ -553,9 +553,9 @@ export async function matching(
   user: User,
   { query, anonymous, rules, import: imported }: z.infer<typeof Matching>,
   plugins: PluginRules,
-  timeZone: () => Promise<string>,
+  timeZone: (from?: Kysely<Database>) => Promise<string>,
   /** For phone numbers without a country code. */
-  country: () => Promise<string | undefined>,
+  country: (from?: Kysely<Database>) => Promise<string | undefined>,
 ) {
   let found = db.selectFrom('contacts').where(user.reach('contacts.view', 'contacts.ownerId'));
   if (!anonymous) {
@@ -574,7 +574,7 @@ export async function matching(
         ),
     );
   }
-  for (const words of wordsOf(query, await country())) {
+  for (const words of wordsOf(query, await country(db))) {
     found = found.where((row) =>
       row.or(
         words.flatMap((word) => {
@@ -590,7 +590,7 @@ export async function matching(
   const subjects = await checkUse(db, rules, user, plugins);
   await makeRoom(db);
   return found.where(
-    toCondition(rules, subjects, plugins, await timeZone(), new Date(), { everyone: true }),
+    toCondition(rules, subjects, plugins, await timeZone(db), new Date(), { everyone: true }),
   );
 }
 

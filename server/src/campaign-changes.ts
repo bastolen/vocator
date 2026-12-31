@@ -75,7 +75,7 @@ export const changesContact = ({ type }: CampaignStep) =>
 
 export interface ChangeTools {
   rules: PluginRules;
-  timeZone: () => Promise<string>;
+  timeZone: (from?: Kysely<Database>) => Promise<string>;
   fieldTypes: FieldTypes;
   ways: PluginWays;
   maker: Maker;
@@ -201,7 +201,7 @@ export function createContactSteps(tools: ChangeTools): Record<string, Change> {
         throw new CannotGoOn('A score is not there any more.');
       }
       const line = { kind: 'campaign.started', about: ['campaign', 'run'], id: run };
-      await changeWithLine(db, contactId, toPoints(changes), line, await timeZone());
+      await changeWithLine(db, contactId, toPoints(changes), line, await timeZone(db));
     },
 
     subscription: ({ way, reason }: SubscriptionSettings, { db, contactId, campaign, run }) =>

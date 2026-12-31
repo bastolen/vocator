@@ -187,6 +187,56 @@ test('only the first open of an email counts, and only when it counts opens per 
   expect(await pointsOf(other)).toEqual({});
 });
 
+/** More than there are connections to the database. */
+const crowd = 30;
+/** Everyone in a crowd gets the same email, so all of them change the same row with the totals. */
+async function sendToCrowd() {
+  const email = await publish();
+  const sent = [];
+  for (let one = 0; one < crowd; one++) {
+    const contact = await makeContact();
+    sent.push({ contact, ...(await sendTo(contact, email)) });
+  }
+  return sent;
+}
+const donorPoints = async () =>
+  (
+    await db.selectFrom('contactScores').select('points').where('scoreId', '=', donor).execute()
+  ).map(({ points }) => points);
+
+test('many opens and clicks at the same moment all count', async () => {
+  await add('email:opened', { points: 1 });
+  await add('email:clicked', { points: 10 });
+  const sent = await sendToCrowd();
+  await Promise.all(sent.map(({ picture }) => visit(picture)));
+  await expect.poll(donorPoints, { timeout: 10_000 }).toEqual(sent.map(() => 1));
+  await Promise.all(sent.map(({ links }) => visit(links[0])));
+  await expect.poll(donorPoints, { timeout: 10_000 }).toEqual(sent.map(() => 11));
+});
+
+test('an open counts when the same person unsubscribes at that moment', async () => {
+  const problems = vi.spyOn(console, 'error').mockImplementation(() => {});
+  await add('email:opened', { points: 1 });
+  await add('unsubscribed', { points: 10 });
+  const sent = await sendToCrowd();
+  const unsubscribe = async (contact: string) => {
+    const { code } = await db
+      .selectFrom('sentEmails')
+      .select('code')
+      .where('contactId', '=', contact)
+      .executeTakeFirstOrThrow();
+    const body = new URLSearchParams({ do: 'unsubscribe' });
+    const response = await fetch(`${vocator.publicUrl}/unsubscribe/${code}`, {
+      method: 'POST',
+      body,
+    });
+    expect(response.status).toBe(200);
+  };
+  await Promise.all(sent.flatMap(({ contact, picture }) => [visit(picture), unsubscribe(contact)]));
+  await expect.poll(donorPoints, { timeout: 10_000 }).toEqual(sent.map(() => 11));
+  expect(problems).not.toHaveBeenCalled();
+});
+
 test('a rule about one email only counts for that one', async () => {
   const [email, other] = [await publish(), await publish()];
   await add('email:opened', { details: { email: { is: 'any', value: [email] } } });

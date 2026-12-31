@@ -280,6 +280,17 @@ test('the person gets an email with their answers as plain text, and the timelin
   expect(sent).toHaveLength(1);
 });
 
+test('many people can send a form with a reply at the same moment', async () => {
+  const reply = await publishEmail([['contact:email']]);
+  const form = await publish([{ id: 'a', type: 'person', email: reply }]);
+  // More than there are connections to the database.
+  const people = Array.from({ length: 30 }, (_, index) => `ada${index}@example.com`);
+  await Promise.all(people.map((email) => post(form, { email })));
+  await expect
+    .poll(() => sent.map(({ to }) => to).toSorted(), { timeout: 10_000 })
+    .toEqual(people.toSorted());
+});
+
 test('the editor gets the questions of each form, also when two have the same name', async () => {
   await publish([], [email, choice]);
   await publish([], [course]);
