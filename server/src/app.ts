@@ -743,7 +743,7 @@ export async function createApp({
             });
             return { id: sent.id, status, ...(sent.problem && { problem: sent.problem }) };
           },
-          async fixEmailLink({ emailId, link, address, userId }) {
+          async fixEmailLink({ emailId, link, address, draft, userId }) {
             const user =
               userId &&
               (await db
@@ -752,7 +752,7 @@ export async function createApp({
                 .where('id', '=', userId)
                 .executeTakeFirst());
             return fixLink(db, maker, {
-              ...{ id: emailId, now: link, address: address.trim(), note: 'Link fixed' },
+              ...{ id: emailId, now: link, address: address.trim(), draft, note: 'Link fixed' },
               by: { userId, name: user ? user.name : title, plugin: title },
             });
           },

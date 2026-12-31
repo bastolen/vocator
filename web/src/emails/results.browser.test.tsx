@@ -237,7 +237,7 @@ test('a link gets a new address, and asks nothing else when it is there once', a
     .toEqual([
       {
         ...{ now: school, address: 'https://school.example/right', note: 'Link fixed' },
-        ...{ places: ['1 Order now'] },
+        ...{ places: ['1 Order now'], draft: false },
       },
     ]);
   await expect.poll(loads).toBeGreaterThan(before);
@@ -293,6 +293,18 @@ test('the way back leaves out the places that were right before', async () => {
   await expect
     .poll(() => sent)
     .toMatchObject([{ address: 'https://school.example/old', places: ['1 a'] }]);
+});
+
+test('with other changes in the draft, someone chooses whether it changes there too', async () => {
+  const { sent } = open({ toFix: { draft: ['1 Order now'] } });
+  await fixButton(school).click();
+  await newAddress().fill('https://school.example/right');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect.element(page.getByText('Choose yes or no.')).toBeVisible();
+  expect(sent).toEqual([]);
+  await page.getByRole('radio', { name: /Yes/ }).click();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect.poll(() => sent).toMatchObject([{ draft: true }]);
 });
 
 test('without Follow clicks, only new emails get the new address', async () => {

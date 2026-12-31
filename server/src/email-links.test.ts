@@ -251,6 +251,24 @@ test('the live version and a draft without other changes get the new address', a
   expect((await look(email, wrong)).places).toHaveLength(3);
 });
 
+test('a draft with other changes only gets it when someone says so', async () => {
+  const email = await publish([button('Order'), button('Shop')]);
+  await saveDraft(email, [button('New', 'https://example.com/new'), button('Shop')]);
+  expect((await look(email, wrong)).draft).toEqual(['1 Shop']);
+
+  await fix(email, right, { draft: false });
+  const kept = await readEmail(email);
+  expect(linksOf(kept.draft)).toEqual(['https://example.com/new', wrong]);
+  expect(kept.revision).not.toBe(kept.publishedRevision);
+  expect(await goTo((await sendTo(email)).links[0])).toBe(`${right}?utm_source=news`);
+
+  await fix(email, wrong, { now: right });
+  await fix(email, right, { draft: true });
+  const changed = await readEmail(email);
+  expect(linksOf(changed.draft)).toEqual(['https://example.com/new', right]);
+  expect(changed.revision).not.toBe(changed.publishedRevision);
+});
+
 test('the next version opens the new address too when the draft kept the old one', async () => {
   const email = await publish([button('Order'), button('Shop')]);
   await saveDraft(email, [button('New', 'https://example.com/new'), button('Shop')]);

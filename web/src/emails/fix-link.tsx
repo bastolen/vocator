@@ -13,6 +13,7 @@ import {
   Content,
   Dialog,
   Notice,
+  Radios,
   Stack,
   toast,
   useLanguage,
@@ -78,7 +79,8 @@ function FixForm({ emailId, link, found, onClose, onFixed }: Props & { found: Li
   const [off, setOff] = useState(() =>
     found.old ? found.places.filter(({ wasFixed }) => !wasFixed).map(({ key }) => key) : [],
   );
-  const [wrong, setWrong] = useState<'empty' | 'same' | 'noPlaces'>();
+  const [inDraft, setInDraft] = useState<boolean>();
+  const [wrong, setWrong] = useState<'empty' | 'same' | 'noPlaces' | 'noChoice'>();
   const { busy, run, error, problem, clear } = useTask();
 
   const { locale } = useLanguage();
@@ -97,6 +99,7 @@ function FixForm({ emailId, link, found, onClose, onFixed }: Props & { found: Li
       ? { title: text.notFollowed, children: text.notFollowedText }
       : undefined;
   const chosen = open.filter(({ key }) => !off.includes(key));
+  const asksDraft = chosen.some(({ key }) => found.draft.includes(key));
   const isOfAddress = ofAddress.includes((error as ApiError | undefined)?.code ?? '');
 
   async function save() {
@@ -107,7 +110,9 @@ function FixForm({ emailId, link, found, onClose, onFixed }: Props & { found: Li
         ? 'same'
         : !chosen.length
           ? 'noPlaces'
-          : undefined;
+          : asksDraft && inDraft === undefined
+            ? 'noChoice'
+            : undefined;
     setWrong(mistake);
     clear();
     if (mistake) {
@@ -120,7 +125,7 @@ function FixForm({ emailId, link, found, onClose, onFixed }: Props & { found: Li
   async function fix() {
     const json = {
       ...{ now: link.now, address: complete(address), note: text.note },
-      ...{ places },
+      ...{ places, draft: asksDraft && inDraft },
     };
     if (await run(() => api(`/emails/${emailId}/links/fix`, { json }))) {
       toast({ title: text.fixed });
@@ -189,6 +194,20 @@ function FixForm({ emailId, link, found, onClose, onFixed }: Props & { found: Li
                 onChange={setOff}
                 error={wrong === 'noPlaces' ? text.noPlaces : undefined}
               />
+            )}
+            {asksDraft && (
+              <div>
+                <Radios<'' | 'yes' | 'no'>
+                  label={text.inDraft}
+                  options={[
+                    { value: 'yes', label: text.draftYes, detail: text.draftYesText },
+                    { value: 'no', label: text.draftNo, detail: text.draftNoText },
+                  ]}
+                  value={inDraft === undefined ? '' : inDraft ? 'yes' : 'no'}
+                  onChange={(value) => setInDraft(value === 'yes')}
+                />
+                {wrong === 'noChoice' && <Mistake>{text.noChoice}</Mistake>}
+              </div>
             )}
             {found.notFollowed > 0 &&
               (found.followed ? (

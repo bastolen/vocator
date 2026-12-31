@@ -1307,6 +1307,8 @@ export interface PluginContext {
     link: string;
     /** It can only have merge tags that are in the email already. */
     address: string;
+    /** Whether a draft with other changes gets it too. A draft without other changes always does. */
+    draft?: boolean;
     /** The colleague who did it: `request.user.id`. Without it, it was the plugin. */
     userId?: string;
   }): Promise<FixedLink>;
