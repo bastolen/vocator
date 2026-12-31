@@ -34,6 +34,7 @@ import {
 
 import type { Theme } from '../../../server/src/email-style.ts';
 import type { ThemeProblem } from '../../../server/src/theme-file.ts';
+import { BinMenu } from '../bin/bin-menu.tsx';
 import { DeleteTemplate, savedDetail, type Saved } from '../emails/templates.tsx';
 import { sure } from '../sure.ts';
 import { usePhone } from '../use-phone.ts';
@@ -281,7 +282,7 @@ function Colors({ theme }: { theme: Theme }) {
 function SavedTemplates({ saved, onTask }: { saved: Saved[]; onTask: (task: Task) => void }) {
   const text = useWords(themeWords);
   return (
-    <Section title={text.saved} intro={text.savedIntro}>
+    <Section title={text.saved} intro={text.savedIntro} actions={<BinMenu kind="template" />}>
       {saved.length ? (
         <List>
           {saved.map((template) => (

@@ -18,6 +18,7 @@ import {
 } from '@vocator/ui-kit';
 
 import type { EmailKind } from '../../../server/src/unsubscribing.ts';
+import { BinMenu } from '../bin/bin-menu.tsx';
 import { withCategories } from '../categories/column.tsx';
 import { useCategoryFilter } from '../categories/tools.tsx';
 import { useListAddress } from '../list-address.ts';
@@ -65,7 +66,12 @@ export function EmailsPage() {
     <Page
       title={own.emails}
       intro={phone ? undefined : text.intro}
-      actions={mayEdit && emails.state !== 'empty' && make}
+      actions={
+        <>
+          {me.may('emails.delete') && <BinMenu kind="email" />}
+          {mayEdit && emails.state !== 'empty' && make}
+        </>
+      }
     >
       <Content
         {...emails}

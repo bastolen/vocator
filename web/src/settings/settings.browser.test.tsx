@@ -108,11 +108,11 @@ test('the old address of one role goes to that role', async () => {
   await expect.poll(address).toBe('/settings/users/roles/one');
 });
 
-test('an administrator has 11 pages, and the tabs of a page are links', async () => {
+test('an administrator has 12 pages, and the tabs of a page are links', async () => {
   await open('/settings/server');
   await expect.element(page.getByText('2 of 4')).toBeVisible();
   await expect.element(menu.getByRole('link', { name: 'Server' })).toBeVisible();
-  expect(menu.getByRole('link').elements()).toHaveLength(11);
+  expect(menu.getByRole('link').elements()).toHaveLength(12);
   await expect.poll(() => document.title).toBe('Status | Server | Vocator');
   await tabs.getByRole('link', { name: 'Network' }).click();
   await expect.poll(address).toBe('/settings/server/network');
