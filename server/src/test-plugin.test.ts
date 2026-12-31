@@ -166,6 +166,7 @@ test.each([
   ['server', 'ApiRequest'],
   ['server', 'SetupStep'],
   ['server', 'ServerCheckLine'],
+  ['server', 'FixedLink'],
   ['server', 'ContactVisit'],
   ['server', 'NewContactVisit'],
   ['screen', 'EmailBlockScreen'],
@@ -355,6 +356,11 @@ test('it keeps emails, and hears what happens to them', async () => {
   expect(sent?.details).toMatchObject({ plugin: 'Test plugin', why: 'Test with 1 points' });
   const html = await (await admin(`/auth/api/emails/${emailId}/preview`)).text();
   expect(html).toContain('class="test-plugin-badge"');
+
+  const fix = { link: 'https://example.com', address: 'https://example.com/new' };
+  expect(await own(`/emails/${emailId}/links`, fix)).toEqual({ fixed: 1, inPattern: 0 });
+  // The link is another one by now.
+  expect(await own(`/emails/${emailId}/links`, fix)).toEqual({ fixed: 0, inPattern: 0 });
 
   const { reports } = services.find(({ inEnv }: Json) => inEnv);
   expect(reports.canTurnOn).toBe(true);

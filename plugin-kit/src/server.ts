@@ -1244,6 +1244,20 @@ export interface PluginContext {
     key: string,
     check: (email: EmailToCheck) => EmailWarning | undefined | Promise<EmailWarning | undefined>,
   ): void;
+  /**
+   * Gives a link another address in what was already sent of an email, everywhere it is in there. It works
+   * right away, for every link that goes through Vocator to count clicks. Do the same with the old address
+   * to take it back. It throws an error for an address that is wrong. Call it after your transaction.
+   */
+  fixEmailLink(link: {
+    emailId: string;
+    /** The address that it opens now, with the merge tags in it, such as `link` of `ClickedEmail`. */
+    link: string;
+    /** It can only have merge tags that are in the email already. */
+    address: string;
+    /** The colleague who did it: `request.user.id`. Without it, it was the plugin. */
+    userId?: string;
+  }): Promise<FixedLink>;
   /** Runs after an email to a contact went out. An error in it changes nothing for the email. */
   whenEmailSent(run: (email: SentEmail) => Promise<unknown>): void;
   /**

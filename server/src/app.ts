@@ -735,6 +735,19 @@ export async function createApp({
             });
             return { id: sent.id, status, ...(sent.problem && { problem: sent.problem }) };
           },
+          async fixEmailLink({ emailId, link, address, userId }) {
+            const user =
+              userId &&
+              (await db
+                .selectFrom('users')
+                .select('name')
+                .where('id', '=', userId)
+                .executeTakeFirst());
+            return fixLink(db, maker, {
+              ...{ id: emailId, which: { now: link }, address: address.trim() },
+              by: { userId, name: user ? user.name : title, plugin: title },
+            });
+          },
           holdBackEmails(check) {
             holds.push(async (db, email) => {
               const hold = await check(db, email);

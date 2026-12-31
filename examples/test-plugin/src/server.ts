@@ -129,8 +129,8 @@ const plugin: ServerPlugin = async (vocator) => {
   vocator.whenEmailSent(({ contactId, name }) =>
     log(db, 'whenEmailSent', { contactId, detail: name }),
   );
-  vocator.whenEmailClicked(({ contactId, link }) =>
-    log(db, 'whenEmailClicked', { contactId, detail: link }),
+  vocator.whenEmailClicked(({ contactId, link, opened }) =>
+    log(db, 'whenEmailClicked', { contactId, detail: opened ?? link }),
   );
   vocator.whenEmailBounced(({ contactId, bounce }) =>
     log(db, 'whenEmailBounced', { contactId, detail: bounce?.reason ?? 'spam' }),

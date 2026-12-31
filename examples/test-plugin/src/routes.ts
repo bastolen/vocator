@@ -12,6 +12,7 @@ const Contacts = z.object({ ids: z.array(z.uuid()).max(100) });
 const Note = z.object({ text: z.string().trim().min(1).max(500) });
 const Way = z.object({ way: z.enum(['unsubscribed', 'subscribed', 'blocked', 'unblocked']) });
 const Email = z.object({ emailId: z.uuid() });
+const Link = z.object({ link: z.string().max(2000), address: z.string().max(2000) });
 const Person = z.object({ email: z.email(), firstName: z.string().max(100) });
 const Browser = z.object({ visitor: z.string().trim().min(1).max(100) });
 const Settings = z.object({ spamWord: z.string().trim().min(1).max(100) });
@@ -131,6 +132,16 @@ export function addRoutes(vocator: PluginContext, give: Give) {
       return changed;
     });
     response.json({ changed });
+  });
+
+  /** Gives a link in what was sent of an email another address. */
+  router.post('/emails/:id/links', allow('test-plugin.edit'), async (request, response) => {
+    const { id: emailId } = Contact.parse(request.params);
+    const { link, address } = Link.parse(request.body);
+    const userId = request.user.id;
+    const { fixed, inPattern } = await vocator.fixEmailLink({ emailId, link, address, userId });
+    await log(db, 'fixEmailLink', { userId, detail: `${fixed} fixed, ${inPattern} in a pattern` });
+    response.json({ fixed, inPattern });
   });
 
   router.post('/contacts/:id/emails', allow('test-plugin.edit'), async (request, response) => {
