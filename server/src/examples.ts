@@ -23,6 +23,7 @@ const roles: { name: string; description: string; permissions: Permissions }[] =
       ...{ 'contacts.sensitive': 'all', 'contacts.export': 'all' },
       ...{ 'duplicates.view': 'all', 'duplicates.edit': 'all', 'duplicates.delete': 'all' },
       ...{ 'segments.view': 'all', 'segments.edit': 'all', 'segments.delete': 'all' },
+      ...{ 'scores.view': 'all', 'scores.edit': 'all' },
       ...{ 'campaigns.view': 'all', 'campaigns.edit': 'all', 'campaigns.delete': 'all' },
       ...{ 'emails.view': 'all', 'emails.edit': 'all', 'emails.delete': 'all' },
       ...{ 'emails.send': 'all', 'emails.broadcast': 'all' },
@@ -52,7 +53,7 @@ const roles: { name: string; description: string; permissions: Permissions }[] =
     permissions: {
       ...{ 'contacts.view': 'all', 'segments.view': 'all', 'campaigns.view': 'all' },
       ...{ 'emails.view': 'all', 'patterns.view': 'all', 'forms.view': 'all' },
-      ...{ 'pages.view': 'all', 'categories.view': 'all' },
+      ...{ 'pages.view': 'all', 'categories.view': 'all', 'scores.view': 'all' },
     },
   },
 ];

@@ -117,6 +117,7 @@ const en = {
     contact: 'Contacts',
     duplicates: 'Duplicate rules',
     field: 'Contact fields',
+    score: 'Scores',
     segment: 'Segments',
     category: 'Categories',
     bin: 'Bin',
@@ -870,6 +871,18 @@ const en = {
       label: 'Duplicate rule deleted',
       sentence: (who, what) => `${who} deleted the duplicate rule ${what}`,
     },
+    'score.made': {
+      label: 'Score made',
+      sentence: (who, what) => `${who} made the score ${what}`,
+    },
+    'score.changed': {
+      label: 'Score changed',
+      sentence: (who, what) => `${who} changed the score ${what}`,
+    },
+    'score.deleted': {
+      label: 'Score deleted',
+      sentence: (who, what) => `${who} deleted the score ${what}`,
+    },
     'segment.made': {
       label: 'Segment made',
       sentence: (who, what) => `${who} made the segment ${what}`,
@@ -1049,6 +1062,7 @@ const nl: typeof en = {
     contact: 'Contacten',
     duplicates: 'Dubbele contacten',
     field: 'Contactvelden',
+    score: 'Scores',
     segment: 'Segmenten',
     category: 'Categorieën',
     bin: 'Prullenbak',
@@ -1825,6 +1839,18 @@ const nl: typeof en = {
     'duplicates.deleted': {
       label: 'Regel voor dubbele contacten verwijderd',
       sentence: (who, what) => `${who} heeft de regel voor dubbele contacten ${what} verwijderd`,
+    },
+    'score.made': {
+      label: 'Score gemaakt',
+      sentence: (who, what) => `${who} heeft de score ${what} gemaakt`,
+    },
+    'score.changed': {
+      label: 'Score gewijzigd',
+      sentence: (who, what) => `${who} heeft de score ${what} gewijzigd`,
+    },
+    'score.deleted': {
+      label: 'Score verwijderd',
+      sentence: (who, what) => `${who} heeft de score ${what} verwijderd`,
     },
     'segment.made': {
       label: 'Segment gemaakt',

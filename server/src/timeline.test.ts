@@ -239,6 +239,7 @@ test('counts what each choice in the filter shows', async () => {
       notes: 1,
       changes: 2,
       segments: 0,
+      scores: 0,
       campaigns: 0,
       emails: 0,
       forms: 0,

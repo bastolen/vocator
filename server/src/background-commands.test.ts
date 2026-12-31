@@ -79,7 +79,7 @@ test('a command runs once at a time, also on another server, and another command
   ready();
   expect(await first).toBe(true);
   expect(await isRunning(db, 'cleanup:run')).toBe(false);
-  expect((await run('cleanup:run')).log).toHaveLength(10);
+  expect((await run('cleanup:run')).log).toHaveLength(11);
 });
 
 test('a mistake frees the lock', async () => {
@@ -159,7 +159,7 @@ test('one problem does not keep the rest of the clean-up', async () => {
     sql`alter table user_sessions_gone rename to user_sessions`.execute(db),
   );
   expect(good).toBe(false);
-  expect(log).toHaveLength(10);
+  expect(log).toHaveLength(11);
   expect(await db.selectFrom('activity').select('id').execute()).toEqual([]);
 });
 

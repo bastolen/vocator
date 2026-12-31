@@ -215,6 +215,24 @@ export const corePermissions: PermissionGroup[] = [
     ],
   },
   {
+    ...{ id: 'scores', title: 'Scores', titles: { nl: 'Scores' }, plugin: false },
+    permissions: [
+      {
+        ...{ key: 'scores.view', ...usual.view, owned: false },
+        description:
+          'See scores with their levels, and the scores of every contact that someone may see. Changing the score of a contact also needs Edit for contacts.',
+        descriptions: {
+          nl: 'Scores met hun niveaus zien, en de scores van elk contact dat iemand mag zien. Om de score van een contact te wijzigen, is ook Bewerken voor contacten nodig.',
+        },
+      },
+      {
+        ...{ key: 'scores.edit', ...usual.edit, owned: false, needs: 'scores.view' },
+        description: 'Make, change and delete scores and their levels.',
+        descriptions: { nl: 'Scores en hun niveaus maken, wijzigen en verwijderen.' },
+      },
+    ],
+  },
+  {
     ...{ id: 'campaigns', title: 'Campaigns', titles: { nl: 'Campagnes' }, plugin: false },
     permissions: [
       {

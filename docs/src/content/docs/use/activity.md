@@ -26,6 +26,7 @@ The newest entries are at the top, and you can filter on a person, a kind of ent
 - Contact fields and their groups that were made, changed, moved or deleted
 - Duplicate rules that were made, changed or deleted
 - Segments that were made, changed, copied or deleted, but not who was added or removed by hand
+- [Scores](scores.md) that were made, changed or deleted, but not the points of a contact
 - [Campaigns](campaigns.md) that were made, copied, renamed, planned, put live, paused, continued, stopped or
   deleted, also when Vocator did it by itself, and runs that someone tried again, skipped a step of or ended. Not every
   change to a draft
