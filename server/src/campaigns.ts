@@ -294,7 +294,7 @@ export function campaignsRouter({
   /** The links in an email that is published, and what Vocator counts in it. */
   router.get('/followed/:id', allow('campaigns.view'), async ({ params }, response) => {
     const { id } = Id.parse(params);
-    const nothing: FollowedEmail = { links: [], clicks: false, opens: 'off' };
+    const nothing: FollowedEmail = { links: [], former: {}, clicks: false, opens: 'off' };
     response.json((await readFollowed(db, id, await following())) ?? nothing);
   });
 

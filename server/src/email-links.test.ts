@@ -1,10 +1,13 @@
 import { sql } from 'kysely';
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 
+import { readFollowed, responseProblems } from './campaign-responses.ts';
 import type { Block, Content } from './email-content.ts';
+import { emailEvents } from './email-events.ts';
 import type { LinkToFix } from './email-links.ts';
 import type { EmailResults } from './email-results.ts';
 import type { SendMail } from './mail.ts';
+import type { Part } from './rules.ts';
 import { sure } from './sure.ts';
 import { createTestDatabase, startVocator, type Send } from './testing.ts';
 
@@ -386,4 +389,46 @@ test('without the email, its links open their old address again', async () => {
   expect((await admin(`/auth/api/emails/${email}`, { method: 'DELETE' })).status).toBe(200);
   expect(await goTo(links[0])).toBe(`${wrong}?utm_source=news`);
   await settled();
+});
+
+test('segments and campaigns count a click on the old and the new address', async () => {
+  const email = await publish([button('Order'), button('Shop', 'https://example.com/shop')]);
+  const one = await sendTo(email);
+  await goTo(one.links[0]);
+  await settled();
+  await fix(email, right);
+  const two = await sendTo(email);
+  await goTo(two.links[0]);
+  const three = await sendTo(email);
+  await goTo(three.links[1]);
+  await settled();
+  await db
+    .updateTable('emailClicks')
+    .set({ at: sql`now() - interval '1 minute'` })
+    .execute();
+  const who = async (link: Part) => {
+    const events = sure(emailEvents['email:clicked'])({
+      email: { is: 'any', value: [email] },
+      link,
+    });
+    const { rows } = await sql<{ contactId: string }>`${events}`.execute(db);
+    return rows.map(({ contactId }) => contactId).toSorted();
+  };
+  const both = [one.contact, two.contact].toSorted();
+  expect(await who({ is: 'any', value: [wrong] })).toEqual(both);
+  expect(await who({ is: 'any', value: [right] })).toEqual(both);
+  expect(await who({ is: 'contains', value: 'WRONG' })).toEqual(both);
+  expect(await who({ is: 'any', value: ['https://example.com/shop'] })).toEqual([three.contact]);
+
+  const followed = await readFollowed(db, email, { opens: 'person' });
+  const problems = (link: string) =>
+    responseProblems(
+      { step: 'a', wants: [{ did: 'link', link }] },
+      {
+        before: [{ id: 'a', type: 'email', settings: { email } } as never],
+        followed: async () => followed,
+      },
+    );
+  expect(await problems(wrong)).toEqual([]);
+  expect(await problems('https://example.com/never')).toHaveLength(1);
 });

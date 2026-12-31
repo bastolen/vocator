@@ -9,6 +9,7 @@ import {
   type EmailFollowing,
   type OpensWay,
 } from './email-following.ts';
+import { anyAddress } from './link-fixes.ts';
 import type { Part, Rule, Subject } from './rules.ts';
 import { emailKinds } from './unsubscribing.ts';
 
@@ -57,13 +58,15 @@ const clicks = (chosen: unknown, link?: Part) => sql`
   where not automatic and email_clicks.at < now() - ${usualPatience} * interval '1 millisecond'
     and ${ofEmails(chosen)} and ${ofLinks(link)}`;
 
-/** The addresses as they are in the email, so with the merge tags still in them. */
+/** The addresses as they are in the email, so with the merge tags still in them, also from before a fix. */
 function ofLinks(link?: Part) {
   if (!link) {
     return sql`true`;
   }
   // The path of an address can be different with other capitals, so a whole one has to be the same.
-  return link.is === 'any' ? sql`link = any(${link.value}::text[])` : fits(sql`link`, link);
+  return anyAddress({ click: 'email_clicks', sent: 'sent_emails' }, (address) =>
+    link.is === 'any' ? sql`${address} = any(${link.value}::text[])` : fits(address, link),
+  );
 }
 
 /** Whether a text is one of these, or starts with this or contains it. Capitals make no difference. */
