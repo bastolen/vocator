@@ -10,7 +10,7 @@ import preview from '../.storybook/preview.tsx';
  *
  * - `ModeChoice` belongs in Settings, under Your account.
  * - `useModeRow` gives the same choice for a `Menu`, as in the one of the account.
- * - `ModeButton` is for screens without that menu, such as the login. It floats in the corner. On a phone it comes last on the page, where it covers nothing.
+ * - `ModeButton` is for screens without that menu, such as the login. It floats in the corner. On a phone it stays where you put it, such as next to the logo.
  * - Vocator follows the device until someone chooses. A cookie remembers the choice, and Vocator also saves it in the account.
  * - A plugin does not need to do anything for dark mode, as long as it uses the components and values from this guide.
  */

@@ -6,6 +6,7 @@ import { page, userEvent } from 'vitest/browser';
 import { LanguageProvider } from '@vocator/ui-kit';
 
 import '../style.css';
+import { sure } from '../sure.ts';
 import { Login } from './login.tsx';
 
 type Answer = [status: number, body: object];
@@ -101,4 +102,42 @@ test('someone with a second step also needs a code', async () => {
   await userEvent.keyboard('123456{Enter}');
   await vi.waitFor(() => expect(done).toHaveBeenCalledOnce());
   expect(sent.at(-1)).toEqual(['/auth/two-factor/verify-totp', { code: '123456' }]);
+});
+
+test('on a phone, the login fits the screen, with the theme next to the logo', async () => {
+  await open();
+  await page.viewport(390, 660);
+  await expect.element(signIn).toBeVisible();
+  const { scrollHeight } = document.documentElement;
+  expect(scrollHeight).toBe(660);
+  const theme = page.getByRole('button', { name: /^Theme/ });
+  const button = theme.element().getBoundingClientRect();
+  const logo = page.getByRole('img', { name: 'Vocator' }).element().getBoundingClientRect();
+  expect(button.width).toBeGreaterThanOrEqual(44);
+  expect(button.height).toBeGreaterThanOrEqual(44);
+  expect(button.left).toBeGreaterThan(logo.right);
+  expect(Math.abs(button.top + button.bottom - logo.top - logo.bottom)).toBeLessThan(4);
+});
+
+test('on a small phone, the page scrolls to the end of the login', async () => {
+  await open();
+  await page.viewport(320, 480);
+  const last = page.getByText(/^No account yet/);
+  await expect.element(last).toBeVisible();
+  scrollTo(0, document.documentElement.scrollHeight);
+  await vi.waitFor(() =>
+    expect(last.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(480),
+  );
+});
+
+test('on a phone, the field someone types in moves above the keyboard', async () => {
+  await open();
+  await page.viewport(320, 480);
+  await expect.element(password).toBeVisible();
+  password.element().focus({ preventScroll: true });
+  expect(scrollY).toBe(0);
+  const view = sure(window.visualViewport);
+  vi.spyOn(view, 'height', 'get').mockReturnValue(250);
+  view.dispatchEvent(new Event('resize'));
+  await vi.waitFor(() => expect(scrollY).toBeGreaterThan(0));
 });
