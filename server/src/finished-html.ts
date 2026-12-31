@@ -4,6 +4,7 @@ import type { Database } from '@vocator/plugin-kit/server';
 
 import type { Content } from './email-content.ts';
 import { render, type Pieces } from './email-render.ts';
+import { carryFixes } from './link-fixes.ts';
 import { withPatterns } from './pattern-blocks.ts';
 import { picturesOf } from './pictures.ts';
 import type { Maker } from './plugin-blocks.ts';
@@ -59,7 +60,10 @@ export const lockHtml = (transaction: Kysely<Database>, what: 'one' | 'all') =>
     transaction,
   );
 
-/** Stores the finished HTML of a version, on top of what it had. Says whether it is different. */
+/**
+ * Stores the finished HTML of a version, on top of what it had. Links that someone fixed stay fixed.
+ * Says whether it is different.
+ */
 export async function keepHtml(
   transaction: Kysely<Database>,
   versionId: string,
@@ -70,13 +74,17 @@ export async function keepHtml(
   await sql`
     insert into email_html (hash, html, plain) select ${hash}, made.html, made.plain from ${made}
     on conflict (hash) do nothing`.execute(transaction);
-  const { rows } = await sql`
+  const { rows } = await sql<{ htmlId: string }>`
     insert into email_version_html (version_id, html_id)
     select ${versionId}::uuid, email_html.id from ${made} join email_html on email_html.hash = ${hash}
     where email_html.id is distinct from (
       select html_id from email_version_html where version_id = ${versionId} order by id desc limit 1
-    ) returning id`.execute(transaction);
-  return rows.length > 0;
+    ) returning html_id`.execute(transaction);
+  const [added] = rows;
+  if (added) {
+    await carryFixes(transaction, versionId, added.htmlId);
+  }
+  return Boolean(added);
 }
 
 /** The newest finished HTML of a version. */

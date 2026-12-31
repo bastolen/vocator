@@ -83,6 +83,7 @@ import { websiteLinks } from './0084-website-links.ts';
 import { setupSkipped } from './0085-setup-skipped.ts';
 import { landingPageVisitors } from './0086-landing-page-visitors.ts';
 import { oneUnsubscribeLine } from './0087-one-unsubscribe-line.ts';
+import { linkFixes } from './0088-link-fixes.ts';
 
 /**
  * Every change to the database tables, in order. Vocator runs the new ones when it starts, so
@@ -172,4 +173,5 @@ export const migrations: Migrations = {
   '0085-setup-skipped': setupSkipped,
   '0086-landing-page-visitors': landingPageVisitors,
   '0087-one-unsubscribe-line': oneUnsubscribeLine,
+  '0088-link-fixes': linkFixes,
 };

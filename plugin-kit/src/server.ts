@@ -856,6 +856,8 @@ export interface ClickedEmail {
   broadcastId?: string;
   /** The address with the merge tags still in it, so it is the same for everyone. */
   link: string;
+  /** The address that it opened, when someone fixed the link before this click. */
+  opened?: string;
   at: Date;
 }
 

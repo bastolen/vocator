@@ -20,7 +20,7 @@ import { dataPrefix, type Part, type Person } from './email-content.ts';
 import { followingOf, type EmailFollowing } from './email-following.ts';
 import { fullUntil, reachedLimit, type EmailLimit } from './email-limit.ts';
 import type { Pacer } from './email-pace.ts';
-import { fieldsIn, fill, fillHtml, fillSubject } from './email-render.ts';
+import { fieldsIn, fill, fillHtml, fillSubject, piecesOf } from './email-render.ts';
 import { isTheirAddress, readEntryValues } from './entry-values.ts';
 import { fail } from './errors.ts';
 import { findNewestHtml, lockHtml } from './finished-html.ts';
@@ -463,7 +463,15 @@ export function createSending(options: Options) {
     const line = needsLine({ ...made, kind }) ? await currentLine() : null;
     const { html, plain, htmlId } = line ? withLine(made, line) : made;
     const pieces = subject.map((part) => (part.type === 'text' ? part.text : part));
-    const used = [...new Set([html, plain, pieces].flatMap(fieldsIn))];
+    // A link that someone fixed can have a merge tag that is not in this version.
+    const fixes = await transaction
+      .selectFrom('emailLinkFixes')
+      .select('address')
+      .where('emailId', '=', newest.emailId)
+      .where('htmlId', '=', htmlId)
+      .execute();
+    const fixed = fixes.map(({ address }) => piecesOf(address));
+    const used = [...new Set([html, plain, pieces, ...fixed].flatMap(fieldsIn))];
     const mayKnow =
       source.type !== 'form' || (await isTheirAddress(transaction, contactId, address));
     const person: Person = {
