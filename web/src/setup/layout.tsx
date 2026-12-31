@@ -5,12 +5,15 @@ import { api } from '@vocator/plugin-kit/screen';
 import {
   Button,
   cx,
+  Dot,
+  DotContext,
   Glyph,
   IconTile,
   ModeButton,
   Notice,
   useLanguage,
   useWords,
+  type DotProps,
 } from '@vocator/ui-kit';
 
 import type { OwnStep, SetupStep } from '../../../server/src/setup.ts';
@@ -52,14 +55,25 @@ export function SetupProgress({ children, ...progress }: Progress & { children: 
 }
 
 /** What every step looks like, with the list of steps next to it. On a phone that list folds. */
-export function SetupLayout({ title, intro, icon, tone = 'wine', children }: ScreenProps) {
+export function SetupLayout({
+  title,
+  intro,
+  icon,
+  tone = 'wine',
+  dot: pose,
+  children,
+}: ScreenProps & {
+  /** Shows Dot like this, unless that is off. Only for the first and the last step. */
+  dot?: DotProps['pose'];
+}) {
+  const showsDot = use(DotContext) && pose;
   const heading = useScreenTitle(title);
   useFieldAboveKeyboard();
   return (
     <div className="flex min-h-screen max-lg:flex-col max-sm:min-h-svh">
       <header
         data-surface="wine"
-        className="relative overflow-hidden px-5 pt-4 pb-4 lg:sticky lg:top-0 lg:h-screen lg:w-[400px] lg:shrink-0 lg:overflow-y-auto lg:px-9 lg:pt-10"
+        className="relative overflow-hidden px-5 pt-4 pb-4 lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-[400px] lg:shrink-0 lg:flex-col lg:overflow-y-auto lg:px-9 lg:pt-10"
       >
         <LargeMark
           plain
@@ -68,15 +82,22 @@ export function SetupLayout({ title, intro, icon, tone = 'wine', children }: Scr
         <img
           src="/assets/logo.svg"
           alt="Vocator"
-          className="relative w-[110px] max-sm:max-w-[calc(100%-56px)] lg:w-[150px]"
+          className="relative w-[110px] shrink-0 self-start max-sm:max-w-[calc(100%-56px)] lg:w-[150px]"
         />
         <div className="absolute end-5 top-1.5 sm:hidden">
           <ModeButton />
         </div>
         <Steps />
+        {showsDot && (
+          // Gets smaller in a low window, so the steps always fit first.
+          <div className="relative mt-6 flex min-h-0 grow items-end justify-center max-lg:hidden [@media(height<600px)]:hidden">
+            <Dot pose={pose} className="max-h-full w-[230px]" />
+          </div>
+        )}
       </header>
       <main className="flex min-w-0 grow flex-col px-5 py-8 sm:max-lg:mx-auto sm:max-lg:w-[600px] lg:px-20 lg:pt-[72px] lg:pb-24">
         <div className="w-full max-w-[560px]">
+          {showsDot && <Dot pose={pose} className="mb-4 w-[112px] lg:hidden" />}
           {icon && (
             <div className="mb-[26px]">
               <IconTile icon={icon} tone={tone} size={64} />
@@ -108,7 +129,7 @@ function Steps() {
   const list = useId();
   const at = steps.findIndex(({ key }) => key === current);
   return (
-    <nav aria-label={text.setupSteps} className="relative mt-3 lg:mt-11">
+    <nav aria-label={text.setupSteps} className="relative mt-3 shrink-0 lg:mt-11">
       <button
         type="button"
         aria-expanded={open}

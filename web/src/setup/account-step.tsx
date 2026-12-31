@@ -23,7 +23,7 @@ export function AccountStep({ onDone }: { onDone: () => void }) {
   });
 
   return (
-    <SetupLayout title={text.setupTitle} intro={!tooLate && text.setupText}>
+    <SetupLayout dot="call" title={text.setupTitle} intro={!tooLate && text.setupText}>
       <form
         className={setupForm}
         onSubmit={async (event) => {
