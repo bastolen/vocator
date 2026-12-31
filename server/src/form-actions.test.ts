@@ -496,13 +496,15 @@ test('after a week, nobody gets an email about an entry any more', async () => {
   vi.restoreAllMocks();
 });
 
-test('without a contact, only the actions that need none run', async () => {
+test('an anonymous contact gets tags, but no emails and no segments', async () => {
   const form = await publish([
     { id: 'a', type: 'tags', add: ['Fair'], remove: [] },
     { id: 'b', type: 'colleague', user: await adminId(), language: 'en' },
+    { id: 'c', type: 'segment', way: 'in' },
+    { id: 'd', type: 'person' },
   ]);
   const entry = await post(form, { course: 'Pottery' });
-  await settled(entry, ['skipped no-contact', 'done']);
+  await settled(entry, ['done', 'done', 'skipped anonymous', 'skipped anonymous']);
 });
 
 test('nothing happens after spam, until someone says that it is not', async () => {

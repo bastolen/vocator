@@ -500,7 +500,7 @@ export async function findDuplicates(
     await showPairs(db, found);
   }
   if (!only) {
-    // An anonymous visitor is never a duplicate, also when they were known before.
+    // An anonymous contact is never a duplicate, also when they were known before.
     const gone = ids.filter((id) => !contacts.some((contact) => contact.id === id));
     if (gone.length) {
       await db.deleteFrom('contactMatchKeys').where('contactId', 'in', gone).execute();

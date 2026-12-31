@@ -34,7 +34,7 @@ unique fields, the email address and the [duplicate rules](../use/duplicates.md)
 it as `id`, and nothing else decides.
 
 - What you leave out stays as it is. `null` or an empty text clears a value.
-- A contact needs an email address or an external ID.
+- A new contact needs an email address or an external ID.
 - A tag that does not exist yet is made. `removeTags` takes tags away.
 - `fields` has [contact fields](../use/contact-fields.md) by their name. For a choice, send the value of the option.
 
@@ -82,6 +82,12 @@ A form on a website only has to send contacts. Give such an app the permission *
 **View**. It then only gets the result and the ID back, so someone who steals the key cannot read who is in Vocator.
 
 They can still change contacts with it, so keep the key on the server.
+
+## Anonymous contacts
+
+`anonymous` says whether a contact has no email address and no external ID. Those come from [forms](forms.md#keep-the-same-contact)
+and [website tracking](../use/website-tracking.md). `GET /contacts` leaves them out, unless you add `anonymous=true`. With an
+email address or external ID, `PATCH /contacts/{id}` makes one a normal contact.
 
 ## Find a contact
 

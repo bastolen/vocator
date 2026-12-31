@@ -49,7 +49,7 @@ export interface Database {
     changedAt: Generated<Date>;
     /** When they last did something themselves. Change it only with `contactWasActive`. */
     activeAt: ColumnType<Date | null, Date | null | undefined, Date>;
-    /** False for an anonymous visitor, who has no email address and no external ID. */
+    /** False for an anonymous contact, without an email address and an external ID. */
     known: ColumnType<boolean, never, never>;
     /** Since when they get no marketing. Empty for who gets it. */
     unsubscribedAt: Date | null;
@@ -1018,7 +1018,7 @@ export interface ClickedEmail {
 
 /** Something that a person did on a website or a landing page, or in another place that a plugin tells about. */
 export interface ContactVisit {
-  /** Also of an anonymous visitor, who is a contact without any details yet. */
+  /** Also of an anonymous contact. */
   contactId: string;
   /** Such as `shop.example.com`, without `www.`. */
   website: string;
@@ -1494,7 +1494,7 @@ export interface PluginContext {
    */
   addVisit(visit: NewContactVisit): Promise<boolean>;
   /**
-   * Tells who uses a browser. The earlier visits of an anonymous visitor then go to this contact. The
+   * Tells who uses a browser. The earlier visits of an anonymous contact then go to this contact. The
    * browser gives its number with `vo.visitor()`. Gives `false` while website tracking is off, and for
    * someone who does not want to be followed any more.
    */

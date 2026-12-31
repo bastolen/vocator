@@ -58,6 +58,8 @@ const en = {
   pointsSet: (score: string, points: string) => `${score} set to ${points}`,
   byLevels: 'The levels of the score changed',
   merged: (other: string) => `Merged with ${other}`,
+  anAnonymous: 'an anonymous contact',
+  wasAnonymous: 'What an anonymous contact had is now here.',
   different: (other: string) => `Not the same person as ${other}`,
   sameAfterAll: (other: string) => `Maybe the same person as ${other} after all`,
   exported: (count: number, shown: string) =>
@@ -239,6 +241,8 @@ const nl: typeof en = {
   pointsSet: (score, points) => `${score} ingesteld op ${points}`,
   byLevels: 'De niveaus van de score zijn gewijzigd',
   merged: (other) => `Samengevoegd met ${other}`,
+  anAnonymous: 'een anoniem contact',
+  wasAnonymous: 'Wat een anoniem contact had, staat nu hier.',
   different: (other) => `Niet dezelfde persoon als ${other}`,
   sameAfterAll: (other) => `Misschien toch dezelfde persoon als ${other}`,
   exported: (count, shown) =>

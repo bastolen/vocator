@@ -31,7 +31,7 @@ several of them on one server do not get in each other's way.
 | [`vocator duplicate:find`](#find-duplicates)                        | Looks for possible duplicates                                                             | On a schedule                                                      |
 | [`vocator form:entry:retry`](#try-form-actions-again)               | Tries again what failed after people sent a form                                          | On a schedule                                                      |
 | [`vocator form:entry:clean-up`](#clean-up-form-entries)             | Deletes old form entries and suspected spam                                               | On a schedule                                                      |
-| [`vocator visit:clean-up`](#clean-up-visits)                        | Deletes old visits of websites and anonymous visitors                                     | On a schedule                                                      |
+| [`vocator visit:clean-up`](#clean-up-visits)                        | Deletes old visits of websites and anonymous contacts                                     | On a schedule                                                      |
 | [`vocator api:app:notify`](#warn-about-apps)                        | Emails people about apps that stop soon                                                   | On a schedule                                                      |
 | [`vocator bounce:read`](#read-the-mailbox-for-bounces)              | Reads which emails came back, with SMTP                                                   | On a schedule                                                      |
 | [`vocator domain:check`](#check-the-domain)                         | Checks SPF, DKIM and DMARC of your senders                                                | On a schedule                                                      |
@@ -120,7 +120,7 @@ general settings for this page, and nobody can start a command there.
 | `duplicate:find`      | With more than 500 contacts, a new rule finds nothing in the contacts that you have                                                   |
 | `form:entry:retry`    | When an action of a form fails, such as an email to a colleague, only **Try again** at the entry runs it again                        |
 | `form:entry:clean-up` | Form entries and suspected spam stay in the database, also after the days that you chose                                              |
-| `visit:clean-up`      | Visits and anonymous visitors stay in the database, also after the days that you chose                                                |
+| `visit:clean-up`      | Visits and anonymous contacts stay in the database, also after the days that you chose                                                |
 | `api:app:notify`      | Nobody hears that an app for the API stops soon                                                                                       |
 | `bounce:read`         | Vocator keeps sending to addresses that do not work, when you use a mailbox for bounces                                               |
 | `domain:check`        | The dashboard does not warn you when the domain of a sender is not right any more. The page of a sender still looks when you open it  |
@@ -301,8 +301,10 @@ It deletes for good:
 
 - the entries that are older than the form [keeps them](../use/form-entries.md#how-long-entries-stay)
 - suspected spam of more than 30 days ago
+- [anonymous contacts](../use/form-entries.md#anonymous-contacts) without any entry left, unless they have a note, an owner or
+  website visits
 
-The contacts stay as they are.
+All other contacts stay as they are.
 
 ## Clean up visits
 
@@ -312,11 +314,11 @@ docker compose exec app vocator visit:clean-up
 
 It deletes for good what is older than [the days that you chose](../use/website-tracking.md#how-long-visits-stay):
 
-- anonymous visitors who came from a website and did not send a form, with all their visits
+- anonymous contacts who came from a website, with all their visits, unless they have a form entry, a note or an owner
 - visits of everyone else
 - the devices of visits, and of clicks and opens in emails
 
-The contacts with a name or email address stay, and so do the views per page.
+The contacts with an email address or external ID stay, and so do the views per page.
 
 ## Clean up the bin
 

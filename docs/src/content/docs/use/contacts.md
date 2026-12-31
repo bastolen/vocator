@@ -88,11 +88,24 @@ What you searched for and the filter are part of that address, and stay in the h
 send them to the server as an address, so they are not in a log there. Still, think about who you send them to
 when there is a name or an email address in them.
 
-### Anonymous visitors
+### Anonymous contacts
 
-An anonymous visitor is someone without an email address or an external ID. You do not see them until you
-turn on **Show anonymous visitors**. [Website tracking](website-tracking.md#follow-visitors) adds them. That choice is only there when there are any. To add a name or
-other details, also fill in one of the two. Then they become a normal contact.
+An anonymous contact has no email address and no external ID. It comes from a [form](form-entries.md#anonymous-contacts)
+that did not ask for one, or from [website tracking](website-tracking.md#follow-visitors). It can have details, such as a
+name and a phone number.
+
+You do not see them until you turn on **Show anonymous contacts**. That choice is only there when there are any. They get
+no emails, are never in a segment or campaign, and do not count on the dashboard.
+
+An anonymous contact becomes a normal one when:
+
+- you fill in an email address or external ID with **Edit**;
+- you choose **Merge with a contact** in the menu with the three dots. What it had goes to that contact. See
+  [merge two contacts](duplicates.md#merge-two-contacts);
+- someone sends a form with an email address or external ID, and the
+  [Vocator ID](form-entries.md#which-contact-gets-the-answers) or website tracking says that it is the same person.
+
+You cannot add one by hand.
 
 The number next to the title counts the people in the list, so it follows this choice and what you search for.
 

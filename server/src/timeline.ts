@@ -178,7 +178,7 @@ export function timelineRouter({ db, allow, rules }: Options) {
               : event.kind.startsWith('email.')
                 ? withBroadcast(withCampaign(withEmail(details, user), user), broadcasts)
                 : event.kind === 'visitor.recognized'
-                  ? withEmail(withForm(details, entries), user)
+                  ? withEmail(withForm(withoutHidden(details, fields), entries), user)
                   : details,
       /** What the run of a campaign did, for who may see campaigns. */
       run: runs.get((details as ContactChanges).campaign?.run ?? ''),
@@ -418,7 +418,8 @@ async function entriesToOpen(db: Kysely<Database>, user: User, ids: string[]) {
   const entries = await db
     .selectFrom('formEntries')
     .innerJoin('forms', 'forms.id', 'formId')
-    .select(['formEntries.id', 'answers', 'labels', 'consents', 'fields', 'notKept', 'published'])
+    .select(['formEntries.id', 'answers', 'labels', 'consents', 'fields', 'notKept'])
+    .select(['whyNotKept', 'published'])
     .where('formEntries.id', 'in', ids)
     .execute();
   const open = await openFields(db, user);

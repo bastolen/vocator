@@ -42,6 +42,11 @@ const contactFields = { 'x-contact-fields': true };
 
 export const Contact = z.object({
   id: z.uuid().describe('The ID in Vocator.'),
+  anonymous: z
+    .boolean()
+    .describe(
+      'Whether it has no email address and no external ID. It comes from a form or a visit, and gets no emails.',
+    ),
   email: z.string().nullable(),
   externalId: z.string().nullable().describe('The number or code in another system.'),
   firstName: z.string().nullable(),
@@ -205,7 +210,7 @@ const NoteText = z.strictObject({ text: z.string().min(1).max(10_000) });
 
 const example = {
   contact: {
-    id: '0199f1c2-7a30-7c1e-9d5b-3f2a6c8e4b10',
+    ...{ id: '0199f1c2-7a30-7c1e-9d5b-3f2a6c8e4b10', anonymous: false },
     ...{ email: 'eva@example.com', externalId: '10442', firstName: 'Eva', lastName: 'Jansen' },
     ...{ phone: '+31 6 12345678', tags: ['Newsletter'], owner: null },
     ...{ fields: { favorite_course: 'Ceramics' }, hiddenFields: [] },
@@ -230,19 +235,23 @@ export const contactRequests = (tools: ApiTools): Record<string, ApiRequest> => 
     ...{ method: 'GET', path: '/contacts', permission: 'contacts.view' },
     title: 'List contacts',
     description:
-      'Gives all contacts, with the one that changed the longest ago first. With `changedSince` you only get who changed after a moment, to keep your own system up to date. Anonymous visitors are not in it.',
+      'Gives all contacts, with the one that changed the longest ago first. With `changedSince` you only get who changed after a moment, to keep your own system up to date. Anonymous contacts are only in it with `anonymous=true`.',
     query: Page.extend({
       changedSince: z.iso
         .datetime({ offset: true })
         .optional()
         .describe('Only contacts that were added or changed at this time or later.'),
+      anonymous: z
+        .enum(['true', 'false'])
+        .optional()
+        .describe('With `true`, the anonymous contacts are in it too.'),
     }),
     answer: pageOf(Contact),
     example: { answer: { data: [example.contact], next: null } },
-    async run({ app, db, query: { changedSince, after } }) {
+    async run({ app, db, query: { changedSince, anonymous, after } }) {
       const from = readCursor(after, z.tuple([z.iso.datetime(), z.uuid()]));
       const rows = await readContacts(db, app)
-        .where('known', '=', true)
+        .$if(anonymous !== 'true', (query) => query.where('known', '=', true))
         .$if(changedSince !== undefined, (query) =>
           query.where(sql<boolean>`contacts.changed_at >= ${changedSince}::timestamptz`),
         )
@@ -259,7 +268,7 @@ export const contactRequests = (tools: ApiTools): Record<string, ApiRequest> => 
       return tools.page(
         rows,
         '/contacts',
-        { changedSince },
+        { changedSince, anonymous },
         ({ exactly, id }) => [exactly, id],
         (row) => toContact(row, fields, app),
       );
@@ -605,7 +614,7 @@ export const readContacts = (db: Kysely<Database>, app: ApiApp) =>
     .selectFrom('contacts')
     .leftJoin('users', 'users.id', 'contacts.ownerId')
     .select(contactColumns)
-    .select(['unsubscribedAt', 'unsubscribedReason', 'blockedAt', 'bouncedAt'])
+    .select(['known', 'unsubscribedAt', 'unsubscribedReason', 'blockedAt', 'bouncedAt'])
     .select(['contacts.changedAt', tagsOf, exactly('contacts.changedAt')])
     .where(app.reach('contacts.view', 'contacts.ownerId'));
 
@@ -614,7 +623,7 @@ type Row = Awaited<ReturnType<ReturnType<typeof readContacts>['execute']>>[numbe
 function toContact(row: Row, fields: ContactField[], app: ApiApp): z.infer<typeof Contact> {
   const { id, email, externalId, firstName, lastName, phone, tags, ownerId, owner } = row;
   return {
-    ...{ id, email, externalId, firstName, lastName, phone, tags },
+    ...{ id, anonymous: !row.known, email, externalId, firstName, lastName, phone, tags },
     owner: ownerId && owner !== null ? { id: ownerId, name: owner } : null,
     fields: visibleValues(fields, row.fields as Record<string, FieldValue>, app),
     hiddenFields: maySeeSensitive(app)

@@ -408,7 +408,7 @@ function EditAction({
   const hasNothing =
     (action.type === 'segment' && !choices.segments.length) ||
     (action.type === 'person' && !choices.emails.length);
-  const needsContact = action.type === 'plugin' ? kind?.needsContact : action.type !== 'colleague';
+  const needsContact = action.type === 'plugin' ? kind?.needsContact : action.type === 'segment';
 
   return (
     <Dialog

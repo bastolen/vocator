@@ -90,7 +90,7 @@ export interface ContactChanges {
   from?: string;
   /** They signed in on the website, in `visitor.recognized`. */
   signedIn?: boolean;
-  /** Only the browser said who sent the form, so nothing of the contact changed. */
+  /** Only the browser said who sent the form. That changes nothing about a contact that is not anonymous. */
   byBrowser?: boolean;
   /** The visit of `visitor.visited`. Its pages are read from the visit itself. */
   visit?: string;
@@ -115,6 +115,8 @@ export interface ContactChanges {
   why?: string;
   /** Who was merged into this contact. */
   merged?: string;
+  /** That was an anonymous contact, or the one of this visitor in `visitor.recognized`. */
+  wasAnonymous?: boolean;
   /** What that contact had, and what did not stay. */
   notKept?: { main?: Record<string, string>; fields?: Record<string, unknown>; owner?: string };
   /** Whether someone said that `otherId` is another person, or took that back. */

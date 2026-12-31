@@ -238,7 +238,7 @@ test('a change gives what really happened, for the line in the timeline about it
   expect(most).toMatchObject([{ to: 1_000_000_000 }]);
 });
 
-test('an anonymous visitor has no scores', async () => {
+test('an anonymous contact has no scores', async () => {
   const { id } = await db
     .insertInto('contacts')
     .values({ email: null })

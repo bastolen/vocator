@@ -94,15 +94,16 @@ never happens twice.`,
     work: async ({ openApp, signal, log }) => (await openApp()).retryEntries(signal, log),
   },
   'form:entry:clean-up': {
-    more: 'How long entries stay is a setting of each form. Without it, they stay.',
+    more: `How long entries stay is a setting of each form. Without it, they stay. An anonymous contact goes with its
+last entry, unless it has a note, an owner or website visits.`,
     async work({ db, signal, log }) {
       await cleanUpEntries(db, signal, log);
       return true;
     },
   },
   'visit:clean-up': {
-    more: `How long visits and anonymous visitors stay is under Settings, Website tracking. A visitor who sent a
-form stays. The views per page stay too, because nothing in them is about a person. The devices of clicks
+    more: `How long visits and anonymous contacts stay is under Settings, Website tracking. A contact with a form
+entry, a note or an owner stays. The views per page stay too, because nothing in them is about a person. The devices of clicks
 and opens in emails go after the same number of days as visits.`,
     async work({ openApp, signal, log }) {
       await (await openApp()).cleanUpVisits(signal, log);

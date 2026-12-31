@@ -40,7 +40,7 @@ export interface Changed {
 /**
  * Everything that changes the points of a contact goes through here, in the transaction of what
  * caused it. Any number of changes at the same moment all count. It gives what really changed, which
- * is nothing for an anonymous visitor, for someone who is left out of scores, and for a deleted score.
+ * is nothing for an anonymous contact, for someone who is left out of scores, and for a deleted score.
  *
  * The timeline is up to who calls it: put `pointsOf` in the `points` of the line about what happened,
  * and call `tellLevels` after that line.

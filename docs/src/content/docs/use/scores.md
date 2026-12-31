@@ -48,7 +48,7 @@ in this browser and for every contact.
 Move over the graph to see the points of a day. With the keyboard, go to the graph and use the arrow keys. A screen reader
 can also read the numbers as a table.
 
-[Anonymous visitors](contacts.md#anonymous-visitors) have no scores.
+[Anonymous contacts](contacts.md#anonymous-contacts) have no scores.
 
 ### Change a score by hand
 

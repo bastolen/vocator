@@ -228,8 +228,9 @@ export function readAnswers(
   return read;
 }
 
-/** The details of a contact, as `saveContact` wants them. */
-interface Details {
+/** The details of a contact, as `saveContact` wants them, and maybe the ID of who it is. */
+export interface Details {
+  vocatorId?: string;
   email?: string;
   externalId?: string;
   firstName?: string;
@@ -239,12 +240,12 @@ interface Details {
 }
 
 const standard: Record<string, Exclude<keyof Details, 'fields'>> = {
-  ...{ email: 'email', external_id: 'externalId', first_name: 'firstName' },
+  ...{ vocatorId: 'vocatorId', email: 'email', external_id: 'externalId', first_name: 'firstName' },
   ...{ last_name: 'lastName', phone: 'phone' },
 };
 /** What fits in the standard fields of a contact, as contacts.ts checks it. */
 const standardLength: Record<string, number> = {
-  ...{ external_id: 200, first_name: 200, last_name: 200, phone: 50 },
+  ...{ vocatorId: 200, external_id: 200, first_name: 200, last_name: 200, phone: 50 },
 };
 
 /** The contact field that each question fills, by the name of the question. */

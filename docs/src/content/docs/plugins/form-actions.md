@@ -31,7 +31,7 @@ A plugin can add an action to forms, such as sending a card. People choose it un
 
 | Part           | What it is for                                                                                                      |
 | -------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `needsContact` | Skips the action when nobody knows who sent the form                                                                |
+| `needsContact` | Skips the action for an [anonymous contact](../use/contacts.md#anonymous-contacts)                                  |
 | `fields`       | What people fill in when they add the action. Leave it out when there is nothing to choose                          |
 | `required`     | Nobody can publish the form while this field is empty                                                               |
 | `permission`   | Only people with that [permission](permissions.md) of your plugin can publish a form with a new action of this kind |
@@ -55,7 +55,7 @@ You get:
 | ----------- | ----------------------------------------------------------------------------------------- |
 | `form`      | The `id` and the `name` of the form                                                       |
 | `entry`     | The `id` of the [entry](../use/form-entries.md), and `createdAt`                          |
-| `contactId` | Who sent it, or `null` when nobody knows                                                  |
+| `contactId` | Who sent it, or `null` for an anonymous contact                                           |
 | `answers`   | The answers by the name of the question. Those for sensitive contact fields are not in it |
 | `settings`  | What people filled in for this form, by the key of the field                              |
 

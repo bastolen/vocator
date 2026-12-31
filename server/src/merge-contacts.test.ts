@@ -94,6 +94,27 @@ test('two contacts become one with the chosen values, and what only one has come
   expect(await db.selectFrom('contacts').select('id').execute()).toEqual([{ id }]);
 });
 
+test('an anonymous contact becomes part of a normal one, and never the other way around', async () => {
+  const insert = async (firstName: string) =>
+    (
+      await db
+        .insertInto('contacts')
+        .values({ firstName, phone: '5' })
+        .returning('id')
+        .executeTakeFirstOrThrow()
+    ).id;
+  const [one, two] = [await insert('Robin'), await insert('Sam')];
+  // It is newer, and has nothing but an external ID.
+  const tom = await made({ externalId: '7', firstName: 'Tom' });
+  const main = { firstName: one };
+  expect(await refusal(await merge(one, two, { main }))).toEqual([400, 'contact-not-known']);
+  expect(await merged(one, tom, { main })).toBe(tom);
+  expect(await read(tom)).toMatchObject({ firstName: 'Robin', phone: '5', externalId: '7' });
+  expect((await eventsOf(tom))[0]).toMatchObject({
+    ...{ kind: 'contact.merged', details: { merged: 'Robin', wasAnonymous: true } },
+  });
+});
+
 test('nothing gets lost without a choice', async () => {
   const one = await made({ email: 'ada@example.com', fields: { city: 'Delft' } });
   const other = await made({ email: 'ada@work.example', fields: { city: 'Leiden' } });

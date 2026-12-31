@@ -54,6 +54,8 @@ interface About {
 interface ActionKind {
   /** Without a contact, there is nothing to do. */
   needsContact: boolean;
+  /** Also for an anonymous contact, who gets no emails and is in no segment. */
+  takesAnonymous?: boolean;
   /** The visitor waits for it, so it only works in the database. */
   quick: boolean;
   /** Gets a transaction. An error undoes all of it. */
@@ -99,7 +101,7 @@ export function createFormActions({ db, mail, sending, publicUrl, rules, timeZon
     };
   } = {
     tags: {
-      ...{ needsContact: true, quick: true },
+      ...{ needsContact: true, takesAnonymous: true, quick: true },
       async run(db, { form, entry, contactId }, { add, remove }) {
         const removedTags = await removeTagsFrom(db, sure(contactId), remove);
         const addedTags = await addTagsTo(db, sure(contactId), add);
@@ -259,11 +261,8 @@ export function createFormActions({ db, mail, sending, publicUrl, rules, timeZon
     const entry = await db
       .selectFrom('formEntries')
       .innerJoin('forms', 'forms.id', 'formId')
-      .leftJoin('contacts', (join) =>
-        // An anonymous visitor gets no emails and is in no segment, so there is nothing to do for them.
-        join.onRef('contacts.id', '=', 'contactId').on('known', '=', true),
-      )
-      .select(['formEntries.id', 'formEntries.createdAt', 'contacts.id as contactId'])
+      .leftJoin('contacts', 'contacts.id', 'contactId')
+      .select(['formEntries.id', 'formEntries.createdAt', 'contactId', 'known'])
       .select(['problem', 'spam'])
       .select(['forms.id as formId', 'forms.name'])
       .where('formEntries.id', '=', entryId)
@@ -271,8 +270,7 @@ export function createFormActions({ db, mail, sending, publicUrl, rules, timeZon
     if (!entry || entry.spam) {
       return true;
     }
-    const { id, createdAt, contactId, problem, formId, name } = entry;
-    const about = { form: { id: formId, name }, entry: { id, createdAt }, contactId };
+    const { id, createdAt, problem, formId, name } = entry;
     const rows = await db
       .selectFrom('formEntryActions')
       .select(['actionId', 'action'])
@@ -283,6 +281,9 @@ export function createFormActions({ db, mail, sending, publicUrl, rules, timeZon
     let good = true;
     for (const { actionId, action } of rows) {
       const kind = kindOf(action);
+      // A plugin only gets people whom Vocator knows.
+      const contactId = entry.known || kind?.takesAnonymous ? entry.contactId : null;
+      const about = { form: { id: formId, name }, entry: { id, createdAt }, contactId };
       if (which && (which === 'quick') !== Boolean(kind?.quick)) {
         continue;
       }
@@ -301,7 +302,7 @@ export function createFormActions({ db, mail, sending, publicUrl, rules, timeZon
           .where('actionId', '=', actionId)
           .execute();
       if (kind?.needsContact && !contactId) {
-        await end(db, 'skipped', 'no-contact');
+        await end(db, 'skipped', entry.contactId ? 'anonymous' : 'no-contact');
         continue;
       }
       try {
@@ -474,7 +475,7 @@ async function answersFor(db: Kysely<Database>, entryId: string): Promise<ShownA
   const entry = await db
     .selectFrom('formEntries')
     .innerJoin('forms', 'forms.id', 'formId')
-    .select(['answers', 'labels', 'consents', 'fields', 'notKept', 'published'])
+    .select(['answers', 'labels', 'consents', 'fields', 'notKept', 'whyNotKept', 'published'])
     .where('formEntries.id', '=', entryId)
     .executeTakeFirstOrThrow();
   const open = await openFields(db, { may: () => false });

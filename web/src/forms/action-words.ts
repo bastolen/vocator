@@ -55,7 +55,7 @@ const en = {
   answers: 'Put the answers in the email',
   answersHint:
     'Without this, the email only has a link to the entry. Answers for sensitive contact fields are never in it.',
-  needsContact: 'This only happens when the entry goes to a contact.',
+  needsContact: 'This does not happen for an anonymous contact.',
   needed: 'Fill this in.',
   save: 'Save',
 
@@ -89,6 +89,7 @@ const en = {
   },
   problems: {
     'no-contact': 'The entry has no contact.',
+    anonymous: 'The contact is anonymous.',
     'no-segment': 'The segment was deleted.',
     'no-colleague': 'The colleague is gone, or may not see entries any more.',
     'no-mail': 'There is no mail server yet.',
@@ -165,7 +166,7 @@ const nl: typeof en = {
   answers: 'De antwoorden in de e-mail zetten',
   answersHint:
     'Zonder dit staat er alleen een link naar de inzending in. Antwoorden voor gevoelige contactvelden staan er nooit in.',
-  needsContact: 'Dit gebeurt alleen als de inzending naar een contact gaat.',
+  needsContact: 'Dit gebeurt niet bij een anoniem contact.',
   needed: 'Vul dit in.',
   save: 'Opslaan',
 
@@ -198,6 +199,7 @@ const nl: typeof en = {
   },
   problems: {
     'no-contact': 'De inzending heeft geen contact.',
+    anonymous: 'Het contact is anoniem.',
     'no-segment': 'Het segment is verwijderd.',
     'no-colleague': 'De collega is er niet meer, of mag geen inzendingen meer zien.',
     'no-mail': 'Er is nog geen mailserver.',

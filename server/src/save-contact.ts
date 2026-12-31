@@ -63,6 +63,8 @@ export interface Tools {
   from?: { user: User; id: string; name: string };
   /** The form that someone sent. It can fill in every field, because an administrator chose those. */
   form?: { id: string; name: string; entry: string };
+  /** Only the browser said who sent the form, and not one of the answers. */
+  byBrowser?: boolean;
   /** The app that sent the form. It has no say in what the form may fill in. */
   through?: AppName;
   /** Refuses people who are not there yet, or who are there already. */
@@ -200,7 +202,7 @@ export function saveContact(
  * Adds a contact or changes the one that matches, with the timeline and the possible duplicates.
  */
 async function save(db: Kysely<Database>, given: NewContactDetails, tools: Tools) {
-  const { ways, plugin, app, from, form, through, known } = tools;
+  const { ways, plugin, app, from, form, through, byBrowser, known } = tools;
   if (!known) {
     await lockDuplicates(db);
     await lockFields(db);
@@ -220,6 +222,7 @@ async function save(db: Kysely<Database>, given: NewContactDetails, tools: Tools
     ...(from && { import: { id: from.id, name: from.name } }),
     ...(form && { form }),
     ...(through && { app: through }),
+    ...(byBrowser && { byBrowser }),
   };
 
   if (decision.status === 'refused') {
@@ -232,7 +235,9 @@ async function save(db: Kysely<Database>, given: NewContactDetails, tools: Tools
     return { ...refused(problem, field), id, possibleDuplicates: await duplicatesOf(db, sure(id)) };
   }
 
-  const { details, values, match } = decision;
+  const { details, values } = decision;
+  // The ID came from the browser then, and not from an answer.
+  const match = byBrowser ? undefined : decision.match;
   if (decision.status === 'added') {
     const { id } = await db
       .insertInto('contacts')
@@ -346,7 +351,7 @@ export function readDetails(
 export async function decide(
   finder: Finder,
   ready: Ready | Refused,
-  { from, app, only, contactId }: Pick<Tools, 'from' | 'app' | 'only' | 'contactId'>,
+  { from, app, form, only, contactId }: Pick<Tools, 'from' | 'app' | 'form' | 'only' | 'contactId'>,
   rules: Rules,
 ): Promise<Decision> {
   if ('status' in ready) {
@@ -355,11 +360,15 @@ export async function decide(
   const { details, addTags, removeTags, filled, checkNew } = ready;
   const { fields } = rules;
   const values = { ...ready.values };
+  // What someone filled in, such as a name, never says on its own who they are.
+  const isAnonymous = form && !details.email && !details.externalId;
   try {
-    const { contact, candidates, match } =
-      contactId === undefined
-        ? await findOne(finder, details, rules)
-        : await findById(finder, contactId, details);
+    const { contact, candidates, match }: Awaited<ReturnType<typeof findOne>> =
+      contactId !== undefined
+        ? await findById(finder, contactId, details)
+        : isAnonymous
+          ? { candidates: [] }
+          : await findOne(finder, details, rules);
 
     if (!contact) {
       // Until someone merges them, nobody knows which one is meant.
@@ -370,7 +379,7 @@ export async function decide(
         return no(candidates.length ? 'import-unclear' : 'import-not-there', { candidates });
       }
       checkNew();
-      if (!details.email && !details.externalId) {
+      if (!details.email && !details.externalId && !isAnonymous) {
         return no('contact-not-known', { candidates });
       }
       return { status: 'added', details, values, candidates, match };
@@ -392,7 +401,8 @@ export async function decide(
       values.externalId = contact.externalId;
     }
     const after = { ...contact, ...values };
-    if (!after.email && !after.externalId) {
+    // An anonymous contact can stay one, but nobody becomes one.
+    if (!after.email && !after.externalId && (contact.email || contact.externalId)) {
       throw notKnown();
     }
     const hasNewEmail = after.email !== contact.email;

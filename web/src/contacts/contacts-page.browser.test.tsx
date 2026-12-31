@@ -52,7 +52,7 @@ test('the number next to the title counts the people in the list', async () => {
   const see = (words: string) =>
     expect.element(page.getByText(words, { exact: true })).toBeVisible();
   await see('50,135 people');
-  const visitors = page.getByRole('switch', { name: 'Show anonymous visitors' });
+  const visitors = page.getByRole('switch', { name: 'Show anonymous contacts' });
   await visitors.click();
   await see('70,158 people');
   await page.getByRole('searchbox').fill('anna');

@@ -111,10 +111,28 @@ of the form run. The entry and the timeline of the contact name your app.
 Only send `true` for a `consent` when the visitor ticked that box. One [for marketing emails](../use/forms.md#consent) subscribes people
 who unsubscribed again.
 
-The answer has the `id` of the entry, and `after` with the message to show or the page to go to.
+The answer has the `id` of the entry, `contactId` with the Vocator ID of the contact, and `after` with the message to show or
+the page to go to. You also get `contactId` when the app may not see contacts. It then says who it is, but the app cannot
+open that contact. It is `null` when something went wrong, and Vocator tries again later.
 
 With an [`Idempotency-Key`](limits.md#send-a-change-again), sending the same request again within 24 hours makes no second entry.
 Without one, every request makes a new entry.
+
+### Keep the same contact
+
+Without an email address or external ID, every entry adds an [anonymous contact](../use/contacts.md#anonymous-contacts). To let
+the next entry go to the same one, give the form a hidden field for the [Vocator ID](../use/forms.md#send-the-vocator-id-along),
+keep the `contactId` that you got, and send it along:
+
+```json
+{ "answers": { "contact": "0199f1c2-7a30-7c1e-9d5b-3f2a6c8e4b10", "course": "pottery" } }
+```
+
+- **Ask permission** before you keep the ID in a cookie. Vocator does not do that for you.
+- **Keep it safe.** Whoever has the ID can change that contact with the form. Keep it in your session on the server, or in a
+  cookie that is signed and that scripts cannot read (`HttpOnly`).
+- **Take over the newest one.** When an anonymous contact becomes part of another one, you get another `contactId`. The old
+  one still works.
 
 ### When an answer is not right
 
@@ -145,3 +163,6 @@ it, unless you add `spam=true`.
 This needs the permission **View** for form entries. The app then also gets the IP addresses of visitors, so only give it
 to an app that needs them. Answers for sensitive contact fields are left out, and `hiddenAnswers` names them, unless the app may see
 sensitive fields.
+
+`contactId` is always there, also when the app may not see that contact. Suspected spam has none,
+and some entries from before Vocator gave every entry a contact have none either.

@@ -223,7 +223,7 @@ test('the last activity only goes forward, and only by what the contact does', a
   expect(new Date(await lastActivity(id)).getTime()).toBeLessThanOrEqual(Date.now() + 1000);
 });
 
-test('anonymous visitors are not in the list until someone asks for them', async () => {
+test('anonymous contacts are not in the list until someone asks for them', async () => {
   await made({ firstName: 'Anna', email: 'anna@example.com' });
   expect((await (await admin(`${address}/about`)).json()).hasAnonymous).toBe(false);
   const { id } = await db
@@ -235,19 +235,13 @@ test('anonymous visitors are not in the list until someone asks for them', async
   expect((await search({ anonymous: true })).total).toBe(2);
   expect((await search({ anonymous: true, query: 'anna' })).total).toBe(1);
   expect((await (await admin(`${address}/about`)).json()).hasAnonymous).toBe(true);
-  // Without one of the two, it stays a visit and not a person.
-  const refused = [400, 'contact-not-known'];
-  for (const json of [
-    { firstName: 'Robin' },
-    { phone: '1' },
-    { email: '' },
-    { fields: { a: 1 } },
-  ]) {
-    expect(await refusal(await change(id, json))).toEqual(refused);
-  }
-  expect((await change(id, { addTags: ['Fair'] })).status).toBe(200);
-  await change(id, { firstName: 'Robin', externalId: '8' });
+  // It can have details, and stays anonymous until it has one of the two.
+  expect((await change(id, { firstName: 'Robin', addTags: ['Fair'] })).status).toBe(200);
+  expect((await search()).total).toBe(1);
+  await change(id, { externalId: '8' });
   expect((await search()).total).toBe(2);
+  // Nobody becomes anonymous.
+  expect(await refusal(await change(id, { externalId: '' }))).toEqual([400, 'contact-not-known']);
 });
 
 test('filters with the same rules as segments, together with the search', async () => {

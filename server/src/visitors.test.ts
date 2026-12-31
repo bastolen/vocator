@@ -133,12 +133,12 @@ test('a form with an email address gives the earlier visits to the contact', asy
     kind: 'visitor.recognized',
     details: { website: 'example.com', form: { name: 'Contact' } },
   });
-  // The old address of the anonymous visitor still leads somewhere.
+  // The old address of the anonymous contact still leads somewhere.
   const admin = await logInAsAdmin();
   expect((await admin(`/auth/api/contacts/${anonymous}/events`)).status).toBe(200);
 });
 
-test('a form without email address belongs to who the browser belongs to, and changes nothing', async () => {
+test('a form without email address belongs to who the browser belongs to, and changes only an anonymous one', async () => {
   const { view, send } = await start();
   const form = await addForm();
   const visitor = newCode();
@@ -147,7 +147,8 @@ test('a form without email address belongs to who the browser belongs to, and ch
   const [entry] = await db.selectFrom('formEntries').select('contactId').execute();
   const anonymous = sure(entry?.contactId);
   expect((await eventsOf(anonymous)).at(-1)).toMatchObject({
-    ...{ kind: 'form.sent', details: { byBrowser: true } },
+    kind: 'form.sent',
+    details: { byBrowser: true, main: { firstName: [null, 'Jan'] } },
   });
 
   await send(form, { email: 'anna@example.com', first_name: 'Anna', _visitor: visitor });
@@ -163,7 +164,7 @@ test('a form without email address belongs to who the browser belongs to, and ch
   expect(entries.map(({ contactId }) => contactId)).toEqual([anna.id, anna.id, anna.id]);
 });
 
-test('without permission a form says nothing about the browser', async () => {
+test('without permission every entry has a new anonymous contact', async () => {
   const { view, tell, send } = await start();
   const form = await addForm();
   const visitor = newCode();
@@ -172,8 +173,15 @@ test('without permission a form says nothing about the browser', async () => {
   await view(visitor);
   await tell({ type: 'withdraw', visitor });
   await send(form, { first_name: 'Jan', _visitor: visitor });
-  const entries = await db.selectFrom('formEntries').select('contactId').execute();
-  expect(entries).toEqual([{ contactId: null }, { contactId: null }]);
+  const entries = await db
+    .selectFrom('formEntries')
+    .innerJoin('contacts', 'contacts.id', 'contactId')
+    .select(['contactId', 'known'])
+    .execute();
+  expect(entries).toMatchObject([{ known: false }, { known: false }]);
+  expect(new Set(entries.map(({ contactId }) => contactId)).size).toBe(2);
+  // The visitor who withdrew has a contact of their own.
+  expect(await countContacts()).toBe(3);
 });
 
 test('two people on one browser keep their own visits', async () => {
@@ -193,7 +201,7 @@ test('a link in an email says who came, once', async () => {
   const { view, logInAsAdmin } = await start();
   const anna = await addContact('anna@example.com');
   const code = await clickOf(anna);
-  // A new browser, so there is never an anonymous visitor.
+  // A new browser, so there is never an anonymous contact.
   await view(newCode(), '/offer', code);
   expect(await countContacts()).toBe(1);
   const admin = await logInAsAdmin();
@@ -206,7 +214,7 @@ test('a link in an email says who came, once', async () => {
   expect(await countContacts()).toBe(2);
 });
 
-test('a link gives an anonymous visitor to the contact, but never takes a browser away', async () => {
+test('a link gives an anonymous contact to the contact, but never takes a browser away', async () => {
   const { view } = await start();
   const [anna, ben] = [await addContact('anna@example.com'), await addContact('ben@example.com')];
   const visitor = newCode();

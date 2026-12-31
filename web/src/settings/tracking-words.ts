@@ -43,7 +43,7 @@ const en = {
   perVisitor: 'Most views per minute of one visitor',
   perVisitorHint: 'Only for people whom Vocator follows.',
   visitDays: 'Days that visits stay',
-  visitorDays: 'Days that anonymous visitors stay',
+  visitorDays: 'Days that anonymous contacts stay',
   visitorDaysHint:
     'Counted from their last visit. Whoever sent a form stays. The command visit:clean-up deletes both, on a schedule that you set up.',
   events: 'What the script notices',
@@ -159,7 +159,7 @@ const nl: typeof en = {
   perVisitor: 'Maximaal aantal weergaven per minuut van één bezoeker',
   perVisitorHint: 'Alleen voor mensen die Vocator volgt.',
   visitDays: 'Dagen dat bezoeken blijven',
-  visitorDays: 'Dagen dat anonieme bezoekers blijven',
+  visitorDays: 'Dagen dat anonieme contacten blijven',
   visitorDaysHint:
     'Geteld vanaf het laatste bezoek. Wie een formulier verstuurde, blijft. Het commando visit:clean-up verwijdert beide, op een schema dat je zelf instelt.',
   events: 'Wat het script opmerkt',

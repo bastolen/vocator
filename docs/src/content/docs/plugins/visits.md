@@ -25,8 +25,8 @@ not wait for it, and an error only goes to the log. When Vocator stops at that m
 - `page` has the `address`, the `title`, the `source` that someone came from, and what was in `utm`.
 - `event` has a `kind`, the `address` of the page, a `name` and `details`. The kinds are `bottom`, `link`, `download`,
   `search`, and `event` for what a website or a plugin sends itself.
-- `contactId` can be an anonymous visitor, who has no details yet. The column `known` of `contacts` then is `false`. As soon
-  as Vocator knows who it is, that visitor becomes a part of the contact.
+- `contactId` can be an anonymous contact. The column `known` of `contacts` then is `false`. As soon
+  as Vocator knows who it is, it becomes a part of that contact.
 
 ## Add a visit
 
@@ -70,7 +70,7 @@ await recognizeVisitor({ visitor, contactId, website: 'shop.example.com' });
 ```
 
 There is no number while Vocator may not follow this person, so then there is nothing to send. The earlier visits of an
-anonymous visitor go to the contact, and the timeline says that your plugin recognized them.
+anonymous contact go to the contact, and the timeline says that your plugin recognized them.
 
 Only do this when you are sure who it is, such as after signing in or paying. Someone can type the email address of another
 person in a form.

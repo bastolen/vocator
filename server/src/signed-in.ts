@@ -55,7 +55,8 @@ export async function findSigned(
 ): Promise<string | undefined> {
   const finder = findIn(db);
   const only = (found: { id: string }[]) => (found.length === 1 ? found[0]?.id : undefined);
-  const byId = id && (await findKnown(db, (await finder.byId(id))?.id));
+  // Also an anonymous contact, because the website got that ID from Vocator.
+  const byId = id && (await finder.byId(id))?.id;
   if (byId) {
     return byId;
   }
@@ -76,19 +77,6 @@ export async function findSigned(
   }
   return email ? only(await finder.byEmail(email)) : undefined;
 }
-
-/** An anonymous visitor also has an ID, but is nobody yet. */
-const findKnown = async (db: Kysely<Database>, id = '') =>
-  id
-    ? (
-        await db
-          .selectFrom('contacts')
-          .select('id')
-          .where('id', '=', id)
-          .where('known', '=', true)
-          .executeTakeFirst()
-      )?.id
-    : undefined;
 
 type Field = Awaited<ReturnType<typeof readRules>>['unique'][number];
 /** The value as Vocator saves it. Nothing when it does not fit the field. */
