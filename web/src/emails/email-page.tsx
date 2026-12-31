@@ -28,6 +28,7 @@ import {
 
 import { dataPrefix } from '../../../server/src/email-content.ts';
 import { renameCampaign } from '../../../server/src/utm.ts';
+import { CategoryField } from '../categories/tools.tsx';
 import { EntryChoice } from '../forms/entry-choice.tsx';
 import { Named } from '../forms/form-menu.tsx';
 import { EmailSections } from '../plugin-parts.tsx';
@@ -140,6 +141,7 @@ function ReadEmail({ email, canEmail }: Props) {
         <span className="flex flex-wrap items-center gap-x-4 text-small">
           <KindOf kind={kind} />
           <State version={versions[0]?.number ?? null} changed={revision !== publishedRevision} />
+          <CategoryField kind="emails" id={id} />
         </span>
       }
       actions={<EmailMenu id={id} name={name} kind={kind} onDeleted={() => navigate(back)} />}

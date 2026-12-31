@@ -39,6 +39,7 @@ The newest entries are at the top, and you can filter on a person, a kind of ent
   discarded, and own HTML that was turned on or off
 - Landing pages that were made, copied, renamed, published, unpublished or deleted, or got another address, and drafts that
   someone discarded
+- [Categories](categories.md) that were made, changed or deleted, and items that were added to or removed from them
 - Themes that were added, replaced, deleted or chosen for everything new, and templates that were made or deleted
 - Pictures that were added or deleted, or got another name or alt text
 - Changes to the [time zone](segments.md#time-zone), the [default country](duplicates.md#exact-or-fuzzy) and the

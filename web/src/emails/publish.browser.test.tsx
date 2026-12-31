@@ -9,6 +9,7 @@ import { LanguageProvider } from '@vocator/ui-kit';
 import type { Content } from '../../../server/src/email-content.ts';
 import '../style.css';
 import type { Json } from '../../../server/src/testing-json.ts';
+import { noCategories } from '../categories/testing.ts';
 import { sure } from '../sure.ts';
 import { EmailPage } from './email-page.tsx';
 import type { PublishWarning } from './publish.tsx';
@@ -57,6 +58,9 @@ function open(...warnings: PublishWarning[][]) {
   const sent: Json[] = [];
   let now: PublishWarning[] = [];
   vi.spyOn(window, 'fetch').mockImplementation(async (input, init) => {
+    if (String(input).includes('/categories/')) {
+      return Response.json(noCategories);
+    }
     const url = String(input);
     if (url.endsWith('/warnings')) {
       now = warnings.shift() ?? now;

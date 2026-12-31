@@ -6,6 +6,7 @@ import { refuse } from './api-errors.ts';
 import type { Auth } from './auth.ts';
 import type { Broadcasts } from './broadcasts.ts';
 import type { CampaignRuns } from './campaign-runs.ts';
+import { createCategoryKinds, type CategoryKinds } from './category-kinds.ts';
 import type { FieldTypes } from './contact-fields.ts';
 import type { PluginWays } from './duplicates.ts';
 import type { EntryWork } from './form-entries.ts';
@@ -90,6 +91,7 @@ export const apiTools = ({
   broadcasts,
   testMode,
   pageSite,
+  categoryKinds = createCategoryKinds(),
 }: {
   publicUrl?: string;
   /** Where visitors find the landing pages. Without it, that is `publicUrl`. */
@@ -116,6 +118,8 @@ export const apiTools = ({
   mail?: Mail;
   sending?: Sending;
   broadcasts?: Broadcasts;
+  /** Everything that can be in a category. */
+  categoryKinds?: CategoryKinds;
   testMode?: Pick<TestMode, 'current'>;
 }) => ({
   ...{
@@ -132,7 +136,7 @@ export const apiTools = ({
     broadcasts,
     testMode,
   },
-  ...{ questions, entries, campaigns },
+  ...{ questions, entries, campaigns, categoryKinds },
   maker: { publicUrl, plugins },
   /** Where visitors find the landing pages. */
   pagesAddress: async () => (await pageSite?.current())?.address ?? publicUrl,

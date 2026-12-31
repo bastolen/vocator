@@ -87,6 +87,7 @@ const en = {
     link: 'Address',
     places: 'Places in the email',
     patterns: 'Synced patterns',
+    items: 'Items',
     plugin: 'Plugin',
   } as Record<string, string>,
   /** What someone used besides their password. */
@@ -116,6 +117,7 @@ const en = {
     duplicates: 'Duplicate rules',
     field: 'Contact fields',
     segment: 'Segments',
+    category: 'Categories',
     app: 'API',
     plugin: 'Plugins',
   } as Record<string, string>,
@@ -882,6 +884,26 @@ const en = {
       label: 'Segment deleted',
       sentence: (who, what) => `${who} deleted the segment ${what}`,
     },
+    'category.made': {
+      label: 'Category made',
+      sentence: (who, what) => `${who} made the category ${what}`,
+    },
+    'category.changed': {
+      label: 'Category changed',
+      sentence: (who, what) => `${who} changed the category ${what}`,
+    },
+    'category.deleted': {
+      label: 'Category deleted',
+      sentence: (who, what) => `${who} deleted the category ${what}`,
+    },
+    'category.added': {
+      label: 'Items added to a category',
+      sentence: (who, what) => `${who} added items to the category ${what}`,
+    },
+    'category.removed': {
+      label: 'Items removed from a category',
+      sentence: (who, what) => `${who} removed items from the category ${what}`,
+    },
     'app.made': {
       label: 'App made',
       sentence: (who, what) => `${who} made the app ${what} for the API`,
@@ -986,6 +1008,7 @@ const nl: typeof en = {
     link: 'Adres',
     places: 'Plekken in de e-mail',
     patterns: 'Gesynchroniseerde patronen',
+    items: 'Items',
     plugin: 'Plugin',
   },
   steps: { app: 'authenticator-app', email: 'code per e-mail', backup: 'back-upcode' },
@@ -1011,6 +1034,7 @@ const nl: typeof en = {
     duplicates: 'Dubbele contacten',
     field: 'Contactvelden',
     segment: 'Segmenten',
+    category: 'Categorieën',
     app: 'API',
     plugin: 'Plugins',
   },
@@ -1801,6 +1825,26 @@ const nl: typeof en = {
     'segment.deleted': {
       label: 'Segment verwijderd',
       sentence: (who, what) => `${who} heeft het segment ${what} verwijderd`,
+    },
+    'category.made': {
+      label: 'Categorie gemaakt',
+      sentence: (who, what) => `${who} heeft de categorie ${what} gemaakt`,
+    },
+    'category.changed': {
+      label: 'Categorie gewijzigd',
+      sentence: (who, what) => `${who} heeft de categorie ${what} gewijzigd`,
+    },
+    'category.deleted': {
+      label: 'Categorie verwijderd',
+      sentence: (who, what) => `${who} heeft de categorie ${what} verwijderd`,
+    },
+    'category.added': {
+      label: 'Items aan een categorie toegevoegd',
+      sentence: (who, what) => `${who} heeft items toegevoegd aan de categorie ${what}`,
+    },
+    'category.removed': {
+      label: 'Items uit een categorie gehaald',
+      sentence: (who, what) => `${who} heeft items uit de categorie ${what} gehaald`,
     },
     'app.made': {
       label: 'App gemaakt',

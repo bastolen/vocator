@@ -43,6 +43,14 @@
             "nl": "Bewaarde e-mails"
           },
           "permission": "mail.view"
+        },
+        {
+          "path": "things",
+          "title": "Test items",
+          "titles": {
+            "nl": "Testitems"
+          },
+          "permission": "view"
         }
       ]
     },

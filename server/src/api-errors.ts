@@ -161,6 +161,22 @@ export const apiErrors = {
     ...{ status: 409, title: 'There has to be one group' },
     detail: 'The fields need a group to be in, so the only one stays.',
   },
+  'no-category': {
+    ...{ status: 404, title: 'There is no such category' },
+    detail: 'No category has this ID.',
+  },
+  'category-name-taken': {
+    ...{ status: 409, title: 'There is already a category with this name' },
+    detail: 'Choose another name for the category. Capitals make no difference.',
+  },
+  'no-category-kind': {
+    ...{ status: 400, title: 'There is no such kind of item' },
+    detail: 'Nothing with this `kind` can be in a category.',
+  },
+  'no-category-item': {
+    ...{ status: 404, title: 'One of the items does not exist' },
+    detail: 'No item of this kind has this ID. Nothing was added.',
+  },
   'no-segment': {
     ...{ status: 404, title: 'There is no such segment' },
     detail: 'No segment has this ID. A rule can also be about a segment that is not there.',

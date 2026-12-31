@@ -9,6 +9,7 @@ import { UserContext } from '@vocator/plugin-kit/screen';
 import { LanguageProvider, Toasts } from '@vocator/ui-kit';
 
 import type { FormAction } from '../../../server/src/form-content.ts';
+import { noCategories } from '../categories/testing.ts';
 import { FormDetails } from './form-details.tsx';
 
 const days = Array.from({ length: 30 }, (_, n) => ({
@@ -41,6 +42,9 @@ afterEach(() => stop());
 async function open(description = '', may = true, published = true) {
   sent = [];
   vi.spyOn(window, 'fetch').mockImplementation(async (url, init) => {
+    if (String(url).includes('/categories/')) {
+      return Response.json(noCategories);
+    }
     const path = String(url);
     if (init?.body) {
       sent.push({ path, body: JSON.parse(String(init.body)) });

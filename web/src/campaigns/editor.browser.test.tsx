@@ -14,6 +14,7 @@ import type {
 import type { CampaignChoices } from '../../../server/src/campaigns.ts';
 import '../style.css';
 import type { Json } from '../../../server/src/testing-json.ts';
+import { noCategories } from '../categories/testing.ts';
 import { sure } from '../sure.ts';
 import { CampaignPage } from './campaign-page.tsx';
 import { CampaignsPage } from './campaigns-page.tsx';
@@ -243,6 +244,9 @@ async function open({
   const id = `campaign-${round++}`;
   const draft = { format: 1, start, steps, ...(options.spam && { spam: options.spam }) };
   vi.spyOn(window, 'fetch').mockImplementation(async (path, request) => {
+    if (String(path).includes('/categories/')) {
+      return Response.json(noCategories);
+    }
     if (String(path).endsWith('/choices')) {
       return Response.json(choices);
     }

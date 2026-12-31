@@ -3,6 +3,14 @@ import { z } from 'zod';
 
 import type { ApiRequest, Database } from '@vocator/plugin-kit/server';
 
+import {
+  category,
+  exampleCategories,
+  inCategory,
+  ownCategories,
+  withCategories,
+  withItsCategories,
+} from './api-category-filter.ts';
 import { apiRequest, Page, pageOf, readCursor, type ApiTools } from './api-request.ts';
 import { noPage } from './pages.ts';
 import { sure } from './sure.ts';
@@ -24,6 +32,7 @@ const LandingPage = z.object({
   publishedAt: Time.nullable(),
   changedAt: Time,
   changedBy: z.string().nullable().describe('Who changed it last. Empty when that person is gone.'),
+  categories: ownCategories,
 });
 
 const example = {
@@ -33,6 +42,7 @@ const example = {
   ...{ status: 'published' as const, changed: false, language: 'en' },
   publishedAt: '2027-01-14T09:30:00.000Z',
   ...{ changedAt: '2027-01-14T09:30:00.000Z', changedBy: 'Noor Bakker' },
+  categories: exampleCategories,
 };
 
 /** What other systems can read of landing pages. */
@@ -50,12 +60,15 @@ export const pageRequests = (tools: ApiTools): Record<string, ApiRequest> => {
       title: 'List landing pages',
       description:
         'Gives the landing pages that people made in Vocator, with the oldest first. Choose a `status` to only get those.',
-      query: Page.extend({ status: z.enum(['draft', 'published']).optional() }),
+      query: Page.extend({ status: z.enum(['draft', 'published']).optional(), category }),
       answer: pageOf(LandingPage),
       example: { answer: { data: [example], next: null } },
-      async run({ db, query: { after, status } }) {
+      async run({ app, db, query: { after, status, category } }) {
         const from = readCursor(after, z.tuple([z.uuid()]));
         const rows = await readPages(db)
+          .$if(category !== undefined, (query) =>
+            query.where(inCategory(app, 'pages', sure(category), 'pages.id')),
+          )
           .$if(from !== undefined, (query) => query.where('pages.id', '>', sure(from)[0]))
           .$if(status !== undefined, (query) =>
             query.where('published', status === 'published' ? 'is not' : 'is', null),
@@ -64,7 +77,8 @@ export const pageRequests = (tools: ApiTools): Record<string, ApiRequest> => {
           .execute();
         const site = await tools.pagesAddress();
         const toItem = (row: Row) => shown(site, row);
-        return tools.page(rows, '/pages', { status }, ({ id }) => [id], toItem);
+        const page = tools.page(rows, '/pages', { status, category }, ({ id }) => [id], toItem);
+        return { ...page, data: await withCategories(db, app, 'pages', page.data) };
       },
     }),
 
@@ -75,12 +89,12 @@ export const pageRequests = (tools: ApiTools): Record<string, ApiRequest> => {
       params: z.object({ id: z.uuid().describe('The ID of the landing page.') }),
       answer: LandingPage,
       example: { answer: example },
-      async run({ db, params: { id } }) {
+      async run({ app, db, params: { id } }) {
         const page = await readPages(db).where('pages.id', '=', id).executeTakeFirst();
         if (!page) {
           throw noPage();
         }
-        return shown(await tools.pagesAddress(), page);
+        return withItsCategories(db, app, 'pages', shown(await tools.pagesAddress(), page));
       },
     }),
   };

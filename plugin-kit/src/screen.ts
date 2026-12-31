@@ -1,10 +1,12 @@
 import {
   createContext,
+  createElement,
   useCallback,
   useContext,
   useEffect,
   useState,
   type ComponentType,
+  type ReactNode,
 } from 'react';
 
 import type { BlockLook } from './email.ts';
@@ -357,19 +359,75 @@ export const MergeFieldsContext = createContext<MergeField[]>([]);
 /** The fields that people can choose in an email. Only in the settings of an email block. */
 export const useMergeFields = () => useContext(MergeFieldsContext);
 
+export interface CategoryFieldProps {
+  /** Such as `webshop:products`: your id, and the key that you gave `addCategoryKind`. */
+  kind: string;
+  /** The item. */
+  id: string;
+  /** When there is already a title above it that says the same. */
+  hideLabel?: boolean;
+}
+
+/** What a list needs to filter by category. */
+export interface CategoryFilter {
+  /** Goes next to the search field. It is empty while there are no categories. */
+  field: ReactNode;
+  /** Whether there is anything to show for each item. */
+  shown: boolean;
+  /** Wait for this before you show the list, or it first has too much in it. */
+  loading: boolean;
+  /** Whether the item is in one of the chosen categories. Without a choice, that is every item. */
+  matches(id: string): boolean;
+  /** The categories of an item, to show in the list. */
+  tags(id: string): ReactNode;
+  /** Loads the categories again, after an item was added or deleted. */
+  reload(): void;
+}
+
+/** Vocator fills this in, so plugins get the same field and filter as its own screens. */
+export const CategoryToolsContext = createContext<{
+  Field: ComponentType<CategoryFieldProps>;
+  useFilter(kind: string): CategoryFilter;
+} | null>(null);
+
+function useCategoryTools() {
+  const tools = useContext(CategoryToolsContext);
+  if (!tools) {
+    throw new Error('Categories only work on a screen of Vocator.');
+  }
+  return tools;
+}
+
+/**
+ * Shows the categories of an item, and lets people change them. A change is saved right away, so keep
+ * it out of a form with a Save button. Who may not see categories sees nothing.
+ */
+export function CategoryField(props: CategoryFieldProps) {
+  return createElement(useCategoryTools().Field, props);
+}
+
+/** Filters a list by category. What people choose is in the address, as `category`. */
+export function useCategoryFilter(kind: string) {
+  const { useFilter } = useCategoryTools();
+  return useFilter(kind);
+}
+
 /**
  * Loads something when the screen opens. Hand the result to `Content` from the UI kit, which shows
- * that it is loading, empty, failed or not allowed:
+ * that it is loading, empty, failed or not allowed. Without a path it waits for one:
  *
  *   <Content {...useApi<Course[]>('/plugins/courses/courses')}>
  *     {(courses) => <Table rows={courses} … />}
  *   </Content>
  */
-export function useApi<T>(path: string) {
-  const [answer, setAnswer] = useState<{ path: string; data?: T; error?: unknown }>();
+export function useApi<T>(path: string | undefined) {
+  const [answer, setAnswer] = useState<{ path?: string; data?: T; error?: unknown }>();
   const [round, setRound] = useState(0);
 
   useEffect(() => {
+    if (path === undefined) {
+      return;
+    }
     let current = true;
     const show = (result: { data?: T; error?: unknown }) => {
       if (current) {
@@ -394,7 +452,7 @@ export function useApi<T>(path: string) {
   const reload = useCallback(() => setRound((round) => round + 1), []);
 
   // An answer to the path before this one does not count.
-  const { data, error } = answer?.path === path ? answer : {};
+  const { data, error } = answer && answer.path === path ? answer : {};
   return { state: stateOf(data, error), data, error, onRetry, reload };
 }
 

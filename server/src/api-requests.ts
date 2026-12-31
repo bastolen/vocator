@@ -5,6 +5,7 @@ import type { ApiRequest } from '@vocator/plugin-kit/server';
 import { activityRequests } from './api-activity.ts';
 import { broadcastRequests } from './api-broadcasts.ts';
 import { campaignRequests } from './api-campaigns.ts';
+import { categoryRequests } from './api-categories.ts';
 import { contactRequests } from './api-contacts.ts';
 import { duplicateRuleRequests } from './api-duplicate-rules.ts';
 import { emailRequests } from './api-emails.ts';
@@ -91,6 +92,7 @@ export const coreRequests = (
   ...sentEmailRequests(tools),
   ...broadcastRequests(tools),
   ...pageRequests(tools),
+  ...categoryRequests(tools),
   ...formRequests(tools),
   ...importRequests(tools),
   ...userRequests(tools),

@@ -30,6 +30,7 @@ const roles: { name: string; description: string; permissions: Permissions }[] =
       ...{ 'forms.view': 'all', 'forms.edit': 'all', 'forms.delete': 'all' },
       ...{ 'entries.view': 'all', 'entries.edit': 'all', 'entries.delete': 'all' },
       ...{ 'pages.view': 'all', 'pages.edit': 'all', 'pages.delete': 'all' },
+      ...{ 'categories.view': 'all', 'categories.edit': 'all', 'categories.delete': 'all' },
       'hello.greet': 'all',
     },
   },
@@ -42,7 +43,7 @@ const roles: { name: string; description: string; permissions: Permissions }[] =
       ...{ 'emails.view': 'all', 'emails.edit': 'all' },
       ...{ 'patterns.view': 'all', 'patterns.edit': 'all' },
       ...{ 'forms.view': 'all', 'forms.edit': 'all' },
-      ...{ 'pages.view': 'all', 'pages.edit': 'all' },
+      ...{ 'pages.view': 'all', 'pages.edit': 'all', 'categories.view': 'all' },
     },
   },
   {
@@ -51,7 +52,7 @@ const roles: { name: string; description: string; permissions: Permissions }[] =
     permissions: {
       ...{ 'contacts.view': 'all', 'segments.view': 'all', 'campaigns.view': 'all' },
       ...{ 'emails.view': 'all', 'patterns.view': 'all', 'forms.view': 'all' },
-      'pages.view': 'all',
+      ...{ 'pages.view': 'all', 'categories.view': 'all' },
     },
   },
 ];

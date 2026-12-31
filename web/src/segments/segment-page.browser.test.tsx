@@ -6,6 +6,7 @@ import { page, userEvent } from 'vitest/browser';
 import { UserContext, type CurrentUser } from '@vocator/plugin-kit/screen';
 import { LanguageProvider } from '@vocator/ui-kit';
 
+import { noCategories } from '../categories/testing.ts';
 import '../style.css';
 import { SegmentPage } from './segment-page.tsx';
 import { SegmentsPage } from './segments-page.tsx';
@@ -40,6 +41,9 @@ async function open(start: string, change: Partial<Segment> = {}, may = (_: stri
   sent = [];
   answer = () => Response.json({ id: 'one' });
   vi.spyOn(window, 'fetch').mockImplementation(async (url, options) => {
+    if (String(url).includes('/categories/')) {
+      return Response.json(noCategories);
+    }
     if (options?.method === 'PATCH') {
       sent.push(JSON.parse(options.body as string));
       const said = answer();

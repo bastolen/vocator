@@ -1,8 +1,16 @@
 import type { Kysely } from 'kysely';
 import { z } from 'zod';
 
-import type { ApiRequest, Database } from '@vocator/plugin-kit/server';
+import type { ApiApp, ApiRequest, Database } from '@vocator/plugin-kit/server';
 
+import {
+  category,
+  exampleCategories,
+  inCategory,
+  ownCategories,
+  withCategories,
+  withItsCategories,
+} from './api-category-filter.ts';
 import { contactExample, existing, saveAll, SentContact } from './api-contacts.ts';
 import { refuse, type ApiErrorCode } from './api-errors.ts';
 import { apiRequest, Page, pageOf, readCursor, type ApiTools } from './api-request.ts';
@@ -36,6 +44,7 @@ const Campaign = z.object({
   version: Count.nullable().describe('The number of the version that is live.'),
   runsNow: Count.describe('How many runs are in progress.'),
   createdAt: Time,
+  categories: ownCategories,
 });
 
 const Results = z.object({
@@ -134,6 +143,7 @@ const example = {
     runsNow: 48,
   },
   createdAt: '2027-01-14T09:30:00.000Z',
+  categories: exampleCategories,
 };
 
 /** What other systems can do with campaigns. People make them in Vocator. */
@@ -142,17 +152,21 @@ export const campaignRequests = (tools: ApiTools): Record<string, ApiRequest> =>
     ...{ method: 'GET', path: '/campaigns', permission: 'campaigns.view' },
     title: 'List campaigns',
     description: 'Gives all campaigns, with the oldest first.',
-    query: Page,
+    query: Page.extend({ category }),
     answer: pageOf(Campaign),
     example: { answer: { data: [example], next: null } },
-    async run({ db, query: { after } }) {
+    async run({ app, db, query: { after, category } }) {
       const [from] = readCursor(after, z.tuple([z.uuid()])) ?? [];
       const rows = await campaigns(db)
+        .$if(category !== undefined, (query) =>
+          query.where(inCategory(app, 'campaigns', sure(category), 'campaigns.id')),
+        )
         .$if(from !== undefined, (query) => query.where('campaigns.id', '>', sure(from)))
         .orderBy('campaigns.id')
         .limit(tools.pageSize + 1)
         .execute();
-      return tools.page(rows, '/campaigns', {}, ({ id }) => [id], toCampaign);
+      const page = tools.page(rows, '/campaigns', { category }, ({ id }) => [id], toCampaign);
+      return { ...page, data: await withCategories(db, app, 'campaigns', page.data) };
     },
   }),
 
@@ -163,7 +177,7 @@ export const campaignRequests = (tools: ApiTools): Record<string, ApiRequest> =>
     params: Id,
     answer: Campaign,
     example: { answer: example },
-    run: async ({ db, params }) => toCampaign(await oneCampaign(db, params.id)),
+    run: ({ app, db, params }) => shownCampaign(db, app, params.id),
   }),
 
   'campaigns.results': apiRequest({
@@ -353,7 +367,7 @@ export const campaignRequests = (tools: ApiTools): Record<string, ApiRequest> =>
     async run({ app, db, address, params: { id } }) {
       await oneCampaign(db, id);
       await pause(db, id, byApp(app, address));
-      return toCampaign(await oneCampaign(db, id));
+      return shownCampaign(db, app, id);
     },
   }),
 
@@ -383,7 +397,7 @@ export const campaignRequests = (tools: ApiTools): Record<string, ApiRequest> =>
     async run({ app, db, address, params: { id }, body }) {
       await oneCampaign(db, id);
       await goOn(db, id, body, byApp(app, address));
-      return toCampaign(await oneCampaign(db, id));
+      return shownCampaign(db, app, id);
     },
   }),
 });
@@ -413,7 +427,10 @@ async function oneCampaign(db: Kysely<Database>, id: string) {
   return row;
 }
 
-const toCampaign = (row: Row): z.infer<typeof Campaign> => {
+const shownCampaign = async (db: Kysely<Database>, app: ApiApp, id: string) =>
+  withItsCategories(db, app, 'campaigns', toCampaign(await oneCampaign(db, id)));
+
+const toCampaign = (row: Row): Omit<z.infer<typeof Campaign>, 'categories'> => {
   const { start } = row.live ?? row.draft;
   return {
     ...{ id: row.id, name: row.name, status: statusOf(row), version: row.number },

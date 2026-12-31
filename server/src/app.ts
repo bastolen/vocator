@@ -14,6 +14,7 @@ import type {
   AttentionRow,
   CampaignStep,
   Comparison,
+  CategoryKind,
   ContactAction,
   FormActionRun,
   ContactsMerged,
@@ -49,6 +50,9 @@ import { createCampaignRuns } from './campaign-runs.ts';
 import { createCampaignSteps } from './campaign-steps.ts';
 import { createStepRuns } from './campaign-work.ts';
 import { campaignsRouter, startSources } from './campaigns.ts';
+import { categoriesRouter } from './categories.ts';
+import { createCategoryKinds } from './category-kinds.ts';
+import { copyCategories, forgetItem } from './category-links.ts';
 import { commandsRouter } from './commands-routes.ts';
 import type { Terminal } from './config.ts';
 import { addEvent } from './contact-events.ts';
@@ -567,6 +571,9 @@ export async function createApp({
     '/merge-sources',
     mergeSourcesRouter(db, maker.plugins.sources, (id) => startSources(db, questions, starts, id)),
   );
+  // Plugins start later, and add their kinds then.
+  const categoryKinds = createCategoryKinds();
+  api.use('/categories', categoriesRouter({ db, allow, kinds: categoryKinds }));
   api.use('/pictures', picturesRouter({ db, allow }));
   api.use('/themes', themesRouter({ db, allow, plugins: installed }));
   api.use('/templates', templatesRouter({ db, allow, maker }));
@@ -590,6 +597,7 @@ export async function createApp({
     ...{ db, groups, publicUrl, pageSite, fieldTypes, ways, rules },
     ...{ country: country.current, checkFew: checkNow, plugins: maker.plugins, activityDays },
     ...{ auth, mail, sending, broadcasts, questions, entries, campaigns, testMode },
+    categoryKinds,
   });
   api.use('/connect', connectRouter({ db, auth, allow, groups, publicUrl }));
   api.use(
@@ -684,6 +692,7 @@ export async function createApp({
     const dashboardParts = new Map<string, Source>();
     const attention: Source<AttentionRow[]>[] = [];
     const plans = new Map<string, PlannedSource>();
+    const ownKinds = new Map<string, CategoryKind>();
     const setupParts = new Map<string, SetupStep>();
     const serverChecks = new Map<string, ServerCheck>();
     const holds: Parameters<typeof sending.holdBack>[0][] = [];
@@ -895,6 +904,16 @@ export async function createApp({
             }
             plans.set(key, source);
           },
+          addCategoryKind(key, kind) {
+            // Throws when one of them does not exist.
+            allow(kind.permission);
+            if (kind.editPermission) {
+              allow(kind.editPermission);
+            }
+            ownKinds.set(key, kind);
+          },
+          forgetCategoryItem: (db, key, item) => forgetItem(db, `${id}:${key}`, item),
+          copyCategories: (db, key, from, to) => copyCategories(db, `${id}:${key}`, from, to),
           addSetupStep(key, step) {
             if (!setupSteps.some((known) => known.key === key)) {
               throw new Error(`"${key}" is not under "setupSteps" in the package.json.`);
@@ -1062,6 +1081,9 @@ export async function createApp({
       }
       holds.forEach(sending.holdBack);
       emailChecks.push(...ownChecks);
+      for (const [key, kind] of ownKinds) {
+        categoryKinds.add(`${id}:${key}`, kind);
+      }
       tells.forEach(sending.whenSent);
       clickTells.forEach(emailClicks.whenClicked);
       bounceTells.forEach(bounces.whenBounced);

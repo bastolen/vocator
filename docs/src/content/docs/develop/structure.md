@@ -76,6 +76,9 @@ sidebar:
   transaction, with `addEvent` or in the same query. The value of a sensitive field is never in it.
   `timeline-runs.ts` finds the segments that belong in one item. On the screen, `web/src/contacts/timeline.tsx` says
   for each kind of event what happened in `useItem`, and who did it or what caused it in `useReason`.
+- **Categories.** `category-kinds.ts` has every kind of item that can be in a category: those of Vocator and those of plugins.
+  `category-links.ts` is for features that have such items, for a copy and for the API. A trigger takes an item of Vocator
+  out of its categories when it is deleted. On the screen, `web/src/categories/tools.tsx` has the field and the filter.
 - **Filters and segments.** Both use the same rules. `rules.ts` has their shape and is also for the screens, and
   `rule-query.ts` makes a query of them, with `email-events.ts` and `visit-events.ts` for what people did. `segments.ts` has the routes. `segment-updates.ts` finds out who is in a
   segment, and only runs from the command `segment:update`.

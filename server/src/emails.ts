@@ -8,6 +8,7 @@ import { record } from './activity.ts';
 import { Email } from './auth.ts';
 import { readFollowed } from './campaign-responses.ts';
 import { refuseWhileLive } from './campaign-uses.ts';
+import { copyCategories } from './category-links.ts';
 import { openCovers } from './email-blocks/old-cover.ts';
 import {
   Content,
@@ -295,6 +296,7 @@ export function emailsRouter(options: Options) {
       }
       const draft = renameCampaign(email.draft, email.name, name);
       const id = await insert(transaction, { name, kind: kind ?? email.kind }, draft, request.user);
+      await copyCategories(transaction, 'emails', from, id);
       await record(transaction, {
         kind: 'email.copied',
         userId: request.user.id,

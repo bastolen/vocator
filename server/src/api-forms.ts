@@ -3,6 +3,14 @@ import { z } from 'zod';
 
 import type { ApiApp, ApiRequest, Database } from '@vocator/plugin-kit/server';
 
+import {
+  category,
+  exampleCategories,
+  inCategory,
+  ownCategories,
+  withCategories,
+  withItsCategories,
+} from './api-category-filter.ts';
 import { refuse, type FieldError } from './api-errors.ts';
 import { apiRequest, Page, pageOf, readCursor, type ApiTools } from './api-request.ts';
 import { mostCharacters, readAnswers, type ReadAnswers, type Sent } from './form-answers.ts';
@@ -147,6 +155,7 @@ const Form = z.object({
     .enum(['en', 'nl'])
     .nullable()
     .describe('The language of most texts. Empty when Vocator cannot tell.'),
+  categories: ownCategories,
 });
 const PublishedForm = Form.extend({
   steps: z
@@ -232,6 +241,7 @@ const thanks = {
 };
 const example = {
   form: {
+    categories: exampleCategories,
     ...{ id: formId, name: 'Brochure', publishedAt: '2027-01-14T09:30:00.000Z' },
     language: 'en' as const,
   },
@@ -273,17 +283,21 @@ export const formRequests = (tools: ApiTools): Record<string, ApiRequest> => {
       ...{ method: 'GET', path: '/forms', permission: 'forms.view' },
       title: 'List forms',
       description: 'Gives the published forms, with the oldest first.',
-      query: Page,
+      query: Page.extend({ category }),
       answer: pageOf(Form),
       example: { answer: { data: [example.form], next: null } },
-      async run({ db, query: { after } }) {
+      async run({ app, db, query: { after, category } }) {
         const from = readCursor(after, z.tuple([z.uuid()]));
         const rows = await readForms(db)
+          .$if(category !== undefined, (query) =>
+            query.where(inCategory(app, 'forms', sure(category), 'forms.id')),
+          )
           .$if(from !== undefined, (query) => query.where('id', '>', sure(from)[0]))
           .orderBy('id')
           .limit(tools.pageSize + 1)
           .execute();
-        return tools.page(rows, '/forms', {}, ({ id }) => [id], shownForm);
+        const page = tools.page(rows, '/forms', { category }, ({ id }) => [id], shownForm);
+        return { ...page, data: await withCategories(db, app, 'forms', page.data) };
       },
     }),
 
@@ -302,13 +316,13 @@ export const formRequests = (tools: ApiTools): Record<string, ApiRequest> => {
           after: thanks,
         },
       },
-      async run({ db, params: { id } }) {
+      async run({ app, db, params: { id } }) {
         const form = await findForm(db, id);
         const { blocks, texts, after, sending } = form.published;
         const pictures = await picturesOf(db, form.published);
         const picture = pictures.get(sending?.picture ?? '');
         return {
-          ...shownForm(form),
+          ...(await withItsCategories(db, app, 'forms', shownForm(form))),
           steps: stepsOf(blocks, questions, pictures, publicUrl),
           texts,
           ...(sending && {

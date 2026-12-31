@@ -17,6 +17,7 @@ import {
 
 import { hasOtherFields, leavesOf } from '../../../server/src/email-content.ts';
 import { directionOf, type PageContent } from '../../../server/src/page-content.ts';
+import { OwnCategories } from '../categories/own-categories.tsx';
 import { Discard, type Version } from '../editor/versions.tsx';
 import {
   useDraft,
@@ -162,7 +163,10 @@ function ReadPage({ page, reload }: Props) {
         tabs={(['details', 'preview'] as const).map((id) => ({ id, title: text[id] }))}
       >
         {tab !== 'preview' ? (
-          <PageViews {...{ id, published }} />
+          <Stack gap="large">
+            <PageViews {...{ id, published }} />
+            <OwnCategories kind="pages" id={id} />
+          </Stack>
         ) : (
           <PagePreview
             {...{ id, name }}

@@ -7,6 +7,7 @@ import type { Database, PluginContext, User } from '@vocator/plugin-kit/server';
 import { byPerson, recordBy, type By } from './by.ts';
 import { endLeft, startJoined } from './campaign-segments.ts';
 import { refuseWhileLive } from './campaign-uses.ts';
+import { copyCategories } from './category-links.ts';
 import { addEvent, type AppName, type ContactChanges } from './contact-events.ts';
 import { lockFields } from './contacts.ts';
 import { Words } from './email-content.ts';
@@ -272,6 +273,7 @@ export function segmentsRouter({ db, allow, rules: pluginRules, timeZone, follow
               .where('segmentId', '=', from),
           )
           .execute();
+        await copyCategories(transaction, 'segments', from, id);
         const by = byPerson(request);
         await recordBy(transaction, by, 'segment.copied', { id, name }, { copyOf: old.name });
         return id;

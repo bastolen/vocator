@@ -6,7 +6,7 @@ sidebar:
 ---
 
 A landing page is a page on the web that you make yourself, for example to link to from an email. You find them under
-**Content**, when your [role](roles.md) may see them.
+**Content**, when your [role](roles.md) may see them. Pages that belong together can go in a [category](categories.md).
 
 ## Make a landing page
 

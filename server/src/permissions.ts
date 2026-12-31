@@ -418,6 +418,41 @@ export const corePermissions: PermissionGroup[] = [
     ],
   },
   {
+    ...{ id: 'categories', title: 'Categories', titles: { nl: 'Categorieën' }, plugin: false },
+    permissions: [
+      {
+        ...{ key: 'categories.view', api: true, ...usual.view, owned: false },
+        description:
+          'See categories, and put items in them that this role may edit. What is in a category also needs View for that kind.',
+        descriptions: {
+          nl: 'Categorieën zien, en er items in zetten die deze rol mag bewerken. Voor wat er in een categorie zit, is ook Bekijken voor die soort nodig.',
+        },
+      },
+      {
+        ...{
+          key: 'categories.edit',
+          api: true,
+          ...usual.edit,
+          owned: false,
+          needs: 'categories.view',
+        },
+        description: 'Make categories, and change their name and description.',
+        descriptions: { nl: 'Categorieën maken, en hun naam en omschrijving wijzigen.' },
+      },
+      {
+        ...{
+          key: 'categories.delete',
+          api: true,
+          ...usual.delete,
+          owned: false,
+          needs: 'categories.view',
+        },
+        description: 'Delete categories for good. What is in them stays.',
+        descriptions: { nl: 'Categorieën definitief verwijderen. Wat erin zit, blijft.' },
+      },
+    ],
+  },
+  {
     ...{ id: 'themes', title: 'Themes', titles: { nl: 'Thema’s' }, plugin: false },
     permissions: [
       {

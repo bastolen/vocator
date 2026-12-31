@@ -29,6 +29,8 @@ declare module '@vocator/plugin-kit/server' {
     };
     testPluginReports: { id: Generated<boolean>; address: string };
     testPluginSettings: { id: Generated<boolean>; spamWord: string };
+    /** Items that people can put in categories. */
+    testPluginThings: { id: Generated<string>; name: string };
   }
 }
 
@@ -73,6 +75,14 @@ export const migrations: Migrations = {
         spam_word text not null
       )`.execute(db);
     await sql`insert into test_plugin_settings (spam_word) values ('test-plugin-spam')`.execute(db);
+  },
+  '0004-things': async (db) => {
+    await sql`
+      create table test_plugin_things (
+        id uuid primary key default uuidv7(),
+        name text not null
+      )`.execute(db);
+    await sql`insert into test_plugin_things (name) values ('First test item')`.execute(db);
   },
 };
 

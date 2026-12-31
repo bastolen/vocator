@@ -18,6 +18,7 @@ import {
   type PageContent,
   type PageLanguage,
 } from '../../../server/src/page-content.ts';
+import { CategoryField } from '../categories/tools.tsx';
 import { PictureField } from '../pictures/picture-field.tsx';
 import { AddressDialog, PageLink } from './address.tsx';
 import { pageWords } from './words.ts';
@@ -82,6 +83,7 @@ export function PageSettings({
             value={language}
             onChange={(language) => onChange({ language: language as PageLanguage })}
           />
+          <CategoryField kind="pages" id={id} />
         </Stack>
       </Section>
       <Section title={text.sharing}>

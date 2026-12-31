@@ -39,6 +39,8 @@ import { CampaignPage } from './campaigns/campaign-page.tsx';
 import { CampaignsPage } from './campaigns/campaigns-page.tsx';
 import { NewCampaign } from './campaigns/new-campaign.tsx';
 import { CampaignStepsProvider } from './campaigns/steps.tsx';
+import { CategoriesPage } from './categories/categories-page.tsx';
+import { CategoryPage } from './categories/category-page.tsx';
 import { ConfirmPassword } from './confirm-password.tsx';
 import { ContactPage } from './contacts/contact-page.tsx';
 import { ContactsPage } from './contacts/contacts-page.tsx';
@@ -328,6 +330,12 @@ function Workspace({
                             <Route path="/pages" element={<PagesPage />} />
                             <Route path="/pages/new" element={<NewPage asPage />} />
                             <Route path="/pages/:id" element={<PagePage />} />
+                          </>
+                        )}
+                        {user.may('categories.view') && (
+                          <>
+                            <Route path="/categories" element={<CategoriesPage />} />
+                            <Route path="/categories/:id" element={<CategoryPage />} />
                           </>
                         )}
                         {user.may('patterns.view') && (

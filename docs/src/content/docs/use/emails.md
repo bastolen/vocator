@@ -7,7 +7,8 @@ sidebar:
 
 You find your emails in the menu, under **Content** and then **Emails**. What you can do there depends on your
 [role](roles.md). You can send an email [to one contact](#send-it-to-a-contact) or [to segments](#send-it-to-segments), let a
-[campaign](campaigns.md) send it, or copy the finished HTML and use it somewhere else.
+[campaign](campaigns.md) send it, or copy the finished HTML and use it somewhere else. Emails that belong together can go in a
+[category](categories.md).
 
 ## Write an email
 

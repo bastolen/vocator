@@ -3,6 +3,7 @@ import {
   CopyIcon,
   DotsThreeIcon,
   FlaskIcon,
+  FolderSimpleIcon,
   PencilSimpleIcon,
   TrashIcon,
 } from '@phosphor-icons/react';
@@ -24,6 +25,8 @@ import {
 } from '@vocator/ui-kit';
 
 import type { CampaignStart } from '../../../server/src/campaign-content.ts';
+import { CategoryField } from '../categories/tools.tsx';
+import { categoryWords } from '../categories/words.ts';
 import { isolate, Named } from '../forms/form-menu.tsx';
 import { useTask } from '../use-task.ts';
 import { words } from '../words.ts';
@@ -44,6 +47,8 @@ interface Props {
   /** Tests the draft with one person. */
   onTest?: () => void;
   onRenamed: () => void;
+  /** After someone closed the dialog with the categories. */
+  onCategories?: () => void;
   onDeleted: () => void;
 }
 
@@ -55,6 +60,7 @@ export function CampaignMenu({
   onVersions,
   onTest,
   onRenamed,
+  onCategories,
   onDeleted,
 }: Props) {
   const text = useWords(campaignWords);
@@ -62,10 +68,10 @@ export function CampaignMenu({
   const { may } = useUser();
   const navigate = useNavigate();
   const { busy, run, problem, clear } = useTask();
-  const [open, setOpen] = useState<'rename' | 'copy' | 'delete'>();
+  const [open, setOpen] = useState<'rename' | 'copy' | 'categories' | 'delete'>();
   const { id, name } = campaign;
   const items: MenuItem[] = [];
-  const start = (what: 'rename' | 'copy' | 'delete') => () => {
+  const start = (what: 'rename' | 'copy' | 'categories' | 'delete') => () => {
     clear();
     setOpen(what);
   };
@@ -78,6 +84,11 @@ export function CampaignMenu({
   if (may('campaigns.edit')) {
     items.push({ label: text.rename, icon: PencilSimpleIcon, onSelect: start('rename') });
     items.push({ label: text.copy, icon: CopyIcon, onSelect: start('copy') });
+  }
+  // The canvas leaves no room for them, so they have a dialog.
+  if (may('categories.view')) {
+    const onSelect = start('categories');
+    items.push({ label: own.categories, icon: FolderSimpleIcon, onSelect });
   }
   // One that is live has to stop first, also during a pause.
   if (may('campaigns.delete') && !['live', 'paused'].includes(campaign.status)) {
@@ -128,6 +139,15 @@ export function CampaignMenu({
       {open === 'copy' && (
         <Copy {...{ busy, problem, onClose, startNow }} name={name} onCopy={copy} />
       )}
+      {open === 'categories' && (
+        <CategoriesOf
+          {...{ id, name }}
+          onClose={() => {
+            onClose();
+            onCategories?.();
+          }}
+        />
+      )}
       {open === 'delete' && (
         <DeleteDialog
           open
@@ -142,6 +162,24 @@ export function CampaignMenu({
         </DeleteDialog>
       )}
     </>
+  );
+}
+
+/** Every change is saved at once, so there is only a button to close it. */
+function CategoriesOf({ id, name, onClose }: { id: string; name: string; onClose: () => void }) {
+  const text = useWords(categoryWords);
+  const own = useWords(words);
+  return (
+    <Dialog
+      large
+      open
+      onClose={onClose}
+      title={own.categories}
+      intro={<bdi>{name}</bdi>}
+      actions={<Button onClick={onClose}>{text.done}</Button>}
+    >
+      <CategoryField hideLabel kind="campaigns" id={id} />
+    </Dialog>
   );
 }
 
