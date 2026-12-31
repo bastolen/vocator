@@ -48,11 +48,13 @@ export const ses: MailProvider<'region' | 'keyId' | 'secret'> = {
     },
   },
 
+  /** Sends one email. When Amazon refuses it, the reason comes from what kind of error it gave. */
   async send({ region, keyId, secret }, mail) {
     const { from, to, replyTo, subject, html, text, attachments, headers: more } = mail;
+    const { mayTrackOpens, openCode } = mail;
     const data = (Data: string) => ({ Data, Charset: 'UTF-8' });
     const sender = ascii(from.address);
-    const body = JSON.stringify({
+    const content = {
       FromEmailAddress: from.name ? `${encodeName(from.name)} <${sender}>` : sender,
       Destination: { ToAddresses: [ascii(to)] },
       ...(replyTo && { ReplyToAddresses: [ascii(replyTo)] }),
@@ -73,22 +75,39 @@ export const ses: MailProvider<'region' | 'keyId' | 'secret'> = {
           }),
         },
       },
-      // Otherwise links to sign in with can go through a server that counts clicks.
-      ConfigurationOverrides: {
-        Tracking: { ClickTrackingEnabled: 'DISABLED', OpenTrackingEnabled: 'DISABLED' },
-      },
-    });
+      ...(openCode && { EmailTags: [{ Name: openTag, Value: openCode }] }),
+    };
     const host = `email.${region}.amazonaws.com`;
     const path = '/v2/email/outbound-emails';
-    const { host: _, ...headers } = sign({
-      ...{ path, body, region, keyId, secret, service: 'ses', date: new Date() },
-      headers: { 'content-type': 'application/json', host },
-    });
-    const { status, headers: about, answer } = await post(`https://${host}${path}`, headers, body);
+    async function ask(tracking: object) {
+      const body = JSON.stringify({
+        ...content,
+        ConfigurationOverrides: { Tracking: tracking },
+      });
+      const { host: _, ...headers } = sign({
+        ...{ path, body, region, keyId, secret, service: 'ses', date: new Date() },
+        headers: { 'content-type': 'application/json', host },
+      });
+      const {
+        status,
+        headers: about,
+        answer,
+      } = await post(`https://${host}${path}`, headers, body);
+      return { status, answer, kind: status === 200 ? '' : kindOf(about, answer) };
+    }
+    // Otherwise links to sign in with can go through a server that counts clicks. When nothing is
+    // said about opens, the settings at Amazon count.
+    const withoutClicks = { ClickTrackingEnabled: 'DISABLED' };
+    const withoutBoth = { ...withoutClicks, OpenTrackingEnabled: 'DISABLED' };
+    let result = await ask(mayTrackOpens ? withoutClicks : withoutBoth);
+    // An older policy only allows to turn off both, and the email matters more than the opens.
+    if (mayTrackOpens && result.kind === 'AccessDeniedException') {
+      result = await ask(withoutBoth);
+    }
+    const { status, answer, kind } = result;
     if (status === 200) {
       return { id: String(answer.MessageId ?? '') || undefined };
     }
-    const kind = kindOf(about, answer);
     const message = String(answer.message ?? answer.Message ?? '');
     throw problem(reasonOf(status, kind, message, sender, to), `Amazon SES: ${status} ${kind}`);
   },
@@ -98,12 +117,14 @@ export const ses: MailProvider<'region' | 'keyId' | 'secret'> = {
       'In Amazon SNS, make a standard topic in the same region as above.',
       'Add a subscription to that topic, with the protocol HTTPS and the address below. Leave “raw message delivery” off. Vocator confirms it by itself.',
       'In Amazon SES, open the identity that you send from. Under Notifications, choose this topic for bounces, complaints and deliveries.',
+      'To hear about opens too, make a configuration set that sends opens to this topic, and choose it as the default of the identity.',
     ],
     stepsIn: {
       nl: [
         'Maak in Amazon SNS een standaardtopic, in dezelfde regio als hierboven.',
         'Voeg aan dat topic een subscription toe, met het protocol HTTPS en het adres hieronder. Laat “raw message delivery” uit. Vocator bevestigt dit zelf.',
         'Open in Amazon SES de identity waarmee je verstuurt. Kies onder Notifications dit topic voor bounces, complaints en deliveries.',
+        'Wil je ook over openingen horen? Maak dan een configuration set die openingen naar dit topic stuurt, en kies die als standaard van de identity.',
       ],
     },
     async read({ region }, { body }) {
@@ -231,7 +252,10 @@ const Report = z.object({
   /** It depends on the settings at Amazon which one is there. */
   notificationType: z.string().optional(),
   eventType: z.string().optional(),
-  mail: z.object({ messageId: z.string() }),
+  mail: z.object({
+    messageId: z.string(),
+    tags: z.record(z.string(), z.array(z.string())).nullish(),
+  }),
   bounce: z
     .object({
       bounceType: z.string(),
@@ -248,7 +272,17 @@ const Report = z.object({
     })
     .optional(),
   delivery: z.object({ timestamp: z.coerce.date().optional() }).optional(),
+  open: z
+    .object({
+      timestamp: z.coerce.date().optional(),
+      userAgent: z.string().nullish(),
+      isBotEvent: z.string().nullish(),
+    })
+    .optional(),
 });
+
+/** Amazon gives this tag back in the reports of a configuration set. */
+const openTag = 'vocator-open';
 
 const bounceReasons: Record<string, BounceReason> = {
   ...{ NoEmail: 'no-mailbox', MailboxFull: 'full', MessageTooLarge: 'too-large' },
@@ -259,11 +293,18 @@ const bounceReasons: Record<string, BounceReason> = {
 
 /** What one report of Amazon says about an email. Nothing for what does not matter here. */
 function reportOf(report: z.infer<typeof Report>): MailReport[] {
-  const { mail, bounce, complaint, delivery } = report;
+  const { mail, bounce, complaint, delivery, open } = report;
   const { messageId: id } = mail;
   const kind = report.eventType ?? report.notificationType;
   if (kind === 'Delivery') {
     return [{ id, kind: 'arrived', at: delivery?.timestamp }];
+  }
+  if (kind === 'Open' && open) {
+    const { timestamp: at, userAgent, isBotEvent } = open;
+    const code = mail.tags?.[openTag]?.[0];
+    return isBotEvent === 'Likely'
+      ? []
+      : [{ id, at, kind: 'opened', code, userAgent: userAgent ?? undefined }];
   }
   if (kind === 'Complaint' && complaint) {
     const { complaintSubType, complaintFeedbackType, timestamp: at } = complaint;

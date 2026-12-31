@@ -17,7 +17,7 @@ import { Limit, type EmailLimit } from './email-limit.ts';
 import { mayEmail } from './email-limits.ts';
 import { Pace, type openPace } from './email-pace.ts';
 import { fail } from './errors.ts';
-import { lastReports, remember, type ReportAddress } from './mail-reports.ts';
+import { isSilent, lastReports, remember, type ReportAddress } from './mail-reports.ts';
 import {
   inEnvId,
   readSender,
@@ -141,6 +141,7 @@ export function mailRouter(options: Options) {
                 address: mayEdit ? await reportAddress.of(db, id) : null,
                 turnedOnAt: heard.get(id)?.turnedOnAt ?? null,
                 heardAt: heard.get(id)?.heardAt ?? null,
+                isSilent: await isSilent(db, id, heard.get(id)),
               },
             }),
             ...(service?.hasMailbox && {

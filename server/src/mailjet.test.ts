@@ -3,6 +3,7 @@ import { expect, test } from 'vitest';
 import { providerService } from './mail-providers.ts';
 import { mailjet } from './mailjet.ts';
 import { sure } from './sure.ts';
+import type { Json } from './testing-json.ts';
 import { startProvider } from './testing-provider.ts';
 
 const service = providerService('mailjet', mailjet);
@@ -46,6 +47,15 @@ test('sends an email without tracking', async () => {
   ]);
   expect(second[0].From).toEqual({ Email: 'vocator@xn--bcher-kva.example' });
   expect(second[0].Subject).toHaveLength(255);
+});
+
+test('an email to a contact leaves opens to the account, with the code of the open', async () => {
+  const { got } = await startProvider({ body: { Messages: [{ Status: 'success' }] } });
+  await service.send(values, { ...mail, id: 'one', mayTrackOpens: true, openCode: 'code' });
+  const [message] = sure(got[0]).body.Messages;
+  expect(message).toMatchObject({ CustomID: 'one', EventPayload: 'code' });
+  expect(message.TrackClicks).toBe('disabled');
+  expect(message).not.toHaveProperty('TrackOpens');
 });
 
 test('answers go to another address than the sender', async () => {
@@ -114,7 +124,11 @@ test('reads one report, and many at once', async () => {
     event('unsub', { mj_list_id: 1 }),
     // Mailjet goes on with this one, and the others are not for Vocator.
     event('bounce', { error: 'greylisted' }),
-    event('open'),
+    event('open', { agent: 'Safari', ip: '192.0.2.1' }),
+    // With only totals, the code is enough.
+    { event: 'open', time, Payload: 'code', agent: 'Safari' },
+    { event: 'open', time },
+    event('click'),
     { ...event('sent'), CustomID: '' },
   ];
   const kind = 'bounced';
@@ -126,6 +140,8 @@ test('reads one report, and many at once', async () => {
     { id: 'one', at, kind, reason: 'unknown', permanent: false, answer: 'something new' },
     { id: 'one', at, kind: 'spam' },
     { id: 'one', at, kind: 'unsubscribed' },
+    { id: 'one', at, kind: 'opened', code: undefined, userAgent: 'Safari' },
+    { id: '', at, kind: 'opened', code: 'code', userAgent: 'Safari' },
   ]);
 });
 
@@ -146,7 +162,7 @@ test('turns on its reports, and leaves those of something else alone', async () 
   expect(sent).toEqual([
     ...['sent', 'bounce', 'blocked'].map((kind) => [path, kind, address]),
     [`${path}/7`, 'spam', address],
-    [path, 'unsub', address],
+    ...['unsub', 'open'].map((kind) => [path, kind, address]),
   ]);
   there = [{ ...old, Url: 'https://other.example/mailjet' }];
   got.length = 0;
@@ -154,4 +170,67 @@ test('turns on its reports, and leaves those of something else alone', async () 
     problem: 'taken',
   });
   expect(got).toHaveLength(1);
+});
+
+test('opens are an extra: without them, the other reports still turn on', async () => {
+  const address = 'https://vocator.example/webhooks/mail/mailjet/new';
+  const turnOn = () => sure(sure(mailjet.reports).turnOn)(values, address);
+  const kinds = (got: { body: Json }[]) => got.slice(1).map(({ body }) => body.EventType);
+  const needed = ['sent', 'bounce', 'blocked', 'spam', 'unsub'];
+  const elsewhere = { ID: 8, EventType: 'open', Url: 'https://other.example/opens' };
+  const { got } = await startProvider(({ url }) =>
+    url.includes('?') ? { body: { Data: [elsewhere] } } : { status: 201 },
+  );
+  await turnOn();
+  expect(kinds(got)).toEqual(needed);
+  const { got: asked } = await startProvider(({ url, body }) =>
+    url.includes('?') ? { body: { Data: [] } } : { status: body.EventType === 'open' ? 400 : 201 },
+  );
+  await turnOn();
+  expect(kinds(asked)).toEqual([...needed, 'open']);
+});
+
+/** The examples of https://dev.mailjet.com/docs/email-api/webhooks/event-types, on one day. */
+const about = (event: string, more: object) => ({
+  ...{ event, time: 1433333949, MessageID: 19421777835146490, email: 'api@mailjet.com' },
+  ...{ Message_GUID: '1ab23cd4-e567-8901-2345-6789f0gh1i2j', mj_campaign_id: 7257 },
+  ...{ mj_contact_id: 4, customcampaign: '', CustomID: 'helloworld', Payload: '', ...more },
+});
+const agent = 'Mozilla/5.0 (Windows NT 5.1; rv:11.0) Gecko Firefox/11.0';
+const web = { ip: '127.0.0.1', geo: 'US', agent };
+const samples = {
+  sent: about('sent', { mj_message_id: '19421777835146490', smtp_reply: 'sent (250 2.0.0 OK)' }),
+  open: about('open', web),
+  click: about('click', { url: 'https://mailjet.com', ...web }),
+  bounce: about('bounce', {
+    ...{ blocked: false, hard_bounce: true, error_related_to: 'recipient' },
+    ...{ error: 'user unknown', comment: 'Host or domain name not found.' },
+  }),
+  blocked: about('blocked', { error_related_to: 'recipient', error: 'user unknown' }),
+  spam: about('spam', { source: 'JMRPP' }),
+  unsub: about('unsub', { mj_list_id: 1, ...web }),
+};
+const found = {
+  ...{ sent: 'arrived', open: 'opened', click: undefined, bounce: 'bounced' },
+  ...{ blocked: 'bounced', spam: 'spam', unsub: 'unsubscribed' },
+};
+
+test('reads the examples in the documentation of Mailjet, one by one and in a group', async () => {
+  for (const [name, sample] of Object.entries(samples)) {
+    const kind = found[name as keyof typeof found];
+    expect(await read(sample), name).toMatchObject(kind ? [{ id: 'helloworld', kind }] : []);
+  }
+  const all = await read(Object.values(samples));
+  expect(all.map(({ kind }) => kind)).toEqual(Object.values(found).filter(Boolean));
+  // An IP address or country is not in what Vocator goes on with.
+  expect(JSON.stringify(all)).not.toMatch(/127\.0\.0\.1|"US"/);
+});
+
+test('something strange in an open never loses another report', async () => {
+  const { CustomID: _, Payload: __, ...bare } = samples.open;
+  const strange = [
+    ...[bare, { ...bare, Payload: '' }, { ...bare, CustomID: null, Payload: null }],
+    { ...samples.sent, Payload: { a: 1 }, agent: 5 },
+  ];
+  expect(await read(strange)).toMatchObject([{ kind: 'arrived' }]);
 });
