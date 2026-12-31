@@ -707,16 +707,23 @@ export function More({
   title,
   children,
   open,
+  onToggle,
   flush,
 }: {
   title: string;
   children: ReactNode;
   open?: boolean;
+  /** Says when someone opens or closes it, for example to remember that. */
+  onToggle?: (open: boolean) => void;
   /** Uses the whole width for what is inside, for a narrow panel. */
   flush?: boolean;
 }) {
   return (
-    <details open={open} className="group/more border-y border-line">
+    <details
+      open={open}
+      onToggle={onToggle && ((event) => onToggle(event.currentTarget.open))}
+      className="group/more border-y border-line"
+    >
       <summary className="flex min-h-12 list-none items-center gap-2.5 font-semibold [&::-webkit-details-marker]:hidden">
         <Glyph
           mirror
