@@ -166,6 +166,9 @@ export async function visibleContact(db: Kysely<Database>, id: string, user: Use
   return contact.id;
 }
 
+/** What every contact has, by the name in a merge tag. These are never sensitive. */
+export const standardNames = ['first_name', 'last_name', 'email', 'phone', 'external_id'];
+
 /** Stands where a value is that someone may not see. */
 export const hidden = '••••';
 
@@ -187,11 +190,10 @@ export async function hideSensitive(
   const open = new Set(
     (await readFields(db)).filter(({ sensitive }) => !sensitive).map(({ name }) => name),
   );
-  const standard = ['first_name', 'last_name', 'email', 'phone', 'external_id'];
   const isHidden = (id: string) => {
     const [, source, own = ''] = id.match(/^(contact|entry):(\w+)/) ?? [];
     const name = source === 'entry' ? answers[own] : source && own;
-    return name !== undefined && !standard.includes(name) && !open.has(name);
+    return name !== undefined && !standardNames.includes(name) && !open.has(name);
   };
   return {
     ...person,

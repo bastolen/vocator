@@ -1,17 +1,21 @@
-import type { EmailWarning, EmailToCheck } from '@vocator/plugin-kit/server';
+import type { Kysely } from 'kysely';
+
+import type { Database, EmailWarning, EmailToCheck } from '@vocator/plugin-kit/server';
 
 import { followedLink, withPixel } from './email-clicks.ts';
 import {
   dataFields,
   everyBlock,
   fieldInText,
+  websiteField,
   type Block,
   type Content,
   type Person,
 } from './email-content.ts';
 import { followingOf, type OpensWay } from './email-following.ts';
-import { asTag, fill, fillHtml, type Pieces } from './email-render.ts';
+import { asTag, fill, fillHtml, linksIn, websiteIn, type Pieces } from './email-render.ts';
 import type { Finished } from './finished-html.ts';
+import { questionsIn } from './form-content.ts';
 import { linksFor, viewLink } from './merge-sources.ts';
 import { nowCalled } from './old-fields.ts';
 import { needsLine, withLine } from './unsubscribe-line.ts';
@@ -29,6 +33,8 @@ export type PublishWarning = {
 } & (
   | { kind: 'no-default'; fields: { field: string; at: string }[] }
   | { kind: 'too-large'; size: number; at: string }
+  /** Whoever sends one of these forms can choose the website of a link. */
+  | { kind: 'open-link'; field: string; forms: string[]; at: string }
   | { kind: 'plugin'; plugin: string; text: string; texts?: Record<string, string>; at: string }
 );
 
@@ -53,6 +59,8 @@ export interface Surroundings {
   following: { opens: OpensWay };
   /** The made-up person of previews. */
   sample: Person;
+  /** The published forms that fill in a merge tag, by its id. */
+  forms: Map<string, { id: string; name: string }[]>;
 }
 
 /** The warnings of Vocator itself. `blocks` also has what is in the synced patterns. */
@@ -64,16 +72,33 @@ export function findWarnings(
   const { draft } = made;
   const inSubject = draft.subject.map((part) => (part.type === 'text' ? part.text : part));
   const fields = [...new Set([inSubject, made.html, made.plain].flatMap(withoutDefault))];
+  const websites = new Set(
+    linksIn(made).flatMap(({ address }) => nowCalled(websiteIn(address)?.field ?? '') || []),
+  );
   const size = sizeOf(made, surroundings);
   return [
     ...(fields.length
       ? [
           {
             ...{ kind: 'no-default' as const, keys: fields.map((field) => `no-default:${field}`) },
-            fields: fields.map((field) => ({ field, at: placeOf(field, draft, blocks) })),
+            fields: fields.map((field) => ({
+              field,
+              at: placeOf(draft, blocks, (value) => hasField(value, field)),
+            })),
           },
         ]
       : []),
+    ...[...websites].flatMap((field) => {
+      const forms = surroundings.forms.get(field.replace(/\.value$/, '')) ?? [];
+      return forms.length
+        ? {
+            ...{ kind: 'open-link' as const, field, forms: forms.map(({ name }) => name) },
+            // Another form is something new to look at.
+            keys: forms.map(({ id }) => `open-link:${field}:${id}`),
+            at: placeOf(draft, blocks, (value) => startsWith(value, field)),
+          }
+        : [];
+    }),
     ...(size >= mostForGmail
       ? [{ kind: 'too-large' as const, keys: ['too-large'], size, at: editorOf(draft) }]
       : []),
@@ -98,21 +123,21 @@ const withoutDefault = (pieces: Pieces): string[] =>
 
 const editorOf = ({ mjml }: Content) => (mjml === undefined ? 'blocks' : 'mjml');
 
-/** The first place in the draft with this merge tag. For what is in a pattern, that is the pattern. */
-function placeOf(field: string, draft: Content, blocks: Block[]) {
+/** The first place in the draft with something. For what is in a pattern, that is the pattern. */
+function placeOf(draft: Content, blocks: Block[], isThere: (value: unknown) => boolean) {
   const { subject, preview, mjml } = draft;
-  if (hasField(subject, field)) {
+  if (isThere(subject)) {
     return 'subject';
   }
   if (mjml !== undefined) {
     return 'mjml';
   }
-  if (hasField(preview, field)) {
+  if (isThere(preview)) {
     return 'preview';
   }
   const found = everyBlock(blocks).find((block) =>
     // The blocks in it have their own turn.
-    hasField({ ...block, blocks: undefined, columns: undefined }, field),
+    isThere({ ...block, blocks: undefined, columns: undefined }),
   );
   if (!found) {
     return 'blocks';
@@ -142,6 +167,41 @@ function hasField(value: unknown, wanted: string, key = ''): boolean {
     return nowCalled(field) === wanted && !String(fallback ?? '').trim();
   }
   return Object.entries(value).some(([key, inside]) => hasField(inside, wanted, key));
+}
+
+/** Whether there is a link in it that starts with this merge tag. */
+function startsWith(value: unknown, wanted: string, key = ''): boolean {
+  if (typeof value === 'string') {
+    return key !== 'text' && nowCalled(websiteField(value)?.field ?? '') === wanted;
+  }
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    Object.entries(value).some(([key, inside]) => startsWith(inside, wanted, key))
+  );
+}
+
+/** The published forms that fill in a contact field or have an answer as a merge tag, by that tag. */
+export async function readOpenForms(db: Kysely<Database>): Promise<Surroundings['forms']> {
+  const forms = await db
+    .selectFrom('forms')
+    .select(['id', 'name', 'published'])
+    .where('published', 'is not', null)
+    .orderBy((row) => row.fn('lower', ['name']))
+    .orderBy('id')
+    .execute();
+  const tags = forms.flatMap(({ id, name, published }) =>
+    questionsIn(published?.blocks ?? []).flatMap((question) => [
+      { tag: `entry:${question.name}`, form: { id, name } },
+      ...(question.field ? [{ tag: `contact:${question.field}`, form: { id, name } }] : []),
+    ]),
+  );
+  return new Map(
+    [...Map.groupBy(tags, ({ tag }) => tag)].map(([tag, all]) => [
+      tag,
+      all.map(({ form }) => form),
+    ]),
+  );
 }
 
 /** How large the HTML is in bytes when it goes out, with codes as long as the real ones. */

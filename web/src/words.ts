@@ -123,7 +123,10 @@ const en = {
     'link-changed': 'Someone else fixed this link in the meantime. Reload the page to see it.',
     'link-in-pattern': 'This link is in a synced pattern, so it cannot be fixed yet.',
     'link-tag': 'You can only use merge tags that are in the email that was sent.',
-    'link-field': 'A merge tag can only come after the domain, as in https://example.com/?name=',
+    'link-field':
+      'A merge tag cannot be a part of the domain. Put it at the very start, or after the domain, as in https://example.com/?name=',
+    'link-default':
+      'Write a default web address after the |, as in {{contact:website|https://example.com}}',
     'link-wrong': 'Give the full address of a website, such as https://example.com',
     'no-broadcast': 'This broadcast does not exist.',
     'moment-past': 'Choose a moment that is still to come.',
@@ -1092,7 +1095,9 @@ const nl: typeof en = {
       'Deze link staat in een gesynchroniseerd patroon, dus je kunt hem nog niet herstellen.',
     'link-tag': 'Je kunt alleen merge tags gebruiken die in de verstuurde e-mail staan.',
     'link-field':
-      'Een merge tag kan alleen na het domein komen, zoals in https://example.com/?naam=',
+      'Een merge tag kan geen deel van het domein zijn. Zet hem helemaal vooraan, of na het domein, zoals in https://example.com/?naam=',
+    'link-default':
+      'Schrijf een standaard webadres na de |, zoals in {{contact:website|https://example.com}}',
     'link-wrong': 'Geef het volledige adres van een website, zoals https://example.com',
     'no-broadcast': 'Deze broadcast bestaat niet.',
     'moment-past': 'Kies een moment dat nog moet komen.',

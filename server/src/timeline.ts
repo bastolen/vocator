@@ -15,6 +15,7 @@ import { fail } from './errors.ts';
 import { openFields, showAnswers, type ShownAnswer } from './form-entries.ts';
 import { findClosed } from './rule-access.ts';
 import type { PluginRules } from './rule-query.ts';
+import { readOpened } from './sent-values.ts';
 import { sure } from './sure.ts';
 import { runsOf } from './timeline-runs.ts';
 import { forgetVisits, readVisits } from './website-visits.ts';
@@ -141,6 +142,11 @@ export function timelineRouter({ db, allow, rules }: Options) {
       user,
       rows.flatMap(({ details }) => (details as ContactChanges).device ?? []),
     );
+    const openedBy = await readOpened(
+      db,
+      rows.flatMap(({ details }) => clickIn(details as ContactChanges) ?? []),
+      user,
+    );
     const events = rows.map(({ details, userId, userName, ...event }) => ({
       ...event,
       // It was the import that did it. Who started that is on its own page.
@@ -170,6 +176,8 @@ export function timelineRouter({ db, allow, rules }: Options) {
       run: runs.get((details as ContactChanges).campaign?.run ?? ''),
       visit: visits.get((details as ContactChanges).visit ?? ''),
       device: devices.get((details as ContactChanges).device ?? ''),
+      /** The address that a click opened, when a merge tag in the link says to which website. */
+      opened: openedBy(clickIn(details as ContactChanges) ?? { sent: '', link: '' }),
       /** What someone filled in, for who may see entries. */
       answers:
         event.kind === 'form.sent'
@@ -286,6 +294,9 @@ export function timelineRouter({ db, allow, rules }: Options) {
 
   return router;
 }
+
+const clickIn = ({ click, email }: ContactChanges) =>
+  click && email?.sent ? { sent: email.sent, link: click.link } : undefined;
 
 /** Only administrators see IP addresses, and nobody sees the hash. */
 async function readDevices(db: Kysely<Database>, user: User, ids: string[]) {

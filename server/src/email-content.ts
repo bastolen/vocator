@@ -4,6 +4,7 @@ import { openCover } from './email-blocks/old-cover.ts';
 import { mostSelectors, scopeCss } from './email-css.ts';
 import { Colour, EmailStyle, Style } from './email-style.ts';
 import { sure } from './sure.ts';
+import { webAddress } from './web-address.ts';
 
 /**
  * What an email is made of: a subject, a line for the inbox and a list of blocks. It is stored as
@@ -459,17 +460,40 @@ export const wholeLink = /^\{\{\s*(email:[a-z0-9_]+_link)\s*\}\}$/;
 /** The address as it looks for someone, to check it. */
 export const withoutFields = (link: string) => link.replace(fieldInText, 'x');
 
+/** A link that starts with a merge tag: its field, its default address, and what comes after it. */
+const fieldAtStart = new RegExp(`^${fieldInText.source}(.*)$`, 's');
+
+/** The merge tag that says to which website a link goes, if there is one. */
+export function websiteField(link: string) {
+  const [, field = '', fallback = '', rest = ''] = link.trim().match(fieldAtStart) ?? [];
+  return field && !isOwnLink(field) ? { field, fallback, rest } : undefined;
+}
+
+/** The links that Vocator makes for one person. */
+export const isOwnLink = (field: string) => /^email:\w+_link$/.test(field);
+
+export type LinkProblem = 'link' | 'link-field' | 'link-default' | 'tag';
+
 /**
  * What is wrong with an address. Only those that are safe to open from an email are good, so never
- * `javascript:`. A merge tag cannot change to which website a link goes.
+ * `javascript:`. A merge tag can be the whole address of a website, with another one for who has
+ * none. Behind a domain it can be anywhere, but never in the domain itself.
  */
-export function linkProblem(
-  link: string,
-  known?: KnownFields,
-): 'link' | 'link-field' | 'tag' | undefined {
+export function linkProblem(link: string, known?: KnownFields): LinkProblem | undefined {
   const [, whole] = link.match(wholeLink) ?? [];
   if (whole) {
     return known && !known.ids.has(whole) ? 'tag' : undefined;
+  }
+  const website = websiteField(link);
+  if (website) {
+    const { field, fallback, rest } = website;
+    if (known && isMissing(field, known)) {
+      return 'tag';
+    }
+    if (rest && !/^[/?#]/.test(rest)) {
+      return 'link-field';
+    }
+    return webAddress(fallback) ? linkProblem(`https://example.com${rest}`, known) : 'link-default';
   }
   const [start] = link.split(fieldInText, 1);
   if (start !== link && !/^https?:\/\/[^\s/?#\\]+[/?#]/i.test(sure(start))) {
@@ -499,6 +523,8 @@ export interface Problem {
     | 'link'
     /** A merge tag in the wrong place of an address. */
     | 'link-field'
+    /** An address that starts with a merge tag, without a good one for who has none. */
+    | 'link-default'
     /** Something such as {{nobody}}, which is not a merge tag. It is in `detail`. */
     | 'tag'
     | 'address'
@@ -562,6 +588,17 @@ const wrongTagInCode = (code: string, known?: KnownFields): WrongTag | undefined
       sure(id).includes(':') ? wrongField(sure(id), known) : { problem: 'tag', detail },
     )
     .find(Boolean);
+
+/** The first link in code with a merge tag that says or changes to which website it goes. */
+const wrongLinkInCode = (code: string, known?: KnownFields): WrongTag | undefined =>
+  [...code.matchAll(/\shref\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)]
+    .map(([, double, single]) => (double ?? single ?? '').trim())
+    .filter((link) => websiteField(link) || /^https?:\/\/[^/?#]*\{\{/i.test(link))
+    .map((detail) => ({ detail, problem: linkProblem(detail, known) }))
+    .flatMap(({ detail, problem }) =>
+      problem === 'link-field' || problem === 'link-default' ? [{ detail, problem }] : [],
+    )
+    .at(0);
 
 /** The merge tags in the settings of a block of a plugin, wherever they are. */
 function fieldsInside(value: unknown): string[] {
@@ -787,7 +824,7 @@ export function findProblems(
     if (!mjml.trim()) {
       problems.push({ at: 'mjml', problem: 'empty' });
     }
-    const wrong = wrongTagInCode(mjml, known);
+    const wrong = wrongTagInCode(mjml, known) ?? wrongLinkInCode(mjml, known);
     if (wrong) {
       problems.push({ at: 'mjml', ...wrong });
     }

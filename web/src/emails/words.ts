@@ -1,4 +1,4 @@
-import type { Network, Problem, utmTags } from '../../../server/src/email-content.ts';
+import type { LinkProblem, Network, Problem, utmTags } from '../../../server/src/email-content.ts';
 
 type UtmTag = (typeof utmTags)[number];
 
@@ -329,12 +329,14 @@ const en = {
   quoteByHint: 'Who said it. You can leave it empty.',
   linkInText: 'Link',
   linkTo: 'URL',
-  wrongLink: (problem: 'link' | 'link-field' | 'tag'): string =>
+  wrongLink: (problem: LinkProblem): string =>
     problem === 'tag'
       ? 'Something between {{ and }} is not a merge tag. Choose one from the list.'
       : problem === 'link'
         ? 'Give a full address, such as https://example.com'
-        : 'A merge tag can only come after the domain, as in https://example.com/?name=',
+        : problem === 'link-default'
+          ? 'Write a default web address after the |, as in {{contact:website|https://example.com}}'
+          : 'A merge tag cannot be a part of the domain. Put it at the very start, or after the domain, as in https://example.com/?name=',
   saveLink: 'Save link',
   removeLink: 'Remove link',
   addField: 'Add a merge tag',
@@ -360,7 +362,7 @@ const en = {
   code: 'MJML',
   codeHint: 'A merge tag is {{contact:first_name|friend}}, with the word for when it is empty.',
   link: 'Link',
-  linkHint: 'Starts with https://, mailto: or tel:',
+  linkHint: 'Starts with https://, mailto:, tel: or a merge tag',
   blockAt: (kind: string, place: string) => `${place}. ${kind}`,
   movedTo: (kind: string, place: string, count: string) => `${kind}, now ${place} of ${count}`,
   blockRemoved: (kind: string) => `${kind} is deleted`,
@@ -378,7 +380,11 @@ const en = {
     problem === 'tag'
       ? `${block ?? { subject: 'Subject', mjml: 'MJML' }[at] ?? 'Preview text'}: ${detail ?? 'something between {{ and }}'} is not a merge tag. Choose one from the list, or delete it.`
       : at === 'mjml'
-        ? (detail ?? 'Write some MJML.')
+        ? problem === 'link-default'
+          ? `MJML: the link ${detail} has no default web address. Write one after the |, as in {{contact:website|https://example.com}}`
+          : problem === 'link-field'
+            ? `MJML: a merge tag cannot be a part of the domain, as in ${detail}. Put it at the very start, or after the domain.`
+            : (detail ?? 'Write some MJML.')
         : at === 'subject'
           ? 'Write a subject.'
           : at === 'replyTo'
@@ -418,8 +424,10 @@ const en = {
                                             : problem === 'link'
                                               ? `${block}${place ? `, picture ${place}` : ''}: give a full address, such as https://example.com`
                                               : problem === 'link-field'
-                                                ? `${block}${place ? `, picture ${place}` : ''}: a merge tag in a link can only come after the domain, as in https://example.com/?name=`
-                                                : `${block}: write something, or delete it.`,
+                                                ? `${block}${place ? `, picture ${place}` : ''}: a merge tag in a link cannot be a part of the domain. Put it at the very start, or after the domain.`
+                                                : problem === 'link-default'
+                                                  ? `${block}${place ? `, picture ${place}` : ''}: write a default web address after the | in the link, as in {{contact:website|https://example.com}}`
+                                                  : `${block}: write something, or delete it.`,
 
   nothingInside: (block: string) => `${block}: add a block to it, or delete it.`,
 
@@ -437,6 +445,10 @@ const en = {
       : `${fields} have no default text. Whoever has nothing filled in there gets an empty space.`,
   tooLargeForGmail: (size: string, isMarketing: boolean) =>
     `This email is ${size} KB. Gmail cuts off the end above about 102 KB, so people may not see ${isMarketing ? 'the unsubscribe link' : 'all of it'}.`,
+  openLink: (field: string, forms: string, count: number) =>
+    count === 1
+      ? `${field} says where a link goes, and anyone can fill it in with the form ${forms}. So someone can make the link open a website of their choice.`
+      : `${field} says where a link goes, and anyone can fill it in with the forms ${forms}. So someone can make the link open a website of their choice.`,
   goToPlace: (place: string) => `Go to ${place}`,
   whatIsNew: 'What is new',
   whatIsNewHint: 'If you want to, for whoever looks at the versions later.',
@@ -813,7 +825,9 @@ const nl: typeof en = {
       ? 'Iets tussen {{ en }} is geen merge tag. Kies er een uit de lijst.'
       : problem === 'link'
         ? 'Geef een volledig adres, zoals https://example.com'
-        : 'Een merge tag kan alleen na het domein komen, zoals in https://example.com/?naam=',
+        : problem === 'link-default'
+          ? 'Schrijf een standaard webadres na de |, zoals in {{contact:website|https://example.com}}'
+          : 'Een merge tag kan geen deel van het domein zijn. Zet hem helemaal vooraan, of na het domein, zoals in https://example.com/?naam=',
   saveLink: 'Link opslaan',
   removeLink: 'Link verwijderen',
   addField: 'Merge tag toevoegen',
@@ -837,7 +851,7 @@ const nl: typeof en = {
   code: 'MJML',
   codeHint: 'Een merge tag is {{contact:first_name|vriend}}, met het woord voor als het leeg is.',
   link: 'Link',
-  linkHint: 'Begint met https://, mailto: of tel:',
+  linkHint: 'Begint met https://, mailto:, tel: of een merge tag',
   blockAt: (kind, place) => `${place}. ${kind}`,
   movedTo: (kind, place, count) => `${kind}, nu ${place} van ${count}`,
   blockRemoved: (kind) => `${kind} is verwijderd`,
@@ -853,7 +867,11 @@ const nl: typeof en = {
     problem === 'tag'
       ? `${block ?? { subject: 'Onderwerp', mjml: 'MJML' }[at] ?? 'Voorbeeldtekst'}: ${detail ?? 'iets tussen {{ en }}'} is geen merge tag. Kies er een uit de lijst, of verwijder het.`
       : at === 'mjml'
-        ? (detail ?? 'Schrijf MJML.')
+        ? problem === 'link-default'
+          ? `MJML: de link ${detail} heeft geen standaard webadres. Schrijf er een na de |, zoals in {{contact:website|https://example.com}}`
+          : problem === 'link-field'
+            ? `MJML: een merge tag kan geen deel van het domein zijn, zoals in ${detail}. Zet hem helemaal vooraan, of na het domein.`
+            : (detail ?? 'Schrijf MJML.')
         : at === 'subject'
           ? 'Schrijf een onderwerp.'
           : at === 'replyTo'
@@ -893,8 +911,10 @@ const nl: typeof en = {
                                             : problem === 'link'
                                               ? `${block}${place ? `, afbeelding ${place}` : ''}: geef een volledig adres, zoals https://example.com`
                                               : problem === 'link-field'
-                                                ? `${block}${place ? `, afbeelding ${place}` : ''}: een merge tag in een link kan alleen na het domein komen, zoals in https://example.com/?naam=`
-                                                : `${block}: schrijf iets, of verwijder dit blok.`,
+                                                ? `${block}${place ? `, afbeelding ${place}` : ''}: een merge tag in een link kan geen deel van het domein zijn. Zet hem helemaal vooraan, of na het domein.`
+                                                : problem === 'link-default'
+                                                  ? `${block}${place ? `, afbeelding ${place}` : ''}: schrijf een standaard webadres na de | in de link, zoals in {{contact:website|https://example.com}}`
+                                                  : `${block}: schrijf iets, of verwijder dit blok.`,
 
   nothingInside: (block) => `${block}: voeg er een blok aan toe, of verwijder dit blok.`,
 
@@ -913,6 +933,10 @@ const nl: typeof en = {
       : `${fields} hebben geen standaardtekst. Wie daar niets heeft ingevuld, krijgt een lege plek.`,
   tooLargeForGmail: (size, isMarketing) =>
     `Deze e-mail is ${size} KB. Gmail kapt het einde af boven ongeveer 102 KB, dus misschien zien mensen ${isMarketing ? 'de link om uit te schrijven niet' : 'niet alles'}.`,
+  openLink: (field, forms, count) =>
+    count === 1
+      ? `${field} bepaalt waar een link heen gaat, en iedereen kan dat invullen met het formulier ${forms}. Iemand kan de link dus een zelfgekozen website laten openen.`
+      : `${field} bepaalt waar een link heen gaat, en iedereen kan dat invullen met de formulieren ${forms}. Iemand kan de link dus een zelfgekozen website laten openen.`,
   goToPlace: (place) => `Ga naar ${place}`,
   whatIsNew: 'Wat er nieuw is',
   whatIsNewHint: 'Als je wilt, voor wie later naar de versies kijkt.',

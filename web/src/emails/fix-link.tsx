@@ -69,7 +69,7 @@ export function FixLink(props: Props) {
   );
 }
 
-const ofAddress = ['link-tag', 'link-field', 'link-wrong'];
+const ofAddress = ['link-tag', 'link-field', 'link-default', 'link-wrong'];
 
 /** Checks the address and the places first, and then lets the server do it. */
 function FixForm({ emailId, link, found, onClose, onFixed }: Props & { found: LinkToFix }) {

@@ -9,17 +9,16 @@ import { currentId, noContact } from './contacts.ts';
 import { followedLink } from './email-clicks.ts';
 import { fieldsIn, fillHtml, fillSubject } from './email-render.ts';
 import { noEmail } from './emails.ts';
-import { hideAnswers } from './entry-values.ts';
 import { fail } from './errors.ts';
 import type { Finished } from './finished-html.ts';
 import { previewHeaders, viewHeaders } from './headers.ts';
 import type { Mail } from './mail.ts';
 import { exampleCode, linksFor } from './merge-sources.ts';
-import { hidden, hideSensitive } from './merge-values.ts';
+import { hidden } from './merge-values.ts';
 import type { PageSite } from './page-site.ts';
 import { linksToPages } from './personal-pages.ts';
-import { fieldsOfRun } from './run-values.ts';
 import type { Sending } from './sending.ts';
+import { visibleFilled } from './sent-values.ts';
 import { drawPage, languageOf } from './small-page.ts';
 import { withLine } from './unsubscribe-line.ts';
 import type { Line } from './unsubscribe-text.ts';
@@ -109,12 +108,8 @@ export function sentEmailsRouter({ db, allow, mail, sending, publicUrl }: Option
     }
     const subject = (found.subject ?? []).map((part) => (part.type === 'text' ? part.text : part));
     const used = [found.html, found.plain, subject].flatMap(fieldsIn);
-    const { source } = found;
-    const entry = source.type === 'form' ? source.entry : undefined;
-    const fields = source.type === 'campaign' ? ((await fieldsOfRun(db, source)) ?? {}) : undefined;
-    const open = await hideSensitive(db, found.filled, used, user);
     const person = {
-      ...(await hideAnswers(db, open, { entry, fields, used, user })),
+      ...(await visibleFilled(db, found, used, user)),
       // The real page shows everything to whoever has its address, so a colleague never gets it here.
       ...linksFor(publicUrl, exampleCode),
     };

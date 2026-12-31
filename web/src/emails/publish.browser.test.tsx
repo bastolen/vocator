@@ -45,6 +45,10 @@ const ofPlugin: PublishWarning = {
   ...{ kind: 'plugin', keys: ['shop:sale'], plugin: 'Shop', at: 'preview' },
   text: 'The sale is over.',
 };
+const openLink: PublishWarning = {
+  ...{ kind: 'open-link', keys: ['open-link:contact:city:f'], at: 'a' },
+  ...{ field: 'contact:city', forms: ['Shops', 'Contact us'] },
+};
 
 let visits = 0;
 /** Gives what was sent to publish. Every time that someone looks, the next warnings are there. */
@@ -150,6 +154,16 @@ test('a link goes to the place in the email without publishing', async () => {
     .poll(() => document.activeElement?.closest('[data-name]')?.getAttribute('data-name'))
     .toBe('a');
   expect(sent).toEqual([]);
+});
+
+test('a warning names the forms that say where a link goes', async () => {
+  open([openLink]);
+  await startPublishing();
+  await expect.element(dialog().getByText(/says where a link goes/)).toBeVisible();
+  const text = (dialog().element().textContent ?? '').replace(/[\u2068\u2069]/g, '');
+  expect(text).toContain(
+    'City says where a link goes, and anyone can fill it in with the forms Shops and Contact us.',
+  );
 });
 
 test('a warning that is new since someone looked shows first', async () => {
