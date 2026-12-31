@@ -349,6 +349,7 @@ export async function createApp({
     '/webhooks/mail',
     mailReportsRouter({
       ...{ db, settings: mailSettings, address: reportAddress, bounces },
+      opened: emailClicks.reported,
       patience: clickPatience,
     }),
   );
