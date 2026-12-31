@@ -27,7 +27,6 @@ body {
     sans-serif;
   color: var(--text);
   background: var(--surface);
-  overflow: hidden;
 
   --surface: light-dark(#fff, #170a10);
   --tint: light-dark(#f8f4f6, #22121a);
@@ -75,6 +74,9 @@ body {
 .wine {
   background: #4a0d2b;
   color: #fbefec;
+
+  /* Cuts off the wide campaign drawing. On the body, Safari would not scroll the page any more. */
+  overflow-x: clip;
 
   --link: #f8cfc6;
 }
