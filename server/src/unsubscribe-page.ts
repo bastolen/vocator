@@ -87,12 +87,14 @@ export function unsubscribeRouter(db: Kysely<Database>, scores: ScoreRules) {
       }
       const way = what === 'undo' ? 'subscribed' : 'unsubscribed';
       await db.transaction().execute(async (transaction) => {
-        await setContactable(transaction, contactId, way, { scores, details: { email } });
+        // First the email and then the contact, as an open does. The other way around, the two can wait
+        // for each other, and then PostgreSQL stops one of them.
         await transaction
           .updateTable('sentEmails')
           .set({ unsubscribedAt: what === 'undo' ? null : sql`coalesce(unsubscribed_at, now())` })
           .where('id', '=', sent)
           .execute();
+        await setContactable(transaction, contactId, way, { scores, details: { email } });
       });
       await contactWasActive(db, contactId);
       response.send(await page(language, what === 'undo' ? 'back' : 'done'));
