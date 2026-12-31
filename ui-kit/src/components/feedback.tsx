@@ -368,7 +368,8 @@ const toastColours = {
   done: 'text-[#9cdccb] in-data-[on-wine]:bg-success-tint in-data-[on-wine]:text-on-success-tint',
   info: 'text-petal in-data-[on-wine]:bg-surface-strong in-data-[on-wine]:text-link',
   wait: 'text-[#f3c878] in-data-[on-wine]:bg-warning-tint in-data-[on-wine]:text-on-warning-tint',
-  failed: 'text-[#ffb59c] in-data-[on-wine]:bg-danger-tint in-data-[on-wine]:text-on-danger-tint',
+  failed:
+    'text-[light-dark(#ffb59c,#ff7b84)] in-data-[on-wine]:bg-danger-tint in-data-[on-wine]:text-on-danger-tint',
   busy: 'text-petal in-data-[on-wine]:bg-surface-strong in-data-[on-wine]:text-link',
 };
 
