@@ -7,6 +7,7 @@ import { Button, Field, NoAccess, Page, Stack, TextArea, toast, useWords } from 
 import { FormScreen, useKeepTyped } from '../form-screen.tsx';
 import { lastAddress } from '../list-address.ts';
 import { useCloseOver } from '../over.ts';
+import { useFilledIn } from '../search/filled-in.ts';
 import { useTask } from '../use-task.ts';
 import { words } from '../words.ts';
 import { formWords } from './words.ts';
@@ -19,9 +20,10 @@ export function NewForm({ asPage }: { asPage?: boolean }) {
   const back = lastAddress('/forms');
   const close = useCloseOver(back);
   const mayEdit = useUser().may('forms.edit');
-  const [name, setName] = useState('');
+  const given = useFilledIn('/forms/new');
+  const [name, setName] = useState(given);
   const [description, setDescription] = useState('');
-  const typed = useKeepTyped(Boolean(name.trim() || description.trim()));
+  const typed = useKeepTyped(Boolean(name.trim() !== given || description.trim()));
   const { busy, run, problem } = useTask();
   if (!mayEdit) {
     return (

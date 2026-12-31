@@ -1,11 +1,9 @@
 import {
-  ArrowElbowDownLeftIcon,
   CaretLeftIcon,
   CaretRightIcon,
   CaretDownIcon,
   CaretUpDownIcon,
   CheckIcon,
-  MagnifyingGlassIcon,
   QuestionIcon,
 } from '@phosphor-icons/react';
 import {
@@ -20,8 +18,7 @@ import {
 } from 'react';
 import { flushSync } from 'react-dom';
 
-import { cx, Glyph, IconTile, type Icon } from './base.tsx';
-import { Avatar, Key } from './labels.tsx';
+import { cx, Glyph, type Icon } from './base.tsx';
 import { readsRightToLeft, useText } from './language.tsx';
 import { sure } from './sure.ts';
 
@@ -591,24 +588,6 @@ export function Tip({ text, children }: { text: string; children: ReactNode }) {
   );
 }
 
-export interface FoundItem {
-  id: string;
-  title: string;
-  detail?: string;
-  icon?: Icon;
-  /** Shows the letters of a person instead of an icon. */
-  person?: boolean;
-  onSelect: () => void;
-}
-
-export interface FindAnythingProps {
-  open: boolean;
-  onClose: () => void;
-  query: string;
-  onQuery: (query: string) => void;
-  groups: { title: string; items: FoundItem[] }[];
-}
-
 /** Keeps the option you reach with the arrow keys in view. */
 export function useActiveInView(id: string | undefined) {
   useEffect(() => {
@@ -631,137 +610,3 @@ export function FoundCount({ count }: { count: number }) {
 /** The option that Enter picks. The ring also shows without colour. */
 export const activeOption =
   'bg-surface-strong shadow-[inset_0_0_0_2px_var(--color-action)] forced-colors:outline-2 forced-colors:-outline-offset-2 forced-colors:outline-[Highlight]';
-
-/** The search that opens with ⌘K. */
-export function FindAnything({ open, onClose, query, onQuery, groups }: FindAnythingProps) {
-  const text = useText();
-  const dialog = useRef<HTMLDialogElement>(null);
-  const [active, setActive] = useState(0);
-  const id = useId();
-  const items = groups.flatMap((group) => group.items);
-  const current = Math.min(active, items.length - 1);
-
-  useActiveInView(items[current] && `${id}-${items[current].id}`);
-
-  useEffect(() => {
-    if (open) {
-      dialog.current?.showModal();
-    } else {
-      dialog.current?.close();
-    }
-  }, [open]);
-
-  function select(item: FoundItem) {
-    onClose();
-    item.onSelect();
-  }
-
-  function pressed(event: KeyboardEvent) {
-    if (event.key === 'ArrowDown') {
-      setActive((current + 1) % items.length);
-    } else if (event.key === 'ArrowUp') {
-      setActive((current - 1 + items.length) % items.length);
-    } else if (event.key === 'Enter' && items[current]) {
-      select(items[current]);
-    } else {
-      return;
-    }
-    event.preventDefault();
-  }
-
-  return (
-    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- A click next to the window closes it, and so does Escape.
-    <dialog
-      ref={dialog}
-      data-surface="white"
-      aria-label={text.findAnything}
-      // This comes a moment late, when it may already be open again.
-      onClose={(event) => !event.currentTarget.open && onClose()}
-      onClick={(event) => event.target === event.currentTarget && onClose()}
-      className={cx(
-        floating,
-        'mx-auto mt-[12vh] w-[560px] max-w-[calc(100vw-24px)] overflow-hidden',
-      )}
-    >
-      <div className="flex h-[60px] items-center gap-3 border-b border-line px-5">
-        <Glyph icon={MagnifyingGlassIcon} size={20} className="text-link" />
-        <input
-          // eslint-disable-next-line jsx-a11y/no-autofocus -- Someone opens this window to search.
-          autoFocus
-          role="combobox"
-          aria-expanded
-          aria-controls={`${id}-list`}
-          aria-activedescendant={items[current] && `${id}-${items[current].id}`}
-          aria-label={text.findAnything}
-          placeholder={text.findPlaceholder}
-          value={query}
-          onChange={(event) => {
-            setActive(0);
-            onQuery(event.target.value);
-          }}
-          onKeyDown={pressed}
-          className="min-w-0 grow bg-transparent text-lg outline-none placeholder:text-text-muted"
-        />
-        <Key>{text.escapeKey}</Key>
-      </div>
-      {open && <FoundCount count={items.length} />}
-      <div
-        id={`${id}-list`}
-        role="listbox"
-        aria-label={text.findAnything}
-        className="max-h-[50vh] overflow-y-auto p-2"
-      >
-        {items.length === 0 && <p className="px-3 py-4 text-text-muted">{text.fewerLetters}</p>}
-        {groups.map(
-          (group) =>
-            group.items.length > 0 && (
-              <div key={group.title} role="group" aria-label={group.title}>
-                <p aria-hidden className="px-3 pt-2.5 pb-1.5 text-small text-text-muted">
-                  {group.title}
-                </p>
-                {group.items.map((item) => {
-                  const on = item === items[current];
-                  return (
-                    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/interactive-supports-focus -- The focus stays in the field, which has the keys and says what is active.
-                    <div
-                      key={item.id}
-                      id={`${id}-${item.id}`}
-                      role="option"
-                      aria-selected={on}
-                      onClick={() => select(item)}
-                      onPointerMove={() => setActive(items.indexOf(item))}
-                      className={cx(
-                        'flex min-h-[52px] cursor-pointer items-center gap-3 rounded-lg px-3',
-                        on && activeOption,
-                      )}
-                    >
-                      {item.person ? (
-                        <Avatar name={item.title} size={34} />
-                      ) : (
-                        item.icon && <IconTile icon={item.icon} size={34} />
-                      )}
-                      <span className="min-w-0 grow">
-                        <span className="block truncate font-semibold">
-                          <bdi>{item.title}</bdi>
-                        </span>
-                        {item.detail && (
-                          <span className="block truncate text-small text-text-muted">
-                            <bdi>{item.detail}</bdi>
-                          </span>
-                        )}
-                      </span>
-                      {on && (
-                        <span className="flex items-center gap-1.5 text-small text-text-muted">
-                          {text.open} <Glyph mirror icon={ArrowElbowDownLeftIcon} size={15} />
-                        </span>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            ),
-        )}
-      </div>
-    </dialog>
-  );
-}

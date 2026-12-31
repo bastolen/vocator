@@ -285,6 +285,17 @@
         }
       }
     ],
+    "quickActions": [
+      {
+        "key": "greet",
+        "title": "Say hello",
+        "titles": {
+          "nl": "Hallo zeggen"
+        },
+        "path": "",
+        "permission": "greet"
+      }
+    ],
     "parts": [
       {
         "place": "contact.card",

@@ -8,6 +8,7 @@ import type { CampaignStart } from '../../../server/src/campaign-content.ts';
 import { FormScreen, useKeepTyped } from '../form-screen.tsx';
 import { lastAddress } from '../list-address.ts';
 import { useCloseOver } from '../over.ts';
+import { useFilledIn } from '../search/filled-in.ts';
 import { useTask } from '../use-task.ts';
 import { words } from '../words.ts';
 import { newStart, StartChoice, startId } from './start-choice.tsx';
@@ -22,9 +23,10 @@ export function NewCampaign({ asPage }: { asPage?: boolean }) {
   const back = lastAddress('/campaigns');
   const close = useCloseOver(back);
   const mayEdit = useUser().may('campaigns.edit');
-  const [name, setName] = useState('');
+  const given = useFilledIn('/campaigns/new');
+  const [name, setName] = useState(given);
   const [start, setStart] = useState(newStart('form'));
-  const typed = useKeepTyped(Boolean(name.trim() || startId(start)));
+  const typed = useKeepTyped(Boolean(name.trim() !== given || startId(start)));
   const { busy, run, problem } = useTask();
   if (!mayEdit) {
     return (
