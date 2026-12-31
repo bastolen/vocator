@@ -242,6 +242,16 @@ const projectConfig = [
       'react/state-in-constructor': 'off',
     },
   },
+  {
+    name: 'vocator/browsers',
+    files: ['{web,ui-kit}/src/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        { name: 'Temporal', message: 'Safari does not have it yet. Use Date.' },
+      ],
+    },
+  },
 ];
 
 /** Comments are JSDoc where there is one. Only a function with more logic needs a comment. */
