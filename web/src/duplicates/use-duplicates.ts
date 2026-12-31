@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
-import { api, useApi, type Contact } from '@vocator/plugin-kit/screen';
+import { api, useApi, type Contact, isOffline } from '@vocator/plugin-kit/screen';
 import { useLanguage, useWords } from '@vocator/ui-kit';
 
 import type { FieldType } from '../../../server/src/field-types.ts';
@@ -88,6 +88,7 @@ export function usePossibleDuplicates(page: number, contactId?: string) {
   return {
     ...{ data, current: of === wanted },
     reload: useCallback(() => setRound((round) => round + 1), []),
+    offline: isOffline(failed),
     state: failed ? ('failed' as const) : data ? ('ready' as const) : ('loading' as const),
   };
 }

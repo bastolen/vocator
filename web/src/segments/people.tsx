@@ -2,7 +2,7 @@ import { FileArrowDownIcon, PlusIcon, UsersIcon } from '@phosphor-icons/react';
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
-import { api, useUser } from '@vocator/plugin-kit/screen';
+import { api, useUser, isOffline } from '@vocator/plugin-kit/screen';
 import {
   Avatar,
   Button,
@@ -41,19 +41,21 @@ interface Member extends Someone {
 /** Loads one page of a list. What was there stays until there is something new. */
 export function usePage<Answer>(path: string, asked: object) {
   const wanted = JSON.stringify(asked);
-  const [answer, setAnswer] = useState<{ data?: Answer; failed?: boolean }>({});
+  const [answer, setAnswer] = useState<{ data?: Answer; failed?: unknown }>({});
   const [round, setRound] = useState(0);
   useEffect(() => {
     const stop = new AbortController();
     api<Answer>(path, { json: JSON.parse(wanted), signal: stop.signal }).then(
       (data) => !stop.signal.aborted && setAnswer({ data }),
-      () => !stop.signal.aborted && setAnswer({ failed: true }),
+      (failed) => !stop.signal.aborted && setAnswer({ failed }),
     );
     return () => stop.abort();
   }, [path, wanted, round]);
   const reload = useCallback(() => setRound((round) => round + 1), []);
-  const state = answer.failed ? 'failed' : answer.data ? 'ready' : 'loading';
-  return { data: answer.data, state: state as 'failed' | 'ready' | 'loading', reload };
+  const { data, failed } = answer;
+  const state = failed ? 'failed' : data ? 'ready' : 'loading';
+  const offline = isOffline(failed);
+  return { data, offline, state: state as 'failed' | 'ready' | 'loading', reload };
 }
 
 /** The page is in the address, like in every list. */
@@ -167,7 +169,7 @@ export function SegmentPeople({ segment, onChanged }: { segment: Segment; onChan
           {add}
         </Row>
       </Row>
-      <Content state={found.state} data={found.data} onRetry={found.reload}>
+      <Content state={found.state} offline={found.offline} data={found.data} onRetry={found.reload}>
         {({ people, total, pageSize }) =>
           !total ? (
             <Empty
@@ -296,7 +298,12 @@ function AddSomeone({
         maxLength={200}
         onChange={({ target }) => setTyped(target.value)}
       />
-      <Content state={found.state} data={found.data} onRetry={found.onRetry}>
+      <Content
+        state={found.state}
+        offline={found.offline}
+        data={found.data}
+        onRetry={found.onRetry}
+      >
         {({ contacts }) => (
           <>
             <p role="status" className={contacts.length ? 'sr-only' : 'text-text-muted'}>

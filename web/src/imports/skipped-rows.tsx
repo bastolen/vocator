@@ -32,7 +32,7 @@ export function SkippedRows({ one, fields }: { one: OneImport; fields: ContactFi
   const { number } = useLanguage();
   const reasonOf = useReason(fields);
   const path = `/imports/${one.id}/skipped`;
-  const { rows, more, state, showMore } = useRows<SkippedRow>(
+  const { rows, more, state, offline, showMore } = useRows<SkippedRow>(
     (before) => api(`${path}?after=${before.at(-1)?.number ?? 0}`),
     path,
   );
@@ -45,7 +45,7 @@ export function SkippedRows({ one, fields }: { one: OneImport; fields: ContactFi
     <Section title={text.skippedRows}>
       <Stack>
         <p className="text-text-muted">{text.skippedText(number(one.daysToSee))}</p>
-        <Content state={rows ? 'ready' : state} data={rows} onRetry={showMore}>
+        <Content state={rows ? 'ready' : state} offline={offline} data={rows} onRetry={showMore}>
           {(rows) => (
             <Table
               label={text.skippedRows}

@@ -114,7 +114,7 @@ export function ActivityPage() {
   const about = useApi<About>('/activity/about');
   const newest = useApi<Answer>(path);
   const filtered = path !== pathOf(everything);
-  const { state, onRetry } = about.state === 'ready' ? newest : about;
+  const { state, offline, onRetry } = about.state === 'ready' ? newest : about;
   const list = useRef<HTMLDivElement>(null);
   const isEmpty = state === 'ready' && newest.data?.entries.length === 0;
 
@@ -130,6 +130,7 @@ export function ActivityPage() {
       <div ref={list} tabIndex={-1} className="min-w-0 rounded-control outline-offset-4">
         <Content
           state={isEmpty ? 'empty' : state}
+          offline={offline}
           data={newest.data}
           onRetry={onRetry}
           empty={

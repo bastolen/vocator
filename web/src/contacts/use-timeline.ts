@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
-import { api } from '@vocator/plugin-kit/screen';
+import { api, isOffline } from '@vocator/plugin-kit/screen';
 
 import type { RunShown, StepDone } from '../../../server/src/campaign-history.ts';
 import type { ContactChanges } from '../../../server/src/contact-events.ts';
@@ -117,6 +117,7 @@ export function useTimeline(contact: { id: string }, only: Only) {
     waiting: of !== path,
     showOlder: () => setLimit((limit) => limit + pageSize),
     restart: () => setLimit(pageSize),
+    offline: isOffline(failed),
     state: failed ? ('failed' as const) : data ? ('ready' as const) : ('loading' as const),
   };
 }

@@ -300,7 +300,10 @@ export async function callApi(path: string, options: ApiOptions = {}): Promise<R
   }
   const body = await response.json().catch(() => ({}));
   const wait = body.wait ?? (Number(response.headers.get('X-Retry-After')) || undefined);
-  const code = body.code ?? (response.status === 429 ? 'too-many' : undefined);
+  // Vocator always says what is wrong. Without that, the server in front of it answered.
+  const away = !body.message && [502, 503, 504].includes(response.status);
+  const usual = response.status === 429 ? 'too-many' : away ? 'offline' : undefined;
+  const code = body.code ?? usual;
   // The session ended, for example because someone logged out in another tab.
   if (code === 'log-in') {
     location.reload();
@@ -315,7 +318,7 @@ export async function callApi(path: string, options: ApiOptions = {}): Promise<R
     }
     throw new ApiError('Cancelled', 403, 'cancelled');
   }
-  const message = body.message ?? response.statusText;
+  const message = away ? 'Vocator cannot be reached.' : (body.message ?? response.statusText);
   throw new ApiError(message, response.status, code, wait, body.issues);
 }
 
@@ -453,8 +456,12 @@ export function useApi<T>(path: string | undefined) {
 
   // An answer to the path before this one does not count.
   const { data, error } = answer && answer.path === path ? answer : {};
-  return { state: stateOf(data, error), data, error, onRetry, reload };
+  return { state: stateOf(data, error), offline: isOffline(error), data, error, onRetry, reload };
 }
+
+/** Whether Vocator did not answer at all, for example because the connection is gone. */
+export const isOffline = (error: unknown) =>
+  error instanceof ApiError ? error.code === 'offline' : error instanceof TypeError;
 
 function stateOf(
   data: unknown,

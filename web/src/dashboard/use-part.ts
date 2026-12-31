@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 
-import { api, ApiError } from '@vocator/plugin-kit/screen';
+import { api, ApiError, isOffline } from '@vocator/plugin-kit/screen';
 import type { Unchecked } from '@vocator/plugin-kit/screen';
 
 import type { DashboardAnswer } from '../../../server/src/dashboard.ts';
@@ -97,7 +97,7 @@ export function usePart<Data>(id: string) {
   const failed = Boolean(error) || Boolean(answer?.failed);
   const noAccess = error instanceof ApiError && error.status === 403;
   return {
-    ...{ data, busy, refresh },
+    ...{ data, busy, refresh, offline: isOffline(error) },
     /** While it counts for the first time, there is nothing to show yet. */
     state: noAccess
       ? ('no-access' as const)

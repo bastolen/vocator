@@ -20,6 +20,7 @@ const segments = [
  * - Set `kind` to `form` around a form, so that loading already looks like one.
  * - Always give a list an `empty` of its own, with a button that makes the first one.
  * - Leave out `problem`, unless you can say something that helps more than "Check your connection".
+ * - With `offline` it says that Vocator cannot be reached. `useApi` does that when Vocator does not answer.
  * - Someone who may not see a list gets `no-access`. `useApi` does that when the API answers with 403.
  *
  * **With the keyboard and a screen reader**
@@ -84,6 +85,12 @@ export const Loading = meta.story(() => (
 
 export const Failed = meta.story(() => (
   <Content state="failed" onRetry={() => {}}>
+    {() => null}
+  </Content>
+));
+
+export const Offline = meta.story(() => (
+  <Content state="failed" offline onRetry={() => {}}>
     {() => null}
   </Content>
 ));
