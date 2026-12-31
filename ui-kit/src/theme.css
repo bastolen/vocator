@@ -122,21 +122,21 @@
   /* Behind a filled warning. */
   --color-warning-tint: light-dark(#fbefd6, #3a2a0c);
   /* Failed or bounced, and what is wrong with a field. */
-  --color-danger: light-dark(#b0360c, #ffb59c);
+  --color-danger: light-dark(#b0360c, #ff7b84);
   /* Behind a filled error. */
-  --color-danger-tint: light-dark(#fce9e1, #43190c);
+  --color-danger-tint: light-dark(#fce9e1, #4a1016);
   /* The button that deletes. */
-  --color-danger-fill: #b0360c;
+  --color-danger-fill: light-dark(#b0360c, #d3202f);
   /* That button under the pointer. */
-  --color-danger-hover: #932b07;
+  --color-danger-hover: light-dark(#932b07, #b81824);
   /* That button while you press it. */
-  --color-danger-pressed: #762104;
+  --color-danger-pressed: light-dark(#762104, #9c121d);
   /* Text on color-success-tint. */
   --color-on-success-tint: light-dark(#155549, #9cdccb);
   /* Text on color-warning-tint. */
   --color-on-warning-tint: light-dark(#6b4405, #f3c878);
   /* Text on color-danger-tint. */
-  --color-on-danger-tint: light-dark(#8f2b08, #ffb59c);
+  --color-on-danger-tint: light-dark(#8f2b08, #ff9a9a);
 
   /* Charts */
   /* Bars that are not the one to look at. */
@@ -197,7 +197,11 @@
     --color-quiet-pressed: #7a3a54;
     --color-success-tint: #e2f1ed;
     --color-warning-tint: #fbefd6;
+    --color-danger: #ffb59c;
     --color-danger-tint: #fce9e1;
+    --color-danger-fill: #b0360c;
+    --color-danger-hover: #932b07;
+    --color-danger-pressed: #762104;
     --color-on-success-tint: #155549;
     --color-on-warning-tint: #6b4405;
     --color-on-danger-tint: #8f2b08;
@@ -218,10 +222,14 @@
     --color-quiet-pressed: light-dark(#f0dbe4, #43293a);
     --color-success-tint: light-dark(#e2f1ed, #12312b);
     --color-warning-tint: light-dark(#fbefd6, #3a2a0c);
-    --color-danger-tint: light-dark(#fce9e1, #43190c);
+    --color-danger: light-dark(#b0360c, #ff7b84);
+    --color-danger-tint: light-dark(#fce9e1, #4a1016);
+    --color-danger-fill: light-dark(#b0360c, #d3202f);
+    --color-danger-hover: light-dark(#932b07, #b81824);
+    --color-danger-pressed: light-dark(#762104, #9c121d);
     --color-on-success-tint: light-dark(#155549, #9cdccb);
     --color-on-warning-tint: light-dark(#6b4405, #f3c878);
-    --color-on-danger-tint: light-dark(#8f2b08, #ffb59c);
+    --color-on-danger-tint: light-dark(#8f2b08, #ff9a9a);
   }
 
   body,
