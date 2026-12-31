@@ -146,7 +146,7 @@ export function createAuth({ db, publicUrl, secret, mail, cookiePrefix = 'vocato
             (async ({ user, otp }, context) => {
               const make = emails(context?.headers?.get('accept-language'));
               await mail.send({
-                to: user.email,
+                ...{ to: user.email, always: true },
                 ...(await make.code({ name: user.name, code: otp, minutes: codeMinutes })),
               });
             }),
@@ -206,7 +206,7 @@ export function createAuth({ db, publicUrl, secret, mail, cookiePrefix = 'vocato
             const make = emails(request?.headers.get('accept-language'));
             const link = passwordUrl(token);
             const email = await make.newPassword({ name: user.name, link, hours: 1 });
-            await sure(mail).send({ to: user.email, ...email });
+            await sure(mail).send({ to: user.email, always: true, ...email });
           }
         }),
     },

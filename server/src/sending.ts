@@ -33,6 +33,8 @@ import { linksToPages } from './personal-pages.ts';
 import type { Maker } from './plugin-blocks.ts';
 import { withRun } from './run-values.ts';
 import { sure } from './sure.ts';
+import { isTestAddress } from './test-addresses.ts';
+import type { TestMode } from './test-mode.ts';
 import { needsLine, withLine, type CurrentLine } from './unsubscribe-line.ts';
 import type { Line } from './unsubscribe-text.ts';
 import { refusalFor, type EmailKind } from './unsubscribing.ts';
@@ -156,6 +158,7 @@ interface Options {
   /** After how many marketing emails a broadcast leaves someone out, and a campaign waits. */
   limit: EmailLimit['today'];
   bounces: Pick<Bounces, 'refused'>;
+  testMode: Pick<TestMode, 'list'>;
 }
 
 interface NewEmail {
@@ -185,6 +188,7 @@ export type Sending = ReturnType<typeof createSending>;
 export function createSending(options: Options) {
   const { db, maker, mail, timeZone, currentLine, pacer, following, limit, bounces, pageSite } =
     options;
+  const { testMode } = options;
   const checks: Check[] = [];
   const listeners: Told[] = [];
   const { publicUrl, plugins } = maker;
@@ -199,7 +203,9 @@ export function createSending(options: Options) {
       return insert(transaction, email);
     });
     if (added) {
-      await pacer.skip();
+      if (!(await isForTest(added.id))) {
+        await pacer.skip();
+      }
       const { fullUntil } = await attempt(added.id);
       if (fullUntil) {
         return { id: added.id, status: 'waiting', problem: 'enough', fullUntil };
@@ -265,7 +271,9 @@ export function createSending(options: Options) {
     busy++;
     try {
       for (let id = line.shift(); id; id = line.shift()) {
-        await pacer.skip();
+        if (!(await isForTest(id))) {
+          await pacer.skip();
+        }
         await attempt(id);
       }
     } catch (error) {
@@ -289,6 +297,33 @@ export function createSending(options: Options) {
     if (rows.length === mostReplies) {
       throw fail(429, 'This address got enough emails today.', 'too-many-replies');
     }
+  }
+
+  /** Who can get an email in test mode. A broadcast that started in it stays a test until its end. */
+  async function testListFor(from: Kysely<Database>, broadcastId: string | null) {
+    const list = await testMode.list();
+    if (list || !broadcastId) {
+      return list;
+    }
+    const broadcast = await from
+      .selectFrom('broadcasts')
+      .select('testAddresses')
+      .where('id', '=', broadcastId)
+      .executeTakeFirst();
+    return broadcast?.testAddresses ?? undefined;
+  }
+
+  /** Whether test mode holds this one back. Then it takes no place in the pace of the mail service. */
+  async function isForTest(id: string) {
+    const row = await db
+      .selectFrom('sentEmails')
+      .innerJoin('contacts', 'contacts.id', 'contactId')
+      .select(['broadcastId', 'source', 'address', 'email'])
+      .where('sentEmails.id', '=', id)
+      .executeTakeFirst();
+    const address = row?.source.type === 'form' ? row.address : row?.email;
+    const list = address && (await testListFor(db, row?.broadcastId ?? null));
+    return Boolean(address && list && !isTestAddress(address, list));
   }
 
   /** Tries to send one that waits. Says whether it went out, and the problem if there is one. */
@@ -320,7 +355,10 @@ export function createSending(options: Options) {
       return { went: true };
     }
     const failure = answer;
-    if (failure.maybeSent) {
+    if (failure.problem === 'test-mode') {
+      // Someone turned it on while this one was made ready.
+      await end(id, 'held', failure);
+    } else if (failure.maybeSent) {
       await end(id, 'unclear', failure);
     } else if (failure.bounce) {
       await end(id, 'failed', failure);
@@ -568,6 +606,11 @@ export function createSending(options: Options) {
       await end(id, 'held', { problem: refusal }, transaction);
       return { problem: refusal };
     }
+    const list = await testListFor(transaction, row.broadcastId);
+    if (list && !isTestAddress(address, list)) {
+      await end(id, 'held', { problem: 'test-mode' }, transaction);
+      return { problem: 'test-mode' as const };
+    }
     return { newest: { ...newest, emailId }, address };
   }
 
@@ -724,7 +767,9 @@ export function createSending(options: Options) {
       const results: Attempt[] = [];
       const work = async () => {
         for (let id = ids.shift(); id; id = ids.shift()) {
-          await pacer.turn(signal);
+          if (!(await isForTest(id))) {
+            await pacer.turn(signal);
+          }
           if (signal?.aborted) {
             return;
           }

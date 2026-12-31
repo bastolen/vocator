@@ -9,6 +9,7 @@ import { createVault } from './secrets.ts';
 import { createNotify } from './security-emails.ts';
 import { createSettings } from './settings.ts';
 import { openDatabase } from './start.ts';
+import { openTestMode } from './test-mode.ts';
 
 const help = `${describe('user:two-step:reset')}
 They are signed out everywhere, and sign in with only their password after this. An administrator
@@ -48,7 +49,7 @@ export async function resetTwoStep(args: string[]) {
       throw new Error(`Nobody uses Vocator with the address ${email}.`);
     }
     const settings = createSettings(db, createVault(config.secret), config.env);
-    const mail = createMail(openMailSettings(settings, db));
+    const mail = createMail(openMailSettings(settings, db), openTestMode(settings));
     await resetSteps(db, user);
     await createNotify({ publicUrl: config.publicUrl, mail })({ to: user }, { kind: 'reset' });
     console.log(`${user.name} can sign in with only a password now, at ${config.publicUrl}`);

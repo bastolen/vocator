@@ -20,7 +20,7 @@ import { createVisits } from './form-visits.ts';
 import { addPlugin } from './plugins.ts';
 import { sure } from './sure.ts';
 import type { Json } from './testing-json.ts';
-import { createTestDatabase, startVocator, testSecret, type Send } from './testing.ts';
+import { createTestDatabase, setTestMode, startVocator, testSecret, type Send } from './testing.ts';
 
 const { db, drop } = await createTestDatabase();
 const dir = mkdtempSync(join(tmpdir(), 'vocator-form-actions-'));
@@ -697,4 +697,15 @@ test('entries go after the time of the form, and spam after 30 days', async () =
   expect(ids.toSorted()).toEqual(left.toSorted());
   expect(ids).not.toContain(gone[0]);
   expect(await command('form:entry:clean-up')).toContain('nothing to delete');
+});
+
+test('in test mode, only allowed addresses get an email after a form', async () => {
+  await publish([]);
+  const reply = await publishEmail([['entry:course', 'x']]);
+  const form = await publish([{ id: 'a', type: 'person', email: reply }]);
+  await setTestMode(admin, ['ada@example.com']);
+  await settled(await post(form, { email: 'bo@example.com' }), ['skipped test-mode']);
+  await settled(await post(form, { email: 'ada@example.com' }), ['done']);
+  await setTestMode(admin, undefined);
+  expect(sent.map(({ to }) => to)).toEqual(['ada@example.com']);
 });

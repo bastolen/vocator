@@ -15,7 +15,8 @@ afterAll(drop);
 
 const mail = { to: 'ada@example.com', subject: 'Hello', html: '', text: 'secret', attachments: [] };
 const openMail = (env: Env) =>
-  createMail(openMailSettings(createSettings(db, createVault(testSecret), env), db));
+  createMail(openMailSettings(createSettings(db, createVault(testSecret), env), db), notInTest);
+const notInTest = { list: async () => undefined };
 const MAIL_FROM = 'vocator@example.com';
 
 test('email only goes over an encrypted connection, except on this computer', async () => {
@@ -180,7 +181,7 @@ test('an email comes from its own sender, or else from the default for its kind'
   const { got, port } = await startMailServer();
   const env = { SMTP_URL: `smtp://127.0.0.1:${port}`, MAIL_FROM };
   const settings = openMailSettings(createSettings(db, createVault(testSecret), env), db);
-  const mails = createMail(settings);
+  const mails = createMail(settings, notInTest);
   const add = async (address: string) => {
     const [row] = await db
       .insertInto('mailSenders')

@@ -316,6 +316,7 @@ export function mailRouter(options: Options) {
     }
     const mail = await emails(request.headers['accept-language']).test({ name });
     try {
+      // Not through `emails`, so it also arrives in test mode. It only goes to whoever asks for it.
       await service.send(values, { ...mail, to, from });
     } catch (error) {
       const problem = service.problemOf(error);

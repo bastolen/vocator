@@ -36,6 +36,7 @@ import type { PluginRules } from './rule-query.ts';
 import { isRunning } from './run-once.ts';
 import { settingsProblems, type Sending, type SendProblem, type SentStatus } from './sending.ts';
 import { sure } from './sure.ts';
+import type { TestMode } from './test-mode.ts';
 
 interface Segment {
   id: string;
@@ -74,6 +75,8 @@ declare module '@vocator/plugin-kit/server' {
       /** The app that started it. The user is then who it acts for, if there is one. */
       app: ColumnType<AppName | null, string | null | undefined, string | null>;
       createdAt: Generated<Date>;
+      /** Who could get email when it started in test mode. It stays a test until its end. */
+      testAddresses: string[] | null;
       /** Someone saw how many came back, and continued it. */
       ignoresReports: Generated<boolean>;
       /** For the email that says that it paused. */
@@ -116,12 +119,14 @@ interface Options {
   /** After how many marketing emails someone is left out. */
   limit: EmailLimit['today'];
   bounces: Pick<Bounces, 'whenPaused'>;
+  testMode: Pick<TestMode, 'list'>;
   publicUrl: string;
 }
 
 /** Sends an email to everyone in segments, at `/auth/api/broadcasts`. */
 export function createBroadcasts(options: Options) {
   const { db, allow, rules, mail, sending, pace, limit, bounces, publicUrl } = options;
+  const { testMode } = options;
   const router = Router();
 
   async function readAudience(
@@ -197,7 +202,8 @@ export function createBroadcasts(options: Options) {
 
   router.post('/count', allow('emails.broadcast'), async ({ user, body }, response) => {
     const { audience } = await readAudience(db, user, People.parse(body));
-    response.json(await countAudience(db, audience, user));
+    const testAddresses = await testMode.list();
+    response.json(await countAudience(db, { ...audience, testAddresses }, user));
   });
 
   router.post('/', allow('emails.broadcast'), async (request, response) => {
@@ -431,6 +437,7 @@ export function createBroadcasts(options: Options) {
       await transaction
         .updateTable('broadcasts')
         .set({ status: 'sending', ...added, startedAt: sql`now()` })
+        .set({ testAddresses: (await testMode.list()) ?? null })
         .where('id', '=', id)
         .execute();
     });
@@ -550,6 +557,11 @@ export function createBroadcasts(options: Options) {
         log.log(`Not clear whether they were sent: ${stuck}.`);
       }
       log.log(tried ? `Sent ${sent} of ${tried} emails.` : 'No emails were waiting.');
+      const held = problems.get('test-mode');
+      if (held) {
+        log.log(`Held back by test mode: ${held}.`);
+        problems.delete('test-mode');
+      }
       for (const [problem, count] of problems) {
         log.error(`Not sent, ${problem}: ${count}.`);
       }
@@ -582,6 +594,10 @@ interface Which {
   most?: number;
 }
 
+/** What test mode held back has a number of its own, because nothing was wrong with it. */
+export type CountedStatus = SentStatus | 'test';
+const countedAs = sql<CountedStatus>`case when problem = 'test-mode' then 'test' else status end`;
+
 /** Broadcasts with how far they are, the newest first. */
 async function list(
   db: Kysely<Database>,
@@ -593,6 +609,7 @@ async function list(
     .selectFrom('broadcasts')
     .select(['id', 'emailId', 'name', 'segments', 'without', 'again', 'way', 'status', 'problem'])
     .select(['startAt', 'startedAt', 'endedAt', 'total', 'limited', 'userName', 'createdAt'])
+    .select(sql<boolean>`test_addresses is not null`.as('isTest'))
     .select(exactly('createdAt'))
     .$if(email !== undefined, (all) => all.where('emailId', '=', sure(email)))
     .$if(id !== undefined, (all) => all.where('id', '=', sure(id)))
@@ -610,7 +627,8 @@ async function list(
   }
   const counts = await db
     .selectFrom('sentEmails')
-    .select(['broadcastId', 'status'])
+    .select('broadcastId')
+    .select(countedAs.as('status'))
     .select((row) => row.fn.countAll<string>().as('count'))
     .select((row) => row.fn.min('tryAt').as('next'))
     .where(
@@ -618,7 +636,7 @@ async function list(
       'in',
       rows.map(({ id }) => id),
     )
-    .groupBy(['broadcastId', 'status'])
+    .groupBy(['broadcastId', countedAs])
     .execute();
   const reports = new Map(
     await Promise.all(
@@ -634,7 +652,7 @@ async function list(
   const isBusy = await isRunning(db, 'email:send');
   return rows.map((row) => {
     const own = counts.filter(({ broadcastId }) => broadcastId === row.id);
-    const count: Partial<Record<SentStatus, number>> = Object.fromEntries(
+    const count: Partial<Record<CountedStatus, number>> = Object.fromEntries(
       own.map(({ status, count }) => [status, Number(count)]),
     );
     const next = own.find(({ status }) => status === 'waiting')?.next ?? null;

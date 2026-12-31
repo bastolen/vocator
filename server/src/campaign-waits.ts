@@ -196,7 +196,8 @@ export function createWaits({ rules, timeZone }: Options) {
       }
       // Without the email, there is nothing to wait for.
       if (settings.for === 'email') {
-        const went = sql<boolean>`status not in ('failed', 'held')`;
+        // In test mode, it goes on as if the email was sent.
+        const went = sql<boolean>`(status not in ('failed', 'held') or problem = 'test-mode')`;
         if (!(await check(db, runId, withEmail(settings.step, went)))) {
           return { path: elsePath };
         }

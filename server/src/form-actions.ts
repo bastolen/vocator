@@ -12,6 +12,7 @@ import { openFields, showAnswers, type ShownAnswer } from './form-entries.ts';
 import type { FormProblem } from './form-problems.ts';
 import type { Mail } from './mail.ts';
 import { isOpen } from './open-actions.ts';
+import { isStoppedByTest } from './outgoing.ts';
 import { findUser, notAllowed } from './permissions.ts';
 import { sensitiveSegments } from './rule-access.ts';
 import type { PluginRules } from './rule-query.ts';
@@ -171,7 +172,10 @@ export function createFormActions({ db, mail, sending, publicUrl, rules, timeZon
           })),
           link: `${publicUrl}/auth/forms/${form.id}/entries/${entry.id}`,
         });
-        await mail.send({ to: user.email, ...email });
+        const { isHeld } = await mail.send({ to: user.email, ...email });
+        if (isHeld) {
+          throw heldByTest();
+        }
       },
     },
     person: {
@@ -197,7 +201,7 @@ export function createFormActions({ db, mail, sending, publicUrl, rules, timeZon
         if (!address) {
           throw fail(400, 'The entry has no email address.', 'no-address');
         }
-        const { status } = await sending.send({
+        const { status, problem } = await sending.send({
           ...{
             contactId: sure(contactId),
             emailId,
@@ -209,6 +213,9 @@ export function createFormActions({ db, mail, sending, publicUrl, rules, timeZon
         // One that waits is for `email:send`, which goes on trying.
         if (status === 'failed') {
           throw fail(400, 'The email was refused.', 'not-sent');
+        }
+        if (problem === 'test-mode') {
+          throw heldByTest();
         }
         if (status === 'held') {
           throw fail(409, 'The email was held back.', 'held');
@@ -305,7 +312,7 @@ export function createFormActions({ db, mail, sending, publicUrl, rules, timeZon
           await end(transaction, 'done');
         });
       } catch (error) {
-        const { code = '' } = error as { code?: string };
+        const { code = '' } = isStoppedByTest(error) ? heldByTest() : (error as { code?: string });
         if (final.includes(code)) {
           await end(db, 'skipped', code);
           continue;
@@ -451,7 +458,9 @@ const canChange = [
   'not-published',
 ];
 /** Trying again gives the same. The timeline of the contact says more about the last two. */
-const final = ['no-address', 'too-many-replies', 'not-sent', 'held'];
+const final = ['no-address', 'too-many-replies', 'test-mode', 'not-sent', 'held'];
+
+const heldByTest = () => fail(409, 'Test mode is on, so nothing was sent.', 'test-mode');
 
 const pluginDetail = (action: FormAction, problem: string) =>
   action.type === 'plugin' && problem === 'plugin'

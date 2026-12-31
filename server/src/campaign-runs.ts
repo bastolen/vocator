@@ -138,8 +138,8 @@ export interface StepDetails {
   skipped?: true;
   /** What came of starting a campaign. */
   started?: StartResult;
-  /** Whether a colleague got an email. */
-  told?: 'sent' | 'no-owner';
+  /** Whether a colleague got an email, or another system a request. */
+  told?: 'sent' | 'no-owner' | 'test-mode';
 }
 
 /** What a step says after it was the turn of someone. */
