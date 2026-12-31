@@ -2031,18 +2031,23 @@ test('a plugin adds lines to what is planned for a contact', async () => {
         return [
           { ...line, title: 'Someday' },
           { ...line, title: 'Later', at: soon(9) },
-          { ...line, titles: { nl: 'Les pottenbakken' }, at: soon(2) },
+          { ...line, titles: { nl: 'Les pottenbakken' }, at: soon(2), choices: ['cancel'], item: '7' },
           { ...line, title: contactId, at: soon(1), paused: true },
         ];
       },
     });
     addPlanned('forgot', { permission: 'planner.view', load: async () => [{ ...line, title: 'All' }] });
     addPlanned('broken', { load: async () => { throw new Error('broken') } });
+    addPlanned('unknown', { load: async () => [{ ...line, choices: ['gone'] }] });
     addPlanned('elsewhere', { load: async () => [{ ...line, to: 'https://example.com' }] });
   };`;
   const permissions = [{ key: 'view', description: 'See classes.', owned: true }];
-  const planner = { id: 'planner', title: 'Planner', permissions };
-  addPlugin(pluginsDir, makePackage('planner', { vocator: planner }, server));
+  const parts = [{ place: 'planned.action', key: 'cancel', title: 'Cancel class' }];
+  const planner = { id: 'planner', title: 'Planner', permissions, parts };
+  const source = makePackage('planner', { vocator: planner }, server);
+  mkdirSync(join(source, 'dist/screen'), { recursive: true });
+  writeFileSync(join(source, 'dist/screen/index.js'), 'export default () => null;');
+  addPlugin(pluginsDir, source);
   onTestFinished(() => removePlugin(pluginsDir, 'planner'));
   const vocator = await startVocator({ db, pluginsDir });
   onTestFinished(vocator.stop);
@@ -2059,8 +2064,9 @@ test('a plugin adds lines to what is planned for a contact', async () => {
   expect(first).toMatchObject({
     ...{ type: 'plugin', title: 'Pottery class', titles: { nl: 'Les pottenbakken' } },
     ...{ state: 'planned', at: expect.any(String), to: '/plugins/planner' },
+    ...{ choices: ['planner:cancel'], item: '7' },
   });
-  // What is broken, or leads to another website, is left out. Without a time it comes last.
+  // What is broken, has a choice that is not there, or leads to another website, is left out. Without a time it comes last.
   const own = ['Pottery class', 'Later'];
   expect((await titles(admin)).slice(0, 2)).toEqual(own);
   expect((await titles(admin)).toSorted()).toEqual([...own, 'Someday', id, 'All'].toSorted());

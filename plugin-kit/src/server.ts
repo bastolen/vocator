@@ -802,6 +802,13 @@ export interface PlannedLine {
   actions?: Record<string, string>;
   /** The screen that it opens, such as `/plugins/webshop/orders/1042`. */
   to: string;
+  /**
+   * What else is in the menu, by the keys of your parts with the place `planned.action`. Each opens its
+   * `Dialog`. Whoever does not have the permission of one does not see it.
+   */
+  choices?: string[];
+  /** Says to that dialog which line it is about, such as the id of the order. */
+  item?: string;
 }
 
 /** Finds what is planned for a contact. Without anything, it gives an empty list. */

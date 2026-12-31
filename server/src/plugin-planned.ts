@@ -8,18 +8,22 @@ import { createUser } from './permissions.ts';
 import { within } from './within.ts';
 
 /** A line of a plugin in what is planned for a contact. */
-export interface PlannedByPlugin extends Omit<PlannedLine, 'at' | 'paused'> {
+export interface PlannedByPlugin extends Omit<PlannedLine, 'at' | 'paused' | 'choices'> {
   type: 'plugin';
   id: string;
   state: 'planned' | 'paused';
   paused: boolean;
   /** Empty when it is paused, or when the plugin does not know it. */
   at: Date | null;
+  /** The parts that it can open, such as `webshop:cancel`. */
+  choices: string[];
 }
 
 interface Source extends PlannedSource {
   /** Such as `webshop:deliveries`. */
   id: string;
+  /** The keys of the parts that its lines can open. */
+  known: string[];
 }
 
 /** More of one kind would push away what else is planned. */
@@ -37,6 +41,8 @@ const Line = z.object({
   ...{ action: text, actions: texts },
   // A screen of Vocator, and not another website.
   to: z.string().regex(/^\/(?![/\\])/),
+  choices: z.array(z.string()).max(10).default([]),
+  item: z.string().max(200).optional(),
 });
 
 type About = Parameters<PlannedSource['load']>[0];
@@ -47,7 +53,7 @@ export function createPluginPlanned(wait = patience) {
   const sources: Source[] = [];
 
   async function readOne(
-    { id, permission, reach = true, load }: Source,
+    { id, known, permission, reach = true, load }: Source,
     user: User,
     about: Pick<About, 'db' | 'contactId'>,
   ): Promise<PlannedByPlugin[]> {
@@ -65,14 +71,20 @@ export function createPluginPlanned(wait = patience) {
         `It has to select its rows with reach('${permission}', …), because a role can be limited.`,
       );
     }
+    const missing = lines.flatMap(({ choices }) => choices).find((key) => !known.includes(key));
+    if (missing) {
+      throw new Error(`There is no part "${missing}" for "planned.action" in the package.json.`);
+    }
+    const [plugin] = id.split(':');
     return lines
       .toSorted((one, other) => timeOf(one) - timeOf(other))
       .slice(0, mostLines)
-      .map(({ at, icon, paused, ...line }, index) => ({
+      .map(({ at, icon, paused, choices, ...line }, index) => ({
         ...{ ...line, type: 'plugin', id: `${id}:${index}`, paused },
         icon: icon as PlannedLine['icon'],
         state: paused ? 'paused' : 'planned',
         at: paused ? null : (at ?? null),
+        choices: choices.map((key) => `${plugin}:${key}`),
       }));
   }
 

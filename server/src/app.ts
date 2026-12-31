@@ -998,7 +998,11 @@ export async function createApp({
         }
         attention.forEach(dashboard.addAttention);
         for (const [key, source] of plans) {
-          pluginPlanned.add({ ...source, id: `${id}:${key}` });
+          const known = parts.filter(({ place }) => place === 'planned.action');
+          pluginPlanned.add({
+            ...{ ...source, id: `${id}:${key}` },
+            known: known.map(({ key }) => key),
+          });
         }
         for (const step of setupSteps) {
           setup.addStep({ ...step, key: `${id}:${step.key}` }, sure(setupParts.get(step.key)));

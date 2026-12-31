@@ -9,7 +9,7 @@ import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from
 import { flushSync } from 'react-dom';
 import { Link, useNavigate } from 'react-router';
 
-import { api, useApi, useUser } from '@vocator/plugin-kit/screen';
+import { api, useApi, useUser, type ContactPartProps } from '@vocator/plugin-kit/screen';
 import {
   Button,
   Content,
@@ -35,6 +35,7 @@ import { describe, useStepKinds } from '../campaigns/steps.tsx';
 import { useChoices } from '../campaigns/use-choices.ts';
 import { campaignWords } from '../campaigns/words.ts';
 import { pluginIcons } from '../plugin-icons.ts';
+import { PartFrame, usePluginParts, type AddedPart } from '../plugin-parts.tsx';
 import { useTask } from '../use-task.ts';
 import { useWhen } from '../when.ts';
 import { words } from '../words.ts';
@@ -53,10 +54,13 @@ type Shown = ShownStep | ShownBroadcast | ShownPlugin;
 /** What is going to happen with a contact in campaigns, broadcasts and plugins. With nothing planned, it is not there. */
 export function Planned({
   contact,
+  forPlugin,
   name,
   onChanged,
 }: {
   contact: { id: string };
+  /** What the dialog of a plugin gets, without what is sensitive. */
+  forPlugin: ContactPartProps;
   name: string;
   /** Gives a new `contact`, so the timeline is up to date too. */
   onChanged: () => void;
@@ -69,43 +73,77 @@ export function Planned({
   const { may } = useUser();
   const list = useRef<HTMLDivElement>(null);
   const [leaving, setLeaving] = useState<Campaign>();
+  const choices = usePluginParts('planned.action');
+  const [chosen, setChosen] = useState<Chosen>();
+  const part = choices.find(({ id }) => id === chosen?.part);
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (chosen) {
+      wasOpen.current = true;
+    } else if (wasOpen.current && document.activeElement === document.body) {
+      // The menu went away with its line, so the keyboard goes on in the list, or on the page.
+      wasOpen.current = false;
+      (list.current ?? document.getElementById('content'))?.focus({ preventScroll: true });
+    }
+  }, [chosen, planned.data]);
   useEffect(() => {
     if (before.current !== contact) {
       before.current = contact;
       reload();
     }
   }, [contact, reload]);
+  // It stays open when its line goes away, because the plugin decides when it is done.
+  const dialog = chosen && part?.code && (
+    <PartFrame part={part} retryOn={chosen}>
+      <part.code.Dialog
+        {...{ ...forPlugin, item: chosen.item }}
+        onClose={() => setChosen(undefined)}
+      />
+    </PartFrame>
+  );
   if (planned.state === 'loading' || planned.state === 'empty') {
-    return null;
+    return dialog;
   }
   return (
-    <Section title={text.planned}>
-      <Content {...planned} kind="text">
-        {(items) => (
-          <div ref={list} tabIndex={-1} className="rounded-control outline-offset-4">
-            <Items items={items} onTakeOut={may('campaigns.run') ? setLeaving : undefined} />
-            {leaving && (
-              <TakeOut
-                {...{ contact, name, campaign: leaving }}
-                onClose={() => setLeaving(undefined)}
-                onDone={() => {
-                  // Nothing behind the dialog can get the focus while it is open.
-                  flushSync(() => setLeaving(undefined));
-                  onChanged();
-                  const isLast = items.every(
-                    (item) => item.type === 'campaign' && item.campaign.id === leaving.id,
-                  );
-                  // The menu goes away with the item, and the list with its last item.
-                  const next = isLast ? document.getElementById('content') : list.current;
-                  next?.focus({ preventScroll: true });
-                }}
+    <>
+      <Section title={text.planned}>
+        <Content {...planned} kind="text">
+          {(items) => (
+            <div ref={list} tabIndex={-1} className="rounded-control outline-offset-4">
+              <Items
+                {...{ items, parts: choices, onChoose: setChosen }}
+                onTakeOut={may('campaigns.run') ? setLeaving : undefined}
               />
-            )}
-          </div>
-        )}
-      </Content>
-    </Section>
+              {leaving && (
+                <TakeOut
+                  {...{ contact, name, campaign: leaving }}
+                  onClose={() => setLeaving(undefined)}
+                  onDone={() => {
+                    // Nothing behind the dialog can get the focus while it is open.
+                    flushSync(() => setLeaving(undefined));
+                    onChanged();
+                    const isLast = items.every(
+                      (item) => item.type === 'campaign' && item.campaign.id === leaving.id,
+                    );
+                    // The menu goes away with the item, and the list with its last item.
+                    const next = isLast ? document.getElementById('content') : list.current;
+                    next?.focus({ preventScroll: true });
+                  }}
+                />
+              )}
+            </div>
+          )}
+        </Content>
+      </Section>
+      {dialog}
+    </>
   );
+}
+
+/** What someone chose in the menu of a line of a plugin. */
+interface Chosen {
+  part: string;
+  item?: string;
 }
 
 type Campaign = ShownStep['campaign'];
@@ -169,6 +207,9 @@ interface ItemsProps {
   items: Shown[];
   /** Not for who may not run campaigns. */
   onTakeOut?: (campaign: Campaign) => void;
+  /** What plugins have for the menus of their lines. */
+  parts: AddedPart<'planned.action'>[];
+  onChoose: (chosen: Chosen) => void;
 }
 
 function Items(props: ItemsProps) {
@@ -196,14 +237,20 @@ function WithChoices(props: ItemsProps) {
   );
 }
 
-function Lines({ items, choices, onTakeOut }: ItemsProps & { choices?: CampaignChoices }) {
+function Lines({
+  items,
+  choices,
+  onTakeOut,
+  parts,
+  onChoose,
+}: ItemsProps & { choices?: CampaignChoices }) {
   return (
     <ol className="-mt-2 flex flex-col divide-y divide-line">
       {items.map((item) =>
         item.type === 'broadcast' ? (
           <Broadcast key={item.id} item={item} />
         ) : item.type === 'plugin' ? (
-          <OfPlugin key={item.id} item={item} />
+          <OfPlugin key={item.id} {...{ item, parts, onChoose }} />
         ) : (
           choices && <Step key={item.run} {...{ item, choices, onTakeOut }} />
         ),
@@ -271,16 +318,30 @@ function Broadcast({ item }: { item: ShownBroadcast }) {
   );
 }
 
-function OfPlugin({ item }: { item: ShownPlugin }) {
+function OfPlugin({
+  item,
+  parts,
+  onChoose,
+}: Pick<ItemsProps, 'parts' | 'onChoose'> & { item: ShownPlugin }) {
   const { language } = useLanguage();
   const { title, titles, detail, details, action, actions, to } = item;
   // A plugin can be newer than this Vocator, with an icon that is not there yet.
   const icon = pluginIcons[item.icon] ?? CalendarBlankIcon;
+  // Without the ones that this person may not use.
+  const more = item.choices.flatMap((id) => parts.find((part) => part.id === id) ?? []);
   return (
     <Line
       {...{ item, to, icon }}
       title={titles?.[language] ?? title}
       open={{ label: actions?.[language] ?? action, icon }}
+      more={[
+        ...(more.length ? (['divider'] as const) : []),
+        ...more.map(({ id, title, code }) => ({
+          ...{ label: title, icon: code?.icon as Icon | undefined },
+          ...{ danger: code?.danger, disabled: !code },
+          onSelect: () => onChoose({ part: id, item: item.item }),
+        })),
+      ]}
     >
       <bdi>{details?.[language] ?? detail}</bdi>
     </Line>

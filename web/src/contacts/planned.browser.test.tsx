@@ -1,11 +1,14 @@
+import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 
-import { UserContext, type CurrentUser } from '@vocator/plugin-kit/screen';
+import { UserContext, type ContactPartProps, type CurrentUser } from '@vocator/plugin-kit/screen';
 import { LanguageProvider } from '@vocator/ui-kit';
 
+import type { Plugin } from '../app.tsx';
+import { PluginPartsProvider } from '../plugin-parts.tsx';
 import '../style.css';
 import { Planned } from './planned.tsx';
 
@@ -27,8 +30,13 @@ const item = (name: string, more: object) => ({
 let stop = () => {};
 afterEach(() => stop());
 
-function open(items: object[] | number, { may = (_: string): boolean => true } = {}) {
+function open(
+  items: object[] | number,
+  { may = (_: string): boolean => true, plugins = [] as Plugin[] } = {},
+) {
   const onChanged = vi.fn();
+  const contact = { id: 'ada' };
+  const forPlugin = { contact, reload: onChanged } as unknown as ContactPartProps;
   vi.spyOn(window, 'fetch').mockImplementation(async (path, init) => {
     if (init?.method === 'DELETE') {
       return Response.json({ wasIn: true });
@@ -44,13 +52,15 @@ function open(items: object[] | number, { may = (_: string): boolean => true } =
   const root = createRoot(place);
   const user = { may } as unknown as CurrentUser;
   const router = createMemoryRouter([
-    { path: '/', element: <Planned {...{ contact: { id: 'ada' }, name: 'Ada', onChanged }} /> },
+    { path: '/', element: <Planned {...{ contact, forPlugin, name: 'Ada', onChanged }} /> },
     { path: '*', element: <p>Somewhere else</p> },
   ]);
   root.render(
     <LanguageProvider>
       <UserContext value={user}>
-        <RouterProvider router={router} />
+        <PluginPartsProvider plugins={plugins}>
+          <RouterProvider router={router} />
+        </PluginPartsProvider>
       </UserContext>
     </LanguageProvider>,
   );
@@ -147,6 +157,7 @@ test('a line of a plugin has its own words and goes to its screen', async () => 
     ...{ type: 'plugin', id: 'planner:class:0', icon: 'calendar', title: 'Pottery class' },
     ...{ detail: 'Class · Planner', action: 'Go to class', to: '/plugins/planner/1' },
     ...{ titles: { nl: 'Les pottenbakken' }, state: 'planned', paused: false, at: ahead(48) },
+    choices: [],
   };
   const { router } = open([
     line,
@@ -162,6 +173,49 @@ test('a line of a plugin has its own words and goes to its screen', async () => 
   expect(page.getByRole('menuitem').elements()).toHaveLength(1);
   await page.getByRole('menuitem', { name: 'Go to class' }).click();
   expect(router.state.location.pathname).toBe('/plugins/planner/1');
+});
+
+test('a choice of a plugin opens its dialog for that line', async () => {
+  const code = `export const parts = {
+    cancel: { danger: true, Dialog: ({ contact, item, reload, onClose }) => {
+      window.closePlugin = () => { reload(); onClose(); };
+      return window.draw('p', null, 'Cancel ' + item + ' of ' + contact.id);
+    } },
+    secret: { Dialog: () => 'Secret' },
+  }`;
+  Object.assign(window, { draw: createElement });
+  const part = (key: string, title: string, permission?: string) => ({
+    ...{ place: 'planned.action', key, title, titles: {} },
+    ...(permission && { permission }),
+  });
+  const planner = {
+    ...{ id: 'planner', title: 'Planner', error: null, style: null },
+    screen: `data:text/javascript,${encodeURIComponent(code)}`,
+    parts: [part('cancel', 'Cancel class'), part('secret', 'Secret', 'planner.secret')],
+  } as unknown as Plugin;
+  const line = (item: string, choices: string[]) => ({
+    ...{ type: 'plugin', id: item, item, icon: 'calendar', title: item, detail: 'Class' },
+    ...{ action: 'Go to class', to: '/plugins/planner/1', choices },
+    ...{ state: 'planned', paused: false, at: ahead(48) },
+  });
+  const all = ['planner:cancel', 'planner:secret'];
+  const { onChanged } = open([line('Bowls', all), line('Vases', [])], {
+    may: (permission) => permission !== 'planner.secret',
+    plugins: [planner],
+  });
+  await page.getByRole('button', { name: /^More for .*Vases/ }).click();
+  await expect.element(page.getByRole('menuitem', { name: 'Go to class' })).toBeVisible();
+  expect(page.getByRole('menuitem').elements()).toHaveLength(1);
+  await userEvent.keyboard('{Escape}');
+  await page.getByRole('button', { name: /^More for .*Bowls/ }).click();
+  await expect.element(page.getByRole('menuitem', { name: 'Cancel class' })).toBeEnabled();
+  // Not the one without the permission.
+  expect(page.getByRole('menuitem').elements()).toHaveLength(2);
+  await page.getByRole('menuitem', { name: 'Cancel class' }).click();
+  await expect.element(page.getByText('Cancel Bowls of ada')).toBeVisible();
+  (window as unknown as { closePlugin: () => void }).closePlugin();
+  await expect.element(page.getByText('Cancel Bowls of ada')).not.toBeInTheDocument();
+  expect(onChanged).toHaveBeenCalledOnce();
 });
 
 test('takes someone out of a campaign after a question', async () => {
