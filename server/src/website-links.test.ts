@@ -100,7 +100,7 @@ async function sendTo(email: string, fields: Record<string, string>) {
   const past = sql<Date>`now() - interval '1 hour'`;
   await db.updateTable('sentEmails').set({ startedAt: past }).execute();
   const links = [...sure(mails.at(-1)).html.matchAll(/href="([^"]+)"/g)].map(([, link]) =>
-    sure(link).replaceAll('&#38;', '&').replaceAll('&#61;', '='),
+    sure(link).replaceAll('&#61;', '=').replaceAll('&#38;', '&'),
   );
   return { id: id as string, contact, links };
 }
