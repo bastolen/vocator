@@ -40,6 +40,14 @@ A new page starts with the default [theme](themes.md). You can choose another on
 When someone opens an address without a page, they see **Page not found**, with the colors of your default theme and a
 button to the home page.
 
+### When a page does not work
+
+When something is wrong with Vocator, such as a database that is away, visitors see **This page does not work right now**,
+with a button to try again. It also has the colors of your default theme, and says nothing about Vocator or about what is
+wrong. The same page shows for a form and for a link in an email.
+
+### Search engines
+
 Search engines find your published pages in `/sitemap.xml`. Pages with **Hide from search engines** are not in it.
 
 ## Add a form

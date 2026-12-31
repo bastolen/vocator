@@ -37,6 +37,9 @@ sidebar:
   `sender` gets the default for its `kind`, and `find` in `mail.ts` decides that.
 - **Addresses.** Everything for users is under `/auth`, with its data under `/auth/api`. `/api/v1` is
   the [API](../api/start.md) for other systems. `redirects.ts` decides what a visitor sees first.
+- **Crashes.** `web/src/error-boundary.tsx` catches them: around each screen, each plugin and all of Vocator.
+  `web/src/error-page.tsx` is the page that shows then, and uses nothing around it. `crashes.ts` writes the crash in the log.
+  `broken-page.ts` has the page for visitors. It is made ahead, because the database may be what is away.
 - **Setup.** `setup.ts` has the [steps after installing](../install/setup.md), and `web/src/setup` their screens. A step
   has no settings of its own: it saves those of the settings pages, and is done when they are set. `crontab.ts` writes the
   same lines as `install.sh`, and `install.test.ts` checks that.
