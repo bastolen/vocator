@@ -81,7 +81,10 @@ let uses: ScoreUse[];
 let shown: object;
 let person: { leftOutOfScoresAt: string | null };
 let stop = () => {};
-afterEach(() => stop());
+afterEach(() => {
+  stop();
+  vi.unstubAllGlobals();
+});
 
 async function open(start: string, may = (_: string) => true, scores: object = ofContact) {
   await page.viewport(1280, 800);
@@ -313,6 +316,41 @@ test('points on one day still make a line, which starts a day earlier', async ()
   const last = graph.element().getAttribute('aria-valuetext');
   expect(first).toBe('Dec 31, 2025, Engagement: 0, Donor: 0');
   expect(last).toBe('Jan 1, 2026, Engagement: 25, Donor: 0');
+});
+
+test('the graph has every day in order when the clocks and the year change, without Temporal', async () => {
+  // Safari does not have it.
+  vi.stubGlobal('Temporal', undefined);
+  const own = [
+    { day: '2025-12-31', points: 5 },
+    { day: '2026-03-29', points: 10 },
+    { day: '2026-03-30', points: 15 },
+  ];
+  await open('/contacts/anna', undefined, {
+    ...{ ...ofContact, from: '2025-12-30', to: '2026-03-31' },
+    scores: [
+      {
+        ...{ id: 'one', title: 'Engagement', points: 15, level: 'Low', before: 0 },
+        ...{ next: { title: 'Medium', least: 20 }, days: own },
+      },
+    ],
+  });
+  await see(/\+15.* in 90 days/);
+  const graph = page.getByRole('slider', { name: 'The scores of Anna over time' });
+  (graph.element() as HTMLElement).focus();
+  await userEvent.keyboard('{Home}');
+  const read = [graph.element().getAttribute('aria-valuetext')];
+  for (const _ of [...own, 'last']) {
+    await userEvent.keyboard('{ArrowRight}');
+    read.push(graph.element().getAttribute('aria-valuetext'));
+  }
+  expect(read).toEqual([
+    'Dec 30, 2025, Engagement: 0',
+    'Dec 31, 2025, Engagement: 5',
+    'Mar 29, 2026, Engagement: 10',
+    'Mar 30, 2026, Engagement: 15',
+    'Mar 31, 2026, Engagement: 15',
+  ]);
 });
 
 test('a change by hand needs points and a reason', async () => {

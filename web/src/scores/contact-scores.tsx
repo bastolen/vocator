@@ -241,6 +241,9 @@ function Shown({
   );
 }
 
+/** `Date` reads a day without a time as UTC, where every day is as long as the others. */
+const oneDay = 24 * 60 * 60 * 1000;
+
 /** A line for each score. It stays the same until a day on which the score changed. */
 function Graph({
   from,
@@ -251,12 +254,13 @@ function Graph({
   const text = useWords(scoreWords);
   const { date } = useLanguage();
   const shown = useShownTitle();
-  const first = Temporal.PlainDate.from(from);
   // One day alone makes no line, so then it starts a day earlier, with the points from before.
-  const start = from === to ? first.subtract({ days: 1 }) : first;
-  const count = start.until(to, { largestUnit: 'days' }).days + 1;
-  const days = Array.from({ length: count }, (_, at) => start.add({ days: at }).toString());
-  const hasYears = start.year !== Temporal.PlainDate.from(to).year;
+  const start = Date.parse(from) - (from === to ? oneDay : 0);
+  const count = (Date.parse(to) - start) / oneDay + 1;
+  const days = Array.from({ length: count }, (_, at) =>
+    new Date(start + at * oneDay).toISOString().slice(0, 10),
+  );
+  const hasYears = days[0]?.slice(0, 4) !== to.slice(0, 4);
   const changed = new Set(scores.flatMap(({ days }) => days.map(({ day }) => day)));
   // At noon, so no time zone makes it the day before.
   const dayOf = (day: string) =>
