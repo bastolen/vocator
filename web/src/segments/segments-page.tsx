@@ -59,7 +59,7 @@ export function SegmentsPage() {
         {...segments}
         {...(categories.loading && { state: 'loading' })}
         empty={
-          <Empty icon={FunnelSimpleIcon} title={text.none} action={make}>
+          <Empty dot icon={FunnelSimpleIcon} title={text.none} action={make}>
             {text.noneText}
           </Empty>
         }

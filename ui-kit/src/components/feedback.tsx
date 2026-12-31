@@ -7,12 +7,14 @@ import {
   WarningOctagonIcon,
   XIcon,
 } from '@phosphor-icons/react';
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { use, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 
 import { Button } from './actions.tsx';
 import { cx, Glyph, IconTile, type Icon } from './base.tsx';
+import { Dot } from './dot.tsx';
 import { Avatar } from './labels.tsx';
 import { useLanguage, useText } from './language.tsx';
+import { DotContext } from './show-dot.ts';
 import { sure } from './sure.ts';
 import { useNewest } from './use-newest.ts';
 
@@ -58,7 +60,13 @@ export function Notice({ tone = 'info', title, children, action, stacked, icon }
 }
 
 export interface EmptyProps {
+  /** Give one with `dot` too, for who does not want to see Dot. */
   icon?: Icon;
+  /**
+   * Shows Dot in the place of the icon, unless that is off. Only for a list where nothing was made yet,
+   * or with `look` for something that is deleted.
+   */
+  dot?: boolean | 'look';
   title: string;
   /** Says what will be here, or what to do. */
   children?: ReactNode;
@@ -67,13 +75,18 @@ export interface EmptyProps {
 }
 
 /** What a list shows when there is nothing in it. */
-export function Empty({ icon, title, children, action }: EmptyProps) {
+export function Empty({ icon, dot, title, children, action }: EmptyProps) {
+  const showsDot = use(DotContext) && dot;
   return (
     <div className="flex flex-col items-center gap-1 rounded-card bg-surface-tint px-6 py-12 text-center">
-      {icon && (
-        <span className="mb-3">
-          <IconTile icon={icon} size={46} />
-        </span>
+      {showsDot ? (
+        <Dot pose={dot === 'look' ? 'look' : 'call'} className="mb-3 w-[170px]" />
+      ) : (
+        icon && (
+          <span className="mb-3">
+            <IconTile icon={icon} size={46} />
+          </span>
+        )
       )}
       <h2 className="text-subheading font-semibold">{title}</h2>
       {children && (

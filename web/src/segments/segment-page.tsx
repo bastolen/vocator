@@ -61,6 +61,7 @@ function LoadedSegment({ id }: { id: string }) {
     <Page title={isGone ? text.gone : own.segments} back={lastAddress(list)}>
       {isGone ? (
         <Empty
+          dot="look"
           icon={FunnelSimpleIcon}
           title={text.gone}
           action={<Button onClick={() => navigate(lastAddress(list))}>{text.toSegments}</Button>}

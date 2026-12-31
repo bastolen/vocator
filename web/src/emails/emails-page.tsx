@@ -76,7 +76,7 @@ export function EmailsPage() {
         {...emails}
         {...(categories.loading && { state: 'loading' })}
         empty={
-          <Empty icon={EnvelopeSimpleIcon} title={text.noEmails} action={mayEdit && make}>
+          <Empty dot icon={EnvelopeSimpleIcon} title={text.noEmails} action={mayEdit && make}>
             {text.noEmailsText}
           </Empty>
         }

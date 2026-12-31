@@ -44,7 +44,7 @@ export function ScoresPage() {
         {({ scores: rows }) => {
           if (!rows.length) {
             return (
-              <Empty icon={ChartLineUpIcon} title={text.none} action={make}>
+              <Empty dot icon={ChartLineUpIcon} title={text.none} action={make}>
                 {text.noneText}
               </Empty>
             );

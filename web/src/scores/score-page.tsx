@@ -64,6 +64,7 @@ export function ScorePage() {
     return (
       <Page title={text.gone} back={back}>
         <Empty
+          dot="look"
           icon={ChartLineUpIcon}
           title={text.gone}
           action={<Button onClick={() => void navigate(back)}>{text.toScores}</Button>}

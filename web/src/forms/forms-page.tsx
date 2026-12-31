@@ -113,7 +113,7 @@ export function FormsPage() {
         {...forms}
         {...(categories.loading && { state: 'loading' })}
         empty={
-          <Empty icon={ListChecksIcon} title={text.none} action={make}>
+          <Empty dot icon={ListChecksIcon} title={text.none} action={make}>
             {text.noneText}
           </Empty>
         }

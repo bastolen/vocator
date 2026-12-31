@@ -59,7 +59,7 @@ export function CategoriesPage() {
       <Content
         {...categories}
         empty={
-          <Empty icon={FolderSimpleIcon} title={text.none} action={make}>
+          <Empty dot icon={FolderSimpleIcon} title={text.none} action={make}>
             {text.noneText}
           </Empty>
         }

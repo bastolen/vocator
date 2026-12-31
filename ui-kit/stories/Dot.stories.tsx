@@ -9,6 +9,7 @@ import preview from '../.storybook/preview.tsx';
  * - Use Dot where something starts or breaks, never while someone works.
  * - Use Dot at most once on a screen.
  * - Never use Dot on what visitors and contacts see, such as a landing page, a form or an email.
+ * - In a list, use `dot` of `Empty`. People can turn Dot off, and `Empty` then shows the icon.
  * - Leave Dot out where someone may have lost work. Say first what happened to it.
  *
  * The colours follow light, dark and wine by themselves. Where people read from right to left, the
