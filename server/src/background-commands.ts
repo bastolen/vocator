@@ -108,6 +108,11 @@ and opens in emails go after the same number of days as visits.`,
       return true;
     },
   },
+  'bin:clean-up': {
+    more: `It deletes one thing after another, with everything that belongs to it. Contact fields go with
+cleanup:run. What a plugin put in the bin stays while that plugin does not work.`,
+    work: async ({ openApp, signal, log }) => (await openApp()).cleanUpBin(signal, log),
+  },
   'bounce:read': {
     more: `Vocator then stops sending to addresses that do not work. It only looks at emails that came in since the
 last time, and never changes or deletes anything in the mailbox.`,

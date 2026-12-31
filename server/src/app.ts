@@ -1223,6 +1223,8 @@ export async function createApp({
     /** Deletes old visits and anonymous visitors, for the command `visit:clean-up`. */
     cleanUpVisits: async (signal: AbortSignal, log: Pick<Console, 'log'>) =>
       cleanUpVisits(db, await tracking.read(), signal, log),
+    /** Deletes for good what is in the bin for too long, for the command `bin:clean-up`. */
+    cleanUpBin: bin.cleanUp,
     /** Emails about apps that stop soon, for the command `api:app:notify`. */
     tellAboutApps: (signal?: AbortSignal) =>
       tellAboutApps(db, { mail, publicUrl, timeZone: zone }, signal),

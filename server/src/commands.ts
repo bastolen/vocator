@@ -89,6 +89,11 @@ export const commands = [
     },
   },
   {
+    ...{ name: 'bin:clean-up', scheduled: true },
+    description: 'Deletes for good what has been in the bin for 30 days.',
+    descriptions: { nl: 'Verwijdert definitief wat 30 dagen in de prullenbak zit.' },
+  },
+  {
     ...{ name: 'bounce:read', scheduled: true },
     description: 'Reads the mailboxes where emails come back, for mail servers with SMTP.',
     descriptions: { nl: 'Leest de mailboxen waar e-mails terugkomen, voor mailservers met SMTP.' },
