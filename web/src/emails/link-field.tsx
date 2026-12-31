@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useMergeFields } from '@vocator/plugin-kit/screen';
 import { MergeTextField } from '@vocator/ui-kit';
 
+import { PdfChoice } from '../library/pdf-choice.tsx';
 import { PageChoice } from '../pages/page-choice.tsx';
 import { complete, linkOf, partsOfLink } from './link-parts.ts';
 
@@ -19,7 +20,7 @@ export function LinkField({
   value?: string;
   onChange: (link: string) => void;
   onEnter?: () => void;
-  /** For a link that never goes to a landing page, such as the one of a video. */
+  /** For a link that never goes to a landing page or a PDF, such as the one of a video. */
   noPages?: boolean;
 }) {
   const fields = useMergeFields();
@@ -54,6 +55,7 @@ export function LinkField({
     <>
       {field}
       <PageChoice link={value} onChoose={onChange} />
+      <PdfChoice link={value} onChoose={onChange} />
     </>
   );
 }
