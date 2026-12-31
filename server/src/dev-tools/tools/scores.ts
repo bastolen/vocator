@@ -58,6 +58,8 @@ export default {
         { contactId: string; scoreId: string; day: string; points: number }
       >();
       const events = [];
+      // Colleagues take turns.
+      let turn = 0;
       for (const { id: contactId, createdAt } of contacts) {
         for (const { id: scoreId, title, levels } of scores) {
           if (Math.random() < 0.3) {
@@ -75,7 +77,7 @@ export default {
             points += add;
             const on = at.toISOString().slice(0, 10);
             days.set(`${contactId} ${scoreId} ${on}`, { contactId, scoreId, day: on, points });
-            const by = users.length ? pick(users) : undefined;
+            const by = users[turn++ % users.length];
             const why = pick(add > 0 ? reasons : lessReasons);
             const score = { id: scoreId, title };
             const line = { contactId, at, userId: by?.id ?? null, userName: by?.name ?? null };
