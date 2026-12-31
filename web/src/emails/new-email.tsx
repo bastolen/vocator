@@ -2,14 +2,16 @@ import { FileIcon, TrashIcon } from '@phosphor-icons/react';
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 
-import { api, useApi, type ApiError } from '@vocator/plugin-kit/screen';
+import { api, useApi, useUser, type ApiError } from '@vocator/plugin-kit/screen';
 import {
   Button,
   Dialog,
   Field,
   Glyph,
   IconButton,
+  NoAccess,
   Notice,
+  Page,
   PreviewCards,
   SelectField,
   useLanguage,
@@ -19,6 +21,9 @@ import {
 
 import type { Theme } from '../../../server/src/email-style.ts';
 import type { EmailKind } from '../../../server/src/unsubscribing.ts';
+import { lastAddress } from '../list-address.ts';
+import { useCloseOver } from '../over.ts';
+import { useFilledIn } from '../search/filled-in.ts';
 import { themeWords } from '../settings/theme-words.ts';
 import { useTask } from '../use-task.ts';
 import { words } from '../words.ts';
@@ -58,7 +63,8 @@ export function NewEmail({
   const { language } = useLanguage();
   const navigate = useNavigate();
   const found = useApi<Templates>('/themes');
-  const [name, setName] = useState('');
+  const given = useFilledIn('/emails/new');
+  const [name, setName] = useState(given);
   const [kind, setKind] = useState<EmailKind>('marketing');
   const [start, setStart] = useState(empty);
   /** Until someone chooses, it is the theme for new emails. */
@@ -114,7 +120,7 @@ export function NewEmail({
         if (onMade) {
           onMade(id);
         } else {
-          void navigate(`/emails/${id}`);
+          void navigate(`/emails/${id}`, { replace: true });
         }
       } catch (error) {
         // Someone deleted it while this was open.
@@ -235,6 +241,21 @@ export function NewEmail({
       )}
     </>
   );
+}
+
+/** At `/emails/new`. */
+export function NewEmailScreen() {
+  const text = useWords(emailWords);
+  const back = lastAddress('/emails');
+  const close = useCloseOver(back);
+  if (!useUser().may('emails.edit')) {
+    return (
+      <Page title={text.newEmail} back={back}>
+        <NoAccess />
+      </Page>
+    );
+  }
+  return <NewEmail onClose={close} />;
 }
 
 /** The colors that make a theme what it is, so people know it again. */
