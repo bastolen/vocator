@@ -112,7 +112,8 @@ export function libraryRouter({ db, allow, maker }: Options) {
   // The body is the file itself, and its name is in a header.
   router.post('/', editor, fewAtOnce(), readFile, async (request, response) => {
     const body: unknown = request.body;
-    if (!Buffer.isBuffer(body) || !(isPdf(body) || kindOf(body))) {
+    // CodeQL does not know that a buffer is never a list.
+    if (Array.isArray(body) || !Buffer.isBuffer(body) || !(isPdf(body) || kindOf(body))) {
       throw fail(400, 'This is not a JPEG, PNG, GIF, WebP or PDF file.', 'no-library-file');
     }
     if (!isPdf(body) && body.length > pictureLimits.bytes) {
