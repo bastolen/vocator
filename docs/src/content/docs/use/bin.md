@@ -11,7 +11,7 @@ shows only what was deleted from that list.
 
 These go in the bin:
 
-- [emails](emails.md#copy-or-delete), with all their versions and results
+- [emails](emails.md#copy-or-delete), with all their versions, results and [categories](categories.md)
 - [templates](emails.md#templates) that people saved from an email
 - [contact fields](contact-fields.md#delete-a-field), with the values of all contacts. They are also under **Deleted fields**
 - what a [plugin](../plugins/bin.md) puts there

@@ -161,6 +161,7 @@ const loaders: Record<CoreKind, Load> = {
           .whereRef('emailId', '=', 'emails.id')
           .as('version'),
       )
+      .where('emails.deletedAt', 'is', null)
       .$if(Boolean(ids), (query) => query.where('emails.id', 'in', uuids(ids)))
       .execute();
     return rows.map(({ id, name, changedAt, changedBy, ...about }) => ({

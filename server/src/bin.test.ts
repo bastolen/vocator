@@ -37,7 +37,7 @@ beforeEach(async () => {
   sent.length = 0;
   await sql`
     truncate emails, email_templates, bin_items, contacts, contact_fields, forms, broadcasts,
-      campaigns, segments, activity cascade`.execute(db);
+      campaigns, segments, categories, activity cascade`.execute(db);
 });
 afterAll(async () => {
   vocator.stop();
@@ -240,6 +240,38 @@ test('a template gives its name away, and gets a number when it comes back', asy
   expect(await templates()).toEqual(['Newsletter 2', 'newsletter']);
   await remove(`/templates/${id}`);
   expect(await restore('template', id)).toEqual({ name: 'Newsletter 2' });
+});
+
+test('an email keeps its categories in the bin, but does not show in them', async () => {
+  const id = await publishEmail('Invitation');
+  const other = await publishEmail('Other');
+  const category = (await read('/categories', { json: { name: 'Autumn' } })).id;
+  const items = [id, other].map((email) => ({ kind: 'emails', id: email }));
+  await read(`/categories/${category}/items`, { json: { items } });
+  const shown = async () => ({
+    list: (await read('/categories')).map(({ items, all }: Json) => [items, all]),
+    page: (await read(`/categories/${category}`)).groups.flatMap(({ items }: Json) =>
+      items.map(({ name }: Json) => name),
+    ),
+    ofEmails: Object.keys((await read('/categories/kinds/emails')).items).length,
+  });
+  const before = await shown();
+  expect(before).toEqual({ list: [[2, 2]], page: ['Invitation', 'Other'], ofEmails: 2 });
+
+  await remove(`/emails/${id}`);
+  expect(await shown()).toEqual({ list: [[1, 1]], page: ['Other'], ofEmails: 1 });
+  const choices = await read(`/categories/${category}/choices`);
+  expect(JSON.stringify(choices)).not.toContain(id);
+  const again = { json: { items: [{ kind: 'emails', id }] } };
+  expect(await statusOf(`/categories/${category}/items`, again)).toBe(404);
+  await restore('email', id);
+  expect(await shown()).toEqual(before);
+
+  await remove(`/emails/${id}`);
+  await remove(`/bin/email/${id}`);
+  expect(await db.selectFrom('categoryItems').select('itemId').execute()).toEqual([
+    { itemId: other },
+  ]);
 });
 
 test('a pattern that is deleted meanwhile stays in the email that comes back', async () => {

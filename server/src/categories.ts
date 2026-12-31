@@ -7,7 +7,7 @@ import type { Database, PluginContext } from '@vocator/plugin-kit/server';
 import type { Kind as ActivityKind } from './activity.ts';
 import { byPerson, recordBy, type By } from './by.ts';
 import { viewerOf, type CategoryKinds, type FoundItem, type Viewer } from './category-kinds.ts';
-import { coreKinds } from './category-links.ts';
+import { coreKinds, notInBin } from './category-links.ts';
 import { Words } from './email-content.ts';
 import { fail, isTaken } from './errors.ts';
 import { notAllowed } from './permissions.ts';
@@ -52,7 +52,11 @@ export function categoriesRouter({ db, allow, kinds }: Options) {
   router.get('/', allow('categories.view'), async ({ user }, response) => {
     const viewer = viewerOf(user);
     const categories = await readCategories(db).execute();
-    const rows = await db.selectFrom('categoryItems').select(['categoryId', 'kind']).execute();
+    const rows = await db
+      .selectFrom('categoryItems')
+      .select(['categoryId', 'kind'])
+      .where(notInBin)
+      .execute();
     const seen = new Set(kinds.seenBy(viewer).map(({ id }) => id));
     const counted = Map.groupBy(rows, ({ categoryId }) => categoryId);
     response.json(
@@ -88,6 +92,7 @@ export function categoriesRouter({ db, allow, kinds }: Options) {
       .selectFrom('categoryItems')
       .select(['categoryId', 'itemId'])
       .where('kind', '=', id)
+      .where(notInBin)
       .execute();
     const items = Map.groupBy(rows, ({ itemId }) => itemId);
     response.json({
@@ -196,7 +201,12 @@ export async function oneCategory(db: Kysely<Database>, id: string) {
 }
 
 const placesIn = (db: Kysely<Database>, id: string) =>
-  db.selectFrom('categoryItems').select(['kind', 'itemId']).where('categoryId', '=', id).execute();
+  db
+    .selectFrom('categoryItems')
+    .select(['kind', 'itemId'])
+    .where('categoryId', '=', id)
+    .where(notInBin)
+    .execute();
 
 /** A plugin that does not work takes away its own items, and not the whole page. */
 const loadOrSkip = (items: Promise<FoundItem[]>, kind: string) =>

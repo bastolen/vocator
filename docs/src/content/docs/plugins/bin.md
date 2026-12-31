@@ -60,6 +60,8 @@ router.delete('/courses/:id', allow('courses.delete'), async (request, response)
 
 - Use the `db` that you get. It is one transaction with the change of the bin, so an error undoes both.
 - Leave out what is in the bin everywhere in your plugin, such as with `where('deletedAt', 'is', null)`.
+- If the item can be in a [category](categories.md), use the same key for both kinds. Leave it out in `load` while it is in the bin, and
+  call `forgetCategoryItem` in `erase`, not before. Then it is in its categories again after restoring.
 - When the permission goes [as far as someone's own work](permissions.md), give `ownerId` to `moveToBin`. Then people only
   see their own in the bin.
 - `restore` can return another name, such as `{ name: 'Pottery 2' }` when the old one was taken in the meantime.
