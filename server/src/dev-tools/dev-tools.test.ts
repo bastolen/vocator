@@ -1,7 +1,9 @@
 import { execFile } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync, readFileSync } from 'node:fs';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { request as ask } from 'node:http';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 
@@ -25,6 +27,9 @@ const options = {
   ...{ database: 'vocator', inbox: 'http://localhost:4103' },
 };
 
+const folder = await mkdtemp(join(tmpdir(), 'vocator-dev-tools-'));
+process.env.FILES_DIR = folder;
+
 let stop: () => void;
 beforeAll(async () => {
   const app = await createApp({
@@ -46,6 +51,7 @@ beforeAll(async () => {
 afterAll(async () => {
   stop();
   await drop();
+  await rm(folder, { recursive: true });
 });
 
 const addUser = (name: string, email: string, admin: boolean) =>
@@ -130,6 +136,7 @@ test('every tool adds what someone asks for, and leaves the rest alone', async (
   expect(tools.map(({ key }: { key: string }) => key)).toEqual([
     ...['contacts', 'contact-fields', 'visitors', 'scores', 'emails', 'patterns'],
     ...[
+      'files',
       'forms',
       'form-entries',
       'pages',
@@ -164,6 +171,7 @@ test('every tool adds what someone asks for, and leaves the rest alone', async (
     const after = await counts();
     expect(after).toEqual(before.map((n, at) => (at === tables[key] ? n + 307 : n)));
   }
+  expect(await db.selectFrom('mediaFiles').select('id').execute()).toHaveLength(307);
   const entries = await db.selectFrom('formEntries').select(['spam', 'contactId']).execute();
   expect(entries).toHaveLength(307);
   // As in Vocator itself, what looks like spam belongs to nobody.
