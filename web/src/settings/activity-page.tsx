@@ -372,6 +372,7 @@ function useLines(about: About) {
       .filter(
         ([key]) => !(/^contact\.(deleted|imported|exported)$/.test(kind) && key === 'contacts'),
       )
+      .filter(([key]) => !(kind.startsWith('bin.') && key !== 'name'))
       // The sentence starts with the app that did it.
       .filter(([key]) => key !== 'app')
       .filter(() => !kind.startsWith('test-mode.'))

@@ -87,6 +87,7 @@ import { linkFixes } from './0088-link-fixes.ts';
 import { liveLinkFixes } from './0089-live-link-fixes.ts';
 import { testMode } from './0090-test-mode.ts';
 import { categories } from './0091-categories.ts';
+import { bin } from './0092-bin.ts';
 
 /**
  * Every change to the database tables, in order. Vocator runs the new ones when it starts, so
@@ -180,4 +181,5 @@ export const migrations: Migrations = {
   '0089-live-link-fixes': liveLinkFixes,
   '0090-test-mode': testMode,
   '0091-categories': categories,
+  '0092-bin': bin,
 };

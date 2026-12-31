@@ -41,6 +41,7 @@ import { openAllowedHosts } from './allowed-hosts.ts';
 import { tellAboutApps } from './app-notices.ts';
 import { appsRouter } from './apps.ts';
 import { createAuth } from './auth.ts';
+import { createBin } from './bin.ts';
 import { createMailboxes } from './bounce-mailbox.ts';
 import { createBounces } from './bounces.ts';
 import { createBroadcasts } from './broadcasts.ts';
@@ -574,6 +575,8 @@ export async function createApp({
   // Plugins start later, and add their kinds then.
   const categoryKinds = createCategoryKinds();
   api.use('/categories', categoriesRouter({ db, allow, kinds: categoryKinds }));
+  const bin = createBin({ db, allow });
+  api.use('/bin', bin.router);
   api.use('/pictures', picturesRouter({ db, allow }));
   api.use('/themes', themesRouter({ db, allow, plugins: installed }));
   api.use('/templates', templatesRouter({ db, allow, maker }));

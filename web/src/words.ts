@@ -84,6 +84,7 @@ const en = {
   errors: {
     offline: 'Vocator cannot be reached. Check your connection and try again.',
     'switched-off': 'Your account is switched off. Ask an administrator.',
+    'not-in-bin': 'This is not in the bin any more. Reload the page to see what is.',
     'not-allowed': 'Your role does not allow this.',
     'no-field': 'This field does not exist any more.',
     'contact-no-email': 'This contact has no email address.',
@@ -1091,6 +1092,7 @@ const nl: typeof en = {
   errors: {
     offline: 'Vocator is niet bereikbaar. Controleer je verbinding en probeer het opnieuw.',
     'switched-off': 'Je account is uitgeschakeld. Vraag een beheerder om hulp.',
+    'not-in-bin': 'Dit staat niet meer in de prullenbak. Laad de pagina opnieuw.',
     'not-allowed': 'Dit mag niet met jouw rol.',
     'no-field': 'Dit veld bestaat niet meer.',
     'contact-no-email': 'Dit contact heeft geen e-mailadres.',

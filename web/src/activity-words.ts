@@ -2,6 +2,7 @@ import { plural } from '@vocator/ui-kit';
 
 import type { Kind } from '../../server/src/activity.ts';
 import type { OpensWay } from '../../server/src/email-following.ts';
+import { countKinds, theKind } from './bin/words.ts';
 
 interface KindWords {
   /** In the filter. */
@@ -118,6 +119,7 @@ const en = {
     field: 'Contact fields',
     segment: 'Segments',
     category: 'Categories',
+    bin: 'Bin',
     app: 'API',
     plugin: 'Plugins',
   } as Record<string, string>,
@@ -904,6 +906,20 @@ const en = {
       label: 'Items removed from a category',
       sentence: (who, what) => `${who} removed items from the category ${what}`,
     },
+    'bin.restored': {
+      label: 'Restored from the bin',
+      sentence: (who, what, details) =>
+        `${who} restored ${theKind('en', details)} ${what} from the bin`,
+    },
+    'bin.erased': {
+      label: 'Deleted for good',
+      sentence: (who, what, details) => `${who} deleted ${theKind('en', details)} ${what} for good`,
+    },
+    'bin.cleaned': {
+      label: 'Bin cleaned up',
+      sentence: (_who, _what, { counts }) =>
+        `Deleted for good after 30 days in the bin: ${countKinds('en', counts)}`,
+    },
     'app.made': {
       label: 'App made',
       sentence: (who, what) => `${who} made the app ${what} for the API`,
@@ -1035,6 +1051,7 @@ const nl: typeof en = {
     field: 'Contactvelden',
     segment: 'Segmenten',
     category: 'Categorieën',
+    bin: 'Prullenbak',
     app: 'API',
     plugin: 'Plugins',
   },
@@ -1845,6 +1862,21 @@ const nl: typeof en = {
     'category.removed': {
       label: 'Items uit een categorie gehaald',
       sentence: (who, what) => `${who} heeft items uit de categorie ${what} gehaald`,
+    },
+    'bin.restored': {
+      label: 'Teruggezet uit de prullenbak',
+      sentence: (who, what, details) =>
+        `${who} heeft ${theKind('nl', details)} ${what} teruggezet uit de prullenbak`,
+    },
+    'bin.erased': {
+      label: 'Definitief verwijderd',
+      sentence: (who, what, details) =>
+        `${who} heeft ${theKind('nl', details)} ${what} definitief verwijderd`,
+    },
+    'bin.cleaned': {
+      label: 'Prullenbak opgeruimd',
+      sentence: (_who, _what, { counts }) =>
+        `Definitief verwijderd na 30 dagen in de prullenbak: ${countKinds('nl', counts)}`,
     },
     'app.made': {
       label: 'App gemaakt',
