@@ -21,6 +21,8 @@ const en = {
 
   // A contact
   newContact: 'New contact',
+  /** The same on a narrow phone, next to the title. */
+  newShort: 'New',
   editContact: 'Edit contact',
   add: 'Add contact',
   addedNow: (name: string) => `${name} is added`,
@@ -103,6 +105,7 @@ const nl: typeof en = {
   noActivity: 'Nog geen activiteit',
 
   newContact: 'Nieuw contact',
+  newShort: 'Nieuw',
   editContact: 'Contact bewerken',
   add: 'Contact toevoegen',
   addedNow: (name) => `${name} is toegevoegd`,

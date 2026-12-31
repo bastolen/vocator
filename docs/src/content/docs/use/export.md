@@ -10,8 +10,9 @@ You can download [contacts](contacts.md) as a CSV file, which every spreadsheet 
 
 ## Choose who is in it
 
-- **The list**: choose **Export** above the list of contacts. The file has everyone in the list, so also who is on the
-  other pages. With a [filter](contacts.md#filter) or a search, that is everyone who matches.
+- **The list**: open the menu with the three dots above the list of contacts, and choose **Export**. The file has
+  everyone in the list, so also who is on the other pages. With a [filter](contacts.md#filter) or a search, that is
+  everyone who matches.
 - **Some contacts**: select them in the list, and choose **Export** at the bottom.
 - **A segment**: open the [segment](segments.md), and choose **Export** under **People**. It has the people who were in
   it after its last update.
