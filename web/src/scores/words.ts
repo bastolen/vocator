@@ -43,7 +43,10 @@ const en = {
   moveText: 'Their points stay the same. The timeline of each of them says so.',
   deleteScore: 'Delete score',
   deleteText:
-    'Everyone loses their points in this score, and its line in the graph. This cannot be undone. Their timelines still say what changed.',
+    'Everyone loses their points in this score, and its line in the graph. Its rules go too. This cannot be undone. Their timelines still say what changed.',
+
+  deleteUses: (names: string) =>
+    `Still changed by: ${names}. A campaign waits at that step until you change it.`,
 
   // On the page of a contact.
   period: 'Period',
@@ -85,6 +88,100 @@ const en = {
   leaveOutText:
     'For someone who does not want to have scores. Vocator deletes the points, the graph and what the timeline says about scores, and gives no new points. This cannot be undone.',
   letInTitle: 'Has scores again, from zero',
+  noScoresText: 'Make a score first, under Contacts.',
+  chooseScore: 'Choose a score',
+  scoreMissing: 'Choose a score.',
+  pointsMissing: 'Fill in a whole number from 1.',
+  goneScore: 'A deleted score',
+  changeNumber: (place: string) => `Change ${place}`,
+  removeChange: (score: string) => `Remove ${score}`,
+  otherScore: 'Change another score',
+
+  // The rules of a score
+  rules: 'Rules',
+  rulesText: 'Changes count from now on. Scores that people already have stay the same.',
+  addRule: 'Add a rule',
+  editRule: 'Edit rule',
+  removeRule: 'Remove rule',
+  options: 'Options',
+  noRules: 'No rules yet',
+  noRulesText: 'A rule gives points by itself, such as 5 points for a click in an email.',
+  when: 'When someone',
+  often: 'How often',
+  oftens: { every: 'Every time', day: 'Once a day', once: 'Only once' },
+  oftenHint: 'For the same contact.',
+  oftenOf: (rule: string) => `How often: ${rule}`,
+  pointsOf: (rule: string) => `Points: ${rule}`,
+  pointsHint: 'Such as 5, or -10 to take points away.',
+  badRulePoints: 'Fill in a whole number, but not 0.',
+  chooseRule: 'Choose what someone does',
+  ruleMissing: 'Choose what someone does.',
+  useRule: 'Use rule',
+  /** What a rule can be about, for the list. */
+  ruleKinds: {
+    'email:opened': 'Opens an email',
+    'email:clicked': 'Clicks in an email',
+    'visit:page': 'Visits a page',
+    'visit:event': 'Does an event on the website',
+    'form:sent': 'Sends any form',
+    unsubscribed: 'Unsubscribes',
+  } as Record<string, string>,
+  /** One rule as a sentence that goes on from "When someone". */
+  says: {
+    opens: (email: string) => `Opens ${email}`,
+    clicks: (email: string) => `Clicks in ${email}`,
+    clicksLink: (email: string, link: string) => `Clicks in ${email}, on ${link}`,
+    visits: (page: string) => `Visits ${page}`,
+    does: (event: string) => `Does ${event}`,
+    doesWith: (event: string, value: string) => `Does ${event}, with ${value}`,
+    anyEmail: 'any email',
+    whole: { marketing: 'any marketing email', service: 'any service email' } as Record<
+      string,
+      string
+    >,
+    anyPage: 'any page',
+    anyEvent: 'any event on the website',
+    page: { any: 'the page', starts: 'a page that starts with', contains: 'a page that contains' },
+    link: { any: 'the link', starts: 'a link that starts with', contains: 'a link that contains' },
+    event: {
+      any: 'the event',
+      starts: 'an event that starts with',
+      contains: 'an event that contains',
+    },
+    value: {
+      any: 'the value',
+      starts: 'a value that starts with',
+      contains: 'a value that contains',
+    },
+    unknown: 'something that was deleted',
+  },
+  goneRule: 'Something of a plugin that is not there',
+  closedRule: 'You may not see which emails.',
+  visitsNote: 'Only counts for people who agreed to being followed.',
+  opensNote:
+    'Some inboxes open every email by themselves, also when nobody reads it. A click says more.',
+  opensOff:
+    'This rule gives no points now. Vocator only counts how many people open emails, and not who. Choose “Per person” in the settings of emails to use this rule.',
+  opensOffFor: 'Vocator does not see who opens these emails, so they give no points:',
+  opensOffSome: 'Only emails that count opens per person give points.',
+  manyRules: 'A score can have 100 rules.',
+
+  // What else changes a score, and the points of a form
+  also: 'Also changed by',
+  alsoText: 'You set these points in the form or campaign itself.',
+  alsoNone: 'No published form and no live campaign changes this score.',
+  alsoHidden: (count: number, shown: string) =>
+    plural('en', count, {
+      one: 'one more that you may not see',
+      other: `${shown} more that you may not see`,
+    }),
+  andMore: (more: string) => `And ${more}.`,
+  where: 'Where',
+  places: { form: 'Form', campaign: 'Campaign' },
+  formPoints: 'Points',
+  bothPoints: 'People get both.',
+  ownPoints: 'From this form',
+  everyForm: 'From a rule for every form',
 };
 
 const nl: typeof en = {
@@ -127,7 +224,10 @@ const nl: typeof en = {
   moveText: 'Hun punten blijven gelijk. Het komt in de tijdlijn van elk van hen.',
   deleteScore: 'Score verwijderen',
   deleteText:
-    'Iedereen verliest de punten in deze score, en de lijn in de grafiek. Dit kan niet ongedaan worden gemaakt. In hun tijdlijn blijft staan wat er veranderde.',
+    'Iedereen verliest de punten in deze score, en de lijn in de grafiek. De regels verdwijnen ook. Dit kan niet ongedaan worden gemaakt. In hun tijdlijn blijft staan wat er veranderde.',
+
+  deleteUses: (names) =>
+    `Wordt nog gewijzigd door: ${names}. Een campagne wacht bij die stap tot je die wijzigt.`,
 
   period: 'Periode',
   periods: {
@@ -168,6 +268,93 @@ const nl: typeof en = {
   leaveOutText:
     'Voor iemand die geen scores wil hebben. Vocator verwijdert de punten, de grafiek en wat de tijdlijn over scores zegt, en geeft geen nieuwe punten. Dit kan niet ongedaan worden gemaakt.',
   letInTitle: 'Heeft weer scores, vanaf nul',
+  noScoresText: 'Maak eerst een score, bij Contacten.',
+  chooseScore: 'Kies een score',
+  scoreMissing: 'Kies een score.',
+  pointsMissing: 'Vul een heel getal vanaf 1 in.',
+  goneScore: 'Een verwijderde score',
+  changeNumber: (place) => `Wijziging ${place}`,
+  removeChange: (score) => `${score} verwijderen`,
+  otherScore: 'Nog een score wijzigen',
+
+  rules: 'Regels',
+  rulesText: 'Wijzigingen tellen vanaf nu. Scores die mensen al hebben, blijven gelijk.',
+  addRule: 'Regel toevoegen',
+  editRule: 'Regel bewerken',
+  removeRule: 'Regel verwijderen',
+  options: 'Opties',
+  noRules: 'Nog geen regels',
+  noRulesText: 'Een regel geeft vanzelf punten, zoals 5 punten voor een klik in een e-mail.',
+  when: 'Wanneer iemand',
+  often: 'Hoe vaak',
+  oftens: { every: 'Elke keer', day: 'Eén keer per dag', once: 'Maar één keer' },
+  oftenHint: 'Voor hetzelfde contact.',
+  oftenOf: (rule) => `Hoe vaak: ${rule}`,
+  pointsOf: (rule) => `Punten: ${rule}`,
+  pointsHint: 'Zoals 5, of -10 om punten eraf te halen.',
+  badRulePoints: 'Vul een heel getal in, maar geen 0.',
+  chooseRule: 'Kies wat iemand doet',
+  ruleMissing: 'Kies wat iemand doet.',
+  useRule: 'Regel gebruiken',
+  ruleKinds: {
+    'email:opened': 'Een e-mail opent',
+    'email:clicked': 'In een e-mail klikt',
+    'visit:page': 'Een pagina bezoekt',
+    'visit:event': 'Een gebeurtenis op de website veroorzaakt',
+    'form:sent': 'Een formulier verstuurt',
+    unsubscribed: 'Zich uitschrijft',
+  },
+  says: {
+    opens: (email) => `${email} opent`,
+    clicks: (email) => `In ${email} klikt`,
+    clicksLink: (email, link) => `In ${email} klikt, op ${link}`,
+    visits: (page) => `${page} bezoekt`,
+    does: (event) => `${event} veroorzaakt`,
+    doesWith: (event, value) => `${event} veroorzaakt, met ${value}`,
+    anyEmail: 'een e-mail',
+    whole: { marketing: 'een marketingmail', service: 'een servicemail' },
+    anyPage: 'een pagina',
+    anyEvent: 'een gebeurtenis op de website',
+    page: { any: 'de pagina', starts: 'een pagina die begint met', contains: 'een pagina met' },
+    link: { any: 'de link', starts: 'een link die begint met', contains: 'een link met' },
+    event: {
+      any: 'de gebeurtenis',
+      starts: 'een gebeurtenis die begint met',
+      contains: 'een gebeurtenis met',
+    },
+    value: {
+      any: 'de waarde',
+      starts: 'een waarde die begint met',
+      contains: 'een waarde met',
+    },
+    unknown: 'iets dat is verwijderd',
+  },
+  goneRule: 'Iets van een plugin die er niet is',
+  closedRule: 'Je mag niet zien welke e-mails.',
+  visitsNote: 'Telt alleen voor mensen die akkoord zijn met volgen.',
+  opensNote:
+    'Sommige inboxen openen elke e-mail vanzelf, ook als niemand die leest. Een klik zegt meer.',
+  opensOff:
+    'Deze regel geeft nu geen punten. Vocator telt alleen hoeveel mensen e-mails openen, en niet wie. Kies “Per persoon” in de instellingen van e-mails om deze regel te gebruiken.',
+  opensOffFor: 'Vocator ziet niet wie deze e-mails opent, dus ze geven geen punten:',
+  opensOffSome: 'Alleen e-mails die openen per persoon tellen, geven punten.',
+  manyRules: 'Een score kan 100 regels hebben.',
+
+  also: 'Ook gewijzigd door',
+  alsoText: 'Deze punten stel je in bij het formulier of de campagne zelf.',
+  alsoNone: 'Geen gepubliceerd formulier en geen live campagne wijzigt deze score.',
+  alsoHidden: (count, shown) =>
+    plural('nl', count, {
+      one: 'nog één die je niet mag zien',
+      other: `nog ${shown} die je niet mag zien`,
+    }),
+  andMore: (more) => `En ${more}.`,
+  where: 'Waar',
+  places: { form: 'Formulier', campaign: 'Campagne' },
+  formPoints: 'Punten',
+  bothPoints: 'Mensen krijgen beide.',
+  ownPoints: 'Van dit formulier',
+  everyForm: 'Van een regel voor elk formulier',
 };
 
 export const scoreWords = { en, nl };

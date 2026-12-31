@@ -132,6 +132,7 @@ export interface CampaignChoices {
   users: { id: string; name: string }[];
   /** Only for who may see contacts. */
   tags: string[];
+  scores: { id: string; name: string }[];
   /** What plugins add. */
   starts: (PluginStart & { subjects: Subject[] })[];
   /** Of the campaign that someone has open, when another system starts it. The editor asks for it. */
@@ -285,9 +286,12 @@ export function campaignsRouter({
           .execute()
       : [];
     const broken = new Set((await brokenSegments(db, rules)).map(({ id }) => id));
+    const scores = user.may('scores.view')
+      ? await db.selectFrom('scores').select(['id', 'title as name']).orderBy('id').execute()
+      : [];
     const choices: CampaignChoices = {
       segments: segments.map((segment) => ({ ...segment, broken: broken.has(segment.id) })),
-      ...{ campaigns, users, tags: tags.map(({ name }) => name) },
+      ...{ scores, campaigns, users, tags: tags.map(({ name }) => name) },
       starts: [...starts.values()].map((start) => ({
         ...start,
         subjects: givenSubjects(start),

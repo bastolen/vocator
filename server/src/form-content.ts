@@ -9,6 +9,7 @@ import {
   type Option,
 } from './field-types.ts';
 import { allRules, mostRules, Rules } from './rules.ts';
+import { ScoreChanges } from './score-changes.ts';
 import { sure } from './sure.ts';
 
 /**
@@ -200,6 +201,7 @@ const Action = z.discriminatedUnion('type', [
     /** The language of the email. */
     language: z.enum(['en', 'nl']),
   }),
+  z.object({ id, type: z.literal('score'), changes: ScoreChanges }),
   /** An email from the editor to the address that someone filled in. */
   z.object({ id, type: z.literal('person'), email: z.uuid().optional() }),
   z.object({

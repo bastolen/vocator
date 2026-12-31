@@ -1,5 +1,6 @@
 import {
   ArrowBendUpLeftIcon,
+  ChartLineUpIcon,
   DotsThreeIcon,
   EnvelopeSimpleIcon,
   FunnelSimpleIcon,
@@ -26,11 +27,15 @@ import {
   TagField,
   useLanguage,
   useWords,
+  type Icon,
 } from '@vocator/ui-kit';
 
 import { aboutOf, mostActions, type FormAction } from '../../../server/src/form-content.ts';
+import { isFinished } from '../../../server/src/score-changes.ts';
 import { newId } from '../emails/draft.ts';
 import { useFormActionKinds } from '../plugin-parts.tsx';
+import { newChange, ScoreChangeFields } from '../scores/change-fields.tsx';
+import { sayChanges, type Score } from '../scores/use-scores.ts';
 import { sure } from '../sure.ts';
 import { words } from '../words.ts';
 import { actionWords } from './action-words.ts';
@@ -46,16 +51,28 @@ export interface ActionChoices {
   colleagues: Named[];
   /** Only the published ones, and none for who may not send. */
   emails: Named[];
+  /** None for who may not see scores. */
+  scores: Named[];
 }
 
 const icons = {
-  ...{ tags: TagIcon, segment: FunnelSimpleIcon },
+  ...{ tags: TagIcon, segment: FunnelSimpleIcon, score: ChartLineUpIcon },
   ...{ colleague: EnvelopeSimpleIcon, person: ArrowBendUpLeftIcon, plugin: PuzzlePieceIcon },
 };
 const isolate = (name: string) => `\u2068${name}\u2069`;
 
-/** Says what an action does. `about` is the name of its segment, colleague or email, when that is known. */
-export function useDescribeAction() {
+/**
+ * Says what an action does. `about` is the name of its segment, colleague or email, when that is known.
+ * Give it all actions, because it asks for the names of scores when one of them changes a score.
+ */
+export function useDescribeAction(
+  actions: FormAction[],
+): (action: FormAction, about?: string | null) => { icon: Icon; title: string; detail?: string } {
+  const said = useLanguage();
+  const maySee = useUser().may('scores.view');
+  const hasScore = maySee && actions.some(({ type }) => type === 'score');
+  const { data: known } = useApi<{ scores: Score[] }>(hasScore ? '/scores' : undefined);
+  const scores = (known?.scores ?? []).map(({ id, title }) => ({ id, name: title }));
   const text = useWords(actionWords);
   const { fromPlugin } = useWords(words);
   const kinds = useFormActionKinds();
@@ -87,6 +104,9 @@ export function useDescribeAction() {
     if (action.type === 'person') {
       return { icon, title: text.reply(about ? isolate(about) : text.anEmail) };
     }
+    if (action.type === 'score') {
+      return { icon, title: text.kinds.score, detail: sayChanges(action.changes, scores, said) };
+    }
     // The plugin can be gone, so the action also knows its name itself.
     const kind = kinds.find(({ plugin, key }) => plugin === action.plugin && key === action.action);
     return {
@@ -99,7 +119,7 @@ export function useDescribeAction() {
 /** The same for someone who may only look, and who gets no names of what they are about. */
 export function ReadActions({ actions }: { actions: FormAction[] }) {
   const text = useWords(actionWords);
-  const describe = useDescribeAction();
+  const describe = useDescribeAction(actions);
   if (!actions.length) {
     return <p className="text-text-muted">{text.none}</p>;
   }
@@ -152,7 +172,7 @@ export function FormActions({ actions, errorOf, onChange }: Props) {
   const text = useWords(actionWords);
   const { fromPlugin } = useWords(words);
   const { language } = useLanguage();
-  const describe = useDescribeAction();
+  const describe = useDescribeAction(actions);
   const kinds = useFormActionKinds();
   const { data: choices } = useApi<ActionChoices>('/forms/action-choices');
   const [open, setOpen] = useState<FormAction>();
@@ -217,7 +237,7 @@ export function FormActions({ actions, errorOf, onChange }: Props) {
         <Menu
           items={[
             ...simple
-              .filter((type) => type !== 'person' || may('emails.send'))
+              .filter((type) => !needs[type] || may(needs[type]))
               .map((type) => ({
                 ...{ label: text.kinds[type], icon: icons[type] },
                 onSelect: () => setOpen(newAction(type, language === 'nl' ? 'nl' : 'en')),
@@ -262,7 +282,10 @@ export function FormActions({ actions, errorOf, onChange }: Props) {
 }
 
 /** The kinds of Vocator itself, in the order of the menu. */
-const simple = ['tags', 'segment', 'colleague', 'person'] as const;
+const simple = ['tags', 'segment', 'score', 'colleague', 'person'] as const;
+const needs: Partial<Record<(typeof simple)[number], string>> = {
+  ...{ score: 'scores.view', person: 'emails.send' },
+};
 
 function newAction(type: (typeof simple)[number], language: 'en' | 'nl'): FormAction {
   const id = newId();
@@ -271,6 +294,9 @@ function newAction(type: (typeof simple)[number], language: 'en' | 'nl'): FormAc
   }
   if (type === 'segment') {
     return { id, type, way: 'in' };
+  }
+  if (type === 'score') {
+    return { id, type, changes: [newChange()] };
   }
   if (type === 'person') {
     return { id, type };
@@ -281,7 +307,7 @@ function newAction(type: (typeof simple)[number], language: 'en' | 'nl'): FormAc
 /** The dialog for one action of a form, with the fields for its kind. */
 function EditAction({
   action: first,
-  choices = { segments: [], tags: [], colleagues: [], emails: [] },
+  choices = { segments: [], tags: [], colleagues: [], emails: [], scores: [] },
   onSave,
   onClose,
 }: {
@@ -308,7 +334,11 @@ function EditAction({
           ? !action.user
           : action.type === 'person'
             ? !action.email
-            : !!kind?.fields.some(({ key, required }) => required && !action.settings[key]?.trim());
+            : action.type === 'score'
+              ? !isFinished(action.changes)
+              : !!kind?.fields.some(
+                  ({ key, required }) => required && !action.settings[key]?.trim(),
+                );
   const needed = (isEmpty: boolean) => (tried && isEmpty ? text.needed : undefined);
   const select = (names: Named[]) => names.map(({ id, name }) => ({ value: id, label: name }));
 
@@ -355,6 +385,15 @@ function EditAction({
           <Notice title={text.noSegments} />
         )}
       </>
+    );
+  } else if (action.type === 'score') {
+    fields = (
+      <ScoreChangeFields
+        changes={action.changes}
+        scores={choices.scores}
+        isWrong={tried}
+        onChange={(changes) => setAction({ ...action, changes })}
+      />
     );
   } else if (action.type === 'colleague') {
     fields = (
@@ -407,8 +446,14 @@ function EditAction({
   }
   const hasNothing =
     (action.type === 'segment' && !choices.segments.length) ||
-    (action.type === 'person' && !choices.emails.length);
-  const needsContact = action.type === 'plugin' ? kind?.needsContact : action.type === 'segment';
+    (action.type === 'person' && !choices.emails.length) ||
+    (action.type === 'score' &&
+      !choices.scores.length &&
+      !action.changes.some(({ score }) => score));
+  const needsContact =
+    action.type === 'plugin'
+      ? kind?.needsContact
+      : action.type === 'segment' || action.type === 'score';
 
   return (
     <Dialog

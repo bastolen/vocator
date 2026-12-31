@@ -1,4 +1,5 @@
 import {
+  ChartLineUpIcon,
   EnvelopeSimpleOpenIcon,
   PlugsConnectedIcon,
   FlowArrowIcon,
@@ -22,12 +23,15 @@ import type {
   NoteSettings,
   OtherSettings,
   OwnerSettings,
+  ScoreSettings,
   SegmentSettings,
   SubscriptionSettings,
   SystemSettings,
   TagsSettings,
 } from '../../../server/src/campaign-content.ts';
+import { isFinished } from '../../../server/src/score-changes.ts';
 import { actionWords as formWords } from '../forms/action-words.ts';
+import { sayChanges } from '../scores/use-scores.ts';
 import { sure } from '../sure.ts';
 import {
   ChangeFields,
@@ -36,6 +40,7 @@ import {
   LeaveFields,
   NoteFields,
   OwnerFields,
+  ScoreFields,
   SegmentFields,
   StartFields,
   SubscriptionFields,
@@ -118,6 +123,13 @@ const segment: Screen<SegmentSettings> = {
   Settings: SegmentFields,
 };
 
+const score: Screen<ScoreSettings> = {
+  icon: ChartLineUpIcon,
+  start: { changes: [] },
+  title: ({ changes }, { scores, ...said }) => sayChanges(changes, scores, said),
+  Settings: ScoreFields,
+};
+
 const subscription: Screen<SubscriptionSettings> = {
   icon: UserMinusIcon,
   start: { way: 'unsubscribed' },
@@ -190,6 +202,7 @@ export const actionSteps = (language: string) =>
     ['tags', tags, 'contacts.edit'],
     ['owner', owner, 'contacts.edit'],
     ['segment', segment, 'segments.edit'],
+    ['score', score, 'contacts.edit'],
     ['subscription', subscription, 'contacts.edit'],
     ['note', note, 'contacts.edit'],
     ['start', start],
@@ -216,6 +229,8 @@ export function isChosen({ type, settings }: Pick<CampaignStep, 'type' | 'settin
       );
     case 'owner':
       return (settings as unknown as OwnerSettings).users.length > 0;
+    case 'score':
+      return isFinished((settings as unknown as ScoreSettings).changes);
     case 'segment':
       return Boolean(settings.segment);
     case 'colleague':
