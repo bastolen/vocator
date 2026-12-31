@@ -13,6 +13,7 @@ import { mailProvider } from './mail-provider.ts';
 import { addPlannedLines } from './planned.ts';
 import { addRoutes, type Give } from './routes.ts';
 import { addPoints, levelOf, log, migrations, pointsOf, readSettings } from './store.ts';
+import { addThings } from './things.ts';
 import { addVisits } from './visits.ts';
 
 /**
@@ -54,6 +55,7 @@ const plugin: ServerPlugin = async (vocator) => {
   addForContacts(vocator);
   addVisits(vocator);
   addPlannedLines(vocator);
+  addThings(vocator);
   await addContactFields(vocator);
 
   vocator.addContactAction('points', async (db, { contactIds, userId }) => {

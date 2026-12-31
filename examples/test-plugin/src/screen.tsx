@@ -17,6 +17,7 @@ import {
 } from '@vocator/ui-kit';
 
 import './screen.css';
+import { Things } from './things-screen.tsx';
 import { words } from './words.ts';
 
 export { campaignSteps } from './campaign-looks.tsx';
@@ -36,6 +37,8 @@ export default function TestScreen() {
       return <Log />;
     case 'mail':
       return <Mail />;
+    case 'things':
+      return <Things />;
     default:
       return <Start />;
   }

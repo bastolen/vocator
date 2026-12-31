@@ -165,12 +165,16 @@ test.each([
   ['server', 'AttentionRow'],
   ['server', 'PlannedLine'],
   ['server', 'PlannedSource'],
+  ['server', 'CategoryKind'],
+  ['server', 'CategoryItem'],
   ['server', 'ApiRequest'],
   ['server', 'SetupStep'],
   ['server', 'ServerCheckLine'],
   ['server', 'FixedLink'],
   ['server', 'ContactVisit'],
   ['server', 'NewContactVisit'],
+  ['screen', 'CategoryFieldProps'],
+  ['screen', 'CategoryFilter'],
   ['screen', 'EmailBlockScreen'],
   ['screen', 'FormQuestionScreen'],
   ['screen', 'CampaignStepScreen'],
@@ -276,6 +280,27 @@ test('its choice in the menu of the planned line ends the points', async () => {
   await own(`/contacts/${id}/points`, undefined, 'DELETE');
   expect(await read(`/contacts/${id}/planned`)).toEqual([]);
   expect((await eventsOf(id)).map(({ kind }) => kind)).toContain('test-plugin:ended');
+});
+
+test('its items go in categories, and a copy too', async () => {
+  const { id: category } = await read('/categories', { json: { name: 'Open day' } });
+  const kind = 'test-plugin:things';
+  const { id } = await own('/things', { name: 'Poster' });
+  await read(`/categories/${category}/items`, { json: { items: [{ kind, id }] } });
+  const itemsOf = async (): Promise<Json[]> =>
+    (await read(`/categories/${category}`)).groups.flatMap(({ items }: Json) => items);
+  expect((await read(`/categories/${category}`)).groups).toMatchObject([
+    { kind, plugin: { title: 'Test items', icon: 'file' }, mayEdit: true },
+  ]);
+  expect(await itemsOf()).toMatchObject([{ id, name: 'Poster', detail: 'From the test plugin' }]);
+
+  const copy = await own(`/things/${id}/copy`, {});
+  expect((await itemsOf()).map(({ id }) => id).toSorted()).toEqual([id, copy.id].toSorted());
+  await own(`/things/${id}`, undefined, 'DELETE');
+  expect((await itemsOf()).map(({ id }) => id)).toEqual([copy.id]);
+  expect(await read(`/categories/kinds/${kind}`)).toMatchObject({
+    items: { [copy.id]: [category] },
+  });
 });
 
 test('it saves, changes and merges contacts', async () => {
