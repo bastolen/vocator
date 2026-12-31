@@ -27,6 +27,10 @@ const redirects: Plugin = {
         if (request.url?.startsWith('/r/')) {
           return next();
         }
+        // A picture or PDF is not text.
+        if (request.url?.startsWith('/media/')) {
+          return next();
+        }
         const ask = (method: string) =>
           fetch(server + request.url, {
             method,
