@@ -9,6 +9,7 @@ import { fail } from './errors.ts';
 import { hasReached } from './guards.ts';
 import { createUser, notAllowed } from './permissions.ts';
 import { sure } from './sure.ts';
+import { rejectAfter } from './within.ts';
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
@@ -362,16 +363,6 @@ function combine(answers: DashboardAnswer<AttentionRow[]>[]): DashboardAnswer<At
     old: answers.some(({ old }) => old),
     failed: answers.some(({ failed }) => failed),
   };
-}
-
-function rejectAfter(milliseconds: number) {
-  const { promise, reject } = Promise.withResolvers<never>();
-  promise.catch(() => {});
-  const timer = setTimeout(
-    () => reject(new Error(`It took longer than ${milliseconds / 1000} seconds.`)),
-    milliseconds,
-  );
-  return { promise, stop: () => clearTimeout(timer) };
 }
 
 /** Numbers that nobody looked at for a day, for example of someone who left. */

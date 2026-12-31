@@ -479,6 +479,17 @@
         }
       }
     ],
+    "quickActions": [
+      {
+        "key": "thing",
+        "title": "New test item",
+        "titles": {
+          "nl": "Nieuw testitem"
+        },
+        "path": "things",
+        "permission": "edit"
+      }
+    ],
     "parts": [
       {
         "place": "contact.card",

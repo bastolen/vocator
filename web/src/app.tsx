@@ -6,6 +6,7 @@ import { useApi, UserContext, useUser } from '@vocator/plugin-kit/screen';
 import {
   Avatar,
   Content,
+  FindButton,
   IconButton,
   Menu,
   Page,
@@ -26,6 +27,7 @@ import type {
   PluginContactAction,
   PluginFormAction,
   PluginExportFormat,
+  PluginQuickAction,
   PluginContactEvent,
   PluginSpamCheck,
   PluginFieldType,
@@ -48,12 +50,14 @@ import { ContactPage } from './contacts/contact-page.tsx';
 import { ContactsPage } from './contacts/contacts-page.tsx';
 import { NewContact } from './contacts/new-contact.tsx';
 import { DashboardPage } from './dashboard/dashboard-page.tsx';
+import { withMod } from './device.ts';
 import { DuplicatesPage } from './duplicates/duplicates-page.tsx';
 import { MergePage } from './duplicates/merge-page.tsx';
 import { DuplicateRulesPage } from './duplicates/rules-page.tsx';
 import { ComparePage } from './emails/compare-page.tsx';
 import { EmailPage } from './emails/email-page.tsx';
 import { EmailsPage } from './emails/emails-page.tsx';
+import { NewEmailScreen } from './emails/new-email.tsx';
 import { PluginBlocksProvider } from './emails/plugin-blocks.tsx';
 import { EntriesPage } from './forms/entries-page.tsx';
 import { EntryPage } from './forms/entry-page.tsx';
@@ -79,6 +83,7 @@ import { NewScore } from './scores/new-score.tsx';
 import { ScorePage } from './scores/score-page.tsx';
 import { ScoresPage } from './scores/scores-page.tsx';
 import { ScreenName } from './screen-name.tsx';
+import { Find, useFind } from './search/find.tsx';
 import { NewSegment } from './segments/new-segment.tsx';
 import { SegmentPage } from './segments/segment-page.tsx';
 import { SegmentsPage } from './segments/segments-page.tsx';
@@ -137,6 +142,7 @@ export interface Plugin {
   binKinds: PluginBinKind[];
   formActions: PluginFormAction[];
   exportFormats: PluginExportFormat[];
+  quickActions: PluginQuickAction[];
   error: string | null;
   screen: string | null;
   style: string | null;
@@ -219,6 +225,7 @@ function Workspace({
   const settings = user.may('users.view') ? '/settings/users' : '/settings/account';
   const settingsPages = useSettings().flatMap(({ pages }) => pages);
   const menu = useMenu(withScreen);
+  const find = useFind();
   return (
     <PluginPartsProvider plugins={plugins ?? []}>
       <div data-app className="flex min-h-screen flex-col">
@@ -237,6 +244,7 @@ function Workspace({
               isOneScreen(category) ? sure(category.items[0]) : category,
             )}
           >
+            <FindButton onClick={find.show} {...withMod('K')} />
             <IconButton to="/settings" icon={GearSixIcon} label={text.settings} />
             <AccountMenu />
           </TopMenu>
@@ -321,6 +329,15 @@ function Workspace({
                         {user.may('emails.view') && (
                           <>
                             <Route path="/emails" element={<EmailsPage />} />
+                            <Route
+                              path="/emails/new"
+                              element={
+                                <>
+                                  <EmailsPage />
+                                  <NewEmailScreen />
+                                </>
+                              }
+                            />
                             <Route path="/emails/:id" element={<EmailPage canEmail={canEmail} />} />
                             <Route path="/emails/:id/compare" element={<ComparePage />} />
                           </>
@@ -473,6 +490,7 @@ function Workspace({
                         <Route path="/contacts/scores/new" element={<NewScore />} />
                         <Route path="/segments/new" element={<NewSegment />} />
                         <Route path="/campaigns/new" element={<NewCampaign />} />
+                        <Route path="/emails/new" element={<NewEmailScreen />} />
                         <Route path="/forms/new" element={<NewForm />} />
                         <Route path="/pages/new" element={<NewPage />} />
                       </Routes>
@@ -487,7 +505,8 @@ function Workspace({
             )}
           </main>
         </div>
-        {phone && <PhoneMenu categories={menu} />}
+        {phone && <PhoneMenu categories={menu} onFind={find.show} />}
+        <Find {...{ find, menu, plugins: withScreen }} />
       </div>
     </PluginPartsProvider>
   );

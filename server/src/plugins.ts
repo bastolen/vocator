@@ -103,6 +103,16 @@ export interface PluginSetupStep {
   titles: Record<string, string>;
 }
 
+/** A line to start something new, in "Find anything". */
+export interface PluginQuickAction {
+  key: string;
+  title: string;
+  titles: Record<string, string>;
+  /** Below the address of the plugin, such as `orders/new`. */
+  path: string;
+  permission?: string;
+}
+
 /** A type of contact field, on top of one of Vocator. What it shows is in the code of the plugin. */
 export interface PluginFieldType {
   key: string;
@@ -321,6 +331,10 @@ export interface ActivityKind {
  *
  *   "setupSteps": [{ "key": "connect", "title": "Webshop", "titles": { "nl": "Webwinkel" } }]
  *
+ * It can add lines to start something new from "Find anything". The path is one of its screen:
+ *
+ *   "quickActions": [{ "key": "order", "title": "New order", "path": "orders/new", "permission": "edit" }]
+ *
  * It can add rules for segments. The type is one of a contact field, but not several choices:
  *
  *   "rules": [{ "key": "orders", "title": "Orders", "titles": { "nl": "Bestellingen" }, "type": "number" }]
@@ -356,6 +370,7 @@ export interface Plugin extends PluginPermissions {
   spamChecks: PluginSpamCheck[];
   parts: PluginPart[];
   setupSteps: PluginSetupStep[];
+  quickActions: PluginQuickAction[];
   fieldTypes: PluginFieldType[];
   contactEvents: PluginContactEvent[];
   contactActions: PluginContactAction[];
@@ -597,6 +612,12 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
     setupSteps: (problem ? [] : ((vocator as Manifest).setupSteps ?? [])).map(
       ({ key, title, titles = {} }) => ({ key, title, titles }),
     ),
+    quickActions: (problem ? [] : ((vocator as Manifest).quickActions ?? [])).map(
+      ({ key, title, titles = {}, path, permission }) => ({
+        ...{ key, title, titles, path },
+        ...(permission && { permission: `${vocator.id}.${permission}` }),
+      }),
+    ),
     parts: (problem ? [] : ((vocator as Manifest).parts ?? [])).map(
       ({
         place,
@@ -750,6 +771,13 @@ interface Manifest {
     default?: boolean;
   }[];
   setupSteps?: { key: string; title: string; titles?: Record<string, string> }[];
+  quickActions?: {
+    key: string;
+    title: string;
+    titles?: Record<string, string>;
+    path: string;
+    permission?: string;
+  }[];
   fieldTypes?: { key: string; title: string; titles?: Record<string, string>; base: string }[];
   spamChecks?: { key: string; title: string; titles?: Record<string, string> }[];
   comparisons?: { key: string; title: string; titles?: Record<string, string>; types: string[] }[];
@@ -841,6 +869,9 @@ function readPermissions({ id, categories = [], permissions = [] }: Manifest) {
   };
 }
 
+/** An address below the one of the plugin. Empty is its first screen. */
+const isPath = /^([\w-]+(\/[\w-]+)*)?$/;
+
 /** The categories of the menu that a plugin can choose. */
 const menuCategories = ['contacts', 'content', 'plugins'];
 
@@ -867,7 +898,7 @@ function findMenuMistake({ menu = {}, permissions = [] }: Manifest) {
   }
   const paths = new Set<string>();
   for (const { path = '', title, permission } of items) {
-    if (!/^([\w-]+(\/[\w-]+)*)?$/.test(path)) {
+    if (!isPath.test(path)) {
       return `"${path}" cannot be a path in the menu.`;
     }
     if (paths.has(path)) {
@@ -915,6 +946,14 @@ const findStepMistake = ({ campaignSteps, permissions }: Manifest) =>
 const findSetupMistake = ({ setupSteps }: Manifest) =>
   findKeyMistake('step of the setup', setupSteps);
 
+function findQuickActionMistake({ quickActions = [], permissions }: Manifest) {
+  const wrong = quickActions.find(({ path }) => typeof path !== 'string' || !isPath.test(path));
+  return (
+    findKeyMistake('quick action', quickActions, permissions) ??
+    (wrong && `"${wrong.path}" cannot be the path of the quick action "${wrong.key}".`)
+  );
+}
+
 const givenTypes = ['text', 'number', 'date', 'date-time', 'yes-no'];
 
 function findStartMistake({ campaignStarts = [] }: Manifest) {
@@ -946,7 +985,7 @@ function findStartMistake({ campaignStarts = [] }: Manifest) {
 }
 
 function findKeyMistake(
-  what: 'block' | 'step' | 'start' | 'step of the setup',
+  what: 'block' | 'step' | 'start' | 'step of the setup' | 'quick action',
   parts: NonNullable<Manifest['campaignSteps']> = [],
   permissions: Manifest['permissions'] = [],
 ) {
@@ -1336,6 +1375,7 @@ function findMistake(manifest: Manifest) {
     findQuestionMistake(manifest) ??
     findSpamCheckMistake(manifest) ??
     findSetupMistake(manifest) ??
+    findQuickActionMistake(manifest) ??
     findPartMistake(manifest) ??
     findFieldTypeMistake(manifest) ??
     findContactEventMistake(manifest) ??

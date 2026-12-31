@@ -2,7 +2,7 @@ import { CaretRightIcon, GearSixIcon } from '@phosphor-icons/react';
 import { NavLink, useLocation, useNavigate } from 'react-router';
 
 import { useUser } from '@vocator/plugin-kit/screen';
-import { Avatar, Dialog, Glyph, TabBar, useWords, type Icon } from '@vocator/ui-kit';
+import { Avatar, Dialog, FindField, Glyph, TabBar, useWords, type Icon } from '@vocator/ui-kit';
 
 import { useSettings } from './settings/settings-pages.tsx';
 import { isOneScreen, type MenuCategory } from './use-menu.ts';
@@ -14,7 +14,14 @@ const openMenu = { menu: true };
  * The menu on a phone: a button in the bar at the bottom, and a dialog that comes up from there.
  * An open menu is a step in the history, so the back gesture closes it on every phone.
  */
-export function PhoneMenu({ categories }: { categories: MenuCategory[] }) {
+export function PhoneMenu({
+  categories,
+  onFind,
+}: {
+  categories: MenuCategory[];
+  /** Opens the search, which takes the place of the menu. */
+  onFind: () => void;
+}) {
   const text = useWords(words);
   const { pathname, search, hash, state } = useLocation();
   const navigate = useNavigate();
@@ -31,7 +38,12 @@ export function PhoneMenu({ categories }: { categories: MenuCategory[] }) {
       />
       {/* After choosing a screen the menu is closed already, and the dialog only says so. */}
       <Dialog open={open} onClose={() => open && navigate(-1)} title={text.menu}>
-        {open && <MenuScreens categories={categories} />}
+        {open && (
+          <>
+            <FindField onClick={onFind} />
+            <MenuScreens categories={categories} />
+          </>
+        )}
       </Dialog>
     </>
   );
