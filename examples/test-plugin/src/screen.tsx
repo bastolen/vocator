@@ -170,14 +170,14 @@ function Log() {
   );
 }
 
-const kinds = ['arrived', 'bounced', 'spam', 'unsubscribed'] as const;
+const kinds = ['arrived', 'opened', 'bounced', 'spam', 'unsubscribed'] as const;
 
 function Mail() {
   const text = useWords(words);
   const time = useTime();
-  const emails = useApi<{ id: string; at: string; recipient: string; subject: string }[]>(
-    `${base}/emails`,
-  );
+  const emails = useApi<
+    { id: string; at: string; recipient: string; subject: string; countsOpens: boolean }[]
+  >(`${base}/emails`);
 
   async function remove(id: string) {
     await api(`${base}/emails/${id}`, { method: 'DELETE' });
@@ -211,24 +211,26 @@ function Mail() {
       <Content {...emails} empty={<Empty title={text.noMail} />}>
         {(emails) => (
           <List>
-            {emails.map(({ id, at, recipient, subject }) => (
+            {emails.map(({ id, at, recipient, subject, countsOpens }) => (
               <ListItem
                 key={id}
                 title={subject}
                 detail={`${recipient}, ${time(at)}`}
                 after={
                   <>
-                    {kinds.map((kind) => (
-                      <Button
-                        key={kind}
-                        kind="quiet"
-                        size="small"
-                        aria-label={text.reportOf(text.report[kind], subject)}
-                        onClick={() => report(id, kind)}
-                      >
-                        {text.report[kind]}
-                      </Button>
-                    ))}
+                    {kinds
+                      .filter((kind) => kind !== 'opened' || countsOpens)
+                      .map((kind) => (
+                        <Button
+                          key={kind}
+                          kind="quiet"
+                          size="small"
+                          aria-label={text.reportOf(text.report[kind], subject)}
+                          onClick={() => report(id, kind)}
+                        >
+                          {text.report[kind]}
+                        </Button>
+                      ))}
                     <Button
                       kind="quiet"
                       size="small"

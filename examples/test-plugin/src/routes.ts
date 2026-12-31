@@ -17,7 +17,9 @@ const Person = z.object({ email: z.email(), firstName: z.string().max(100) });
 const Browser = z.object({ visitor: z.string().trim().min(1).max(100) });
 const Settings = z.object({ spamWord: z.string().trim().min(1).max(100) });
 const Address = z.object({ address: z.url() });
-const Report = z.object({ kind: z.enum(['arrived', 'spam', 'unsubscribed', 'bounced']) });
+const Report = z.object({
+  kind: z.enum(['arrived', 'opened', 'spam', 'unsubscribed', 'bounced']),
+});
 
 export type Give = (
   db: Kysely<Database>,
@@ -256,7 +258,7 @@ export function addRoutes(vocator: PluginContext, give: Give) {
   router.get('/emails', allow('test-plugin.mail.view'), async (_request, response) => {
     const emails = await db
       .selectFrom('testPluginEmails')
-      .select(['id', 'at', 'recipient', 'subject'])
+      .select(['id', 'at', 'recipient', 'subject', 'countsOpens'])
       .where('deletedAt', 'is', null)
       .orderBy('id', 'desc')
       .limit(100)
@@ -292,7 +294,13 @@ export function addRoutes(vocator: PluginContext, give: Give) {
     const { id } = Contact.parse(request.params);
     const { kind } = Report.parse(request.body);
     const place = await db.selectFrom('testPluginReports').select('address').executeTakeFirst();
-    const body = JSON.stringify({ id, kind });
+    const email = await db
+      .selectFrom('testPluginEmails')
+      .select('openCode')
+      .where('id', '=', id)
+      .executeTakeFirst();
+    const code = kind === 'opened' ? (email?.openCode ?? undefined) : undefined;
+    const body = JSON.stringify({ id, kind, code });
     response.json({ address: place?.address ?? null, body, signature: sign(body, id) });
   });
 

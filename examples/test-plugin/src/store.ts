@@ -28,6 +28,10 @@ declare module '@vocator/plugin-kit/server' {
       subject: string;
       /** It is in the bin. */
       deletedAt: ColumnType<Date | null, never, Date | null>;
+      /** Whether the provider may follow opens. */
+      countsOpens: Generated<boolean>;
+      /** What an open has to give back, when Vocator only counts totals. */
+      openCode: string | null;
     };
     testPluginReports: { id: Generated<boolean>; address: string };
     testPluginSettings: { id: Generated<boolean>; spamWord: string };
@@ -88,6 +92,12 @@ export const migrations: Migrations = {
   },
   '0005-bin': async (db) => {
     await sql`alter table test_plugin_emails add deleted_at timestamptz`.execute(db);
+  },
+  '0006-opens': async (db) => {
+    await sql`
+      alter table test_plugin_emails
+        add column counts_opens boolean not null default false,
+        add column open_code text`.execute(db);
   },
 };
 
