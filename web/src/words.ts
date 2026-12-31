@@ -944,12 +944,14 @@ const en = {
     totals: ['Only totals', 'You see how many people opened an email, but not who.'],
     off: ['Off', 'Emails have nothing in them that counts opens.'],
   },
+  opensAtService:
+    'This is about what Vocator keeps. When your mail service follows opens too, it still sees who opened an email. You turn that off at the service.',
   clicksInNew: 'Follow clicks in new emails',
   clicksInNewHint: 'Emails that are there already keep their own choice.',
   isOff: 'Off',
   reports: 'Bounces and spam reports',
   reportsText:
-    'The mail service tells Vocator when an email arrives, comes back or is marked as spam. Vocator then stops sending to addresses that do not work.',
+    'The mail service tells Vocator when an email arrives, is opened, comes back or is marked as spam. Vocator then stops sending to addresses that do not work.',
   reportsNone:
     'With this service, Vocator only knows when an address is refused right away. It does not hear about emails that come back later, or that are marked as spam.',
   reportsHeard: (when: string) => `The last report came in on ${when}.`,
@@ -959,10 +961,24 @@ const en = {
   reportsTurnOn: 'Turn on reports',
   reportsTurnOnAgain: 'Turn on again',
   reportsTurnOnText: 'Vocator sets it up at the service, with the key that is saved.',
+  reportsAgainText:
+    'Did you turn them on before Vocator could hear about opens? Then do it once more.',
   reportsDone: 'Reports are turned on',
   reportsSteps: 'Set this up at the service:',
   reportsAddress: 'Address for reports',
   reportsSecret: 'This address has a secret in it. Only give it to the mail service.',
+  reportsSilent: 'This service tells Vocator nothing',
+  reportsSilentText:
+    'At least 20 emails to contacts went out more than a day ago, and no report came in since. This can be why:',
+  reportsCauses: [
+    'The reports are not turned on at the service, or go to another address.',
+    'The service cannot reach this Vocator from the internet.',
+    'A firewall or a login page is in front of the address.',
+  ],
+  reportsSilentHow: 'Find out what is wrong',
+  reportsOpens:
+    'Vocator counts opens itself. When the service follows opens too, Vocator also hears about those it missed. The service then sees who opened an email.',
+  reportsHow: 'How to connect your mail service',
   reportsNeedHttps:
     'The mail service cannot reach this Vocator. For that, its address has to start with https and be open to the internet.',
   noMail: 'Vocator cannot send email yet.',
@@ -1976,12 +1992,14 @@ const nl: typeof en = {
     totals: ['Alleen totalen', 'Je ziet hoeveel mensen een e-mail openden, maar niet wie.'],
     off: ['Uit', 'In e-mails zit niets dat openingen telt.'],
   },
+  opensAtService:
+    'Dit gaat over wat Vocator bewaart. Als je maildienst ook openingen volgt, ziet die nog steeds wie een e-mail opende. Dat zet je uit bij de dienst.',
   clicksInNew: 'Klikken volgen in nieuwe e-mails',
   clicksInNewHint: 'E-mails die er al zijn, houden hun eigen keuze.',
   isOff: 'Uit',
   reports: 'Bounces en spammeldingen',
   reportsText:
-    'De maildienst vertelt Vocator wanneer een e-mail aankomt, terugkomt of als spam is gemarkeerd. Vocator verstuurt dan niets meer naar adressen die niet werken.',
+    'De maildienst vertelt Vocator wanneer een e-mail aankomt, wordt geopend, terugkomt of als spam is gemarkeerd. Vocator verstuurt dan niets meer naar adressen die niet werken.',
   reportsNone:
     'Met deze dienst weet Vocator alleen wanneer een adres meteen wordt geweigerd. Vocator hoort niet welke e-mails later terugkomen of als spam zijn gemarkeerd.',
   reportsHeard: (when: string) => `Het laatste rapport kwam binnen op ${when}.`,
@@ -1991,10 +2009,24 @@ const nl: typeof en = {
   reportsTurnOn: 'Rapporten aanzetten',
   reportsTurnOnAgain: 'Opnieuw aanzetten',
   reportsTurnOnText: 'Vocator stelt dit in bij de dienst, met de opgeslagen sleutel.',
+  reportsAgainText:
+    'Heb je ze aangezet voordat Vocator over openingen kon horen? Doe het dan nog een keer.',
   reportsDone: 'Rapporten staan aan',
   reportsSteps: 'Stel dit in bij de dienst:',
   reportsAddress: 'Adres voor rapporten',
   reportsSecret: 'In dit adres zit een geheim. Geef het alleen aan de maildienst.',
+  reportsSilent: 'Deze dienst vertelt Vocator niets',
+  reportsSilentText:
+    'Er gingen meer dan een dag geleden minstens 20 e-mails naar contacten, en sindsdien kwam er geen rapport binnen. Dit kan de oorzaak zijn:',
+  reportsCauses: [
+    'De rapporten staan niet aan bij de dienst, of gaan naar een ander adres.',
+    'De dienst kan deze Vocator niet bereiken via internet.',
+    'Er zit een firewall of een inlogpagina voor het adres.',
+  ],
+  reportsSilentHow: 'Uitzoeken wat er mis is',
+  reportsOpens:
+    'Vocator telt openingen zelf. Als de dienst ook openingen volgt, hoort Vocator ook over openingen die het heeft gemist. De dienst ziet dan wie een e-mail opende.',
+  reportsHow: 'Zo koppel je je maildienst',
   reportsNeedHttps:
     'De maildienst kan deze Vocator niet bereiken. Daarvoor moet het adres met https beginnen en open staan voor internet.',
   noMail: 'Vocator kan nog geen e-mail versturen.',

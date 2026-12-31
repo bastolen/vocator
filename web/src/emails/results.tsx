@@ -41,7 +41,8 @@ import type { Broadcast } from './use-broadcasts.ts';
 
 const periods = ['7', '30', 'all'] as const;
 type Days = (typeof periods)[number];
-type Only = '' | 'opened' | 'clicked' | 'unsubscribed' | 'bounced' | 'spam' | 'failed' | 'test';
+type Only =
+  '' | 'arrived' | 'opened' | 'clicked' | 'unsubscribed' | 'bounced' | 'spam' | 'failed' | 'test';
 type Person = Omit<EmailPerson, 'at' | `${string}At`> &
   Record<'at', string> &
   Record<'openedAt' | 'clickedAt' | 'unsubscribedAt' | 'bouncedAt' | 'spamAt', string | null>;
@@ -255,8 +256,16 @@ function Totals({ numbers, broadcasts }: { numbers: EmailNumbers; broadcasts: nu
 function Others({ numbers, brief }: { numbers: EmailNumbers; brief?: boolean }) {
   const text = useWords(resultWords);
   const { number } = useLanguage();
+  const share = (part: number) => number(part, { style: 'percent', maximumFractionDigits: 1 });
   const small = [
-    ...(numbers.arrived === null ? [] : [{ title: text.arrived, count: numbers.arrived }]),
+    ...(numbers.arrived === null
+      ? []
+      : [
+          {
+            ...{ title: text.arrived, count: numbers.arrived },
+            ...(numbers.sent > 0 && { hint: text.ofSent(share(numbers.arrived / numbers.sent)) }),
+          },
+        ]),
     { title: text.unsubscribed, count: numbers.unsubscribed },
     ...(numbers.bounced || !brief ? [{ title: text.bounced, count: numbers.bounced }] : []),
     ...(numbers.spam || !brief ? [{ title: text.spam, count: numbers.spam }] : []),
@@ -472,6 +481,7 @@ function People({ email, numbers }: { email: Email; numbers: EmailNumbers }) {
   ];
   const choices: [Only, string][] = [
     ['', text.everyone],
+    ...(numbers.arrived === null ? [] : [['arrived', text.arrived] as [Only, string]]),
     ...(numbers.opensOfPeople ? [['opened', text.opened] as [Only, string]] : []),
     ['clicked', text.clicked],
     ['unsubscribed', text.unsubscribed],

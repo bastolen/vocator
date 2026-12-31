@@ -336,6 +336,14 @@ function useItem(
   const listOf = (names: string[]) =>
     new Intl.ListFormat(locale, { type: 'unit' }).format(names.map(isolate));
 
+  /** The time is enough, unless it arrived on another day. */
+  function arrivedOf(sentAt: string, at: string) {
+    const day = (moment: string) => date(moment, { dateStyle: 'short' });
+    return day(at) === day(sentAt)
+      ? sent.arrived(date(at, { timeStyle: 'short' }))
+      : sent.arrivedOn(moment(at));
+  }
+
   /** What Vocator knows about the device, with the name of each part. */
   function didOf({ kind, name }: VisitEvent) {
     const { did } = text;
@@ -613,6 +621,7 @@ function useItem(
         ...{ title: sent.events[status](name), icon: PaperPlaneTiltIcon },
         detail: stack(
           email?.version !== undefined && sent.version(number(email.version)),
+          event.arrivedAt && arrivedOf(event.at, event.arrivedAt),
           held && <bdi>{held.texts?.[language] ?? held.text}</bdi>,
           problem && sent.problems[problem as keyof typeof sent.problems],
           status === 'waiting' && sent.triesAgain,
@@ -824,7 +833,7 @@ function useReason(fields: ContactField[]) {
   }
 
   return ({ kind, userName, details, visit }: ContactEvent): TimelineReason => {
-    const { broadcast, bulk, reason, match, cause, because, why, bounce } = details;
+    const { broadcast, bulk, reason, match, cause, because, why, bounce, reportedBy } = details;
     const isPlugin = kind.includes(':');
     const plugin =
       details.plugin ?? (isPlugin ? plugins.find(({ id }) => id === kind)?.pluginName : undefined);
@@ -841,6 +850,7 @@ function useReason(fields: ContactField[]) {
       broadcast && text.broadcast(names.format(broadcast.segments.map(isolate))),
       reason && text.reasons[reason],
       match && matchText(kind === 'contact.added', match),
+      reportedBy && sent.reportedBy(isolate(reportedBy.titles?.[language] ?? reportedBy.title)),
     ];
     if (details.import) {
       const { id, name } = details.import;
