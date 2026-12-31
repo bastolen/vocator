@@ -92,6 +92,8 @@ beforeEach(() => {
 });
 afterEach(() => {
   stop();
+  // The next file can get the same browser, and should not be in Dutch.
+  localStorage.clear();
   vi.restoreAllMocks();
 });
 
