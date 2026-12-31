@@ -830,6 +830,43 @@ export interface PlannedSource {
   }): Promise<PlannedLine[]>;
 }
 
+/** Something that can be in a category, such as a product. */
+export interface CategoryItem {
+  /** At most 200 characters. It stays the same when the name changes. */
+  id: string;
+  name: string;
+  /** The screen that it opens, such as `/plugins/webshop/products/1042`. */
+  to: string;
+  /** What else people have to know, in a few words, such as "Sold out". */
+  detail?: string;
+  details?: Record<string, string>;
+}
+
+/** A kind of item that people can put in categories, next to those of Vocator. */
+export interface CategoryKind {
+  /** The name of more than one, such as "Products". */
+  title: string;
+  titles?: Record<string, string>;
+  icon: AttentionIcon;
+  /** Only people with this permission see the items, such as `webshop.view`. When it is `owned`, use `reach`. */
+  permission: string;
+  /** Who may put an item in a category. Without it, that is everyone who sees the items. */
+  editPermission?: string;
+  /** `false` when none of the items belongs to someone, also when the permission is `owned`. */
+  reach?: boolean;
+  /**
+   * Gives all items, or only the ones with these `ids`. Leave out those that are not there any more.
+   * Vocator does the searching, and puts them in the order of their names.
+   */
+  load(about: {
+    db: Kysely<Database>;
+    ids?: string[];
+    may(permission: string): boolean;
+    /** As `request.user.reach`: selects the rows that a permission covers. */
+    reach(permission: string, ownerColumn: string): Expression<SqlBool>;
+  }): Promise<CategoryItem[]>;
+}
+
 /** A step of the setup, which administrators go through after installing Vocator. */
 export interface SetupStep {
   /**
@@ -1244,6 +1281,16 @@ export interface PluginContext {
    * the soonest first. The key is only for the log.
    */
   addPlanned(key: string, source: PlannedSource): void;
+  /**
+   * Lets people put your items in categories. They are then on the page of a category and in "Add items".
+   * `CategoryField` and `useCategoryFilter` do the same on your own screens, with your id in front of the
+   * key: `webshop:products`.
+   */
+  addCategoryKind(key: string, kind: CategoryKind): void;
+  /** Takes an item out of all its categories. Call it when you delete one, in the same transaction. */
+  forgetCategoryItem(db: Kysely<Database>, key: string, id: string): Promise<void>;
+  /** Puts a copy in the same categories as the original. */
+  copyCategories(db: Kysely<Database>, key: string, from: string, to: string): Promise<void>;
   /**
    * Says whether a step of the setup is done, by its key under `setupSteps` in the package.json. It comes
    * after the steps of Vocator, before the server check, and can always be skipped.

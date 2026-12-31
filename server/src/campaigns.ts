@@ -27,6 +27,7 @@ import { spamProblems } from './campaign-spam.ts';
 import { findBroken, usesOf, type CampaignSteps } from './campaign-steps.ts';
 import { addTestRoutes } from './campaign-tests.ts';
 import { refuseWhileLive } from './campaign-uses.ts';
+import { copyCategories } from './category-links.ts';
 import { readFields } from './contact-fields.ts';
 import { possibleOwners } from './contacts.ts';
 import { Words } from './email-content.ts';
@@ -425,6 +426,7 @@ export function campaignsRouter({
         throw noCampaign();
       }
       const id = await add(transaction, request, name, { ...campaign.draft, start });
+      await copyCategories(transaction, 'campaigns', from, id);
       const details = { from: campaign.name };
       await write(transaction, request, 'campaign.copied', { id, name }, details);
       return id;

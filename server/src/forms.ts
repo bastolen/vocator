@@ -6,6 +6,7 @@ import type { Database, PluginContext } from '@vocator/plugin-kit/server';
 
 import { record, type Kind } from './activity.ts';
 import { refuseWhileLive } from './campaign-uses.ts';
+import { copyCategories } from './category-links.ts';
 import { possibleColleagues } from './colleagues.ts';
 import { Words } from './email-content.ts';
 import { fail } from './errors.ts';
@@ -297,6 +298,7 @@ export function formsRouter(options: Options) {
         throw noForm();
       }
       const id = await add(transaction, request, name, form.draft, form);
+      await copyCategories(transaction, 'forms', from, id);
       await write(transaction, request, 'form.copied', { id, name }, { from: form.name });
       return id;
     });

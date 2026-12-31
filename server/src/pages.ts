@@ -5,6 +5,7 @@ import { z } from 'zod';
 import type { Database, PluginContext } from '@vocator/plugin-kit/server';
 
 import { record, type Kind } from './activity.ts';
+import { copyCategories } from './category-links.ts';
 import { Words, type KnownFields, type Person, type Problem } from './email-content.ts';
 import { escape, fillHtml, type Pieces } from './email-render.ts';
 import { fail, isTaken } from './errors.ts';
@@ -329,6 +330,7 @@ export function pagesRouter({ db, allow, maker, pageSite, timeZone }: Options) {
       }
       const address = await findFree(transaction, name);
       const id = await add(transaction, request, name, address, page.draft);
+      await copyCategories(transaction, 'pages', from, id);
       await write(transaction, request, 'page.copied', { id, name }, { from: page.name, address });
       return id;
     });
