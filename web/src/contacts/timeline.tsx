@@ -34,6 +34,7 @@ import {
   WebhooksLogoIcon,
   UsersThreeIcon,
   SignInIcon,
+  SignOutIcon,
 } from '@phosphor-icons/react';
 import { createElement, Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 
@@ -601,6 +602,12 @@ function useItem(
         ),
       };
     }
+    if (kind === 'campaign.taken-out') {
+      return {
+        title: ofCampaign.takenOut(isolate(sure(details.campaign).name)),
+        icon: SignOutIcon,
+      };
+    }
     if (kind === 'campaign.started') {
       const { run } = event;
       return {
@@ -790,7 +797,7 @@ function useReason(fields: ContactField[]) {
       );
       return { icon: FileArrowUpIcon, title, detail: stack(...more) };
     }
-    if (details.campaign && kind !== 'campaign.started') {
+    if (details.campaign && !kind.startsWith('campaign.')) {
       const { id, name } = details.campaign;
       const campaign = <bdi>{name}</bdi>;
       return {

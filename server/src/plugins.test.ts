@@ -2017,6 +2017,71 @@ test('a plugin adds a part to the dashboard and something that needs attention',
   expect((await count(await vocator.logInWithRole({}), 'hello:latest')).status).toBe(403);
 });
 
+test('a plugin adds lines to what is planned for a contact', async () => {
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const server = `export default ({ addPlanned }) => {
+    const line = {
+      icon: 'calendar', title: 'Pottery class', detail: 'Class', action: 'Go to class',
+      to: '/plugins/planner',
+    };
+    const soon = (days) => new Date(Date.now() + days * 86_400_000);
+    addPlanned('class', {
+      permission: 'planner.view',
+      load: async ({ db, contactId, reach }) => {
+        await db.selectFrom('contacts').select('id').where(reach('planner.view', 'ownerId')).execute();
+        return [
+          { ...line, title: 'Someday' },
+          { ...line, title: 'Later', at: soon(9) },
+          { ...line, titles: { nl: 'Les pottenbakken' }, at: soon(2), choices: ['cancel'], item: '7' },
+          { ...line, title: contactId, at: soon(1), paused: true },
+        ];
+      },
+    });
+    addPlanned('forgot', { permission: 'planner.view', load: async () => [{ ...line, title: 'All' }] });
+    addPlanned('broken', { load: async () => { throw new Error('broken') } });
+    addPlanned('unknown', { load: async () => [{ ...line, choices: ['gone'] }] });
+    addPlanned('elsewhere', { load: async () => [{ ...line, to: 'https://example.com' }] });
+  };`;
+  const permissions = [{ key: 'view', description: 'See classes.', owned: true }];
+  const parts = [{ place: 'planned.action', key: 'cancel', title: 'Cancel class' }];
+  const planner = { id: 'planner', title: 'Planner', permissions, parts };
+  const source = makePackage('planner', { vocator: planner }, server);
+  mkdirSync(join(source, 'dist/screen'), { recursive: true });
+  writeFileSync(join(source, 'dist/screen/index.js'), 'export default () => null;');
+  addPlugin(pluginsDir, source);
+  onTestFinished(() => removePlugin(pluginsDir, 'planner'));
+  const vocator = await startVocator({ db, pluginsDir });
+  onTestFinished(vocator.stop);
+  const admin = await vocator.logInAsAdmin();
+  const { id } = await (
+    await admin('/auth/api/contacts', { json: { email: 'planned@example.com' } })
+  ).json();
+  const planned = async (send: typeof vocator.visitor) =>
+    (await send(`/auth/api/contacts/${id}/planned`)).json();
+  const titles = async (send: typeof vocator.visitor) =>
+    (await planned(send)).map(({ title }: { title: string }) => title);
+
+  const [first] = await planned(admin);
+  expect(first).toMatchObject({
+    ...{ type: 'plugin', title: 'Pottery class', titles: { nl: 'Les pottenbakken' } },
+    ...{ state: 'planned', at: expect.any(String), to: '/plugins/planner' },
+    ...{ choices: ['planner:cancel'], item: '7' },
+  });
+  // What is broken, has a choice that is not there, or leads to another website, is left out. Without a time it comes last.
+  const own = ['Pottery class', 'Later'];
+  expect((await titles(admin)).slice(0, 2)).toEqual(own);
+  expect((await titles(admin)).toSorted()).toEqual([...own, 'Someday', id, 'All'].toSorted());
+  expect(await planned(admin)).toContainEqual(
+    expect.objectContaining({ title: id, state: 'paused', at: null }),
+  );
+  // Someone with a limited role never gets lines that could be of others.
+  const limited = { 'contacts.view': 'all', 'planner.view': 'own' } as const;
+  expect(await titles(await vocator.logInWithRole(limited))).not.toContain('All');
+  expect(await titles(await vocator.logInWithRole(limited))).toContain('Later');
+  expect(await titles(await vocator.logInWithRole({ 'contacts.view': 'all' }))).toEqual([]);
+  expect(error).toHaveBeenCalled();
+});
+
 test('a plugin adds a step to the setup and a line to the server check', async () => {
   const vocator = await startVocator({ db, pluginsDir });
   onTestFinished(vocator.stop);

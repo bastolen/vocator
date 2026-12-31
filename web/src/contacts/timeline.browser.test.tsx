@@ -302,6 +302,13 @@ test('a run of a campaign folds open, with which path it took and why', async ()
   expect(plain()).toContain('The contact had no email address.');
 });
 
+test('says who took someone out of a campaign', async () => {
+  const campaign = { id: 'c', name: 'Follow-up' };
+  open([event({ kind: 'campaign.taken-out', userName: 'Noor Bakker', details: { campaign } })]);
+  await expect.element(page.getByText(/Taken out of the campaign .*Follow-up/)).toBeVisible();
+  expect(plain()).toContain('Noor Bakker');
+});
+
 test('an email that came back says why, with the answer of the other server', async () => {
   const email = { id: 'e', name: 'News', version: 1, sent: 's' };
   open([

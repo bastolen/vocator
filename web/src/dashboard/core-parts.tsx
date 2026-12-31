@@ -1,20 +1,7 @@
-import {
-  CalendarBlankIcon,
-  CoinsIcon,
-  EnvelopeSimpleIcon,
-  FileCsvIcon,
-  FileTextIcon,
-  FlowArrowIcon,
-  ListChecksIcon,
-  KeyIcon,
-  PlugsIcon,
-  TerminalWindowIcon,
-  UsersIcon,
-  WarningIcon,
-} from '@phosphor-icons/react';
+import { FlowArrowIcon, PlugsIcon, TerminalWindowIcon, WarningIcon } from '@phosphor-icons/react';
 import { useId, type ReactNode } from 'react';
 
-import type { AttentionIcon, AttentionRow } from '@vocator/plugin-kit/server';
+import type { AttentionRow } from '@vocator/plugin-kit/server';
 import {
   Avatar,
   Bars,
@@ -26,7 +13,6 @@ import {
   Trend,
   useLanguage,
   useWords,
-  type Icon,
 } from '@vocator/ui-kit';
 
 import type {
@@ -41,6 +27,7 @@ import type { Attention } from '../../../server/src/dashboard.ts';
 import { appOf, campaignOf, isolate, useSentence } from '../activity-sentence.ts';
 import { useImportResult } from '../imports/use-imports.ts';
 import { importWords } from '../imports/words.ts';
+import { pluginIcons } from '../plugin-icons.ts';
 import { sure } from '../sure.ts';
 import { usePhone } from '../use-phone.ts';
 import { useWhen } from '../when.ts';
@@ -62,12 +49,6 @@ function Nothing({ children }: { children: ReactNode }) {
   return <p className="text-text-muted">{children}</p>;
 }
 
-const icons: Record<AttentionIcon, Icon> = {
-  ...{ command: TerminalWindowIcon, import: FileCsvIcon, file: FileTextIcon, people: UsersIcon },
-  form: ListChecksIcon,
-  ...{ email: EnvelopeSimpleIcon, key: KeyIcon, money: CoinsIcon, calendar: CalendarBlankIcon },
-  ...{ connection: PlugsIcon, campaign: FlowArrowIcon, warning: WarningIcon },
-};
 const tones = { bad: 'bad', warning: 'wait', info: 'quiet' } as const;
 
 /** A text with something filled in at each `{place}`. */
@@ -117,7 +98,9 @@ function AttentionPart() {
                   <ListItem
                     // eslint-disable-next-line react/no-array-index-key -- The same one can be there twice, and it has no state.
                     key={index}
-                    before={<IconTile icon={icons[icon] ?? WarningIcon} tone={tones[level]} />}
+                    before={
+                      <IconTile icon={pluginIcons[icon] ?? WarningIcon} tone={tones[level]} />
+                    }
                     title={
                       <span id={`${id}-${index}`}>
                         <Filled text={row.texts?.[language] ?? row.text} values={values} />

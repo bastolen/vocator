@@ -163,6 +163,8 @@ test.each([
   ['server', 'Comparison'],
   ['server', 'DashboardSource'],
   ['server', 'AttentionRow'],
+  ['server', 'PlannedLine'],
+  ['server', 'PlannedSource'],
   ['server', 'ApiRequest'],
   ['server', 'SetupStep'],
   ['server', 'ServerCheckLine'],
@@ -218,6 +220,12 @@ test('its points are in the timeline, the column, the rules and the dashboard', 
     json: { target: { ids: [id] }, change: { kind: 'plugin', action: 'test-plugin:points' } },
   });
   expect(await own('/points', { ids: [id] })).toEqual({ [id]: 2 });
+  expect(await read(`/contacts/${id}/planned`)).toMatchObject([
+    {
+      ...{ type: 'plugin', title: 'Test points end: 2', state: 'planned', item: '2' },
+      ...{ to: '/plugins/test-plugin', choices: ['test-plugin:end'] },
+    },
+  ]);
   await own(`/contacts/${id}/notes`, { text: 'Hi' });
   const kinds = (await eventsOf(id)).map(({ kind }) => kind);
   expect(kinds.filter((kind) => kind === 'test-plugin:points')).toHaveLength(2);
@@ -258,6 +266,15 @@ test('its points are in the timeline, the column, the rules and the dashboard', 
   expect(columns.flat()).toContain('test-plugin:top');
   // People have to add this one themselves.
   expect(columns.flat()).not.toContain('test-plugin:used');
+});
+
+test('its choice in the menu of the planned line ends the points', async () => {
+  const id = await makeContact({ email: 'ended@example.com' });
+  await own(`/contacts/${id}/points`, {});
+  expect(await read(`/contacts/${id}/planned`)).toHaveLength(1);
+  await own(`/contacts/${id}/points`, undefined, 'DELETE');
+  expect(await read(`/contacts/${id}/planned`)).toEqual([]);
+  expect((await eventsOf(id)).map(({ kind }) => kind)).toContain('test-plugin:ended');
 });
 
 test('it saves, changes and merges contacts', async () => {

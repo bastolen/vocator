@@ -156,6 +156,18 @@ export interface PartPlaces {
     icon?: ComponentType<Unchecked>;
     Dialog: ComponentType<ContactPartProps & { onClose(): void }>;
   };
+  /**
+   * A choice in the menu of a line that you add with `addPlanned` in `server.ts`, for the lines that name
+   * it under `choices`. It opens your `Dialog` of the UI kit. Call `reload` when the line is different.
+   */
+  'planned.action': {
+    /** An icon of Phosphor. */
+    icon?: ComponentType<Unchecked>;
+    /** For a choice that takes something away, such as cancelling an order. */
+    danger?: boolean;
+    /** Gets the `item` of the line. */
+    Dialog: ComponentType<ContactPartProps & { item?: string; onClose(): void }>;
+  };
   /** A column in the list of contacts. People choose whether they see it. */
   'contacts.column': {
     /** Gets what the column needs for all contacts on the page at once, by their id. */

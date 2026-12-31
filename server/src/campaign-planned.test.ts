@@ -219,8 +219,9 @@ test('nobody learns the value of a sensitive field from what is planned', async 
 test('only for who may see the contact and campaigns', async () => {
   const { contact } = await start('Course', [wait('wait', 1), tag('tag')]);
   const url = `/auth/api/contacts/${contact}/planned`;
+  // Plugins can have something planned too, so this person gets an empty list and no error.
   const seller = await vocator.logInWithRole({ 'contacts.view': 'all' });
-  expect((await seller(url)).status).toBe(403);
+  expect(await planned(contact, seller)).toEqual([]);
   const own = await vocator.logInWithRole({ 'contacts.view': 'own', 'campaigns.view': 'all' });
   expect((await own(url)).status).toBe(404);
   const reader = await makeTestApp({ db, publicUrl: vocator.publicUrl }, 'Reader', [
@@ -256,4 +257,67 @@ test('an app gets the same, with the name of an email', async () => {
   expect((await read()).data).toMatchObject([
     { step: { type: 'email', name: null, email: { id: email, name: 'Welcome' } } },
   ]);
+});
+
+test('a colleague takes someone out of a campaign, and the timeline says who did it', async () => {
+  const steps = [wait('wait', 1), tag('tag')];
+  const { id, contact } = await start('Course', steps);
+  const other = await start('Newsletter', steps);
+  // In the campaign for the second time.
+  const { versionId } = await db
+    .selectFrom('campaignRuns')
+    .select('versionId')
+    .where('campaignId', '=', id)
+    .executeTakeFirstOrThrow();
+  const again = { campaignId: id, versionId, contactId: contact, context: {}, once: null };
+  await db
+    .insertInto('campaignRuns')
+    .values({ ...again, step: 'wait' })
+    .execute();
+  await start('Course for Ada', steps, { email: 'ada@example.com' });
+  const url = `${path}/${id}/people/${contact}`;
+  const takeOut = async () => answer(admin(url, { method: 'DELETE' }));
+
+  expect(await planned(contact)).toHaveLength(3);
+  expect(await takeOut()).toEqual({ wasIn: true });
+  expect(await planned(contact)).toMatchObject([{ campaign: { id: other.id } }]);
+  const reasons = await db.selectFrom('campaignRuns').select(['campaignId', 'reason']).execute();
+  expect(reasons.filter(({ reason }) => reason)).toEqual([
+    { campaignId: id, reason: 'taken-out' },
+    { campaignId: id, reason: 'taken-out' },
+  ]);
+
+  // It is in the timeline once, and not again when they were out already.
+  expect(await takeOut()).toEqual({ wasIn: false });
+  const { events } = await answer(admin(`/auth/api/contacts/${contact}/events?only=campaigns`));
+  expect(events.filter(({ kind }: Json) => kind === 'campaign.taken-out')).toMatchObject([
+    { userName: expect.any(String), details: { campaign: { id, name: 'Course' } } },
+  ]);
+});
+
+test('takes someone out of a paused campaign, also when their start was only kept', async () => {
+  const { id, contact } = await start('Course', [tag('tag')]);
+  await work();
+  await answer(admin(`${path}/${id}/pause`, { method: 'POST' }));
+  expect(await answer(admin(`${path}/${id}/people`, { json: { contact } }))).toEqual({
+    result: 'kept',
+  });
+  const url = `${path}/${id}/people/${contact}`;
+  expect(await answer(admin(url, { method: 'DELETE' }))).toEqual({ wasIn: true });
+  expect(await db.selectFrom('campaignKeptStarts').select('id').execute()).toEqual([]);
+});
+
+test('only who may run campaigns and see the contact takes someone out', async () => {
+  const { id, contact } = await start('Course', [wait('wait', 1), tag('tag')]);
+  const url = `${path}/${id}/people/${contact}`;
+  const takeOut = async (send: Send, to = url) => (await send(to, { method: 'DELETE' })).status;
+  const all = { 'campaigns.view': 'all', 'campaigns.run': 'all' } as const;
+  const viewer = { 'contacts.view': 'all', 'campaigns.view': 'all' } as const;
+  expect(await takeOut(await vocator.logInWithRole(viewer))).toBe(403);
+  expect(await takeOut(await vocator.logInWithRole({ ...all, 'contacts.view': 'own' }))).toBe(404);
+  expect(await planned(contact)).toHaveLength(1);
+  const gone = `${path}/${crypto.randomUUID()}/people/${contact}`;
+  expect(await takeOut(admin, gone)).toBe(404);
+  expect(await takeOut(await vocator.logInWithRole({ ...all, ...viewer }))).toBe(200);
+  expect(await planned(contact)).toEqual([]);
 });

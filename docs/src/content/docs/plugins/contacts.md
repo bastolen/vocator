@@ -5,14 +5,15 @@ sidebar:
   order: 6
 ---
 
-A plugin can add parts to the pages of [contacts](../use/contacts.md). There are four places:
+A plugin can add parts to the pages of [contacts](../use/contacts.md). There are five places:
 
-| Place             | What it is                                                        |
-| ----------------- | ----------------------------------------------------------------- |
-| `contact.card`    | A card on the page of a contact, under those of Vocator           |
-| `contact.tab`     | A tab on that page, after **Overview**                            |
-| `contact.action`  | A choice in the menu with the three dots, which opens your dialog |
-| `contacts.column` | A column in the list. People turn it on under **Columns**         |
+| Place             | What it is                                                                 |
+| ----------------- | -------------------------------------------------------------------------- |
+| `contact.card`    | A card on the page of a contact, under those of Vocator                    |
+| `contact.tab`     | A tab on that page, after **Overview**                                     |
+| `contact.action`  | A choice in the menu with the three dots, which opens your dialog          |
+| `planned.action`  | A choice in the menu of [your own planned line](#more-choices-in-the-menu) |
+| `contacts.column` | A column in the list. People turn it on under **Columns**                  |
 
 Vocator always comes first, and then plugins by their title. The parts of one plugin have the order of its
 `package.json`. A plugin can add parts, but not remove or change those of Vocator.
@@ -59,6 +60,7 @@ export const parts: Parts = {
 | ----------------------------- | --------------------------------------------------------------------------------------------- |
 | `contact.card`, `contact.tab` | `Part`, which gets `contact` and `reload`                                                     |
 | `contact.action`              | `Dialog`, which gets `onClose` too, and an `icon` if you like                                 |
+| `planned.action`              | `Dialog`, which gets `item` and `onClose` too, and an `icon` and `danger` if you like         |
 | `contacts.column`             | `Cell`, which gets `contact` and `value`, and `load` if you need more than the contact itself |
 
 `reload()` gets the contact again after your plugin changed it. `load` gets the ids of all contacts on the page at
@@ -119,6 +121,112 @@ await db.transaction().execute(async (transaction) => {
 
 Everyone who can see the contact can read the event. The timeline goes away with the contact. When the contact did it
 themselves, [report the activity](#contacts-on-the-server) too.
+
+## Add to what is planned
+
+The page of a contact shows [what is going to happen](../use/contacts.md#what-is-planned) with this person. When your plugin
+knows something like that, such as a delivery or a reminder, add it to the same list:
+
+```ts title="src/server.ts"
+addPlanned('deliveries', {
+  permission: 'webshop.view',
+  load: async ({ db, contactId, reach }) => {
+    const orders = await db
+      .selectFrom('webshopOrders')
+      .select(['id', 'number', 'deliveryAt'])
+      .where('contactId', '=', contactId)
+      .where('deliveryAt', '>', new Date())
+      .where(reach('webshop.view', 'userId'))
+      .execute();
+    return orders.map(({ id, number, deliveryAt }) => ({
+      icon: 'calendar',
+      title: `Order ${number}`,
+      titles: { nl: `Bestelling ${number}` },
+      detail: 'Delivery · Webshop',
+      details: { nl: 'Bezorging · Webshop' },
+      at: deliveryAt,
+      action: 'Go to order',
+      actions: { nl: 'Naar de bestelling' },
+      to: `/plugins/webshop/orders/${id}`,
+    }));
+  },
+});
+```
+
+| Setting                | What it is for                                                                                     |
+| ---------------------- | -------------------------------------------------------------------------------------------------- |
+| `icon`                 | One of the [icons for Needs attention](dashboard.md#add-to-needs-attention)                        |
+| `title` and `titles`   | What it is, and in other languages                                                                 |
+| `detail` and `details` | What kind of thing it is, and where it is from                                                     |
+| `at`                   | When you expect it. Leave it out when nobody knows                                                 |
+| `paused`               | `true` when nothing happens until someone continues it. The list then says **Paused**, and no time |
+| `action` and `actions` | The choice in the menu of the line. It does the same as a click on the line                        |
+| `to`                   | The screen of Vocator or of your plugin that it opens                                              |
+| `choices` and `item`   | [More choices in the menu](#more-choices-in-the-menu)                                              |
+
+Vocator puts your lines between its own, with the soonest first. Of each `addPlanned`, the first 20 are there. Only give what
+still has to happen: what is done goes in the [timeline](#add-to-the-timeline).
+
+`load` runs each time that someone opens the page of a contact, and only for people who may see that contact. With `permission`,
+they need that [permission](permissions.md) of your plugin too. When it is `owned`, select the rows with `reach`, or say
+`reach: false` when they belong to nobody. Do not show the value of a sensitive field.
+
+When something goes wrong, or after five seconds, the list is there without your lines, and the log of the server says why. The
+[API](../api/campaigns.md#see-what-is-planned-for-a-contact) does not give the lines of plugins.
+
+### More choices in the menu
+
+The menu of your line can have more choices, such as cancelling an order. Each opens a dialog of yours. List it under
+[`parts`](#add-a-part), with the place `planned.action`:
+
+```json title="package.json"
+{
+  "place": "planned.action",
+  "key": "cancel",
+  "title": "Cancel order",
+  "titles": { "nl": "Bestelling annuleren" },
+  "permission": "edit"
+}
+```
+
+Then name it in the lines that have it, and say which line it is with `item`:
+
+```ts title="src/server.ts"
+choices: ['cancel'],
+item: id,
+```
+
+Export the dialog from `screen.tsx`. Call `reload()` after a change, so the list and the timeline are up to date:
+
+```tsx title="src/screen.tsx"
+export const parts: Parts = {
+  cancel: { icon: ProhibitIcon, danger: true, Dialog: CancelOrder },
+};
+
+function CancelOrder({
+  item,
+  reload,
+  onClose,
+}: ContactPartProps & { item?: string; onClose(): void }) {
+  async function cancel() {
+    await api(`/plugins/webshop/orders/${item}`, { method: 'DELETE' });
+    reload();
+    onClose();
+  }
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      onSubmit={cancel}
+      title="Cancel this order?"
+      actions={<Button kind="danger">Cancel order</Button>}
+    />
+  );
+}
+```
+
+`danger` gives the choice the color for something that takes something away. Whoever does not have the permission does not see
+the choice, but check it in your route too. The menus of campaigns and broadcasts stay as they are.
 
 ## Add a field
 

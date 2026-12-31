@@ -33,4 +33,6 @@ export type EndReason =
   | 'new-version'
   | 'failed'
   /** An app ended it through the API. */
-  | 'app';
+  | 'app'
+  /** Someone took this person out of the campaign. */
+  | 'taken-out';

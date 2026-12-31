@@ -119,7 +119,7 @@ also gets the broadcasts that this contact gets if nothing changes.
 `status` says how sure `at` is, for example that the campaign is paused. It means the same as in
 [the list in Vocator](../use/contacts.md#what-is-planned). When `paused` is `true`, nothing happens until someone continues the
 campaign or the broadcast, also when `status` is `failed`. With `type` as `broadcast`, `broadcast` has the ID and the email, and
-`run`, `campaign` and `step` are `null`.
+`run`, `campaign` and `step` are `null`. What plugins add to the list in Vocator is not in it.
 
 ## Pause, continue and end
 
